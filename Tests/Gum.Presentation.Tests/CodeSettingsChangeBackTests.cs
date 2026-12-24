@@ -66,6 +66,8 @@ public class CodeSettingsChangeBackTests : BaseTestClass
         string? whyNotValid;
         CommonValidationError error;
         nameVerifier.Setup(v => v.IsValidCSharpName(It.IsAny<string>(), out whyNotValid, out error)).Returns(true);
+        CommonValidationError startsWithDigit = CommonValidationError.InvalidStartingCharacterForCSharp;
+        nameVerifier.Setup(v => v.IsValidCSharpName(It.Is<string>(name => char.IsDigit(name[0])), out whyNotValid, out startsWithDigit)).Returns(false);
         CodeGenerationNameVerifier codeGenNameVerifier = new(nameVerifier.Object);
         FixedProjectDirectoryProvider directoryProvider = new(_tempDirectory + Path.DirectorySeparatorChar);
         _elementSettingsManager = new CodeOutputElementSettingsManager(directoryProvider);
@@ -134,6 +136,102 @@ public class CodeSettingsChangeBackTests : BaseTestClass
         string movedCustom = _locations.GetCustomCodeFileName(_component, ElementSettings(), after, VisualApi.Gum)!.FullPath;
         File.ReadAllText(movedCustom).ShouldContain(UserCode);
     }
+
+    // The file name leaves out the _ that a leading digit adds to the class name.
+    [Theory]
+    [InlineData("1Card", "partial class {0} { }", "_1CardRuntime", "_1Card")]
+    [InlineData("1Card", "partial class Helper { }\npartial class {0} { }", "_1CardRuntime", "_1Card")]
+    [InlineData("Card", "partial class {0} { }", "HandRenamed", "Card")]
+    public void ChangingTheOutputLibrary_RenamesTheElementsClass(string elementName, string template, string oldClass, string newClass)
+    {
+        _component.Name = elementName;
+        CodeOutputProjectSettings before = Settings();
+        before.OutputLibrary = OutputLibrary.MonoGame;
+        string customPath = WriteGeneratedAndCustomFiles(before);
+        string Code(string name) => "namespace MyGame.Components;\n" + template.Replace("{0}", name);
+        File.WriteAllText(customPath, Code(oldClass));
+
+        Edit(before, Settings());
+
+        string moved = _locations.GetCustomCodeFileName(_component, ElementSettings(), Settings(), VisualApi.Gum)!.FullPath;
+        moved.ShouldNotBe(customPath);
+        File.ReadAllText(moved).ShouldBe(Code(newClass));
+    }
+
+    [Fact]
+    public void ChangingTheOutputLibrary_WhenTheClassCannotBeToldApart_SaysWhatToChange()
+    {
+        CodeOutputProjectSettings after = Settings();
+        after.OutputLibrary = OutputLibrary.MonoGame;
+        string customPath = WriteGeneratedAndCustomFiles(Settings());
+        string custom = "namespace MyGame.Components.Controls;\npartial class First { }\npartial class Second { }";
+        File.WriteAllText(customPath, custom);
+
+        Edit(Settings(), after);
+
+        string moved = _locations.GetCustomCodeFileName(_component, ElementSettings(), after, VisualApi.Gum)!.FullPath;
+        File.ReadAllText(moved).ShouldBe(custom);
+        ShouldHaveShown(Path.GetFullPath(moved), "partial class ButtonRuntime\" in \"namespace MyGame.Components.Controls\"");
+    }
+
+    [Fact]
+    public void ChangingTheRootNamespace_WhenTheClassCannotBeToldApart_SaysWhatToChange()
+    {
+        CodeOutputProjectSettings after = Settings();
+        after.RootNamespace = "OtherGame";
+        string customPath = WriteGeneratedAndCustomFiles(Settings());
+        string custom = "namespace MyGame.Components.Controls;\npartial class First { }\npartial class Second { }";
+        File.WriteAllText(customPath, custom);
+
+        Edit(Settings(), after);
+
+        File.ReadAllText(customPath).ShouldBe(custom);
+        ShouldHaveShown(Path.GetFullPath(customPath), "partial class Button\" in \"namespace OtherGame.Components.Controls\"");
+    }
+
+    [Theory]
+    [InlineData("Card", "System.ComponentModel.INotifyPropertyChanged")]
+    [InlineData("Card", "System.Collections.Generic.IEnumerable<int>")]
+    [InlineData("Card", "Drawable")]
+    [InlineData("IDCard", "Drawable")]
+    public void ChangingASetting_KeepsTheInterfaceOfAnotherDeclaration(string baseElement, string interfaceName)
+    {
+        ComponentSave card = new ComponentSave { Name = baseElement, BaseType = "Container" };
+        card.States.Add(new StateSave { Name = "Default", ParentContainer = card });
+        _project.Components.Add(card);
+        _component.BaseType = baseElement;
+        string Code(string root, string className, string baseName, bool baseFirst) => $"namespace {root}.Components.Controls;\n" + string.Join("\n",
+            (baseFirst ? new[] { baseName, interfaceName } : new[] { interfaceName, baseName }).Select(name => $"partial class {className} : {name} {{ }}"));
+        CodeOutputProjectSettings before = Settings();
+        before.InheritanceLocation = InheritanceLocation.InCustomCode;
+        CodeOutputProjectSettings otherRoot = Settings();
+        otherRoot.InheritanceLocation = InheritanceLocation.InCustomCode;
+        otherRoot.RootNamespace = "OtherGame";
+        CodeOutputProjectSettings otherLibrary = Settings();
+        otherLibrary.InheritanceLocation = InheritanceLocation.InCustomCode;
+        otherLibrary.OutputLibrary = OutputLibrary.MonoGame;
+
+        foreach (bool baseFirst in new[] { true, false })
+        {
+            string customPath = WriteGeneratedAndCustomFiles(before);
+            File.WriteAllText(customPath, Code("MyGame", "Button", $"global::MyGame.Components.{baseElement}", baseFirst));
+
+            Edit(before, otherRoot);
+            File.ReadAllText(customPath).ShouldBe(Code("OtherGame", "Button", $"global::OtherGame.Components.{baseElement}", baseFirst));
+
+            // An element's own Namespace edit sends no previous settings.
+            _headerUpdater.Update(_project, _projectFile, before, "a namespace");
+            File.ReadAllText(customPath).ShouldBe(Code("MyGame", "Button", $"global::MyGame.Components.{baseElement}", baseFirst));
+
+            Edit(before, otherLibrary);
+            string moved = _locations.GetCustomCodeFileName(_component, ElementSettings(), otherLibrary, VisualApi.Gum)!.FullPath;
+            File.ReadAllText(moved).ShouldBe(Code("MyGame", "ButtonRuntime", $"global::MyGame.Components.{baseElement}Runtime", baseFirst));
+            File.Delete(moved);
+        }
+    }
+
+    private void ShouldHaveShown(string file, string edit) => _dialogService.Verify(d => d.ShowMessage(
+        It.Is<string>(text => text.Contains(file) && text.Contains(edit)), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
 
     // CodeOutputTabController sends the header message for an element's own Namespace with the project settings unchanged.
     [Fact]

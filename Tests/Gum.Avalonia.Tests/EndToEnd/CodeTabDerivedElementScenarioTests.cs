@@ -193,6 +193,35 @@ public class CodeTabDerivedElementScenarioTests
     }
 
     [AvaloniaFact]
+    public void RenamingTheBase_ThenUndoAndRedo_UpdatesTheBaseInTheDerivedCustomFile()
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave card = SetUp(code, "Gum Forms (recommended)", derivedBehavior: "GenerateManually");
+        code.ViewModel.InheritanceLocation = InheritanceLocation.InCustomCode;
+        code.Select(card);
+        code.ClickGenerate();
+        string midFile = code.CodeFile("Components/MidCard.cs");
+        string leafFile = code.CodeFile("Components/LeafCard.cs");
+        string mid = File.ReadAllText(midFile) + "// my Card code";
+        File.WriteAllText(midFile, mid);
+        mid.ShouldContain("partial class MidCard : global::Card\r\n");
+        string leaf = File.ReadAllText(leafFile);
+        string baseCode = File.ReadAllText(code.CodeFile("Components/Card.cs"));
+
+        Edit(code, card, "RenameBase");
+        string renamed = mid.Replace(": global::Card", ": global::Panel");
+        File.ReadAllText(midFile).ShouldBe(renamed);
+        File.ReadAllText(leafFile).ShouldBe(leaf);
+
+        code.Undo();
+        File.ReadAllText(midFile).ShouldBe(mid);
+        File.ReadAllText(code.CodeFile("Components/Card.cs")).ShouldBe(baseCode);
+
+        code.Redo();
+        File.ReadAllText(midFile).ShouldBe(renamed);
+    }
+
+    [AvaloniaFact]
     public void GenerateButton_LeavesAnUnchangedDerivedFileUnwritten()
     {
         using CodeTabHarness code = new CodeTabHarness();

@@ -16,16 +16,17 @@ public static class CustomCodeNamespace
     private static readonly Regex NamespaceRegex = new Regex(
         @"^[ \t]*(?<keyword>namespace)[ \t]+(?<name>[@A-Za-z_][@\w.]*)", RegexOptions.Multiline);
 
-    private static readonly Regex PartialClassRegex = new Regex(@"\bpartial[ \t]+class[ \t]+");
+    private static readonly Regex PartialClassRegex = new Regex(@"\bpartial[ \t]+class[ \t]+(?<name>[^\s:{(<;,/#]*)");
 
     /// <summary>
     /// The namespace the file's first partial class is declared in, nested namespaces joined with dots,
     /// or an empty string for the global namespace. Null when it cannot tell: no partial class, or a
     /// namespace declaration inside <c>#if</c>.
+    /// Reads the partial class at position <paramref name="declaration"/> in <see cref="GetPartialClasses"/>.
     /// </summary>
-    public static string? GetDeclaredNamespace(string contents)
+    public static string? GetDeclaredNamespace(string contents, int declaration = 0)
     {
-        CodeFile file = new CodeFile(contents);
+        CodeFile file = new CodeFile(contents, declaration);
         if (file.ClassIndex < 0 || file.HasConditionalNamespace)
         {
             return null;
@@ -33,8 +34,18 @@ public static class CustomCodeNamespace
         return string.Join(".", file.Enclosing.Select(declaration => declaration.Name));
     }
 
-    /// <summary>The index of the first <c>partial class</c> outside comments and strings, or -1.</summary>
-    public static int FindPartialClass(string contents) => new CodeFile(contents).ClassIndex;
+    /// <summary>
+    /// Every <c>partial class</c> declaration outside comments and strings, in file order. A change to a class's name,
+    /// base list or namespace keeps its position in this list.
+    /// </summary>
+    internal static IReadOnlyList<PartialClass> GetPartialClasses(string contents) => new CodeFile(contents).GetPartialClasses();
+
+    /// <summary>Whether the file has a <c>using Name = ...;</c> for <paramref name="name"/>.</summary>
+    public static bool HasUsingAlias(string contents, string name)
+    {
+        bool[] isCode = CSharpCodeMask.Create(contents);
+        return Regex.Matches(contents, @"\busing\s+@?" + Regex.Escape(name.TrimStart('@')) + @"\s*=").Any(match => isCode[match.Index]);
+    }
 
     /// <summary>
     /// Returns <paramref name="contents"/> with its partial class declared in <paramref name="newNamespace"/>.
@@ -42,10 +53,11 @@ public static class CustomCodeNamespace
     /// when <paramref name="useFileScopedWhenAdding"/> and the file has no other namespace. An empty
     /// <paramref name="newNamespace"/> removes the declaration and unindents what it held. A class inside nested
     /// namespaces, or a file with a namespace declaration inside <c>#if</c>, is left as it is.
+    /// Uses the partial class at position <paramref name="declaration"/> in <see cref="GetPartialClasses"/>.
     /// </summary>
-    public static string SetNamespace(string contents, string newNamespace, bool useFileScopedWhenAdding)
+    public static string SetNamespace(string contents, string newNamespace, bool useFileScopedWhenAdding, int declaration = 0)
     {
-        CodeFile file = new CodeFile(contents);
+        CodeFile file = new CodeFile(contents, declaration);
 
         ///////////////////Early Out///////////////////
         if (file.ClassIndex < 0 || file.Enclosing.Count > 1 || file.HasConditionalNamespace)
@@ -56,16 +68,16 @@ public static class CustomCodeNamespace
 
         if (file.Enclosing.Count == 1)
         {
-            NamespaceDeclaration declaration = file.Enclosing[0];
+            NamespaceDeclaration enclosing = file.Enclosing[0];
             if (string.IsNullOrEmpty(newNamespace))
             {
-                return declaration.IsFileScoped ? RemoveFileScoped(file, declaration) : RemoveBlock(file, declaration);
+                return enclosing.IsFileScoped ? RemoveFileScoped(file, enclosing) : RemoveBlock(file, enclosing);
             }
-            if (declaration.Name == newNamespace)
+            if (enclosing.Name == newNamespace)
             {
                 return contents;
             }
-            return contents.Remove(declaration.NameIndex, declaration.Name.Length).Insert(declaration.NameIndex, newNamespace);
+            return contents.Remove(enclosing.NameIndex, enclosing.Name.Length).Insert(enclosing.NameIndex, newNamespace);
         }
 
         if (string.IsNullOrEmpty(newNamespace))
@@ -333,7 +345,14 @@ public static class CustomCodeNamespace
     private sealed record NamespaceDeclaration(string Name, int KeywordIndex, int NameIndex, bool IsFileScoped,
         int EndIndex, int CloseBraceIndex);
 
-    /// <summary>A file's namespace declarations and partial class, found outside comments and strings.</summary>
+    /// <summary>One <c>partial class</c> declaration.</summary>
+    /// <param name="Name">The class name, without an <c>@</c> prefix.</param>
+    /// <param name="Namespace">The namespaces around it joined with dots, or an empty string.</param>
+    /// <param name="Index">Where <c>partial</c> starts.</param>
+    /// <param name="IsTopLevel">Whether no other type encloses it.</param>
+    internal sealed record PartialClass(string Name, string Namespace, int Index, bool IsTopLevel);
+
+    /// <summary>A file's namespace declarations and partial classes, found outside comments and strings.</summary>
     private sealed class CodeFile
     {
         private readonly bool[] _isCode;
@@ -349,7 +368,9 @@ public static class CustomCodeNamespace
         /// </summary>
         public bool HasConditionalNamespace { get; private set; }
 
-        public CodeFile(string contents)
+        private readonly List<Match> _classes;
+
+        public CodeFile(string contents, int declaration = 0)
         {
             Contents = contents;
             _isCode = CSharpCodeMask.Create(contents);
@@ -386,21 +407,84 @@ public static class CustomCodeNamespace
                 }
             }
 
-            foreach (Match match in PartialClassRegex.Matches(contents))
+            _classes = PartialClassRegex.Matches(contents).Where(match => IsCode(match.Index)).ToList();
+            if (declaration < _classes.Count)
             {
-                if (IsCode(match.Index))
+                ClassIndex = _classes[declaration].Index;
+                Enclosing = EnclosingAt(ClassIndex);
+            }
+        }
+
+        private List<NamespaceDeclaration> EnclosingAt(int index) => Declarations.Where(declaration =>
+            declaration.EndIndex < index && (declaration.IsFileScoped || index < declaration.CloseBraceIndex)).ToList();
+
+        public IReadOnlyList<PartialClass> GetPartialClasses()
+        {
+            HashSet<int> topLevel = FindTopLevelClasses();
+            return _classes.Select(match => new PartialClass(match.Groups["name"].Value.TrimStart('@'),
+                string.Join(".", EnclosingAt(match.Index).Select(declaration => declaration.Name)),
+                match.Index, topLevel.Contains(match.Index))).ToList();
+        }
+
+        // Tracks the open braces and whether each one belongs to a namespace. Each branch of an #if starts from the
+        // braces open before it, since a class declared once per branch opens its brace in both.
+        private HashSet<int> FindTopLevelClasses()
+        {
+            HashSet<int> classes = _classes.Select(match => match.Index).ToHashSet();
+            HashSet<int> topLevel = new HashSet<int>();
+            List<bool> open = new List<bool>();
+            Stack<List<bool>> beforeIf = new Stack<List<bool>>();
+            StringBuilder statement = new StringBuilder();
+            for (int i = 0; i < Contents.Length; i++)
+            {
+                char c = Contents[i];
+                if (!IsCode(i))
                 {
-                    ClassIndex = match.Index;
-                    break;
+                    continue;
+                }
+                if (c == '#' && IsBlank(Contents, LineStart(Contents, i), i))
+                {
+                    int lineEnd = LineEnd(Contents, i);
+                    string directive = Contents.Substring(i + 1, lineEnd - i - 1).TrimStart();
+                    if (directive.StartsWith("if"))
+                    {
+                        beforeIf.Push(open.ToList());
+                    }
+                    else if (directive.StartsWith("el") && beforeIf.Count > 0)
+                    {
+                        open = beforeIf.Peek().ToList();
+                    }
+                    else if (directive.StartsWith("endif") && beforeIf.Count > 0)
+                    {
+                        beforeIf.Pop();
+                    }
+                    i = lineEnd - 1;
+                    continue;
+                }
+
+                if (classes.Contains(i) && open.All(isNamespace => isNamespace))
+                {
+                    topLevel.Add(i);
+                }
+                if (c == '{')
+                {
+                    open.Add(Regex.IsMatch(statement.ToString(), @"\bnamespace\b"));
+                }
+                else if (c == '}' && open.Count > 0)
+                {
+                    open.RemoveAt(open.Count - 1);
+                }
+
+                if (c == '{' || c == '}' || c == ';')
+                {
+                    statement.Clear();
+                }
+                else
+                {
+                    statement.Append(c);
                 }
             }
-
-            if (ClassIndex >= 0)
-            {
-                Enclosing.AddRange(Declarations.Where(declaration => declaration.IsFileScoped
-                    ? declaration.EndIndex < ClassIndex
-                    : declaration.EndIndex < ClassIndex && ClassIndex < declaration.CloseBraceIndex));
-            }
+            return topLevel;
         }
 
         public bool IsCode(int index) => index >= 0 && index < _isCode.Length && _isCode[index];
