@@ -4,8 +4,9 @@ name: Verify Script Tests
 # Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick, and that every test project is on a CI list. No build,
 # under a minute.
 on:
-  # Not for a stacked PR; see build-and-test.yaml.
+  # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
     paths:
       - 'Tools/verify*.ps1'
@@ -26,14 +27,14 @@ concurrency:
 jobs:
   # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
   Manual-CI:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     permissions:
       pull-requests: read
     uses: ./.github/workflows/manual-ci.yaml
 
   Verify-Script-Tests:
     needs: Manual-CI
-    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
