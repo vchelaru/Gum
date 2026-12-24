@@ -892,6 +892,9 @@ public class ItemsControl : ScrollViewer
         return count;
     }
 
+    /// <summary>Whether the panel child shows an item, and which one: the entry in <see cref="Items"/>.</summary>
+    private protected bool TryGetItemShownBy(GraphicalUiElement child, out object? item) => _itemsByVisual.TryGetValue(child, out item);
+
     /// <summary>Adds a row that was put straight into the panel to <see cref="Items"/>, in its place among the other items.</summary>
     private protected void InsertItemOfPanelChild(FrameworkElement row, int panelIndex)
     {

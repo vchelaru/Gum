@@ -903,23 +903,15 @@ public class ListBox : ItemsControl, IInputReceiver
 
     protected override FrameworkElement CreateNewItemFrameworkElement(object o)
     {
-        ListBoxItem? item = null;
-        if (o is ListBoxItem)
+        if (o is ListBoxItem existing)
         {
             // the user provided a list box item, so just use that directly instead of creating a new one
-            item = (ListBoxItem)o;
-            // The item IS its own backing object in the Items collection (issue #556).
-            item.DataObject = o;
-        }
-        else
-        {
-            var visual = CreateNewVisual(o);
-
-            item = visual.FormsControlAsObject as ListBoxItem ?? CreateNewListBoxItem(visual);
-
-            ShowDataInRow(item, o);
+            return existing;
         }
 
+        var visual = CreateNewVisual(o);
+        ListBoxItem item = visual.FormsControlAsObject as ListBoxItem ?? CreateNewListBoxItem(visual);
+        ShowDataInRow(item, o);
         return item;
     }
 
@@ -944,8 +936,6 @@ public class ListBox : ItemsControl, IInputReceiver
     {
         CallUpdateToObject(data, row);
         row.BindingContext = data;
-        // Selection resolves rows by DataObject, so every row-creation path sets it (issue #6138).
-        row.DataObject = data;
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2075",
@@ -1679,6 +1669,11 @@ public class ListBox : ItemsControl, IInputReceiver
             // ListBoxItem added after a non-ListBoxItem doesn't insert at an out-of-range index.
             var internalIndex = CountRowsBefore<ListBoxItem>(newItemIndex);
             ListBoxItemsInternal.Insert(internalIndex, listBoxItem);
+            // Selection resolves rows by DataObject. Set here so it is the entry in Items however the row was made.
+            if (TryGetItemShownBy(listBoxItem.Visual, out object? item))
+            {
+                listBoxItem.DataObject = item;
+            }
             listBoxItem.AssignListBoxEvents(
                 HandleItemSelected,
                 HandleItemFocused,
