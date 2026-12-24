@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace MonoGameGum.Tests.Runtimes;
 
-// Recorded on main before the per-tick interpolated state was reused (#7873). Regenerate only for an intended behavior change.
+// Recorded on main before the per-tick interpolated state was reused (#7873). The two scenarios with sub-animations
+// were recorded again when a loop began restarting them (#9744). Regenerate only for an intended behavior change.
 internal static class AnimationTickValuesBaseline
 {
     public static readonly Dictionary<string, string> Values = new Dictionary<string, string>
@@ -264,8 +265,8 @@ at 0.37: X=f37 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f
 at 0.5: X=f19.999998 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 0.71: X=f62 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 0.99: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 1: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 1.2: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 1: X=f0 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 1.2: X=f20 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 1.9: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 0.3: X=f30.000002 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 0: X=f0 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
@@ -274,15 +275,15 @@ tick 1: X=f34 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0
 tick 2: X=f21.999998 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 tick 3: X=f56 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 tick 4: X=f90 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 5: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 6: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 7: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 8: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 9: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 10: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 11: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 12: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 13: X=f100 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 5: X=f2 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 6: X=f19 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 7: X=f36 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 8: X=f26 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 9: X=f59.999996 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 10: X=f94 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 11: X=f4 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 12: X=f21 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 13: X=f38 Y=f0 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f0 BoxW=f150 BoxVis=Boolean:True R=Int32:255 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 events: Ping@0.5,Ping@0.5
 state 0: X!f0;
 state 0.05: X!f5;
@@ -291,8 +292,8 @@ state 0.37: X!f37;
 state 0.5: X!f19.999998;
 state 0.71: X!f62;
 state 0.99: X!f100;
-state 1: X!f100;
-state 1.2: X!f100;
+state 1: X!f0;
+state 1.2: X!f20;
 state 1.9: X!f100;
 state 0.3: X!f30.000002;
 state 0: X!f0;
@@ -469,26 +470,26 @@ at 0.13: X=f84.50695 Y=f33.80278 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolea
 at 0.37: X=f0.08959961 Y=f40 W=f11.024 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f98.8125 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 0.5: X=f4.760002 Y=f33.611107 W=f64.40001 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:168 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 at 0.71: X=f2.7104034 Y=f40 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f99.17364 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 0.99: X=f4.2895966 Y=f40 W=f59.024002 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 1: X=f4.760002 Y=f40 W=f64.40001 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 1.2: X=f2.2399979 Y=f40 W=f35.600006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 1.9: X=f0.55999756 Y=f40 W=f16.400002 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 0.3: X=f100 Y=f40 W=f16.400002 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.11111 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
-at 0: X=f0 Y=f40 W=f16.400002 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.11111 BoxW=f150 BoxVis=Boolean:True R=Int32:0 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 0.99: X=f68.06244 Y=f27.224976 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f99.17364 BoxW=f150 BoxVis=Boolean:True R=Int32:136 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 1: X=f84.02771 Y=f33.611084 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f99.17364 BoxW=f150 BoxVis=Boolean:True R=Int32:168 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 1.2: X=f99.999985 Y=f39.999996 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.111084 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 1.9: X=f84.02765 Y=f33.61106 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.111084 BoxW=f150 BoxVis=Boolean:True R=Int32:168 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 0.3: X=f100 Y=f40 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.11111 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
+at 0: X=f0 Y=f40 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.11111 BoxW=f150 BoxVis=Boolean:True R=Int32:0 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left
 tick 0: X=f75.34028 Y=f30.13611 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f41.173607 BoxW=f150 BoxVis=Boolean:True R=Int32:151 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 tick 1: X=f100 Y=f40 W=f150 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f94 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 tick 2: X=f5.1856003 Y=f39.66945 W=f69.26401 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:198 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 tick 3: X=f1.4336014 Y=f39.511112 W=f26.384003 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f53.77775 BoxW=f150 BoxVis=Boolean:True R=Int32:198 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 tick 4: X=f0 Y=f40 W=f10 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f93.92361 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 5: X=f5.5663986 Y=f40 W=f73.616 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 6: X=f1.8143997 Y=f40 W=f30.736 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 7: X=f0.022399902 Y=f40 W=f10.2560005 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 8: X=f5.902397 Y=f40 W=f77.456 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 9: X=f2.2399979 Y=f40 W=f35.600006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 10: X=f0.08959961 Y=f40 W=f11.024 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 11: X=f6.1936035 Y=f40 W=f80.784004 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 12: X=f2.7104034 Y=f40 W=f40.976006 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
-tick 13: X=f0.20159912 Y=f40 W=f12.304001 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 5: X=f91.00003 Y=f36.400013 W=f10 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f3.3610985 BoxW=f150 BoxVis=Boolean:True R=Int32:182 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 6: X=f98.54861 Y=f39.419445 W=f10 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f80.84026 BoxW=f150 BoxVis=Boolean:True R=Int32:197 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 7: X=f2.7103977 Y=f12.099983 W=f40.975983 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:60 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 8: X=f0.20159912 Y=f38.302784 W=f12.303995 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f7.5624695 BoxW=f150 BoxVis=Boolean:True R=Int32:192 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 9: X=f6.4400024 Y=f40 W=f83.6 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.11107 BoxW=f150 BoxVis=Boolean:True R=Int32:200 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 10: X=f41.173523 Y=f16.46941 W=f83.6 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f86.11107 BoxW=f150 BoxVis=Boolean:True R=Int32:82 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 11: X=f94.00001 Y=f37.600002 W=f83.6 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f79.69448 BoxW=f150 BoxVis=Boolean:True R=Int32:188 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 12: X=f0.8063983 Y=f0.33610535 W=f19.21598 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:2 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
+tick 13: X=f6.9104004 Y=f30.89999 W=f88.97599 H=f150 Rot=f0 Alpha=Int32:255 Vis=Boolean:True BoxX=f100 BoxW=f150 BoxVis=Boolean:True R=Int32:154 G=Int32:255 B=Int32:255 FillAlpha=Int32:255 Text=String:Hello World HA=HorizontalAlignment:Left playing=True
 events: 
 state 0: X!f0;Fill.Red!Int32:0;
 state 0.05: X!f21.006943;Fill.Red!Int32:42;Y!f8.402777;
@@ -496,10 +497,10 @@ state 0.13: X!f84.50695;Fill.Red!Int32:169;Y!f33.80278;Box.X!f7.5624995;Box.Fill
 state 0.37: X!f0.08959961;Fill.Red!Int32:200;Y!f40;Box.X!f98.8125;Box.Fill.Red!Int32:198;Box.Y!f39.524998;Width!f11.024;
 state 0.5: X!f4.760002;Fill.Red!Int32:168;Y!f33.611107;Box.X!f100;Box.Fill.Red!Int32:200;Box.Y!f40;Width!f64.40001;
 state 0.71: X!f2.7104034;Fill.Red!Int32:200;Y!f40;Box.X!f99.17364;Box.Fill.Red!Int32:198;Box.Y!f39.669453;Width!f40.976006;
-state 0.99: X!f4.2895966;Fill.Red!Int32:200;Y!f40;Box.X!f100;Box.Fill.Red!Int32:200;Box.Y!f40;Width!f59.024002;
-state 1: X!f4.760002;Fill.Red!Int32:200;Y!f40;Box.X!f100;Box.Fill.Red!Int32:200;Box.Y!f40;Width!f64.40001;
-state 1.2: X!f2.2399979;Fill.Red!Int32:200;Y!f40;Box.X!f100;Box.Fill.Red!Int32:200;Box.Y!f40;Width!f35.600006;
-state 1.9: X!f0.55999756;Fill.Red!Int32:200;Y!f40;Box.X!f100;Box.Fill.Red!Int32:200;Box.Y!f40;Width!f16.400002;
+state 0.99: X!f68.06244;Fill.Red!Int32:136;Y!f27.224976;
+state 1: X!f84.02771;Fill.Red!Int32:168;Y!f33.611084;
+state 1.2: X!f99.999985;Fill.Red!Int32:200;Y!f39.999996;Box.X!f86.111084;Box.Fill.Red!Int32:172;Box.Y!f34.44443;
+state 1.9: X!f84.02765;Fill.Red!Int32:168;Y!f33.61106;
 state 0.3: X!f100;Fill.Red!Int32:200;Y!f40;Box.X!f86.11111;Box.Fill.Red!Int32:172;Box.Y!f34.444443;
 state 0: X!f0;Fill.Red!Int32:0;
 
