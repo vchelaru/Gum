@@ -99,6 +99,12 @@ but fails in a full run, it is usually state an earlier test left behind.
 modifiers and keys when a harness window closes. `Press(key, ..., RawInputModifiers.Alt)` still leaves
 Alt held for the rest of the same test, until the next key or pointer event.
 
+The canvases are singletons too. A test that shows a main window without needing them calls
+`HiddenCanvases.HideUntilDetached(window)`; never set `IsVisible = false` on one, which kills it for every
+later canvas test in the process. `CanvasHarness` checks its canvas before each scenario and fails with the
+reason and its state (hidden, detached, covered, no frame, one solid color, device status). Test classes run in a random order per run;
+`dotnet test ... --filter "<two classes>" -- xUnit.Seed=1` repeats one order.
+
 ## Hosting a singleton tab's view
 
 A tab whose view the head builds once (the Variables tab, the Project tree) outlives the test.

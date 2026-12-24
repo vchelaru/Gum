@@ -1,8 +1,6 @@
 ﻿using Avalonia.Styling;
 using CodeOutputPlugin.ViewModels;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Avalonia.Tests.Harness;
@@ -38,10 +36,7 @@ public class GameSetupSectionScreenshotTests
         window.Width = 1100;
         window.Height = height;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         code.Tab.IsSelected = true;
         window.RequestedThemeVariant = ThemeVariant.Dark;
         Dispatcher.UIThread.RunJobs();
