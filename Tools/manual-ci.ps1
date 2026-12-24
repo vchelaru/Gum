@@ -12,6 +12,7 @@ An affected test project or CI job that does not run here is named in the output
 
 Differences from CI: it tests the PR's commit, not the merge with its base, and the GPU projects draw
 on this computer's own GPU, not Mesa's software renderer. Pixel results can therefore differ from CI.
+On Windows it runs fewer processes at once than on macOS and doubles CI's time limits (Get-RunSize).
 
 It needs a clean working tree at the PR's head commit. It runs whole test projects on purpose;
 use verify.ps1 or fast-test.ps1 while working. Logs go to TestResults/.
@@ -53,6 +54,7 @@ if (-not $repo) { throw 'The current folder is not in a git checkout.' }
 Set-Location $repo
 . (Join-Path $PSScriptRoot 'IncludeIndex.ps1')
 . (Join-Path $PSScriptRoot 'TestProjects.ps1')
+. (Join-Path $PSScriptRoot 'manual-ci-lib.ps1')
 
 if (($Files -or $ListOs) -and -not $ListOnly) { throw '-Files and -ListOs only work with -ListOnly.' }
 $os = if ($ListOs) { $ListOs } elseif ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { throw 'CI has a test list for Windows and macOS only.' }
@@ -202,18 +204,21 @@ if ($untested.Count -gt 0) { $warnings.Add("In no project, so nothing here tests
 
 # The CI lists are balanced for 3 or 4 cores. A Mesa stream keeps its projects one after another but is
 # renamed, because test-concurrent.sh forces software rendering on streams named "mesa*". The others are
-# dealt over a third of the cores, in at least as many streams as CI uses.
-$streams = [Math]::Max(3, [int][Math]::Floor([Environment]::ProcessorCount / 3))
+# dealt over as many streams as fit this computer. So is the part of Gum.Cli.Tests that CI runs after
+# MonoGameGum.IntegrationTests: here that would be the longest stream by far. The long projects are dealt first.
+$size = Get-RunSize $os ([Environment]::ProcessorCount)
 $dealt = 0
-$manifest = @(foreach ($group in $groups) {
-    $stream = if ($group.Stream -like 'mesa*') { $group.Stream -replace '^mesa', 'gpu' } else { "tests-$(($dealt++ % $streams) + 1)" }
-    "$stream $($group.Folder) $($group.Rest)".TrimEnd()
+$isDealt = { $_.Stream -notlike 'mesa*' -or ($_.Stream -eq 'mesa-1' -and $_.Folder -eq 'Tests/Gum.Cli.Tests') }
+$dealtGroups = @($groups | Where-Object $isDealt | Sort-Object { $_.Stream -notlike 'mesa*' } -Stable)
+$manifest = @(foreach ($group in $dealtGroups + @($groups | Where-Object { -not (& $isDealt) })) {
+    $stream = if ($dealtGroups -notcontains $group) { $group.Stream -replace '^mesa', 'gpu' } else { "tests-$(($dealt++ % $size.Streams) + 1)" }
+    "$stream $($group.Folder) $(Get-GroupArguments $group.Rest $size.LimitFactor)"
 })
 
 Write-Host "Commit $sha, $($changed.Count) changed files against $Base, $($affected.Count) affected projects."
 if ($everythingBecause.Count -gt 0) { Write-Host "Every project counts as affected, because of $($everythingBecause -join ', ')." }
 foreach ($line in $manifest) { $stream, $folder, $rest = $line -split ' ', 3; Write-Host "test         $folder  [$stream] $rest".TrimEnd() }
-if ($runAvalonia) { Write-Host "test         $avalonia  [$streams shards]" }
+if ($runAvalonia) { Write-Host "test         $avalonia  [$($size.Shards) shards]" }
 if ($runSweep) { Write-Host 'sweep        Tools/project-sweep.ps1' }
 foreach ($entry in $notRun) { Write-Host "NOT RUN      $entry" }
 foreach ($entry in $warnings) { Write-Host "WARNING      $entry" }
@@ -241,12 +246,21 @@ function Start-Step([string]$Name, [int]$Minutes, [string]$Program, [string[]]$A
     $psi.Environment['GUM_REQUIRE_GL'] = '1'
     $psi.Environment['GUM_ALLOCATION_EVENTS'] = '1'
     foreach ($variable in 'GALLIUM_DRIVER', 'LIBGL_ALWAYS_SOFTWARE') { [void]$psi.Environment.Remove($variable) }
-    $process = [System.Diagnostics.Process]::Start($psi)
+    # Not for builds: ending the step would also end the compiler server that other builds on this computer share.
+    $process, $job = if ($Program -eq $bash) { Start-StepProcess $psi } else { [System.Diagnostics.Process]::Start($psi), [IntPtr]::Zero }
     return [pscustomobject]@{
-        Name = $Name; Minutes = $Minutes; Process = $process; Clock = [System.Diagnostics.Stopwatch]::StartNew()
+        Name = $Name; Minutes = $Minutes; Process = $process; Job = $job; Clock = [System.Diagnostics.Stopwatch]::StartNew()
         Out = $process.StandardOutput.ReadToEndAsync(); Err = $process.StandardError.ReadToEndAsync()
         Status = $null; Seconds = 0; Log = (Join-Path $work "$($Name -replace '[^\w.-]+', '-').log")
     }
+}
+
+# Names each failed test during the run, so a run that is already lost can be stopped.
+$reportedFailures = [System.Collections.Generic.HashSet[string]]::new()
+function Write-NewFailures {
+    $new = @(Get-NewFailures $results $reportedFailures)
+    foreach ($test in $new | Select-Object -First 20) { Write-Host "  failed: $test" }
+    if ($new.Count -gt 20) { Write-Host "  failed: $($new.Count - 20) more, see the logs" }
 }
 
 function Wait-Steps([object[]]$Steps) {
@@ -257,7 +271,7 @@ function Wait-Steps([object[]]$Steps) {
         foreach ($step in $running) {
             if ($step.Process.HasExited) { $step.Status = if ($step.Process.ExitCode -eq 0) { 'ok' } else { 'FAILED' } }
             elseif ($step.Clock.Elapsed.TotalMinutes -gt $step.Minutes) {
-                $step.Process.Kill($true); $step.Process.WaitForExit()
+                Stop-StepProcess $step.Process $step.Job
                 $step.Status = "TIMED OUT after $($step.Minutes) min"
             }
             else { continue }
@@ -270,6 +284,7 @@ function Wait-Steps([object[]]$Steps) {
         if ($sinceReport.Elapsed.TotalSeconds -gt 60) {
             $names = @($Steps | Where-Object { -not $_.Status } | ForEach-Object { "$($_.Name) $([int]$_.Clock.Elapsed.TotalSeconds) s" })
             if ($names.Count -gt 0) { Write-Host "  running: $($names -join ', ')" }
+            Write-NewFailures
             $sinceReport.Restart()
         }
         Start-Sleep -Milliseconds 500
@@ -317,13 +332,13 @@ if ($buildsOk) {
         if ($groups.Count -gt 0) {
             $manifestFile = 'TestResults/manual-ci/groups.txt'
             Set-Content (Join-Path $repo $manifestFile) $manifest
-            Start-Step 'test projects' 35 $bash @('.github/scripts/test-concurrent.sh', $manifestFile, '-')
+            Start-Step 'test projects' (35 * $size.LimitFactor) $bash @('.github/scripts/test-concurrent.sh', $manifestFile, '-')
         }
         if ($runAvalonia) {
-            Start-Step 'Gum.Avalonia.Tests' 25 $bash @('.github/scripts/test-sharded.sh', "$avalonia/Gum.Avalonia.Tests.csproj", "$streams", 'avalonia-head', '--blame', '--blame-hang-timeout', '8m', '--blame-hang-dump-type', 'mini')
+            Start-Step 'Gum.Avalonia.Tests' (25 * $size.LimitFactor) $bash @('.github/scripts/test-sharded.sh', "$avalonia/Gum.Avalonia.Tests.csproj", "$($size.Shards)", 'avalonia-head', '--blame', '--blame-hang-timeout', '8m', '--blame-hang-dump-type', 'mini', '--logger', 'console;verbosity=normal')
         }
         if ($runSweep) {
-            Start-Step 'project sweep' 15 'pwsh' @('-NoProfile', '-File', 'Tools/project-sweep.ps1', '-Gumcli', (Join-Path $repo 'Tools/Gum.Cli/bin/Release/net10.0/gumcli.dll'), '-WorkRoot', (Join-Path ([System.IO.Path]::GetTempPath()) "gum-manual-ci-$PID"))
+            Start-Step 'project sweep' (15 * $size.LimitFactor) 'pwsh' @('-NoProfile', '-File', 'Tools/project-sweep.ps1', '-Gumcli', (Join-Path $repo 'Tools/Gum.Cli/bin/Release/net10.0/gumcli.dll'), '-WorkRoot', (Join-Path ([System.IO.Path]::GetTempPath()) "gum-manual-ci-$PID"))
         }
     )
     foreach ($step in $testSteps) { $allSteps.Add($step) }
@@ -332,38 +347,13 @@ if ($buildsOk) {
 
 # --- Report ---
 
-# One row per project: exit codes and times from the stream logs, counts and failed tests from the trx files.
-# Counted stays false when a project left no trx, which is never a pass.
-$rows = [ordered]@{}
-$failedTests = [System.Collections.Generic.List[string]]::new()
-foreach ($folder in @($groupFolders | Select-Object -Unique) + @(if ($runAvalonia) { $avalonia })) {
-    $rows[$folder] = @{ Passed = 0; Failed = 0; Skipped = 0; Seconds = 0; Bad = $null; Counted = $false }
-}
-foreach ($line in @(Get-ChildItem $results -Filter 'stream-*.log' | Get-Content)) {
-    if ($line -notmatch '^=== (.+) finished in (\d+) s, exit (\d+) ===') { continue }
-    $row = $rows[$Matches[1]]
-    $row.Seconds += [int]$Matches[2]
-    # 124 is what `timeout` exits with.
-    if ($Matches[3] -ne '0') { $row.Bad = if ($Matches[3] -eq '124') { 'TIMED OUT' } else { 'FAILED' } }
-}
+$expected = [ordered]@{}
+foreach ($folder in $groupFolders) { $expected[$folder] = 1 + [int]$expected[$folder] }
+if ($runAvalonia) { $expected[$avalonia] = 0 }
+$rows = Read-TestResults $results $expected
 $avaloniaStep = $testSteps | Where-Object Name -eq 'Gum.Avalonia.Tests'
-if ($avaloniaStep) { $rows[$avalonia].Seconds = $avaloniaStep.Seconds; if ($avaloniaStep.Status -ne 'ok') { $rows[$avalonia].Bad = $avaloniaStep.Status } }
-foreach ($trx in @(Get-ChildItem $results -Filter '*.trx')) {
-    $text = Get-Content -Raw -LiteralPath $trx.FullName
-    if ($text -notmatch ' storage="(?<p>[^"]+)"') { continue }
-    $assembly = $Matches['p'] -replace '\\', '/'
-    $folder = $rows.Keys | Where-Object { $assembly -like "*/$_/bin/*" } | Select-Object -First 1
-    if (-not $folder -or $text -notmatch '<Counters total="(\d+)" executed="(\d+)" passed="(\d+)"') { continue }
-    $row = $rows[$folder]
-    $row.Counted = $true
-    $row.Passed += [int]$Matches[3]; $row.Failed += [int]$Matches[2] - [int]$Matches[3]; $row.Skipped += [int]$Matches[1] - [int]$Matches[2]
-    foreach ($m in [regex]::Matches($text, '<UnitTestResult [^>]*>')) {
-        if ($m.Value -match 'outcome="Failed"' -and $m.Value -match 'testName="([^"]+)"') { $failedTests.Add([System.Net.WebUtility]::HtmlDecode($Matches[1])) }
-    }
-}
-foreach ($row in $rows.Values) {
-    $row.Result = if ($row.Bad) { $row.Bad } elseif ($row.Failed -gt 0) { 'FAILED' } elseif (-not $row.Counted) { 'NO RESULT' } else { 'passed' }
-}
+if ($avaloniaStep) { $rows[$avalonia].Seconds = $avaloniaStep.Seconds; if ($avaloniaStep.Status -ne 'ok') { $rows[$avalonia].Result = $avaloniaStep.Status } }
+$failedTests = @($rows.Values | ForEach-Object { $_.FailedTests })
 
 $moved = (git rev-parse HEAD) -ne $sha -or @(Get-Dirty).Count -gt 0
 $ok = -not $moved -and @($allSteps | Where-Object Status -ne 'ok').Count -eq 0 -and @($rows.Values | Where-Object { $_.Result -ne 'passed' }).Count -eq 0
@@ -385,6 +375,7 @@ $comment = @(
     else { 'No test project that CI runs on this OS is affected.' }
     ''
     foreach ($step in $allSteps | Where-Object { $_.Status -ne 'ok' -or $_.Name -eq 'project sweep' }) { "- $($step.Name): $($step.Status), $($step.Seconds) s" }
+    foreach ($project in $rows.Keys) { if ($rows[$project].FromLog) { "- $project was stopped before it finished; its counts include only the tests that had run." } }
     foreach ($test in $failedTests | Sort-Object -Unique) { "- Failed: ``$test``" }
     if ($moved) { '- The commit or the working tree changed during the run, so it does not count.' }
     foreach ($entry in $warnings) { "- $entry" }

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Tests which projects Tools/manual-ci.ps1 picks for a changed file, run against this repo's real projects
-and CI test lists through manual-ci.ps1 -ListOnly. Exits 1 on any failure.
+and CI test lists through manual-ci.ps1 -ListOnly, and how it counts results and ends a step. Exits 1 on any failure.
 
 .EXAMPLE
 pwsh Tools/manual-ci-tests.ps1
@@ -36,6 +36,9 @@ Assert-Plan 'an affected project on no CI list is named' macos 'Runtimes/GumExpr
 Assert-Plan 'GPU projects never get a stream name that forces software rendering' windows 'Runtimes/RaylibGum/RaylibGum.csproj' `
     @('test Tests/RaylibGum.Tests `[gpu-2`] *') @('*`[mesa*')
 
+Assert-Plan 'the Cli tests do not wait for the integration tests' windows 'GumCommon/GumCommon.csproj' `
+    @('test Tests/Gum.Cli.Tests `[tests-1`] *!~*', 'test Tests/Gum.Cli.Tests `[gpu-2`] *', 'test MonoGameGum.Tests `[tests-2`] *', 'test Tests/MonoGameGum.IntegrationTests `[gpu-1`] 30 *')
+
 Assert-Plan 'both halves of a split project run, with their filters' windows 'MonoGameGum.Tests/BaseTestClass.cs' `
     @('test MonoGameGum.Tests *--filter "FullyQualifiedName~*', 'test MonoGameGum.Tests *--filter "FullyQualifiedName!~*') @('test Tests/Gum.Cli.Tests *')
 
@@ -51,6 +54,117 @@ Assert-Plan 'tests that read the repo without references run for any change, and
 Assert-Plan 'a workflow change is flagged' macos '.github/workflows/build-and-test.yaml' @('WARNING Workflows or packaging changed*')
 
 Assert-Plan 'a docs-only change runs nothing' macos 'docs/README.md' @('Commit * 0 affected projects.') @('test *', 'NOT RUN *')
+
+. (Join-Path $PSScriptRoot 'manual-ci-lib.ps1')
+
+function Assert-Equal([string]$Name, $Actual, $Expected) {
+    if ("$Actual" -ceq "$Expected") { Write-Host "pass  $Name" }
+    else { Write-Host "FAIL  $Name`n  expected: $Expected`n  actual:   $Actual"; $script:failures++ }
+}
+
+# Writes the files of a TestResults folder and returns its path.
+function New-Results([hashtable]$Files) {
+    $folder = Join-Path ([System.IO.Path]::GetTempPath()) "manual-ci-tests-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory $folder | Out-Null
+    foreach ($name in $Files.Keys) { Set-Content (Join-Path $folder $name) $Files[$name] }
+    $folder
+}
+
+function Get-Summary($Row) { "$($Row.Result) $($Row.Passed)/$($Row.Failed)/$($Row.Skipped) $($Row.Seconds) s [$($Row.FailedTests -join ', ')]" }
+
+$avalonia = 'Tests/Gum.Avalonia.Tests'
+$shardStart = "Test run for C:\repo\Tests\Gum.Avalonia.Tests\bin\Release\net10.0\Gum.Avalonia.Tests.dll (.NETCoreApp,Version=v10.0)"
+$trx = @'
+<TestRun><Results><UnitTestResult testName="A.Tests.Works" outcome="Passed" />
+<UnitTestResult testName="A.Tests.Breaks(text: &quot;x&quot;)" outcome="Failed" /></Results>
+<TestDefinitions><UnitTest storage="c:\repo\tests\gum.avalonia.tests\bin\release\net10.0\gum.avalonia.tests.dll" /></TestDefinitions>
+<ResultSummary><Counters total="3" executed="2" passed="1" failed="1" /></ResultSummary></TestRun>
+'@
+
+# One process finished and wrote a trx, the other was killed in the middle of a line.
+$killedShard = @(
+    $shardStart
+    '[xUnit.net 00:10:50.64]     B.Tests.Drags(isFirst: True) [FAIL]'
+    '  Passed B.Tests.Quick [< 1 ms]'
+    '  Failed B.Tests.Drags(isFirst: True) [1 m 2 s]'
+    '  Error Message:'
+    '   Shouldly.ShouldAssertException : value should be 50f but was 40f'
+    '  Standard Output Messages:'
+    '   Failed B.Tests.NotAResultLine [3 ms]'
+    '  Skipped B.Tests.Mac [1 ms]'
+    '  Failed B.Tests.Resizes [629 ms]'
+    '  Passed B.Tests.Cut'
+)
+$folder = New-Results @{
+    'shard-avalonia-head-0.log' = @($shardStart, '  Failed A.Tests.Breaks(text: "x") [5 ms]', '  Passed A.Tests.Works [5 ms]', 'Results File: C:\repo\TestResults\avalonia-head-0.trx')
+    'shard-avalonia-head-1.log' = $killedShard
+    'avalonia-head-0.trx' = $trx
+}
+$row = (Read-TestResults $folder ([ordered]@{ $avalonia = 0 }))[$avalonia]
+Assert-Equal 'a killed process is counted from its log, a finished one from its trx only' (Get-Summary $row) `
+    'FAILED 2/3/2 0 s [B.Tests.Drags(isFirst: True), B.Tests.Resizes, A.Tests.Breaks(text: "x")]'
+
+$seen = [System.Collections.Generic.HashSet[string]]::new()
+$open = [System.IO.FileStream]::new((Join-Path $folder 'shard-avalonia-head-1.log'), 'Open', 'Write', 'Read')
+Assert-Equal 'failures are named while a process still writes its log' (@(Get-NewFailures $folder $seen) -join ', ') `
+    'A.Tests.Breaks(text: "x"), B.Tests.Drags(isFirst: True), B.Tests.Resizes'
+$open.Dispose()
+Add-Content (Join-Path $folder 'shard-avalonia-head-1.log') "`n  Failed B.Tests.Later [2 s]"
+Assert-Equal 'a failure is named once' (@(Get-NewFailures $folder $seen) -join ', ') 'B.Tests.Later'
+Remove-Item -Recurse $folder
+
+$services = 'Tests/Gum.ProjectServices.Tests'
+$bundle = 'Tests/Gum.Bundle.Tests'
+$cli = 'Tests/Gum.Cli.Tests'
+$folder = New-Results @{
+    'stream-tests-3.log' = @(
+        "=== $services (stream tests-3, limit 10 min) ==="
+        'Test run for C:\repo\Tests\Gum.ProjectServices.Tests\bin\Release\net10.0\Gum.ProjectServices.Tests.dll (.NETCoreApp,Version=v10.0)'
+        '  Passed C.Tests.One [4 s]'
+        '  Skipped C.Tests.Two [1 ms]'
+        'The active test run was aborted. Reason: Test host process crashed : Project file not found'
+        "=== $services finished in 601 s, exit 124 ==="
+        "=== $bundle (stream tests-3, limit 10 min) ==="
+        'Test run for C:\repo\Tests\Gum.Bundle.Tests\bin\Release\net10.0\Gum.Bundle.Tests.dll (.NETCoreApp,Version=v10.0)'
+        '  Passed D.Tests.One [4 s]')
+    'stream-gpu-1.log' = @("=== $cli (stream gpu-1, limit 10 min) ===", 'Results File: C:\repo\TestResults\cli.trx', "=== $cli finished in 270 s, exit 0 ===")
+    'cli.trx' = $trx -replace 'gum.avalonia.tests', 'gum.cli.tests' -replace 'total="3" executed="2"', 'total="1" executed="1"' -replace '<UnitTestResult[^>]*Failed[^>]*>', ''
+}
+$rows = Read-TestResults $folder ([ordered]@{ $services = 1; $bundle = 1; $cli = 2 })
+Assert-Equal 'a project killed at its time limit keeps its counts' (Get-Summary $rows[$services]) 'TIMED OUT 1/0/1 601 s []'
+Assert-Equal 'a project still running when its step was killed does not pass' (Get-Summary $rows[$bundle]) 'NOT FINISHED 1/0/0 0 s []'
+Assert-Equal 'a split project with a part that never ran does not pass' (Get-Summary $rows[$cli]) 'NOT FINISHED 1/0/0 270 s []'
+$rows = Read-TestResults $folder ([ordered]@{ $cli = 1 })
+Assert-Equal 'a finished project passes' (Get-Summary $rows[$cli]) 'passed 1/0/0 270 s []'
+Remove-Item -Recurse $folder
+
+function Get-SizeText([string]$Os, [int]$Threads) { $size = Get-RunSize $Os $Threads; "$($size.Streams) streams, $($size.Shards) shards, limits x$($size.LimitFactor)" }
+Assert-Equal 'a big Windows computer runs no more processes than help' (Get-SizeText windows 22) '4 streams, 5 shards, limits x2'
+Assert-Equal 'a small Windows computer runs fewer' (Get-SizeText windows 8) '2 streams, 3 shards, limits x2'
+Assert-Equal 'macOS uses a third of its cores and the limits of CI' (Get-SizeText macos 18) '6 streams, 6 shards, limits x1'
+
+Assert-Equal 'a group without options gets the default limit and prints every test' (Get-GroupArguments '') '10 --logger "console;verbosity=normal"'
+Assert-Equal 'a group keeps its own limit, logger and filter' (Get-GroupArguments '15 --logger "console;verbosity=detailed" --filter "A|B"') '15 --logger "console;verbosity=detailed" --filter "A|B"'
+
+Assert-Equal 'a time limit grows, with and without its own number' "$((Get-GroupArguments '15 --x' 2) -split ' ' | Select-Object -First 1) $((Get-GroupArguments '' 2) -split ' ' | Select-Object -First 1)" '30 20'
+
+if ($IsWindows) {
+    # Both ways test-concurrent.sh and test-sharded.sh start a process: from a function in the background, and directly.
+    $bash = [System.IO.Path]::GetFullPath((Join-Path (git --exec-path) '../../../bin/bash.exe'))
+    $count = 100 + $PID
+    $info = [System.Diagnostics.ProcessStartInfo]::new($bash)
+    $info.CreateNoWindow = $true
+    foreach ($argument in '-c', "f() { timeout 60 ping -n $count 127.0.0.1 > /dev/null; }; f & ping -n $count 127.0.0.1 > /dev/null & wait") { $info.ArgumentList.Add($argument) }
+    $process, $job = Start-StepProcess $info
+    $getPings = { @(Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" | Where-Object CommandLine -match "-n $count ") }
+    for ($i = 0; $i -lt 50 -and (& $getPings).Count -lt 2; $i++) { Start-Sleep -Milliseconds 200 }
+    $before = (& $getPings).Count
+    Stop-StepProcess $process $job
+    Start-Sleep -Milliseconds 500
+    $left = & $getPings
+    Assert-Equal 'stopping a Git Bash step ends everything it started' "$before started, $($left.Count) left" '2 started, 0 left'
+    $left | ForEach-Object { Stop-Process -Id $_.ProcessId }
+}
 
 if ($failures -gt 0) { Write-Host "`n$failures failed"; exit 1 }
 Write-Host "`nall passed"
