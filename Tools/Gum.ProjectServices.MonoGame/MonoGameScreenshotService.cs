@@ -1,3 +1,4 @@
+using Apos.Shapes;
 using Gum.DataTypes;
 using Gum.Renderables;
 using Gum.ProjectServices.Screenshot;
@@ -40,6 +41,23 @@ public class MonoGameScreenshotService : IScreenshotService
             // best-effort cleanup
         }
         return game.Result;
+    }
+
+    // A game compiles every shape feature up front so no shape compiles a shader mid-game. A screenshot has no
+    // frame rate to protect, and on a software OpenGL renderer that compile is very slow, so only the default
+    // version compiles here and a shape that needs more compiles it when it draws (#9726).
+    internal static void InitializeShapes(ShapeRenderer shapeRenderer, Action initialize)
+    {
+        ShapeFeatures previousWarmupFeatures = shapeRenderer.WarmupFeatures;
+        shapeRenderer.WarmupFeatures = ShapeFeatures.None;
+        try
+        {
+            initialize();
+        }
+        finally
+        {
+            shapeRenderer.WarmupFeatures = previousWarmupFeatures;
+        }
     }
 
     private sealed class ScreenshotGame : Game
@@ -90,7 +108,7 @@ public class MonoGameScreenshotService : IScreenshotService
                 // gumcli references Gum.Shapes by project, so no module initializer sets it up.
                 if (!ShapeRenderer.Self.IsInitialized)
                 {
-                    ShapeRenderer.Self.Initialize();
+                    InitializeShapes(ShapeRenderer.Self, ShapeRenderer.Self.Initialize);
                 }
 
                 gumService.CanvasWidth = width;
