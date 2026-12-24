@@ -137,6 +137,10 @@ public class VariableSave
     internal static int ExposedNamesVersion => Volatile.Read(ref _exposedNamesVersion);
     private static int _exposedNamesVersion;
 
+    // For a variable that is rewritten every animation tick and is never part of an element's states: no graph reads its
+    // name, so the version stays.
+    internal void SetExposedNameOfScratch(string? exposedAsName) => _exposedAsName = exposedAsName;
+
     public string Category
     {
         get;

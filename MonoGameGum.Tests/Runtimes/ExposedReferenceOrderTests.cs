@@ -1,7 +1,10 @@
+using FlatRedBall.Glue.StateInterpolation;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Expressions;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
@@ -87,6 +90,43 @@ public class ExposedReferenceOrderTests : BaseTestClass
         _project.ApplyAllVariableReferences();
         card.DefaultState!.GetValue("B.Width").ShouldBe(21f);
         card.DefaultState!.GetValue("C.Width").ShouldBe(22f);
+    }
+
+    // Playing reuses its variables, so one of them holds the name of each category's variable in turn.
+    [Fact]
+    public void PlayingAnAnimation_OfTwoCategories_DoesNotCountAsANameChange()
+    {
+        ContainerRuntime root = new ContainerRuntime { Name = "Root" };
+        AnimationRuntime animation = new AnimationRuntime { Name = "Move" };
+        foreach (string name in new[] { "Box", "Fill" })
+        {
+            root.AddChild(new ContainerRuntime { Name = name });
+            StateSaveCategory category = new StateSaveCategory { Name = name + "States" };
+            root.Categories[category.Name] = category;
+            foreach (int time in new[] { 0, 1 })
+            {
+                StateSave state = new StateSave { Name = "At" + time };
+                state.Variables.Add(new VariableSave
+                {
+                    Name = name + ".X", Type = "float", Value = time * 100f, SetsValue = true, ExposedAsName = name + "X"
+                });
+                category.States.Add(state);
+                animation.Keyframes.Add(new KeyframeRuntime
+                {
+                    Time = time, StateName = category.Name + "/" + state.Name, InterpolationType = InterpolationType.Linear
+                });
+            }
+        }
+        animation.Keyframes.Sort((first, second) => first.Time.CompareTo(second.Time));
+        animation.RefreshCumulativeStates(root);
+        int version = VariableSave.ExposedNamesVersion;
+
+        animation.ApplyAtTimeTo(0.25, root);
+        animation.ApplyAtTimeTo(0.5, root);
+
+        root.GetGraphicalUiElementByName("Box")!.X.ShouldBe(50f);
+        root.GetGraphicalUiElementByName("Fill")!.X.ShouldBe(50f);
+        VariableSave.ExposedNamesVersion.ShouldBe(version);
     }
 
     // The lines never change; only the names do.
