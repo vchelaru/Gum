@@ -20,9 +20,10 @@ internal sealed class FakeGameWindowInput : IWindowTextInputSource, IWindowKeyEv
 
     public bool HasKeySubscriber => _onKey != null;
 
-    public Keyboard CreateKeyboard()
+    /// <param name="hasKeyEvents">False for a keyboard that only polls the held keys.</param>
+    public Keyboard CreateKeyboard(bool hasKeyEvents = true)
     {
-        Keyboard keyboard = new Keyboard(this, this);
+        Keyboard keyboard = hasKeyEvents ? new Keyboard(this, this) : new Keyboard(this);
         keyboard.KeyboardStateProcessor.ReadKeyboardState = () => new KeyboardState(_held.ToArray());
         return keyboard;
     }
@@ -35,11 +36,12 @@ internal sealed class FakeGameWindowInput : IWindowTextInputSource, IWindowKeyEv
 
     void IWindowKeyEventSource.Unsubscribe(Action<Keys, bool> onKey) => _onKey -= onKey;
 
-    public void Down(Keys key)
+    /// <param name="typed">The character the press types, for a layout where the key doesn't name it.</param>
+    public void Down(Keys key, char? typed = null)
     {
         _held.Add(key);
         _onKey?.Invoke(key, true);
-        if (GetCharacter(key) is char character)
+        if ((typed ?? GetCharacter(key)) is char character)
         {
             _onCharacter?.Invoke(character);
         }
@@ -58,6 +60,30 @@ internal sealed class FakeGameWindowInput : IWindowTextInputSource, IWindowKeyEv
             Down(key);
             Up(key);
         }
+    }
+
+    /// <summary>
+    /// Taps letters MonoGame and KNI have no key name for, such as ö or Cyrillic ones, and report as
+    /// <see cref="Keys.None"/>.
+    /// </summary>
+    public void TapUnnamed(string letters)
+    {
+        foreach (char letter in letters)
+        {
+            Down(Keys.None, letter);
+            Up(Keys.None);
+        }
+    }
+
+    /// <summary>Types @ with AltGr+Q, which Windows reports as Ctrl+Alt+Q.</summary>
+    public void TapAltGrQ()
+    {
+        Down(Keys.LeftControl);
+        Down(Keys.RightAlt);
+        Down(Keys.Q, '@');
+        Up(Keys.Q);
+        Up(Keys.RightAlt);
+        Up(Keys.LeftControl);
     }
 
     /// <summary>Taps <paramref name="keys"/> while <paramref name="modifier"/> is held.</summary>

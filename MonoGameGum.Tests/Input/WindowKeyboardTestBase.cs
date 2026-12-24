@@ -33,7 +33,6 @@ public abstract class WindowKeyboardTestBase : BaseTestClass
         FormsUtilities.SetKeyboard(Keyboard);
         FormsUtilities.SetCursor(new IdleCursor());
         FrameworkElement.KeyboardsForUiControl.Add(Keyboard);
-        // The keyboard takes window keys from its first frame on.
         Frame();
     }
 

@@ -38,11 +38,28 @@ public class KeyboardSlowFrameTests : WindowKeyboardTestBase
         }
     }
 
-    // A script is keys separated by spaces: a letter or digit, a key name, "S+" for Shift, "C+" for Ctrl.
+    private void FrameUnless(bool isOneFrame)
+    {
+        if (!isOneFrame)
+        {
+            Frame();
+        }
+    }
+
+    // A script is keys separated by spaces: a letter or digit, a letter with no key name (ö), a key name, "S+" for Shift, "C+" for Ctrl.
     private void PlayScript(string script, bool isOneFrame)
     {
         foreach (string token in script.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
+            if (token[0] > 127)
+            {
+                Window.Down(Keys.None, token[0]);
+                FrameUnless(isOneFrame);
+                Window.Up(Keys.None);
+                FrameUnless(isOneFrame);
+                continue;
+            }
+
             Keys? modifier = token.StartsWith("S+") ? Keys.LeftShift : token.StartsWith("C+") ? Keys.LeftControl : null;
             Keys key = Enum.Parse<Keys>(modifier == null ? token : token.Substring(2), ignoreCase: true);
             List<Action> steps = new List<Action> { () => Window.Down(key), () => Window.Up(key) };
@@ -54,10 +71,7 @@ public class KeyboardSlowFrameTests : WindowKeyboardTestBase
             foreach (Action step in steps)
             {
                 step();
-                if (!isOneFrame)
-                {
-                    Frame();
-                }
+                FrameUnless(isOneFrame);
             }
         }
 
@@ -92,6 +106,9 @@ public class KeyboardSlowFrameTests : WindowKeyboardTestBase
     [InlineData("C+Back x", "x")]
     [InlineData("Space a", "abcd a")]
     [InlineData("Escape x", "abcdx")]
+    [InlineData("ö Back é", "abcdé")]
+    [InlineData("Left ö Delete é", "abcöé")]
+    [InlineData("ö C+a é", "é")]
     public void TextBox_ScriptInOneFrame_MatchesTheSameKeysTypedSlowly(string script, string expected)
     {
         ClipboardImplementation.InjectedClipboard = new FakeClipboard();
@@ -136,7 +153,7 @@ public class KeyboardSlowFrameTests : WindowKeyboardTestBase
         ClipboardImplementation.InjectedClipboard = new FakeClipboard();
         string[] tokens =
         {
-            "a", "b", "c", "Space", "S+d", "Back", "Back", "Delete", "Left", "Right", "Home", "End",
+            "a", "b", "ö", "é", "Space", "S+d", "Back", "Back", "Delete", "Left", "Right", "Home", "End",
             "S+Left", "S+Right", "S+Home", "S+End", "C+a", "C+c", "C+Left", "C+Right", "Enter", "Up", "Down",
         };
         Random random = new Random(9705);

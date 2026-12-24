@@ -314,18 +314,9 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     private void HandleWindowKey(Keys key, bool isDown)
     {
         KeyboardStateProcessor processor = KeyboardStateProcessor;
-        if (!processor.ReadsDevice)
+        if (processor.AcceptsWindowKeys)
         {
-            return;
-        }
-
-        if (isDown)
-        {
-            processor.RecordKeyDown(key);
-        }
-        else
-        {
-            processor.RecordKeyUp(key);
+            processor.RecordWindowKey(key, isDown);
         }
     }
 
@@ -373,7 +364,7 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
         {
             windowTextInputSource?.Unsubscribe(HandleWindowCharacter);
             windowTextInputBuffer = null;
-            _editingKeysBeforeText.Clear();
+            _textPositions.Clear();
         }
         if (_isSubscribedToWindowKeys)
         {
@@ -423,8 +414,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     // Null while not subscribed; the handler is subscribed just before it is assigned, so it skips
     // input that arrives in that window.
     StringBuilder? windowTextInputBuffer;
-    // For each buffered character, the editing keys queued before it (KeyboardStateProcessor.HavePlayedEditingKeys).
-    readonly List<long> _editingKeysBeforeText = new List<long>();
+    // For each buffered character, the editing keys queued before it (KeyboardStateProcessor.CanDeliverText).
+    readonly List<long> _textPositions = new List<long>();
     // This frame's typed text, set once per Activity from GetTypedText.
     string typedTextThisFrame = string.Empty;
     // Whether Enter (main or number pad) was typed this frame; see AppendNumPadEnter.
@@ -440,13 +431,15 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
 
         lock (buffer)
         {
+            long textPosition = KeyboardStateProcessor.RecordWindowCharacter(character);
+
             // In DirectX environments, which use Windows Forms, certain characters
             // are returned for certain hotkey combinations like '\u0001' for CTRL+A.
             // We need to ignore these:
             if (ignoredWindowTextInputCharacters.Contains(character) == false)
             {
                 buffer.Append(character);
-                _editingKeysBeforeText.Add(KeyboardStateProcessor.EditingKeysQueued);
+                _textPositions.Add(textPosition);
             }
         }
     }
@@ -603,8 +596,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     /// <summary>
     /// Returns the text typed this frame. <see cref="Activity(double)"/> calls it once per frame, after this
     /// frame's keys are read, and <see cref="GetStringTyped"/> returns the result. The default returns the
-    /// game window's text events when the keyboard is subscribed to them (text typed after a key such as
-    /// Backspace or Tab waits until that key has played), and otherwise the characters of
+    /// game window's text events when the keyboard is subscribed to them (while queued key presses
+    /// play, text typed after a key such as Backspace or Tab waits for that key), and otherwise the characters of
     /// this frame's typed keys, skipping Ctrl+V/C/Z/A/X. A subclass overrides it to replace the input source,
     /// for automation and tests; an override returns the characters to deliver, such as "Hello", or an
     /// empty string when nothing was typed. It never returns null.
@@ -618,13 +611,13 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
             lock (buffer)
             {
                 int ready = 0;
-                while (ready < buffer.Length && KeyboardStateProcessor.HavePlayedEditingKeys(_editingKeysBeforeText[ready]))
+                while (ready < buffer.Length && KeyboardStateProcessor.CanDeliverText(_textPositions[ready]))
                 {
                     ready++;
                 }
                 text = buffer.ToString(0, ready);
                 buffer.Remove(0, ready);
-                _editingKeysBeforeText.RemoveRange(0, ready);
+                _textPositions.RemoveRange(0, ready);
             }
             return AppendNumPadEnter(text);
         }
