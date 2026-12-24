@@ -36,7 +36,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
 {
     // Properties of the object itself, not of its type. The tool does not normally store them as variables, and
     // pruning one would reparent or rename the object.
-    private static readonly HashSet<string> ObjectVariableNames = new HashSet<string>
+    internal static readonly HashSet<string> ObjectVariableNames = new HashSet<string>
     {
         "Name", "BaseType", "Locked", "IsSlot", "Parent"
     };

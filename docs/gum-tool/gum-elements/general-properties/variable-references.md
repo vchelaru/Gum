@@ -544,6 +544,12 @@ Renaming an element in Gum updates the references to it, so this usually happens
 
 A component can still list an exposed variable after its instance changed type, for example `CaptionText` exposes `Caption.Text` and `Caption` changed from Text to Container. The reference still does not apply, and the warning names the instance and the variable its type lacks. To resolve it, change the instance's type back or point the reference at a variable that exists.
 
+## Reference That Sets a Missing Variable (GUM0055)
+
+A variable reference can set a variable its object no longer has. For example, `BoxHeight = Panel.Width` on an instance whose component changed **Base Type** and lost `BoxHeight`, or `LooksState = "Wide"` after the `Looks` category was deleted. The line does nothing.
+
+Gum reports a **GUM0055** warning in the **Errors** tab and in `gumcli check`. To resolve it, select the object and remove the line from its **Variable References**, or give the component the variable again.
+
 ## Reference That Cannot Be Evaluated (GUM0047)
 
 A variable reference whose names all exist can still fail to give a value: the right side is not a valid expression (`Width = TotalHealth *`), it divides by zero with the stored values (`Width = TotalHealth / 0`), or it gives a number that is out of range. The variable keeps its current value.

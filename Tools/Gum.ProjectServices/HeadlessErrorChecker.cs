@@ -685,7 +685,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// Flags a <c>VariableReferences</c> line whose right side reads from an element, instance or
     /// variable the project does not have. Such a line never resolves, so the value it should set
     /// silently stays at its default. The usual causes are external edits and partial imports,
-    /// since the tool's own renames keep references in sync.
+    /// since the tool's own renames keep references in sync. A line that sets a variable its object does not
+    /// have is GUM0055.
     /// </summary>
     private static List<ErrorResult> GetUnresolvableVariableReferenceErrorsFor(ElementSave element)
     {
@@ -728,6 +729,18 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     string? problem = expandedLines
                         .Select(expanded => FindUnresolvableReference(element, variableList.SourceObject, expanded))
                         .FirstOrDefault(found => found != null);
+                    if (problem == null && FindMissingTarget(element, variableList.SourceObject, channelOwner, expandedLines, line) is { } missingTarget)
+                    {
+                        errors.Add(new ErrorResult
+                        {
+                            ElementName = element.Name,
+                            Code = "GUM0055",
+                            Severity = ErrorSeverity.Warning,
+                            Message = $"\"{state.Name}\": the {variableList.Name} line \"{line}\" sets \"{missingTarget}\", which \"{channelOwner!.Name}\" does not have, so it does nothing.",
+                            Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
+                        });
+                        continue;
+                    }
                     if (problem == null)
                     {
                         // Every name exists, so Gum.Expressions gives no value only when it cannot evaluate the line.
@@ -759,6 +772,60 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             }
         }
         return errors;
+    }
+
+    private static readonly IVariableDefinedByTypeLogic _variableDefinedByType = new VariableDefinedByTypeLogic();
+
+    // GUM0055: the variable a line sets when the object it is on (typeElement, the element or its instance's type) does
+    // not have it, or null. Anything the tool accepts when the line is typed counts as had.
+    private static string? FindMissingTarget(ElementSave element, string? instanceName, ElementSave? typeElement,
+        List<string> expandedLines, string line)
+    {
+        // A missing type anywhere in the chain is reported on its own, and says nothing about what the object has.
+        if (typeElement == null || SelfAndBaseElements(typeElement).Any(inChain => inChain.IsSourceFileMissing || inChain.DefaultState == null)
+            || SelfAndBaseElements(typeElement).Last() is not StandardElementSave and { BaseType.Length: > 0 })
+        {
+            return null;
+        }
+        return expandedLines.Any(expanded => !HasTarget(element, instanceName, typeElement, GetLeftSide(expanded)))
+            ? GetLeftSide(line)
+            : null;
+    }
+
+    // The position of the = that assigns, or -1 for a line that assigns nothing.
+    private static int GetAssignmentIndex(string line)
+    {
+        int equalsIndex = line.IndexOf('=');
+        return equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0
+            ? -1
+            : equalsIndex;
+    }
+
+    private static string GetLeftSide(string line)
+    {
+        int equalsIndex = GetAssignmentIndex(line);
+        return equalsIndex < 0 ? string.Empty : line.Substring(0, equalsIndex).Trim();
+    }
+
+    private static bool HasTarget(ElementSave element, string? instanceName, ElementSave typeElement, string left)
+    {
+        // A dotted left side (Box.X) is stored data no new row can hold, which VariableReferenceValidator tolerates too.
+        if (left.Length == 0 || left.Contains('.') || BaseTypeVariableRemover.ObjectVariableNames.Contains(left)
+            || _variableDefinedByType.GetIfVariableIsDefinedByType(left, typeElement))
+        {
+            return true;
+        }
+        // A color name the project's own standard file has no channels for, but the built-in defaults do.
+        if (left.Contains("Color") && _variableDefinedByType.GetIfVariableIsDefinedByType(left.Replace("Color", "Red"), typeElement))
+        {
+            return true;
+        }
+        VariableSave? stored = ObjectFinder.Self.GetRootVariable(left, typeElement)
+            ?? (instanceName == null ? null : ObjectFinder.Self.GetShaderParameterDefinition(instanceName + "." + left, element));
+        // The line itself stores the selector of a deleted category on its own element, as a string when the category is
+        // already gone, so that value proves nothing.
+        return stored != null && !(left.EndsWith("State", StringComparison.Ordinal)
+            && (stored.Type == "string" || stored.Type == left || stored.Type + "State" == left));
     }
 
     private static readonly HashSet<string> NumberTypes = new HashSet<string>(StringComparer.Ordinal)
@@ -904,8 +971,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     // state that holds it, or null. The runtime reports the same failure when it applies the line.
     private static string? FindEvaluationProblem(ElementSave owner, StateSave state, string? ownerInstanceName, string line)
     {
-        int equalsIndex = line.IndexOf('=');
-        if (equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0)
+        int equalsIndex = GetAssignmentIndex(line);
+        if (equalsIndex < 0)
         {
             return null;
         }
@@ -922,8 +989,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// </summary>
     public static string? FindUnresolvableReference(ElementSave owner, string? ownerInstanceName, string line)
     {
-        int equalsIndex = line.IndexOf('=');
-        if (equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0)
+        int equalsIndex = GetAssignmentIndex(line);
+        if (equalsIndex < 0)
         {
             // Not an assignment; the tool comments such lines out and there is nothing to resolve.
             return null;
