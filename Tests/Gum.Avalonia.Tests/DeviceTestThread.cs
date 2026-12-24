@@ -14,15 +14,31 @@ internal static class DeviceTestThread
 
     public static void Run(Action action)
     {
-        Task dispatched = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(DeviceTestThread).Assembly)
-            .Dispatch(action, CancellationToken.None);
-        Task finished = Task.WhenAny(dispatched, Task.Delay(Timeout)).GetAwaiter().GetResult();
-        if (finished != dispatched)
+        if (!TryRun(() => { action(); return true; }, Timeout, out _))
         {
             throw new TimeoutException(
                 $"Device test code did not finish on the UI thread within {Timeout.TotalMinutes} minutes. " +
                 "A native SDL or GL call is likely stuck; the UI thread stays blocked, so later tests that use it fail or hang too.");
         }
-        dispatched.GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Runs <paramref name="function"/> on the UI thread and returns false if it is still running after
+    /// <paramref name="timeout"/>. An exception it throws is rethrown here. It blocks because a test must not await
+    /// Dispatch: the code after the await can run on the UI thread itself, and the next test then waits for that
+    /// thread forever.
+    /// </summary>
+    public static bool TryRun<T>(Func<T> function, TimeSpan timeout, out T? result)
+    {
+        Task<T> dispatched = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(DeviceTestThread).Assembly)
+            .Dispatch(function, CancellationToken.None);
+        // WhenAny never faults, so the exception below is the original one and not an AggregateException.
+        if (!Task.WhenAny(dispatched).Wait(timeout))
+        {
+            result = default;
+            return false;
+        }
+        result = dispatched.GetAwaiter().GetResult();
+        return true;
     }
 }

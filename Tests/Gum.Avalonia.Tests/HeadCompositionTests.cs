@@ -1,5 +1,4 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Gum.Avalonia.Dialogs;
 using Gum.Avalonia.Shell;
@@ -17,25 +16,22 @@ namespace Gum.Avalonia.Tests;
 public class HeadCompositionTests
 {
     [Fact]
-    public async Task AddGumAvalonia_ProvidesEveryHeadContract()
+    public void AddGumAvalonia_ProvidesEveryHeadContract()
     {
         IServiceProvider services = TestAppBuilder.Services;
-        // Some contracts build controls, which needs the app running. Starting it here lets this test run first.
-        HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(HeadCompositionTests).Assembly);
 
         List<string> missing = new List<string>();
         foreach (Type contract in GumCoreServiceCollectionExtensions.HeadProvidedContracts)
         {
-            // Resolve with a deadline so a construction that blocks names itself instead of hanging the whole run.
-            Task<object?> resolve = session.Dispatch(() => services.GetService(contract), CancellationToken.None);
-            Task finished = await Task.WhenAny(resolve, Task.Delay(TimeSpan.FromSeconds(20)));
-            if (finished != resolve)
+            // Some contracts build controls, which needs the UI thread. The deadline makes a construction that blocks
+            // name itself instead of hanging the whole run.
+            if (!DeviceTestThread.TryRun(() => services.GetService(contract), TimeSpan.FromSeconds(20), out object? service))
             {
                 missing.Add($"{contract.Name}: did not resolve within 20 s");
                 // It still holds the UI thread, so nothing after it can resolve either.
                 break;
             }
-            else if (await resolve == null)
+            else if (service == null)
             {
                 missing.Add($"{contract.Name}: resolved to null");
             }
