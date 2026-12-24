@@ -131,11 +131,6 @@ public abstract class WireframeEditor
     /// </summary>
     public bool HasCursorMovedEnoughToDrag => _context.GrabbedState.HasMovedEnough;
 
-    public void UpdateAspectRatioForGrabbedIpso()
-    {
-        _context.UpdateAspectRatioForGrabbedIpso();
-    }
-
     /// <summary>
     /// Updates hover state for all handlers.
     /// This should be called EVERY frame to show hover highlights correctly.
