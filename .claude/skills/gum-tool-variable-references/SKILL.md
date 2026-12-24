@@ -44,7 +44,7 @@ A right side may hold `{Alias:path}` tokens from the DTCG files the `.gumx` list
 
 ### Roslyn Parsing
 
-The syntax is parsed as C# via Roslyn. Slashes in element paths are converted to `global::` qualified names before parsing (`Components/Foo` becomes `global::Components.Foo`) and converted back after. The `EvaluatedSyntax` class handles conversion (`ConvertToCSharpSyntax` / `ConvertToSlashSyntax`) and recursive evaluation of the right-side expression tree.
+The syntax is parsed as C# via Roslyn. Slashes in element paths are converted to `global::` qualified names before parsing (`Components/Foo` becomes `global::Components.Foo`) and converted back after. Only `Components/`, `Screens/` and `Standards/` start such a path (`VariableReferenceGraph.ElementPath`); any other slash divides, spaced or not. The `EvaluatedSyntax` class handles conversion (`ConvertToCSharpSyntax` / `ConvertToSlashSyntax`) and recursive evaluation of the right-side expression tree.
 
 ## Architecture
 

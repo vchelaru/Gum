@@ -101,20 +101,12 @@ public class ReferenceLineNamesTests : BaseTestClass
     /// <summary>The names are also what is qualified for an instance: an unqualified one reads the element's own value.</summary>
     [Theory]
     [MemberData(nameof(Expressions))]
-    [InlineData("/* N2 */ N1")]
-    [InlineData("N1 /* N2 */ * N3")]
     public void BehaviorLine_OnAnInstance_ReadsTheValuesOfTheInstance(string right)
     {
         (ComponentSave component, StateSave componentState) = CreateComponent(right);
-        ScreenSave screen = new ScreenSave { Name = "Title" };
-        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
-        screen.States.Add(state);
-        InstanceSave instance = new InstanceSave { Name = "Card1", BaseType = component.Name, ParentContainer = screen };
-        screen.Instances.Add(instance);
-        ObjectFinder.Self.GumProjectSave!.Screens.Add(screen);
+        (ScreenSave screen, StateSave state) = CreateScreen(component);
         foreach ((string name, (string type, object[] values)) in Inputs)
         {
-            state.SetValue("Card1." + name, values.Last(), type);
             componentState.SetValue(name, values.Last(), type);
         }
         object? expected = Evaluate(right, componentState);
@@ -133,6 +125,30 @@ public class ReferenceLineNamesTests : BaseTestClass
             return;
         }
         Convert.ToString(written).ShouldBe(Convert.ToString(expected));
+    }
+
+    // With N1 = 5, N2 = 4 and N3 = 7. The values are written out because the tests above compare with the evaluator itself.
+    [Theory]
+    [InlineData("N1/N2", 1.25f)]
+    [InlineData("N1 /N2", 1.25f)]
+    [InlineData("N1/ N2", 1.25f)]
+    [InlineData("N1 / N2", 1.25f)]
+    [InlineData("/* N2 */ N1", 5f)]
+    [InlineData("N1 /* N2 */ * N3", 35f)]
+    public void Slash_BetweenNames_DividesOrStartsAComment(string right, float expected)
+    {
+        (ComponentSave component, StateSave componentState) = CreateComponent(right);
+        (ScreenSave screen, StateSave state) = CreateScreen(component);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        foreach ((string name, (string type, object[] values)) in Inputs)
+        {
+            componentState.SetValue(name, values.Last(), type);
+        }
+        BehaviorToolOnlyReferencesApplier.Apply(component, componentState);
+
+        state.GetValue("Card1.Width").ShouldBe(expected, "instance");
+        componentState.GetValue("Width").ShouldBe(expected, "component");
     }
 
     private static List<string> GetNamesThatChangeTheResult(string right, StateSave state)
@@ -177,6 +193,21 @@ public class ReferenceLineNamesTests : BaseTestClass
         EvaluatedSyntax? evaluated = EvaluatedSyntax.FromSyntaxNode(EvaluatedSyntax.ParseRightSide(right), state);
         evaluated?.Value.ShouldNotBeNull(right);
         return evaluated?.Value;
+    }
+
+    // A screen with an instance Card1 of the component, which has the last value of every input.
+    private static (ScreenSave, StateSave) CreateScreen(ComponentSave component)
+    {
+        ScreenSave screen = new ScreenSave { Name = "Title" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Card1", BaseType = component.Name, ParentContainer = screen });
+        ObjectFinder.Self.GumProjectSave!.Screens.Add(screen);
+        foreach ((string name, (string type, object[] values)) in Inputs)
+        {
+            state.SetValue("Card1." + name, values.Last(), type);
+        }
+        return (screen, state);
     }
 
     private static (ComponentSave, StateSave) CreateComponent(string right)
