@@ -112,7 +112,8 @@ public class ResizeInputHandlerNonPixelUnitTests : BaseTestClass
             Mock.Of<IProjectState>(),
             new Gum.ProjectServices.Editing.InstanceCreationLogic(),
             new Gum.ProjectServices.Editing.StateCreationLogic(),
-            new Gum.ProjectServices.Editing.ExposedNameSync(), new Gum.ProjectServices.Editing.CategoryVariablePropagator());
+            new Gum.ProjectServices.Editing.ExposedNameSync(), new Gum.ProjectServices.Editing.CategoryVariablePropagator(),
+            new Gum.ProjectServices.Editing.VariableReferenceCascade());
 
         Mock<IResizeHandlesVisual> handlesVisual = new();
         handlesVisual.SetupGet(x => x.Visible).Returns(true);

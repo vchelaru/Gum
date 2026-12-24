@@ -2,9 +2,9 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.ProjectServices;
 using Gum.ProjectServices.CodeGeneration;
+using Gum.Tests.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
 using Shouldly;
 using System.Reflection;
 
@@ -58,27 +58,11 @@ internal static class GeneratedGameHarness
     }
 
     /// <summary>Compiles every .cs under the game folder the way the game's build would; returns the errors.</summary>
-    public static List<string> Compile(string tempDirectory)
-    {
-        CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-        List<SyntaxTree> trees = Directory.GetFiles(tempDirectory, "*.cs", SearchOption.AllDirectories)
-            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
-            .ToList();
-
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "MemberNames_" + Guid.NewGuid().ToString("N"),
-            trees,
-            GeneratedCodeReferences.MonoGame,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Annotations));
-
-        using MemoryStream stream = new MemoryStream();
-        EmitResult result = compilation.Emit(stream);
-        return result.Diagnostics
-            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.ToString())
-            .Take(10)
-            .ToList();
-    }
+    public static List<string> Compile(string tempDirectory) => GeneratedCodeCompiler.CompileFiles(
+        Directory.GetFiles(tempDirectory, "*.cs", SearchOption.AllDirectories),
+        GeneratedCodeReferences.MonoGame,
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Annotations),
+        out _);
 
     private class SilentLogger : ICodeGenLogger
     {

@@ -860,7 +860,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>What <paramref name="right"/> gives with every Forms property at the default its behavior declares, ignoring what the component sets.</summary>
     private static object? GetDeclaredDefault(ComponentSave component, string right) =>
-        EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(right)),
+        EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(EvaluatedSyntax.ParseRightSide(right),
             FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null))?.Value;
 
     /// <summary>The category whose state variable <paramref name="left"/> names, or null when it names none.</summary>
@@ -1061,14 +1061,15 @@ public static class BehaviorToolOnlyReferencesApplier
         right.Contains(identifier, StringComparison.Ordinal) && ReadIdentifiers(right).Contains(identifier);
 
     /// <summary>
-    /// The bare identifiers <paramref name="right"/> reads, parsed with Roslyn so a name that only appears
+    /// The bare identifiers <paramref name="right"/> reads, each once, parsed with Roslyn so a name that only appears
     /// inside a string literal (e.g. <c>Foo == "Spacing"</c>) does not count as a read.
     /// </summary>
     private static IReadOnlyList<string> ReadIdentifiers(string right) =>
-        IdentifiersByLine.GetOrAdd(right, line => CSharpSyntaxTree.ParseText(line).GetCompilationUnitRoot().DescendantNodes()
+        IdentifiersByLine.GetOrAdd(right, line => EvaluatedSyntax.ParseRightSide(line).DescendantNodesAndSelf()
             .OfType<IdentifierNameSyntax>()
             .Where(id => !EvaluatedSyntax.IsFunctionName(id))
             .Select(id => id.Identifier.ValueText)
+            .Distinct()
             .ToList());
 
     /// <summary>
@@ -1552,8 +1553,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>Parses <paramref name="right"/>, with its bare names qualified with <paramref name="instanceName"/> when there is one.</summary>
     private static ExpressionSyntax ParseLine(string right, string? instanceName) =>
-        SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(
-            instanceName == null ? right : QualifyBareIdentifiersWithInstance(right, instanceName)));
+        EvaluatedSyntax.ParseRightSide(instanceName == null ? right : QualifyBareIdentifiersWithInstance(right, instanceName));
 
     private static string? ResolveLeftSideType(string qualifiedLeftName, InstanceSave? instance, StateSave stateSave)
     {
@@ -1577,9 +1577,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     private static string QualifyBareIdentifiersWithInstance(string right, string instanceName)
     {
-        SyntaxNode tree = CSharpSyntaxTree.ParseText(right).GetCompilationUnitRoot();
+        ExpressionSyntax tree = EvaluatedSyntax.ParseRightSide(right);
 
-        var bareIdentifiers = tree.DescendantNodes()
+        var bareIdentifiers = tree.DescendantNodesAndSelf()
             .OfType<IdentifierNameSyntax>()
             .Where(id => !EvaluatedSyntax.IsFunctionName(id)
                          && id.Parent is not MemberAccessExpressionSyntax

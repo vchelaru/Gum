@@ -299,6 +299,7 @@ public class PlainReferenceConstantTests : BaseTestClass
     [InlineData("X = Source.X * 2 + 1")]
     [InlineData("X = Source.X / -2")]
     [InlineData("X = Source.X % 2")]
+    [InlineData("X = Source.X/Source.Y")]
     [InlineData("X = Source.X ** 2")]
     [InlineData("X = Source.X - 1e3")]
     [InlineData("X = Source.X - 50,5")]
@@ -329,6 +330,51 @@ public class PlainReferenceConstantTests : BaseTestClass
         lay.Target.X.ShouldBe(7f);
         _errors.Count.ShouldBe(1);
         _errors[0].ShouldContain("Add the Gum.Expressions package");
+    }
+
+    // Other.X is 15. A path is found after every operator, with and without spaces, and its element is recorded as read.
+    [Theory]
+    [InlineData("Components/Other.X", 15f)]
+    [InlineData("global::Components/Other.X", 15f)]
+    [InlineData("Source.X>100?Components/Other.X:1", 15f)]
+    [InlineData("Source.X > 100 ? Components/Other.X : 1", 15f)]
+    [InlineData("Source.X<100?1:Components/Other.X", 15f)]
+    [InlineData("Source.X < 100 ? 1 : Components/Other.X", 15f)]
+    [InlineData("(Components/Other.X)", 15f)]
+    [InlineData("( Components/Other.X )", 15f)]
+    [InlineData("Max(1,Components/Other.X)", 15f)]
+    [InlineData("Max(1, Components/Other.X)", 15f)]
+    [InlineData("-Components/Other.X", -15f)]
+    [InlineData("- Components/Other.X", -15f)]
+    [InlineData("Source.X-Components/Other.X", 105f)]
+    [InlineData("Source.X>100&&!Components/Other.Visible?1:2", 2f)]
+    [InlineData("Source.X > 100 && ! Components/Other.Visible ? 1 : 2", 2f)]
+    public void Create_ElementPathAfterAnOperator_IsReadWithThePackage(string right, float expected)
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(useExpressions: true);
+        ComponentSave other = VariableReferenceLiveReadTests.NewComponent(project, "Other", "Container", false, null);
+        other.DefaultState!.SetValue("X", 15f, "float");
+        other.DefaultState.SetValue("Visible", true, "bool");
+        ComponentSave component = VariableReferenceLiveReadTests.NewComponent(project, "Lay", "Container", true, "X = " + right);
+        component.DefaultState!.SetValue("Source.X", 120f, "float");
+        component.DefaultState.SetValue("Target.X", 7f, "float");
+
+        component.ToGraphicalUiElement().GetGraphicalUiElementByName("Target")!.X.ShouldBe(expected);
+        VariableReferenceGraph.GetForState(component, component.DefaultState).OrderedRows[0].ElementReads.Count.ShouldBe(1);
+        _errors.ShouldBeEmpty();
+    }
+
+    // The package cannot read a path that lacks Components/, so the row does not ask for it.
+    [Fact]
+    public void Create_ElementPathWithoutItsFolder_DoesNotAskForThePackage()
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(useExpressions: false);
+        VariableReferenceLiveReadTests.NewComponent(project, "Folder/Other", "Container", false, null);
+        ComponentSave component = VariableReferenceLiveReadTests.NewComponent(project, "Lay", "Container", true, "X = Folder/Other.X");
+        component.DefaultState!.SetValue("Target.X", 7f, "float");
+
+        component.ToGraphicalUiElement().GetGraphicalUiElementByName("Target")!.X.ShouldBe(7f);
+        _errors.ShouldBeEmpty();
     }
 
     // A missing variable stays silent, with or without a constant.

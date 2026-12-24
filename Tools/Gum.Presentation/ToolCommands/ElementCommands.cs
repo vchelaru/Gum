@@ -38,6 +38,7 @@ public class ElementCommands : IElementCommands
     private readonly IStateCreationLogic _stateCreationLogic;
     private readonly IExposedNameSync _exposedNameSync;
     private readonly IComponentBehaviorLogic _componentBehaviorLogic;
+    private readonly IVariableReferenceCascade _variableReferenceCascade;
 
     #endregion
 
@@ -52,8 +53,10 @@ public class ElementCommands : IElementCommands
         IInstanceCreationLogic instanceCreationLogic,
         IStateCreationLogic stateCreationLogic,
         IExposedNameSync exposedNameSync,
-        ICategoryVariablePropagator categoryVariablePropagator)
+        ICategoryVariablePropagator categoryVariablePropagator,
+        IVariableReferenceCascade variableReferenceCascade)
     {
+        _variableReferenceCascade = variableReferenceCascade;
         _exposedNameSync = exposedNameSync;
         _selectedState = selectedState;
         _guiCommands = guiCommands;
@@ -620,7 +623,7 @@ public class ElementCommands : IElementCommands
         }
     }
 
-    private static void ApplyReferencesAfterChange(ElementSave element, StateSave stateSave, GraphicalUiElement? rootGue,
+    private void ApplyReferencesAfterChange(ElementSave element, StateSave stateSave, GraphicalUiElement? rootGue,
         List<string> changedNames)
     {
         // Only the graph of the default state is cached.
@@ -633,7 +636,7 @@ public class ElementCommands : IElementCommands
         }
         LayoutReferences? layoutLines = rootGue == null ? null : LayoutReferences.Find(element, stateSave);
         layoutLines?.BeforeEvaluation(rootGue!);
-        ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
+        _variableReferenceCascade.ApplyRows(element, stateSave, rootGue);
         rootGue?.ApplyVariableReferences(stateSave);
         layoutLines?.Settle(() => rootGue, isFullCommit: false);
     }
