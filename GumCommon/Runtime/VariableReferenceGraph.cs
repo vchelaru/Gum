@@ -2023,7 +2023,7 @@ public sealed class VariableReferenceGraph
     /// element folders start one: any other slash divides, with or without spaces around it.
     /// </summary>
     internal static readonly Regex ElementPath = new Regex(
-        @"(?<![\w.:])(?:global::(?<folder>Components|Screens|Standards)[./]|(?<folder>Components|Screens|Standards)/)(?<name>[\w/-]*)",
+        @"(?<![\w.]|::)(?:global::(?<folder>Components|Screens|Standards)[./]|(?<folder>Components|Screens|Standards)/)(?<name>[\w/-]*)",
         RegexOptions.Compiled);
 
     private static bool IsElementFolder(string path)
