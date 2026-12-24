@@ -10,6 +10,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// frame once the cause is gone: it draws again and clicks select again (#9312).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CanvasRenderErrorRecoveryTests
 {
     // Stands in for any renderable whose draw throws on a bad value, mid-batch.

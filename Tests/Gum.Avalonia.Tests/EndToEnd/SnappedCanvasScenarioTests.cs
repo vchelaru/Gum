@@ -19,6 +19,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// what it saves on an unsnapped canvas, and the selection is drawn around the rounded element.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class SnappedCanvasScenarioTests
 {
     public enum Gesture

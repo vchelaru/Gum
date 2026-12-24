@@ -108,6 +108,7 @@ public class AutoSaveOffImportScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void OverwrittenComponent_IsDrawnAsTheImportedOne()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

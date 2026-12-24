@@ -14,6 +14,7 @@ namespace Gum.Avalonia.Tests.TextureCoordinates;
 /// report regions, which must not change, and what it does inside a region a plugin reported.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class TextureRegionScenarioTests
 {
     #region Today's double-click (characterization)

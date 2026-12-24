@@ -9,6 +9,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 
 /// <summary>A hovered or focused Variables tab row shows its Width or Height guide on the canvas (#9050).</summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class VariableHighlightCanvasTests
 {
     [Fact]

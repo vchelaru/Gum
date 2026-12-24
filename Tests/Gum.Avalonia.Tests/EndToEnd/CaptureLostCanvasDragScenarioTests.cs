@@ -15,6 +15,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// released there: with the canvas still focused, and without focus as after Alt+Tab, when no click is seen (#9724).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CaptureLostCanvasDragScenarioTests
 {
     [Theory]
