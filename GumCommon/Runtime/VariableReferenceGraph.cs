@@ -216,6 +216,9 @@ public sealed class VariableReferenceGraph
     private readonly List<string?[]> _sourceStrings = new List<string?[]>();
     private readonly int[] _sourceListCounts;
     private readonly string?[] _sourceBaseTypes;
+    private readonly List<(string ExposedName, string VariableName)> _sourceExposedNames = new List<(string, string)>();
+    private int _exposedNamesVersion;
+    private int _sourceVariableCount;
     private readonly string? _baseType;
 
     // Where the element's own default state is in _sourceStates; the states after it are picked category states.
@@ -2117,8 +2120,66 @@ public sealed class VariableReferenceGraph
         return Math.Min(i + 1, text.Length);
     }
 
+    // Whether the source states still expose the same variables under the same names. The states are walked only when some
+    // exposed name changed anywhere, or a variable was added or removed.
+    private bool AreExposedNamesCurrent()
+    {
+        int version = VariableSave.ExposedNamesVersion;
+        int variableCount = CountSourceVariables();
+        if (version == _exposedNamesVersion && variableCount == _sourceVariableCount)
+        {
+            return true;
+        }
+
+        int index = 0;
+        foreach (StateSave state in _sourceStates)
+        {
+            foreach (VariableSave variable in state.Variables)
+            {
+                if (string.IsNullOrEmpty(variable.ExposedAsName))
+                {
+                    continue;
+                }
+                if (index >= _sourceExposedNames.Count || _sourceExposedNames[index] != (variable.ExposedAsName!, variable.Name))
+                {
+                    return false;
+                }
+                index++;
+            }
+        }
+        if (index != _sourceExposedNames.Count)
+        {
+            return false;
+        }
+        _exposedNamesVersion = version;
+        _sourceVariableCount = variableCount;
+        return true;
+    }
+
+    private int CountSourceVariables()
+    {
+        int count = 0;
+        for (int i = 0; i < _sourceStates.Length; i++)
+        {
+            count += _sourceStates[i].Variables.Count;
+        }
+        return count;
+    }
+
     private void RecordSources()
     {
+        _exposedNamesVersion = VariableSave.ExposedNamesVersion;
+        _sourceVariableCount = CountSourceVariables();
+        foreach (StateSave state in _sourceStates)
+        {
+            foreach (VariableSave variable in state.Variables)
+            {
+                if (!string.IsNullOrEmpty(variable.ExposedAsName))
+                {
+                    _sourceExposedNames.Add((variable.ExposedAsName!, variable.Name));
+                }
+            }
+        }
         for (int stateIndex = 0; stateIndex < _sourceStates.Length; stateIndex++)
         {
             StateSave state = _sourceStates[stateIndex];
@@ -2147,7 +2208,7 @@ public sealed class VariableReferenceGraph
     // The instances whose rows were left out because the element did not have them, or null.
     private List<string>? _missingInstances;
 
-    // True when the rows this graph was built from are unchanged. Compares references and strings
+    // True when the rows and exposed names this graph was built from are unchanged. Compares references and strings
     // only, so it is cheap enough to run before every use.
     internal bool IsCurrent(ElementSave element)
     {
@@ -2197,7 +2258,7 @@ public sealed class VariableReferenceGraph
             }
         }
 
-        return listIndex == _sourceLists.Count;
+        return listIndex == _sourceLists.Count && AreExposedNamesCurrent();
     }
 
     // A visual keeps its graph when hot reload gives it a new element of the same name, so the

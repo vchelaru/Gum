@@ -89,6 +89,31 @@ public class ExposedReferenceOrderTests : BaseTestClass
         card.DefaultState!.GetValue("C.Width").ShouldBe(22f);
     }
 
+    // The lines never change; only the names do.
+    [Fact]
+    public void ExposingRenamingAndUnexposing_InPlace_ChangesTheOrder()
+    {
+        ComponentSave card = AddComponent("Card", new[] { "A", "B", "C" }, ("C", "Width = BWidth + 1"), ("B", "Width = A.Width + 1"));
+        VariableSave exposed = card.DefaultState!.GetVariableSave("B.Width")!;
+        exposed.ExposedAsName = null;
+        VariableReferenceGraph.GetFor(card).HasChains.ShouldBeFalse();
+
+        exposed.ExposedAsName = "BWidth";
+        VariableReferenceGraph graph = VariableReferenceGraph.GetFor(card);
+        graph.OrderedRows.Select(row => row.WrittenName).ShouldBe(new[] { "B.Width", "C.Width" });
+        GraphicalUiElement visual = card.ToGraphicalUiElement();
+        (Width(visual, "B"), Width(visual, "C")).ShouldBe((11f, 12f));
+        VariableReferenceGraph.GetFor(card).ShouldBeSameAs(graph);
+
+        exposed.ExposedAsName = "Other";
+        VariableReferenceGraph.GetFor(card).HasChains.ShouldBeFalse();
+
+        exposed.ExposedAsName = "BWidth";
+        VariableReferenceGraph.GetFor(card).HasChains.ShouldBeTrue();
+        card.DefaultState.Variables.Remove(exposed);
+        VariableReferenceGraph.GetFor(card).HasChains.ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
