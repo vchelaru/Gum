@@ -825,6 +825,27 @@ public class OwnLineOverInheritedLineTests : BaseTestClass
     }
 
     [Fact]
+    public void ContainersAnimationLoopsBackBeforeAnInstancesAnimation_TheStateAppliedToTheInstanceKeepsItsLine()
+    {
+        GumProjectSave project = CreateProject();
+        AddStyledIcon(project);
+        ComponentSave card = AddComponent(project, "Card", "Container");
+        AddInstance(card, "One", "Icon");
+        GraphicalUiElement visual = Build(project, card);
+        GraphicalUiElement one = Child(visual, "One");
+        AnimationRuntime animation = new AnimationRuntime { Name = "Outer", Loops = true };
+        animation.Keyframes.Add(new KeyframeRuntime { AnimationName = "One.Show", SubAnimation = CreateUniqueToPlain(), Time = 1 });
+        animation.ApplyAtTimeTo(1.5, visual);
+        one.SetProperty("StyleState", "Unique");
+
+        // Half a second into the second loop, before the instance's animation starts again.
+        animation.ApplyAtTimeTo(2.5, visual);
+        one.Height = 60;
+
+        one.Width.ShouldBe(100);
+    }
+
+    [Fact]
     public void ContainersLineReadsAMissingInstance_InheritedLineKeepsWorking()
     {
         GumProjectSave project = CreateProject();

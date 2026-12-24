@@ -74,6 +74,26 @@ public class AnimationViewModelKeyframeReferencePreviewTests : BaseTestClass
         selectedState.Object.CustomCurrentStateSave!.GetValue("X").ShouldBe(100f);
     }
 
+    [Theory]
+    [InlineData(0.5, false, 60f)]
+    [InlineData(1.0, false, 110f)]
+    [InlineData(1.25, false, 110f)]
+    // A looping animation plays the sub-animation again on each loop, as in a game (#9744).
+    [InlineData(1.0, true, 10f)]
+    [InlineData(1.25, true, 35f)]
+    public void SetStateAtTime_KeyframesOfASubAnimationReferenceVariables_InterpolatesTheirValues(double time, bool loops, float expectedX)
+    {
+        ComponentSave element = CreateElement(offsetX: 10f, offsetEnd: 110f);
+        (AnimationViewModel inner, Mock<ISelectedState> selectedState) = CreateAnimation(element, offsetX: 10f, offsetEnd: 110f, "X = OffsetX", "X = OffsetEnd");
+        AnimationViewModel outer = new AnimationViewModel(selectedState.Object, _wireframe.Object) { Name = "Outer", Loops = loops };
+        outer.Keyframes.Add(new AnimatedKeyframeViewModel { AnimationName = "Anim", SubAnimationViewModel = inner, Time = 0 });
+        outer.RefreshCumulativeStates(element);
+
+        outer.SetStateAtTime(time, element, defaultIfNull: true);
+
+        selectedState.Object.CustomCurrentStateSave!.GetValue("X").ShouldBe(expectedX);
+    }
+
     private static ComponentSave CreateElement(float offsetX, float offsetEnd)
     {
         ComponentSave element = new ComponentSave { Name = "Wave", BaseType = "Container" };
@@ -93,6 +113,7 @@ public class AnimationViewModelKeyframeReferencePreviewTests : BaseTestClass
     }
 
     private GraphicalUiElement _root = null!;
+    private Mock<IWireframeObjectManager> _wireframe = null!;
 
     private (AnimationViewModel, Mock<ISelectedState>) CreateAnimation(ComponentSave element, float offsetX, float offsetEnd, string startRow, string endRow)
     {
@@ -109,10 +130,10 @@ public class AnimationViewModelKeyframeReferencePreviewTests : BaseTestClass
         _root = new GraphicalUiElement(new InvisibleRenderable()) { ElementSave = element };
         _root.SetProperty("OffsetX", offsetX);
         _root.SetProperty("OffsetEnd", offsetEnd);
-        Mock<IWireframeObjectManager> wireframe = new Mock<IWireframeObjectManager>();
-        wireframe.SetupGet(w => w.RootGue).Returns(_root);
+        _wireframe = new Mock<IWireframeObjectManager>();
+        _wireframe.SetupGet(w => w.RootGue).Returns(_root);
 
-        AnimationViewModel animation = new AnimationViewModel(selectedState.Object, wireframe.Object) { Name = "Anim" };
+        AnimationViewModel animation = new AnimationViewModel(selectedState.Object, _wireframe.Object) { Name = "Anim" };
         animation.Keyframes.Add(new AnimatedKeyframeViewModel { StateName = "Cat/Start", Time = 0, InterpolationType = FlatRedBall.Glue.StateInterpolation.InterpolationType.Linear });
         animation.Keyframes.Add(new AnimatedKeyframeViewModel { StateName = "Cat/End", Time = 1 });
         animation.RefreshCumulativeStates(element);

@@ -232,9 +232,21 @@ public class AnimationRuntime
     private StateSave BuildStateToSet(double animationTime, ElementSave? element, GraphicalUiElement? graphicalUiElement,
         GraphicalUiElement? liveRoot, bool defaultIfNull, TickScratch? scratch)
     {
+        animationTime = GetTimeInLoop(animationTime);
         StateSave stateToSet = GetStateToSetFromStateKeyframes(animationTime, element, defaultIfNull, graphicalUiElement, liveRoot, scratch);
         CombineStateFromAnimations(animationTime, element, graphicalUiElement, liveRoot, stateToSet, scratch);
         return stateToSet;
+    }
+
+    // The time within the current loop, for the animation's own keyframes and for the animations it plays.
+    private double GetTimeInLoop(double animationTime)
+    {
+        if (!Loops)
+        {
+            return animationTime;
+        }
+        float length = Length;
+        return length > 0 ? animationTime % length : animationTime;
     }
 
     // True when the state has a variable-reference list with at least one row. Compares names in place
@@ -285,11 +297,6 @@ public class AnimationRuntime
     private StateSave GetStateToSetFromStateKeyframes(double animationTime, ElementSave? element, bool defaultIfNull, GraphicalUiElement? graphicalUiElement, GraphicalUiElement? liveRoot, TickScratch? scratch)
     {
         //var stateKeyframes = this.Keyframes.Where(item => !string.IsNullOrEmpty(item.StateName) || item.CachedCumulativeState != null);
-
-        if(this.Loops && this.Length > 0)
-        {
-            animationTime = animationTime % this.Length;
-        }
 
         // A GraphicalUiElement, or an element with no states, has no default to start from.
         // The scratch has no default state to start from, so a default-based tick builds its own.
@@ -521,6 +528,7 @@ public class AnimationRuntime
     // The animation replaces the state applied in each category it has keyframes for, so that state's reference lines end.
     private void EndAppliedStateLines(double animationTime, GraphicalUiElement visual, StateSave values, GraphicalUiElement valuesOwner)
     {
+        animationTime = GetTimeInLoop(animationTime);
         if (visual.HasPickedReferenceStates)
         {
             foreach (KeyValuePair<string, List<KeyframeRuntime>> track in GetCurrentTracks().ByCategory)
