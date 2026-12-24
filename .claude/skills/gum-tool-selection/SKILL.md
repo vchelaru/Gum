@@ -55,7 +55,7 @@ Esc goes through `SelectionManager.TryCancelDrag`, one path for every handler an
 
 The base class `HandlePush` automatically checks `Context.IsSelectionLocked()` and returns `false` if locked. Handlers that **override** `HandlePush` must replicate or explicitly call this check.
 
-A selected instance inside a selected parent moves with that parent, so a move must not write its X or Y. `ElementCommands.ShouldSkipDraggingMovementOn` answers this per axis, at any depth; a locked parent carries nothing. Every step of a move that writes a position (nudge, grid snap, rounding on release) asks it. A resize does not: `ResizeInputHandler.ApplyCarriedResize` gives such an instance its own share of the drag after its parents have changed, then puts its edge opposite the handle back where it was on the canvas at the push.
+A move is a movement on the canvas until `ElementCommands` writes it. `GetPositionChange` turns it into the X and Y of one instance: into its own parent's rotated space, minus what its selected parents carry it by (a parent with a locked X or Y carries only part), minus its own locks. Drag, nudge and grid snap all use it, so never rotate a movement in a handler or use one instance's parent for the whole selection. `ShouldSkipDraggingMovementOn` says when no movement can change an instance's X or Y because its parents carry it; grid snap and rounding on release ask it. A resize does not: `ResizeInputHandler.ApplyCarriedResize` gives such an instance its own share of the drag after its parents have changed, then puts its edge opposite the handle back where it was on the canvas at the push.
 
 ## Rectangle Selector (Marquee Selection)
 

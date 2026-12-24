@@ -4,6 +4,7 @@ using Gum.DataTypes.Variables;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -64,6 +65,18 @@ public interface IElementCommands
     /// parent, at any depth, already carries it along that axis. A locked parent carries nothing.
     /// </summary>
     bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave, string variableName);
+
+    /// <summary>
+    /// The change of the instance's X and Y, in canvas pixels along its parent's axes, that a movement on the canvas asks
+    /// for. A selected parent's share of the movement is left out, and a locked variable does not change.
+    /// </summary>
+    Vector2 GetPositionChange(InstanceSave instance, float xToMoveBy, float yToMoveBy);
+
+    /// <summary>
+    /// With the project's Restrict to Unit Values on, rounds an X or Y that was a whole number before a nudge and is not
+    /// now, which happens inside a rotated parent. Call it once, when the nudge ends.
+    /// </summary>
+    void RoundPositionMadeFractional(InstanceSave instance, float oldX, float oldY);
 
     float ModifyVariable(string baseVariableName, float modificationAmount, InstanceSave instanceSave);
 

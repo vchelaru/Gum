@@ -4,6 +4,7 @@ using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace Gum.ToolCommands;
 
@@ -30,13 +31,23 @@ internal static class SelectionEditLog
                 : null;
             whyNot = whyNot == null ? null : $"skipped {instance.Name} ({whyNot})";
             parts.Add(whyNot ??
-                $"{instance.ParentContainer!.Name}/{selectedState.GetStateFor(instance.ParentContainer)?.Name}: {instance.Name}{DescribeLocks(instance)}");
+                $"{instance.ParentContainer!.Name}/{selectedState.GetStateFor(instance.ParentContainer)?.Name}: {instance.Name}{DescribeLocks(instance)}{DescribeRotation(instance)}");
         }
         if (parts.Count == 0)
         {
             parts.Add($"{selectedState.SelectedElement?.Name}/{selectedState.SelectedStateSave?.Name}: the element itself{DescribeLocks(null)}");
         }
         ToolLog.Write(stage, detail: string.Join("; ", parts));
+
+        // Inside a rotated parent only.
+        string DescribeRotation(InstanceSave instance)
+        {
+            Vector2 right = elementCommands.GetPositionChange(instance, 1, 0);
+            Vector2 down = elementCommands.GetPositionChange(instance, 0, 1);
+            return right.Y == 0 && down.X == 0 && right.X >= 0 && down.Y >= 0
+                ? ""
+                : $" (rotated parent: 1 right adds X {right.X:0.###}, Y {right.Y:0.###}; 1 down adds X {down.X:0.###}, Y {down.Y:0.###})";
+        }
 
         string DescribeLocks(InstanceSave? instance)
         {
