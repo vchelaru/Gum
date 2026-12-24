@@ -197,7 +197,7 @@ public class ResizeInputHandler : InputHandlerBase
 
         if (hasChange)
         {
-            Context.GuiCommands.RefreshVariables();
+            Context.GuiCommands.RefreshChangedVariableValues();
             MarkAsChanged();
         }
     }

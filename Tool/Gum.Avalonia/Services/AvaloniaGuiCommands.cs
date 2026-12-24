@@ -59,6 +59,9 @@ public class AvaloniaGuiCommands : IGuiCommands
     }
 
     /// <inheritdoc/>
+    public void RefreshChangedVariableValues() => _lazyPropertyGridManager.Value.RefreshChangedVariableValues();
+
+    /// <inheritdoc/>
     public void RefreshElementTreeView() => _pluginManager.RefreshElementTreeView();
 
     /// <inheritdoc/>

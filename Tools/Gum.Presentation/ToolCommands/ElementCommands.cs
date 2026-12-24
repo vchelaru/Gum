@@ -243,8 +243,15 @@ public class ElementCommands : IElementCommands
     }
 
     /// <inheritdoc/>
-    public bool MoveSelectedInstancesOffCanvasBy(float xToMoveBy, float yToMoveBy) =>
-        MoveInstancesBy(xToMoveBy, yToMoveBy, _selectedState.GetSelectedInstancesOffCanvas());
+    public bool MoveSelectedInstancesOffCanvasBy(float xToMoveBy, float yToMoveBy)
+    {
+        bool hasChangeOccurred = MoveInstancesBy(xToMoveBy, yToMoveBy, _selectedState.GetSelectedInstancesOffCanvas());
+        if (hasChangeOccurred)
+        {
+            _guiCommands.RefreshVariableValues();
+        }
+        return hasChangeOccurred;
+    }
 
     /// <inheritdoc/>
     public bool MoveSelectedObjectsOnCanvasBy(float xToMoveBy, float yToMoveBy)
@@ -287,12 +294,12 @@ public class ElementCommands : IElementCommands
         else
         {
             List<InstanceSave> offCanvas = _selectedState.GetSelectedInstancesOffCanvas();
-            return MoveInstancesBy(xToMoveBy, yToMoveBy, _selectedState.SelectedInstances.Except(offCanvas).ToList());
+            hasChangeOccurred = MoveInstancesBy(xToMoveBy, yToMoveBy, _selectedState.SelectedInstances.Except(offCanvas).ToList());
         }
 
         if (hasChangeOccurred)
         {
-            _guiCommands.RefreshVariableValues();
+            _guiCommands.RefreshChangedVariableValues();
         }
 
         return hasChangeOccurred;
@@ -326,11 +333,6 @@ public class ElementCommands : IElementCommands
                 hasChangeOccurred = true;
                 ModifyVariable("Y", change.Y, instance, offCanvas, locks);
             }
-        }
-
-        if (hasChangeOccurred)
-        {
-            _guiCommands.RefreshVariableValues();
         }
 
         return hasChangeOccurred;
