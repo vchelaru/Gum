@@ -165,8 +165,10 @@ public class ZoomedTextScenarioTests
         WaitForZoomFonts(canvas);
 
         // Twice the text's own size is there, so at 400% each of its pixels covers two on screen, not four.
-        // Looked at before the next frame, which could already bring the font for 400%.
         canvas.Editor.PercentZoom = 400;
+        // Not Frame(), whose layout pass can tick the canvas's own frame timer: one frame notices the zoom, and
+        // more could already bring the font for 400%.
+        canvas.Canvas.RenderFrameNow();
 
         foreach (string name in TextNames.Where(name => name != "Tagged"))
         {
