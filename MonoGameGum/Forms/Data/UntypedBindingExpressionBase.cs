@@ -163,8 +163,11 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
 
     // Deep enough for setters that redirect one context to the next. A setter that makes a new context every time
     // it runs stops here, and the target keeps the last value written.
-    private const int MaxNestedTargetWrites = 4;
+    protected const int MaxNestedTargetWrites = 4;
     private int _nestedTargetWrites;
+
+    /// <summary>Whether this binding is writing its target from inside another write of it.</summary>
+    protected bool IsInNestedTargetWrite => _nestedTargetWrites > 0;
 
     /// <summary>
     /// Lets this binding write its target again while it is already writing it, because that write changed the

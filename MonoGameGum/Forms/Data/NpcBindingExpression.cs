@@ -48,6 +48,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
     private bool _isPushingTextEdit;
     // The source sent a value back during that edit; shown when the edit ends.
     private bool _hasDeferredTargetUpdate;
+    // The source changed while the target was being written, by a handler of the target's changed event for example.
+    private bool _hasSourceChangedDuringTargetWrite;
     // Sets the target straight from a compiled getter; LastTargetValue is not kept, since only the LostFocus
     // trigger reads it and that trigger never gets a direct writer.
     private readonly CompiledTargetWriter? _directTargetWriter;
@@ -291,6 +293,10 @@ internal class NpcBindingExpression : UntypedBindingExpression
                     EndNestedTargetWrite();
                 }
             }
+            else if (!IsBindingContextTarget)
+            {
+                _hasSourceChangedDuringTargetWrite = true;
+            }
             return;
         }
 
@@ -301,12 +307,31 @@ internal class NpcBindingExpression : UntypedBindingExpression
         }
         _hasDeferredTargetUpdate = false;
 
+        _hasSourceChangedDuringTargetWrite = false;
+        WriteSourceToTarget(onlyIfChanged: false);
+
+        // The target shows the older value, so write again now that its setter has finished. A nested write leaves
+        // this to the outermost one, and a handler that changes the source every time stops at the limit.
+        for (int i = 0; i < MaxNestedTargetWrites && _hasSourceChangedDuringTargetWrite && !IsInNestedTargetWrite &&
+            CurrentRoot is not null; i++)
+        {
+            _hasSourceChangedDuringTargetWrite = false;
+            WriteSourceToTarget(onlyIfChanged: true);
+        }
+    }
+
+    /// <summary>
+    /// Reads the source and sets the target. With <paramref name="onlyIfChanged"/>, a value equal to the last one
+    /// written is not set again.
+    /// </summary>
+    private void WriteSourceToTarget(bool onlyIfChanged)
+    {
         if (_directTargetWriter is not null && TryGetSourceRoot(out object? root))
         {
             IsUpdatingTarget = true;
             try
             {
-                if (_directTargetWriter.TryWrite(root))
+                if (_directTargetWriter.TryWrite(root, onlyIfChanged))
                 {
                     return;
                 }
@@ -365,6 +390,10 @@ internal class NpcBindingExpression : UntypedBindingExpression
             value = DefaultTargetValue;
         }
 
+        if (onlyIfChanged && Equals(value, LastTargetValue))
+        {
+            return;
+        }
         SetTargetValue(value);
     }
 
@@ -672,6 +701,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
 
     public override void Dispose()
     {
+        // Cleared by a handler of the write in progress, which must not write the target again.
+        _hasSourceChangedDuringTargetWrite = false;
         TargetElement.PropertyChanged -= OnTargetPropertyChanged;
         TargetElement.LostFocus -= OnLostFocus;
         TargetElement.LostFocus -= OnTextEditEnded;

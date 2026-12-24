@@ -369,8 +369,11 @@ internal abstract class CompiledBindingSource
 
 internal abstract class CompiledTargetWriter
 {
-    /// <summary>Sets the target from the source. Returns false, setting nothing, when the root is not the view model type.</summary>
-    public abstract bool TryWrite(object root);
+    /// <summary>
+    /// Sets the target from the source, or with <paramref name="onlyIfChanged"/> only when the value differs from the
+    /// last one written. Returns false, setting nothing, when the root is not the view model type.
+    /// </summary>
+    public abstract bool TryWrite(object root, bool onlyIfChanged);
 }
 
 internal sealed class CompiledBindingSource<TVm, TValue> : CompiledBindingSource
@@ -412,6 +415,7 @@ internal sealed class CompiledBindingSource<TVm, TValue> : CompiledBindingSource
     {
         private readonly Func<TVm, TValue> _getter;
         private readonly Action<TValue> _setTarget;
+        private TValue? _lastWritten;
 
         public TargetWriter(Func<TVm, TValue> getter, Action<TValue> setTarget)
         {
@@ -419,13 +423,19 @@ internal sealed class CompiledBindingSource<TVm, TValue> : CompiledBindingSource
             _setTarget = setTarget;
         }
 
-        public override bool TryWrite(object root)
+        public override bool TryWrite(object root, bool onlyIfChanged)
         {
             if (root is not TVm vm)
             {
                 return false;
             }
-            _setTarget(_getter(vm));
+            TValue value = _getter(vm);
+            if (onlyIfChanged && EqualityComparer<TValue>.Default.Equals(value, _lastWritten!))
+            {
+                return true;
+            }
+            _lastWritten = value;
+            _setTarget(value);
             return true;
         }
     }
