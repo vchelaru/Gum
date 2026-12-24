@@ -38,6 +38,24 @@ public class InstanceRemovalLogicTests : BaseTestClass
         removed.ShouldHaveSingleItem().ShouldBe(new RemovedVariable(game, game.GetDefaultStateOrThrow(), gameValue));
     }
 
+    // A soft hyphen comes along with text copied from a web page, and a culture comparison ignores it.
+    [Fact]
+    public void RemoveInstance_OtherNameDiffersOnlyByInvisibleCharacter_KeepsParentInsideTheOther()
+    {
+        string otherName = "Scroll\u00ADViewer";
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave removed = EditingTestProject.AddInstance(hud, "ScrollViewer", "Container");
+        new ElementNameValidator(topLevelNameSource: null).IsInstanceNameValid(otherName, instance: null, hud, out _).ShouldBeTrue();
+        EditingTestProject.AddInstance(hud, otherName, "Container");
+        EditingTestProject.AddInstance(hud, "Label", "Text");
+        VariableSave labelParent = new VariableSave { Name = "Label.Parent", Type = "string", Value = otherName + ".InnerPanel" };
+        hud.GetDefaultStateOrThrow().Variables.Add(labelParent);
+
+        CreateLogic().RemoveInstance(removed, hud);
+
+        hud.GetDefaultStateOrThrow().Variables.ShouldBe(new[] { labelParent });
+    }
+
     [Fact]
     public void GetWhyCannotRemove_InstanceDefinedByBase_ExplainsWhy()
     {

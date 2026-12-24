@@ -127,7 +127,7 @@ namespace StateAnimationPlugin.Managers
             {
                 foreach (var keyframe in animation.Keyframes)
                 {
-                    if(keyframe.AnimationName != null && keyframe.AnimationName.StartsWith(whatToLookFor))
+                    if(keyframe.AnimationName != null && keyframe.AnimationName.StartsWith(whatToLookFor, StringComparison.Ordinal))
                     {
 
                         var variable =

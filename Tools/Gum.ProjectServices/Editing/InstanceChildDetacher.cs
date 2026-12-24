@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -57,7 +58,7 @@ public class InstanceChildDetacher : IInstanceChildDetacher
                         variable.Value = newParent;
                     }
                 }
-                else if (valueAsString.StartsWith(instanceName + "."))
+                else if (valueAsString.StartsWith(instanceName + ".", StringComparison.Ordinal))
                 {
                     // A named object inside the removed instance does not exist under the grandparent.
                     state.Variables.RemoveAt(i);

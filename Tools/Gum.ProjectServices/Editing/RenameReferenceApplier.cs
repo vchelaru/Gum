@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
@@ -287,7 +288,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                 {
                     variable.Value = newName;
                 }
-                else if (valueAsString.StartsWith(oldName + "."))
+                else if (valueAsString.StartsWith(oldName + ".", StringComparison.Ordinal))
                 {
                     variable.Value = newName + "." + valueAsString.Substring(oldName.Length + 1);
                 }

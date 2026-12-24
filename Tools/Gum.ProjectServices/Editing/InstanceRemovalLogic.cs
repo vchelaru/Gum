@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
@@ -263,7 +264,7 @@ public class InstanceRemovalLogic : IInstanceRemovalLogic
                 }
                 else if ((variable.GetRootName() == "Parent" || variable.GetRootName() == "RenderTargetTextureSource") &&
                          variable.Value is string valueAsString &&
-                         (valueAsString == instanceName || valueAsString.StartsWith(instanceName + ".")))
+                         (valueAsString == instanceName || valueAsString.StartsWith(instanceName + ".", StringComparison.Ordinal)))
                 {
                     // Names the removed object: a Parent assignment (or a dotted reference like "Parent.Container")
                     // or a Sprite's render-target source.

@@ -55,9 +55,12 @@ public class InstanceDeletionHelper
             item.SetsValue &&
             item.Value != null &&
             item.Value is string asString &&
-            (asString == instanceName || asString.StartsWith(instanceName + ".")) &&
+            IsInstanceOrInside(asString, instanceName) &&
             item.GetRootName() == "Parent");
     }
+
+    private static bool IsInstanceOrInside(string parentPath, string instanceName) =>
+        parentPath == instanceName || parentPath.StartsWith(instanceName + ".", StringComparison.Ordinal);
 
     /// <summary>
     /// Checks if any instance in the collection has child instances.
@@ -85,7 +88,7 @@ public class InstanceDeletionHelper
         var variablesUsingInstanceAsParent = defaultState.Variables
             .Where(item =>
                 item.Value is string asString &&
-                (asString == instance.Name || asString.StartsWith(instance.Name + ".")) &&
+                IsInstanceOrInside(asString, instance.Name) &&
                 item.SetsValue &&
                 item.GetRootName() == "Parent");
 

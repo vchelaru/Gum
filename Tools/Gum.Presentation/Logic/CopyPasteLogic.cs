@@ -1090,7 +1090,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         Dictionary<string, string> copiedParentMap)
     {
         return GetOriginalParentPath(sourceInstance, copiedParentMap) is { } originalPath &&
-            (originalPath.StartsWith(parent.Name + ".") || (isOriginalParent && originalPath == parent.Name))
+            (originalPath.StartsWith(parent.Name + ".", StringComparison.Ordinal) || (isOriginalParent && originalPath == parent.Name))
                 ? originalPath
                 : _defaultSlotRule.GetParentName(parent);
     }
