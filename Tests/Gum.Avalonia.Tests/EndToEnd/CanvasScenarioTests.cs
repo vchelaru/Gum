@@ -330,15 +330,18 @@ public class CanvasScenarioTests
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
         CanvasHarness.OnUiThread(() =>
         {
-            TimeManager.Self.SetTimeProvider(new ManualTimeProvider());
+            ManualTimeProvider stopped = new ManualTimeProvider();
+            TimeManager.Self.SetTimeProvider(stopped);
             try
             {
                 using (CanvasHarness earlier = new CanvasHarness())
                 {
+                    earlier.Canvas.InputClockOverride = stopped;
                     ClickBoxInANewComponent(earlier);
                 }
 
                 using CanvasHarness canvas = new CanvasHarness();
+                canvas.Canvas.InputClockOverride = stopped;
                 canvas.Canvas.IsFocused.ShouldBeFalse("a scenario starts before any press gave the canvas the keyboard");
                 InstanceSave box = ClickBoxInANewComponent(canvas);
 

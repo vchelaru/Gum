@@ -455,4 +455,52 @@ public class CameraControllerTests
         controller.IsPanning.ShouldBeTrue();
         camera.X.ShouldBe(zoomedX - 40 / 2f);
     }
+
+    /// <summary>A click still waiting for a frame is handled against the camera it was made with.</summary>
+    [Theory]
+    [InlineData("wheel")]
+    [InlineData("pan scroll")]
+    [InlineData("middle drag")]
+    [InlineData("hotkey")]
+    public void CameraChanging_IsRaisedBeforeTheCameraMoves(string input)
+    {
+        (CameraController controller, Camera camera, _, Mock<IZoomController> zoomController) = CreateSut();
+        zoomController.Setup(z => z.ZoomIn()).Callback(() => camera.Zoom *= 2);
+        controller.HandleMouseDown(new GumMouseEventArgs { X = 100, Y = 100, Button = GumMouseButton.Middle });
+        (float X, float Y, float Zoom) before = (camera.X, camera.Y, camera.Zoom);
+        List<(float X, float Y, float Zoom)> raisedAt = new List<(float X, float Y, float Zoom)>();
+        controller.CameraChanging += () => raisedAt.Add((camera.X, camera.Y, camera.Zoom));
+
+        switch (input)
+        {
+            case "wheel":
+                controller.HandleMouseWheel(new GumMouseEventArgs { X = 100, Y = 100, Delta = 120 });
+                break;
+            case "pan scroll":
+                controller.HandleMouseWheel(new GumMouseEventArgs { X = 100, Y = 100, IsPanScroll = true, PanX = 30, PanY = 10 });
+                break;
+            case "middle drag":
+                controller.HandleMouseMove(new GumMouseEventArgs { X = 130, Y = 90, Button = GumMouseButton.Middle });
+                break;
+            case "hotkey":
+                controller.HandleKeyPress(new GumKeyEventArgs { Key = GumKey.Left });
+                break;
+        }
+
+        (camera.X, camera.Y, camera.Zoom).ShouldNotBe(before);
+        raisedAt.ShouldBe(new[] { before });
+    }
+
+    [Fact]
+    public void CameraChanging_ThatThrowsAtTheRelease_StillEndsThePan()
+    {
+        (CameraController controller, _, _, _) = CreateSut();
+        controller.HandleMouseDown(new GumMouseEventArgs { X = 100, Y = 100, Button = GumMouseButton.Middle });
+        controller.CameraChanging += () => throw new InvalidOperationException("a click failed");
+
+        Should.Throw<InvalidOperationException>(() =>
+            controller.HandleMouseUp(new GumMouseEventArgs { X = 100, Y = 100, Button = GumMouseButton.Middle }));
+
+        controller.IsPanning.ShouldBeFalse();
+    }
 }

@@ -6,8 +6,9 @@ using Gum.Wireframe;
 namespace InputLibrary
 {
     /// <summary>
-    /// Polled pointer state for an editor canvas, sampled from the host once per frame through
-    /// <see cref="IInputHostControl.GetPointerState"/>. Positions are in the host's client space;
+    /// Polled pointer state for an editor canvas, sampled from the host through
+    /// <see cref="IInputHostControl.GetPointerState"/> once for each of the frame's
+    /// <see cref="IInputHostControl.HandlePointerSamples"/>. Positions are in the host's client space;
     /// pushes and clicks only count while the pointer is over the host and the host has focus.
     /// </summary>
     public class Cursor : IGumCursorState
@@ -189,6 +190,10 @@ namespace InputLibrary
 
         #endregion
 
+        /// <summary>
+        /// Takes the host's next sample. <paramref name="currentTime"/>, in seconds, is when it happened if the
+        /// sample itself does not say.
+        /// </summary>
         public void Activity(double currentTime)
         {
             mLastFramePointerState = mPointerState;
@@ -219,8 +224,8 @@ namespace InputLibrary
             }
             else if (PrimaryClick)
             {
-                var timeSinceLastClick =
-                    currentTime - mLastClickTime;
+                double clickTime = mPointerState.Time ?? currentTime;
+                double timeSinceLastClick = clickTime - mLastClickTime;
 
                 if (timeSinceLastClick < MaximumSecondsBetweenClickForDoubleClick &&
                     Math.Abs(X - mLastClickX) <= doubleClickDistance &&
@@ -229,7 +234,7 @@ namespace InputLibrary
                     PrimaryDoubleClick = true;
                 }
 
-                mLastClickTime = currentTime;
+                mLastClickTime = clickTime;
                 mLastClickX = X;
                 mLastClickY = Y;
             }

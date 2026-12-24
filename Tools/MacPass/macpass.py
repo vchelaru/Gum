@@ -651,7 +651,7 @@ def snapped_resize(c, handle, mods, mode, dx, dy):
     return before, rect_vars(g)
 
 
-@scenario("snapped-resize-option-mid-drag", known_bug=9782)
+@scenario("snapped-resize-option-mid-drag")
 def snapped_resize_option_mid_drag(c: Ctx):
     # The modifier changes arrive as flagsChanged events while the mouse button is down, which only a real Mac sends.
     before, after = snapped_resize(c, "bottom", "alt", "until-release", 0, 80)
@@ -667,7 +667,7 @@ def snapped_resize_option_mid_drag(c: Ctx):
             f"bottom {bottom}, pointer {pointer}")
 
 
-@scenario("snapped-resize-shift-mid-drag", known_bug=9782)
+@scenario("snapped-resize-shift-mid-drag")
 def snapped_resize_shift_mid_drag(c: Ctx):
     before, after = snapped_resize(c, "corner", "shift", "until-release", 80, 2)
     c.check("Shift pressed during a sideways corner drag also grows the height", after["Height"] > before["Height"] + 16,
