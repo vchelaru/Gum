@@ -329,8 +329,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         }
     }
 
-    // A row reads PicWidth or the Pic.Width it exposes; both are the same value. A base can be the one that exposes it.
-    private static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
+    /// <summary>
+    /// The changed names with their exposed or underlying counterparts: a row reads <c>PicWidth</c> or the
+    /// <c>Pic.Width</c> it exposes, and both are the same value. A base can be the one that exposes it.
+    /// </summary>
+    public static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
         Dictionary<string, string> exposedVariables = VariableReferenceGraph.GetFor(element).ExposedVariables;

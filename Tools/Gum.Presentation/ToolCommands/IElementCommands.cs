@@ -91,6 +91,13 @@ public interface IElementCommands
     /// <inheritdoc cref="AddToVariable(string, float, InstanceSave)"/>
     float AddToVariable(string baseVariableName, float amount, ElementSave elementSave);
 
+    /// <summary>
+    /// Updates the values of the selected element that follow a variable through a reference, for a drag step that wrote
+    /// the variable itself. <see cref="ModifyVariable(string, float, InstanceSave)"/> already does this. A null
+    /// <paramref name="instanceSave"/> means the element's own variable.
+    /// </summary>
+    void ApplyReferencesAfterChange(string baseVariableName, InstanceSave? instanceSave);
+
     object? GetCurrentValueForVariable(string baseVariableName, InstanceSave? instanceSave);
 
 
