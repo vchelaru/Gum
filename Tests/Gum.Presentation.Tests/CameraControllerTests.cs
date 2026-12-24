@@ -455,4 +455,17 @@ public class CameraControllerTests
         controller.IsPanning.ShouldBeTrue();
         camera.X.ShouldBe(zoomedX - 40 / 2f);
     }
+
+    [Fact]
+    public void PanChanging_ThatThrowsAtTheRelease_StillEndsThePan()
+    {
+        (CameraController controller, _, _, _) = CreateSut();
+        controller.HandleMouseDown(new GumMouseEventArgs { X = 100, Y = 100, Button = GumMouseButton.Middle });
+        controller.PanChanging += () => throw new InvalidOperationException("a click failed");
+
+        Should.Throw<InvalidOperationException>(() =>
+            controller.HandleMouseUp(new GumMouseEventArgs { X = 100, Y = 100, Button = GumMouseButton.Middle }));
+
+        controller.IsPanning.ShouldBeFalse();
+    }
 }

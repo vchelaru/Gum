@@ -46,8 +46,9 @@ public class AvaloniaModifierKeyState : IModifierKeyState
     private KeyModifiers Effective => Replayed ?? Current;
 
     /// <summary>
-    /// Records a key press or release, after <see cref="CommandStarting"/>. When <paramref name="key"/> is itself a modifier, its own flag
-    /// comes from <paramref name="isDown"/>, since X11 reports the modifiers from before the event.
+    /// Records a key press or release, after <see cref="CommandStarting"/>. When <paramref name="key"/>
+    /// is itself a modifier, its own flag comes from <paramref name="isDown"/>, since X11 reports the
+    /// modifiers from before the event.
     /// </summary>
     public void HandleKey(Key key, KeyModifiers reported, bool isDown)
     {

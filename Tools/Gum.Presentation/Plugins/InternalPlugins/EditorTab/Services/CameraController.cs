@@ -244,12 +244,19 @@ public class CameraController
 
     private void EndPan()
     {
-        if (_isPanning)
+        try
         {
-            PanChanging?.Invoke();
+            if (_isPanning)
+            {
+                PanChanging?.Invoke();
+            }
         }
-        _isPanning = false;
-        _isSpacePanning = false;
+        finally
+        {
+            // A click that fails to be handled must not leave the camera following the pointer.
+            _isPanning = false;
+            _isSpacePanning = false;
+        }
     }
 
     public void HandleMouseMove(GumMouseEventArgs e)
