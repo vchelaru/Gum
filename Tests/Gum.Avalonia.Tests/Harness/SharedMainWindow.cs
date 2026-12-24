@@ -72,9 +72,13 @@ internal static class SharedMainWindow
     {
         foreach ((TabControl region, IEnumerable tabs) in TakenTabs)
         {
-            // Selected before the tabs arrive, or the region would bring its first tab to the front.
-            region.SelectedItem = tabs.OfType<AvaloniaPluginTab>().FirstOrDefault(tab => tab.IsSelected);
+            // The region brings its first tab to the front when it gets its tabs.
+            AvaloniaPluginTab? front = tabs.OfType<AvaloniaPluginTab>().FirstOrDefault(tab => tab.IsSelected);
             region.ItemsSource = tabs;
+            if (front != null)
+            {
+                region.SelectedItem = front;
+            }
         }
         TakenTabs.Clear();
     }
