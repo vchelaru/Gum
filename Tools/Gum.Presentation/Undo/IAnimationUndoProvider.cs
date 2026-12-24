@@ -23,9 +23,18 @@ public interface IAnimationUndoProvider
     /// <summary>
     /// Writes <paramref name="animations"/> back as the element's animations (persisting the
     /// <c>.ganx</c> and repainting the tab). An empty <see cref="ElementAnimationsSave"/> restores
-    /// the element to having no animations.
+    /// the element to having no animations. Returns false, with nothing changed, when the file cannot be written.
     /// </summary>
-    void ApplyAnimations(ElementSave element, ElementAnimationsSave animations);
+    bool ApplyAnimations(ElementSave element, ElementAnimationsSave animations);
+
+    /// <summary>
+    /// Reads the element's animation file again if it changed on disk and the tool has not noticed yet, and tells undo
+    /// through <see cref="IUndoManager.HandleAnimationsChangedOnDisk"/>.
+    /// </summary>
+    void ReadAnimationsChangedOnDisk(ElementSave element);
+
+    /// <summary>Whether the element has an animation file that cannot be read, which is not the same as no animations.</summary>
+    bool IsAnimationFileUnreadable(ElementSave element);
 
     /// <summary>
     /// Removes the keyframes of <paramref name="element"/> that play an animation of the instance
