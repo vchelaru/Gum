@@ -1,3 +1,5 @@
+using Gum.StateAnimation.Runtime;
+using System.Collections.Generic;
 using Gum;
 using System;
 using System.IO;
@@ -101,16 +103,51 @@ public class HotReloadAnimationReloadTests : BaseTestClass
     [Fact]
     public void PerformReload_animation_added_to_file_reaches_existing_visual()
     {
+        ReloadAfterEdit(GumProjectSave.GumxVersions.ExplicitAnimationFileReferences,
+            path => WriteAnimations(path, "Grow", "Shrink"), out GraphicalUiElement visual);
+
+        visual.GetAnimation("Shrink").ShouldNotBeNull();
+    }
+
+    // Before version 11 no element lists its animation file, so deleting it is not a missing file.
+    [Fact]
+    public void PerformReload_animation_file_deleted_removes_its_animations_from_existing_visual()
+    {
+        HotReloadResult result = ReloadAfterEdit(GumProjectSave.GumxVersions.ExplicitAnimationFileReferences - 1,
+            File.Delete, out GraphicalUiElement visual);
+
+        visual.Animations.ShouldBeNull();
+        result.IsClean.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void PerformReload_animation_file_deleted_keeps_animations_added_in_code()
+    {
+        AnimationRuntime coded = new AnimationRuntime { Name = "Coded" };
+
+        ReloadAfterEdit(GumProjectSave.GumxVersions.ExplicitAnimationFileReferences - 1,
+            File.Delete, out GraphicalUiElement visual, beforeReload: built => built.Animations!.Add(coded));
+
+        visual.Animations.ShouldBe(new[] { coded });
+    }
+
+    // Builds MyComponent with a Grow animation file, edits that file on disk and reloads.
+    private static HotReloadResult ReloadAfterEdit(GumProjectSave.GumxVersions version, Action<string> editAnimationFile,
+        out GraphicalUiElement visual, Action<GraphicalUiElement>? beforeReload = null)
+    {
         string sourceDirectory = Path.Combine(
             Path.GetTempPath(), "HotReloadAnimationReloadTests_" + Path.GetRandomFileName());
         Directory.CreateDirectory(sourceDirectory);
 
         try
         {
-            GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+            GumProjectSave project = new GumProjectSave { Version = (int)version };
             ComponentSave component = new ComponentSave { Name = "MyComponent", BaseType = "Container" };
             component.States.Add(new Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = component });
-            component.AnimationFiles.Add("Components/MyComponentAnimations.ganx");
+            if (project.UsesExplicitAnimationFileReferences)
+            {
+                component.AnimationFiles.Add("Components/MyComponentAnimations.ganx");
+            }
             project.Components.Add(component);
             project.ComponentReferences.Add(new ElementReference { Name = "MyComponent", ElementType = ElementType.Component });
             string gumxPath = Path.Combine(sourceDirectory, "Proj.gumx");
@@ -121,20 +158,23 @@ public class HotReloadAnimationReloadTests : BaseTestClass
             GumProjectSave loaded = GumProjectSave.Load(gumxPath, out _)!;
             ObjectFinder.Self.GumProjectSave = loaded;
             loaded.Initialize();
-            GumAnimationLoader.LoadProjectReferencedAnimations(loaded, new Gum.Bundle.LooseFileGumFileProvider(sourceDirectory), warnings: null);
-            GraphicalUiElement visual = ObjectFinder.Self.GetComponent("MyComponent")!.ToGraphicalUiElement();
+            GumAnimationLoader.LoadAnimationsFromProvider(loaded, new Gum.Bundle.LooseFileGumFileProvider(sourceDirectory));
+            visual = ObjectFinder.Self.GetComponent("MyComponent")!.ToGraphicalUiElement();
             visual.GetAnimation("Grow").ShouldNotBeNull();
+            beforeReload?.Invoke(visual);
 
-            WriteAnimations(animationPath, "Grow", "Shrink");
+            editAnimationFile(animationPath);
             GumHotReloadManager manager = new GumHotReloadManager(
                 Gum.GumService.ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider,
                 path => RenderingLibrary.Content.LoaderManager.Self.Dispose(path));
+            List<HotReloadResult> results = new List<HotReloadResult>();
+            manager.ReloadFinished += results.Add;
             manager.Start(gumxPath);
             manager.Stop();
 
             manager.PerformReload(new GraphicalUiElement[] { visual });
 
-            visual.GetAnimation("Shrink").ShouldNotBeNull();
+            return results.ShouldHaveSingleItem();
         }
         finally
         {

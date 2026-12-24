@@ -165,7 +165,7 @@ public class HotReloadMatchesRestartTests : BaseTestClass
         HotReloadIssue issue = ShouldHaveOneIssue(first, HotReloadIssueKind.ComponentBaseTypeChanged);
         issue.ElementName.ShouldBe("Widgets/Widget");
         issue.Message.ShouldBe(
-            "Hot reload: 'Widgets/Widget' changed its base type; visuals already on screen keep the visual type, Forms control and exposed variables they were built with until you restart.");
+            "Hot reload: 'Widgets/Widget' changed its base type; visuals already on screen keep the visual type and its default values, the Forms control and the exposed variables they were built with until you restart.");
         _printed.ShouldBe(new[] { issue.Message });
 
         SaveAndReload(new SweepSpec { WidgetBase = "Container", BoxX = 9 });

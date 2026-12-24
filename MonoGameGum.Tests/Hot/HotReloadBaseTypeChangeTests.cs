@@ -5,11 +5,13 @@ using Gum.DataTypes.Behaviors;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.SaveClasses;
 using Gum.Wireframe;
 using GumRuntime;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
+using System.IO;
 using System.Linq;
 using Xunit;
 using static MonoGameGum.Tests.Hot.PreviewAccuracyWorld;
@@ -95,6 +97,37 @@ public class HotReloadBaseTypeChangeTests : BaseTestClass
         rebuilt.RenderableComponent.ShouldBeAssignableTo<IText>();
         kept.RenderableComponent.ShouldNotBeAssignableTo<IText>();
         message.ShouldContain("visual type");
+    }
+
+    [Fact]
+    public void BaseTypeChanged_ToAnotherRootStandard_KeepsTheDefaultValuesOfTheOldVisualType()
+    {
+        (GraphicalUiElement kept, GraphicalUiElement rebuilt, string message) = ReloadWidget(Baseline(), "ColoredRectangle");
+
+        rebuilt.Width.ShouldBe(50);
+        kept.Width.ShouldBe(150);
+        message.ShouldContain("default values");
+    }
+
+    [Fact]
+    public void BaseTypeChanged_ToABaseWithNoAnimations_DropsTheOldBasesAnimations()
+    {
+        void WriteSpin(string directory)
+        {
+            ElementAnimationsSave animations = new ElementAnimationsSave { ElementName = "Widgets/Base" };
+            animations.Animations.Add(new AnimationSave { Name = "Spin" });
+            string path = Path.Combine(directory, "Components", "Widgets", "BaseAnimations.ganx");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            animations.Save(path);
+        }
+        _world.Boot(Baseline(), assets: WriteSpin);
+        GraphicalUiElement kept = _world.Find("Widget1")!;
+        kept.GetAnimation("Spin").ShouldNotBeNull("sanity: inherited from the old base");
+
+        _world.Save(project => SetWidgetBase(project, "Container"));
+
+        _world.Find("Widget1")!.Animations.ShouldBeNull("sanity: a rebuilt visual has none");
+        kept.Animations.ShouldBeNull();
     }
 
     [Fact]

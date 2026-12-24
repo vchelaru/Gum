@@ -2,10 +2,12 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.StateAnimation.SaveClasses;
 using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
+using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
@@ -52,6 +54,21 @@ public class DerivedElementAnimationTests : BaseTestClass
         GraphicalUiElement mid = Build(CreateProject("Mid"), isCodeBuilt);
 
         mid.Animations.ShouldNotBeNull().Select(item => item.Name).ShouldBe(new[] { "Pulse", "Grow" });
+    }
+
+    [Fact]
+    public void Animations_AssignedInCodeBeforeTheElementIsApplied_AreKeptWhenTheProjectHasNone()
+    {
+        GumProjectSave project = new GumProjectSave();
+        ComponentSave plain = AddComponent(project, "Plain", "Container");
+        ObjectFinder.Self.GumProjectSave = project;
+        project.Initialize();
+        AnimationRuntime coded = new AnimationRuntime { Name = "Coded" };
+        ContainerRuntime visual = new ContainerRuntime { Animations = new List<AnimationRuntime> { coded } };
+
+        visual.AddStatesAndCategoriesRecursivelyToGue(plain);
+
+        visual.Animations.ShouldBe(new[] { coded });
     }
 
     private static GraphicalUiElement Build(ElementSave element, bool isCodeBuilt)
