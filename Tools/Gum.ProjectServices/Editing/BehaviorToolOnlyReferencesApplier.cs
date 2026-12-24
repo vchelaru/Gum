@@ -124,7 +124,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         foreach (InstanceSave instance in element.Instances)
         {
-            if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
+            if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent && includeInstance(instance))
             {
                 ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, tabs,
                     getStoredValuesToKeep?.Invoke(instance));
@@ -471,15 +471,14 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <summary>Copies each variable of <paramref name="variables"/> that sets a value onto <paramref name="target"/>, replacing one of the same name.</summary>
     private static void SetValuesOn(StateSave target, IEnumerable<VariableSave>? variables)
     {
-        foreach (VariableSave variable in variables ?? Enumerable.Empty<VariableSave>())
-        {
-            if (!variable.SetsValue || variable.Value == null)
-            {
-                continue;
-            }
-            target.Variables.RemoveAll(item => item.Name == variable.Name);
-            target.Variables.Add(variable.Clone());
-        }
+        List<VariableSave> setting = (variables ?? Enumerable.Empty<VariableSave>())
+            .Where(item => item.SetsValue && item.Value != null).ToList();
+        // The last one of a name wins, so the names are taken from the end.
+        HashSet<string> names = new HashSet<string>();
+        List<VariableSave> added = Enumerable.Reverse(setting).Where(item => names.Add(item.Name)).Select(item => item.Clone()).ToList();
+        added.Reverse();
+        target.Variables.RemoveAll(item => names.Contains(item.Name));
+        target.Variables.AddRange(added);
     }
 
     /// <summary>A copy of <paramref name="defaultState"/> with <paramref name="selectedState"/> (when it is another state) merged on top.</summary>

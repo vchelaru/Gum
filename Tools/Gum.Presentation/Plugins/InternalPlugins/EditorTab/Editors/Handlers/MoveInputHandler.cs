@@ -238,7 +238,7 @@ public class MoveInputHandler : InputHandlerBase
         if (axisHeldAtGrab is { } heldAxis && ReturnAxisToGrabPosition(heldAxis))
         {
             didMove = true;
-            Context.GuiCommands.RefreshVariableValues();
+            Context.GuiCommands.RefreshChangedVariableValues();
         }
 
         if (didMove)
@@ -467,9 +467,7 @@ public class MoveInputHandler : InputHandlerBase
 
         if (wasAnythingModified)
         {
-            // Not forced (true) - this runs on every drag tick, not just once at release, so a
-            // full grid rebuild here would be needlessly expensive.
-            Context.GuiCommands.RefreshVariables();
+            Context.GuiCommands.RefreshChangedVariableValues();
         }
     }
 
