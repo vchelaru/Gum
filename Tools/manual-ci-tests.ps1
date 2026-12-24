@@ -22,7 +22,7 @@ function Assert-Plan([string]$Name, [string]$Os, [string]$File, [string[]]$Has, 
 }
 
 Assert-Plan 'a tool change runs the tool tests and not the runtime tests' macos 'Tool/Gum.Avalonia/HeadOptions.cs' `
-    @('test Tests/Gum.Avalonia.Tests *') @('test MonoGameGum.Tests *', 'test Tests/SkiaGum.Tests *', 'sweep *')
+    @('test Tests/Gum.Avalonia.Tests *') @('test MonoGameGum.Tests *', 'test Tests/SkiaGum.Tests *', 'sweep *', 'NOT RUN *')
 
 Assert-Plan 'a core change reaches the projects that reference it only through others' macos 'GumCommon/GumCommon.csproj' `
     @('test MonoGameGum.Tests *', 'test Tests/Gum.Cli.Tests *', 'test Tests/SilkNetGum.Tests *', 'test Tests/Gum.Avalonia.Tests *', 'sweep *')
