@@ -262,15 +262,19 @@ jobs:
   # the nightly run and workflow_dispatch, which run all three, so a Windows- or macOS-only break
   # shows up within a day. The shared logic (Gum.Presentation.Tests, Gum.ProjectServices.Tests)
   # still runs on Windows in Build-and-Test on every PR, and on macOS in the nightly run.
+  #
+  # Linux runs as two jobs because PRs wait for it (one job took up to 24 minutes). Each runs three of
+  # the six Gum.Avalonia.Tests shards; part 1 adds the Xvfb tests, part 2 the other test projects.
+  # Windows and macOS have no `part` and run everything in one job, so macOS needs no extra runner.
   Build-Avalonia-Head:
     needs: Changes
     if: github.event_name != 'push' && needs.Changes.outputs.non-docs == 'true' && (needs.Changes.outputs.scope != 'fast' || needs.Changes.outputs.avalonia == 'true')
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","macos-latest","ubuntu-latest"]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","part":"1 of 2"},{"os":"ubuntu-latest","part":"2 of 2"}]' || '[{"os":"windows-latest"},{"os":"macos-latest"},{"os":"ubuntu-latest","part":"1 of 2"},{"os":"ubuntu-latest","part":"2 of 2"}]') }}
     runs-on: ${{ matrix.os }}
-    # Final net; slowest normal run is about 16 minutes.
+    # Final net; slowest normal run is about 24 minutes (macOS, one job).
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -289,19 +293,23 @@ jobs:
       # --no-build runs against the Release build above; a rebuild here can hit a parallel-build
       # file lock (MSB3248). --blame names the test that was running if the test host crashes.
       # The suite runs one test at a time inside a process (DisableTestParallelization), so the script
-      # splits the classes across 3 concurrent processes to use the runner's other cores.
+      # splits the classes across 3 concurrent processes to use the runner's other cores. A split OS has
+      # 6 shards, 3 per job.
       - name: Gum.Avalonia.Tests (headless, 3 concurrent processes)
         shell: bash
         # A hang here once ran past an hour with no log; the step takes about 10 minutes, so fail fast and
         # leave a dump of the stuck test host for the 'Upload hang dumps' step.
         timeout-minutes: 25
-        run: bash .github/scripts/test-sharded.sh Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj 3 avalonia-head --blame --blame-hang-timeout 8m --blame-hang-dump-type mini
+        env:
+          SHARDS: ${{ matrix.part && '6' || '3' }}
+          RUN_SHARDS: ${{ matrix.part == '2 of 2' && '3 4 5' || '0 1 2' }}
+        run: bash .github/scripts/test-sharded.sh Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj "$SHARDS" avalonia-head --blame --blame-hang-timeout 8m --blame-hang-dump-type mini
       # The full-startup layer (phase 100): the real head executable on a fixture project, plus the
       # KNI device tests and the canvas end-to-end scenarios. Only Linux has a cheap virtual display
       # plus software GL on the runner (Xvfb + Mesa llvmpipe), so it is the one OS where CI proves
       # the startup sequence and the device path; the other two run them locally.
       - name: Gum.Avalonia head and device tests under Xvfb (Linux)
-        if: runner.os == 'Linux'
+        if: matrix.part == '1 of 2'
         # A hang here once ran 74 minutes with no output; fail fast and dump the stuck test host.
         timeout-minutes: 20
         env:
@@ -314,19 +322,19 @@ jobs:
       # macOS and Linux, so it must pass there, not only on the Windows runner in the main job.
       # Windows already runs it in Build-and-Test, so it is not repeated here.
       - name: Gum.Presentation.Tests (shared logic on every OS)
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.part != '1 of 2'
         timeout-minutes: 15
         run: dotnet test Tests/Gum.Presentation.Tests/Gum.Presentation.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults" --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none
       # Save byte-parity (ProjectSaveParityTests) must hold on every OS; Windows runs it in the main
       # test job, so only macOS and Linux run it here.
       - name: Gum.ProjectServices.Tests (save parity on every OS)
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && matrix.part != '1 of 2'
         timeout-minutes: 15
         run: dotnet test Tests/Gum.ProjectServices.Tests/Gum.ProjectServices.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults"
       # Packing and loading a .gumpkg look files up by name, and only Linux has case-sensitive file names. Windows and
       # macOS run both suites in Build-and-Test. File IO only, and the job has already built most of what they need.
       - name: Bundle and gumcli pack tests (Linux)
-        if: runner.os == 'Linux'
+        if: matrix.part == '2 of 2'
         timeout-minutes: 5
         run: |
           dotnet test Tests/Gum.Bundle.Tests/Gum.Bundle.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults"
@@ -342,7 +350,7 @@ jobs:
         if: always()
         uses: dorny/test-reporter@v2
         with:
-          name: Tests Avalonia head (${{ matrix.os }})
+          name: Tests Avalonia head (${{ matrix.os }}${{ matrix.part && format(', {0}', matrix.part) }})
           path: "TestResults/*.trx"
           reporter: dotnet-trx
           fail-on-error: true
@@ -354,7 +362,7 @@ jobs:
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: hang-dumps-${{ matrix.os }}
+          name: hang-dumps-${{ matrix.os }}, ${{ matrix.part }}
           path: |
             TestResults/**/*.dmp
             TestResults/**/Sequence_*.xml

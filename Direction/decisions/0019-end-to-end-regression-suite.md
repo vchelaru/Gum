@@ -37,9 +37,9 @@ up as an intermittent failure. A failed run only fails; it files no issue.
 ## Consequences
 
 - A PR that breaks a tool feature fails before merge, not the next morning.
-- Per-PR time grows with the suite. When `Build-Avalonia-Head` becomes the slowest required job,
-  filter `Category!=EndToEnd` out of the per-PR run and rely on the nightly run. The trait already
-  supports it.
+- Per-PR time grows with the suite. `Build-Avalonia-Head` runs as two Linux jobs for that reason. If
+  that is not enough, filter `Category!=EndToEnd` out of the per-PR run and rely on the nightly run.
+  The trait already supports it.
 - A red nightly run is seen only by someone who looks at the Actions tab.
 - The canvas scenarios need a GL device, so CI runs them only on Linux under Xvfb.
 
