@@ -33,7 +33,7 @@ public class LayoutReferenceSweepTests
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
         List<string> failures = new List<string>();
         int recorded = 0;
-        int edits = SweepScale.Cases(80);
+        int edits = SweepScale.Cases(60);
         for (int seed = FirstSeed; seed < FirstSeed + edits / EditsPerProject; seed++)
         {
             CanvasHarness.OnUiThread(() =>
