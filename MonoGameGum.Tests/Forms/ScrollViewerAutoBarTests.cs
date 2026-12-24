@@ -530,32 +530,105 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         });
     }
 
-    // Skia wraps with its own library, so only the other runtimes can count lines without a layout.
     [Fact]
-    public void CountLinesAtWidth_ShouldMatchTheLinesOfATextLaidOutAtThatWidth()
+    public void HorizontalScrollBar_ShouldStillRaiseVisibleChanged_AfterAVerticalHandlerThrowsWhenBothHide()
     {
-        Random random = new(1);
-        for (int i = 0; i < 50; i++)
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual, isSizedToWidestChild: true);
+        float clipWidth = visual.ClipContainerInstance.AbsoluteWidth;
+        float clipHeight = visual.ClipContainerInstance.AbsoluteHeight;
+        ContainerRuntime content = new() { Width = clipWidth + 50, Height = clipHeight + 50 };
+        viewer.AddChild(content);
+        // Too wide only beside the vertical bar, so both bars stay until the height fits.
+        content.Width = clipWidth - 1;
+        visual.HorizontalScrollBarInstance.Visible.ShouldBeTrue();
+        bool hasThrown = false;
+        visual.VerticalScrollBarInstance.VisibleChanged += (_, _) =>
         {
-            TextRuntime text = new()
+            if (!hasThrown)
             {
-                Width = random.Next(40, 200),
-                WidthUnits = DimensionUnitType.Absolute,
-                Text = RandomText(random),
-            };
-            if (text.RenderableComponent is not IRewrappableText rewrappable)
-            {
-                return;
+                hasThrown = true;
+                throw new InvalidOperationException("from the handler");
             }
-            List<string> lines = new(text.WrappedText);
-            int width = random.Next(40, 200);
+        };
+        int horizontalChanges = 0;
+        visual.HorizontalScrollBarInstance.VisibleChanged += (_, _) => horizontalChanges++;
 
-            int count = rewrappable.CountLinesAtWidth(width, lines);
+        Should.Throw<InvalidOperationException>(() => content.Height = clipHeight - 1);
+        horizontalChanges.ShouldBe(1);
 
-            text.WrappedText.ShouldBe(lines);
-            text.Width = width;
-            text.WrappedText.Count.ShouldBe(count);
+        viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
+        horizontalChanges.ShouldBe(2);
+    }
+
+    [Fact]
+    public void ClipContainer_ShouldMakeRoomForTheBar_WhenAVisibleChangedHandlerAddsContentAndThrows()
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        ContainerRuntime boxes = CreateWrappingBoxes(visual.ClipContainerInstance.AbsoluteWidth / 2, 10);
+        viewer.AddChild(boxes);
+        float widthWithoutBar = visual.ClipContainerInstance.AbsoluteWidth;
+        int fits = 2 * (int)(visual.ClipContainerInstance.AbsoluteHeight / 10);
+        SetBoxCount(boxes, fits + 1);
+        visual.VerticalScrollBarInstance.VisibleChanged += (_, _) =>
+        {
+            SetBoxCount(boxes, fits + 1);
+            throw new InvalidOperationException("from the handler");
+        };
+
+        Should.Throw<InvalidOperationException>(() => SetBoxCount(boxes, fits));
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        visual.ClipContainerInstance.AbsoluteWidth.ShouldBeLessThan(widthWithoutBar);
+    }
+
+    // The clip container is resized only when the bar first shows, so no layout ran just to measure without it.
+    [Theory]
+    [InlineData(197)]
+    [InlineData(200)]
+    [InlineData(203)]
+    [InlineData(210)]
+    public void TypingOneWrappedText_ShouldNeverLayOutWithoutTheBar(float viewerHeight)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        visual.Width = 300;
+        visual.Height = viewerHeight;
+        TextRuntime text = new() { Width = 0, WidthUnits = DimensionUnitType.RelativeToParent };
+        viewer.AddChild(text);
+        int clipChanges = 0;
+        visual.ClipContainerInstance.SizeChanged += (_, _) => clipChanges++;
+        StringBuilder typed = new();
+
+        for (int i = 0; i < 400; i++)
+        {
+            typed.Append(i % 6 == 5 ? ' ' : 'b');
+            text.Text = typed.ToString();
         }
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        clipChanges.ShouldBe(1);
+    }
+
+    // Each box overlaps the one before it, so a line holds more boxes than their widths suggest.
+    [Fact]
+    public void VerticalScrollBar_ShouldHide_WhenWrappedBoxesWithNegativeXFitWithoutIt()
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        ContainerRuntime boxes = CreateWrappingBoxes(33, 10);
+        viewer.AddChild(boxes);
+        for (int i = 0; i < 47; i++)
+        {
+            boxes.AddChild(new ContainerRuntime { Width = 33, Height = 10, X = -13 });
+        }
+        viewer.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+        float heightWithoutBar = visual.InnerPanelInstance.AbsoluteHeight;
+        float clipInset = visual.Height - visual.ClipContainerInstance.AbsoluteHeight;
+        viewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        visual.Height = heightWithoutBar + clipInset - 20;
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        visual.Height = heightWithoutBar + clipInset;
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
     }
 
     [Fact]

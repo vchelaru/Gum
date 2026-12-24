@@ -288,27 +288,6 @@ public static class IWrappedTextExtensions
         UpdateLinesCore(textInstance, lines, previousLines);
     }
 
-    [ThreadStatic]
-    static List<string>? _countedLines;
-
-    /// <summary>
-    /// The number of lines <paramref name="textInstance"/> would wrap to at <paramref name="width"/>, without changing
-    /// it. Not limited by its Height. Lines equal to <paramref name="currentLines"/> reuse those strings.
-    /// </summary>
-    internal static int CountLinesAtWidth(this IRewrappableText textInstance, float width, List<string> currentLines)
-    {
-        List<string> lines = _countedLines ??= new List<string>();
-        try
-        {
-            WrapLines(textInstance, lines, currentLines, textInstance.MaxNumberOfLines, width);
-            return lines.Count;
-        }
-        finally
-        {
-            lines.Clear();
-        }
-    }
-
     // Returns how many characters of cut text the last line keeps before its ellipsis, or -1 when no line ends
     // with an ellipsis.
     static int UpdateLinesCore(IWrappedText textInstance, List<string> lines, List<string>? previousLines)
@@ -383,11 +362,7 @@ public static class IWrappedTextExtensions
     }
 
     // Returns how many characters of cut text the ellipsized last line keeps, or -1 when no line has an ellipsis.
-    static int WrapLines(IWrappedText textInstance, List<string> lines, List<string>? previousLines, int? effectiveMaxNumberOfLines) =>
-        WrapLines(textInstance, lines, previousLines, effectiveMaxNumberOfLines, textInstance.GetLineWrapWidth());
-
-    static int WrapLines(IWrappedText textInstance, List<string> lines, List<string>? previousLines, int? effectiveMaxNumberOfLines,
-        float? lineWrapWidth)
+    static int WrapLines(IWrappedText textInstance, List<string> lines, List<string>? previousLines, int? effectiveMaxNumberOfLines)
     {
         if (string.IsNullOrEmpty(textInstance.RawText) || effectiveMaxNumberOfLines == 0)
         {
@@ -405,6 +380,7 @@ public static class IWrappedTextExtensions
 
 
         int wrappingWidth = int.MaxValue;
+        float? lineWrapWidth = textInstance.GetLineWrapWidth();
         if (lineWrapWidth != null && textInstance.WordWrapFontScale > 0)
         {
             wrappingWidth = MathFunctions.RoundToInt(System.Math.Ceiling(lineWrapWidth.Value / textInstance.WordWrapFontScale));
