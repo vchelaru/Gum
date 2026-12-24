@@ -257,6 +257,14 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
         TrySubscribeToGameWindowInput(null);
     }
 
+    // Takes the window's text and key events from sources other than a Game window, so tests can raise them.
+    internal Keyboard(IWindowTextInputSource windowTextInputSource, IWindowKeyEventSource windowKeyEventSource) : this((Game?)null)
+    {
+        this.windowTextInputSource = windowTextInputSource;
+        _windowKeyEventSource = windowKeyEventSource;
+        TrySubscribeToGameWindowInput(null);
+    }
+
     // Returns the game window's text events, or null where there are none. MonoGame's AndroidGameWindow
     // has no TextInput event; Android uses the IME listener in Keyboard.Android.cs instead, which fills
     // processedString for GetTypedText.
@@ -275,8 +283,56 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
 #endif
     }
 
+    // Returns the window's key events, or null where the window has none (FNA, mobile). Null in a web build
+    // too: BrowserInputEvents already records those keys, and KNI's browser window raises them as well.
+    internal static IWindowKeyEventSource? CreateWindowKeyEventSource(GameWindow? window, bool isBrowser)
+    {
+#if FNA || ANDROID
+        return null;
+#else
+        return window == null || isBrowser ? null : new GameWindowKeyEventSource(window);
+#endif
+    }
+
+    private void TrySubscribeToGameWindowKeys(Game? game)
+    {
+        if (_isSubscribedToWindowKeys || isStoppedFromWindowTextInput)
+        {
+            return;
+        }
+
+        _windowKeyEventSource ??= CreateWindowKeyEventSource(game?.Window, OperatingSystem.IsBrowser());
+        if (_windowKeyEventSource == null)
+        {
+            return;
+        }
+
+        _windowKeyEventSource.Subscribe(HandleWindowKey);
+        _isSubscribedToWindowKeys = true;
+    }
+
+    private void HandleWindowKey(Keys key, bool isDown)
+    {
+        KeyboardStateProcessor processor = KeyboardStateProcessor;
+        if (!processor.ReadsDevice)
+        {
+            return;
+        }
+
+        if (isDown)
+        {
+            processor.RecordKeyDown(key);
+        }
+        else
+        {
+            processor.RecordKeyUp(key);
+        }
+    }
+
     private void TrySubscribeToGameWindowInput(Game? game)
     {
+        TrySubscribeToGameWindowKeys(game);
+
         if (windowTextInputBuffer != null || isStoppedFromWindowTextInput)
         {
             return;
@@ -306,7 +362,7 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     }
 
     /// <summary>
-    /// Stops receiving the game window's text input and the browser's key events, so a keyboard that is
+    /// Stops receiving the game window's text input and the window's or browser's key events, so a keyboard that is
     /// no longer installed stops buffering typed text and neither source keeps it alive.
     /// <c>FormsUtilities.SetKeyboard</c> calls this on the keyboard it replaces (#9438).
     /// </summary>
@@ -317,7 +373,14 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
         {
             windowTextInputSource?.Unsubscribe(HandleWindowCharacter);
             windowTextInputBuffer = null;
+            _editingKeysBeforeText.Clear();
         }
+        if (_isSubscribedToWindowKeys)
+        {
+            _windowKeyEventSource?.Unsubscribe(HandleWindowKey);
+            _isSubscribedToWindowKeys = false;
+        }
+        KeyboardStateProcessor.DropQueuedKeys();
         if (BrowserInputEvents.Default.DetachKeyboard(this))
         {
             wasAttachedToBrowserBeforeStop = true;
@@ -325,7 +388,7 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     }
 
     /// <summary>
-    /// Undoes <see cref="StopWindowTextInput"/>: subscribes to the game window's text input again and,
+    /// Undoes <see cref="StopWindowTextInput"/>: subscribes to the game window's text input and keys again and,
     /// if the browser fed this keyboard before, to the browser's key events. Text typed while stopped is
     /// not delivered.
     /// </summary>
@@ -351,6 +414,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
 
     // Null until TrySubscribeToGameWindowInput first finds a window.
     IWindowTextInputSource? windowTextInputSource;
+    IWindowKeyEventSource? _windowKeyEventSource;
+    bool _isSubscribedToWindowKeys;
     // Set while replaced, so the lazy subscribe in Activity does not undo StopWindowTextInput.
     bool isStoppedFromWindowTextInput;
     bool wasAttachedToBrowserBeforeStop;
@@ -358,6 +423,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     // Null while not subscribed; the handler is subscribed just before it is assigned, so it skips
     // input that arrives in that window.
     StringBuilder? windowTextInputBuffer;
+    // For each buffered character, the editing keys queued before it (KeyboardStateProcessor.HavePlayedEditingKeys).
+    readonly List<long> _editingKeysBeforeText = new List<long>();
     // This frame's typed text, set once per Activity from GetTypedText.
     string typedTextThisFrame = string.Empty;
     // Whether Enter (main or number pad) was typed this frame; see AppendNumPadEnter.
@@ -379,6 +446,7 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
             if (ignoredWindowTextInputCharacters.Contains(character) == false)
             {
                 buffer.Append(character);
+                _editingKeysBeforeText.Add(KeyboardStateProcessor.EditingKeysQueued);
             }
         }
     }
@@ -535,7 +603,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     /// <summary>
     /// Returns the text typed this frame. <see cref="Activity(double)"/> calls it once per frame, after this
     /// frame's keys are read, and <see cref="GetStringTyped"/> returns the result. The default returns the
-    /// game window's text events when the keyboard is subscribed to them, and otherwise the characters of
+    /// game window's text events when the keyboard is subscribed to them (text typed after a key such as
+    /// Backspace or Tab waits until that key has played), and otherwise the characters of
     /// this frame's typed keys, skipping Ctrl+V/C/Z/A/X. A subclass overrides it to replace the input source,
     /// for automation and tests; an override returns the characters to deliver, such as "Hello", or an
     /// empty string when nothing was typed. It never returns null.
@@ -548,8 +617,14 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
             string text;
             lock (buffer)
             {
-                text = buffer.ToString();
-                buffer.Clear();
+                int ready = 0;
+                while (ready < buffer.Length && KeyboardStateProcessor.HavePlayedEditingKeys(_editingKeysBeforeText[ready]))
+                {
+                    ready++;
+                }
+                text = buffer.ToString(0, ready);
+                buffer.Remove(0, ready);
+                _editingKeysBeforeText.RemoveRange(0, ready);
             }
             return AppendNumPadEnter(text);
         }
@@ -614,7 +689,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
 
         for (int i = 0; i < NumberOfKeys; i++)
         {
-            if (KeyDownCore((Keys)(i)))
+            // A key already released, whose release waits behind other queued keys, is not being held.
+            if (KeyDownCore((Keys)(i)) && !KeyboardStateProcessor.IsStillQueued((Keys)i))
             {
                 if ((mLastTypedFromPush[i] && currentTime - mLastTimeKeyTyped[i] > RepeatDelay.TotalSeconds) ||      // Fresh key press, with long enough initial press delay
                     (mLastTypedFromPush[i] == false && currentTime - mLastTimeKeyTyped[i] > RepeatRate.TotalSeconds) // held key, with long enough repeat rate between
@@ -817,6 +893,13 @@ internal interface IWindowTextInputSource
     void Unsubscribe(Action<char> onCharacter);
 }
 
+// The game window's key events (true when the key went down), behind a seam so tests can raise them (#9705).
+internal interface IWindowKeyEventSource
+{
+    void Subscribe(Action<Keys, bool> onKey);
+    void Unsubscribe(Action<Keys, bool> onKey);
+}
+
 #if FNA
 internal sealed class FnaWindowTextInputSource : IWindowTextInputSource
 {
@@ -850,5 +933,31 @@ internal sealed class GameWindowTextInputSource : IWindowTextInputSource
     }
 
     private void HandleTextInput(object? sender, TextInputEventArgs e) => _onCharacter?.Invoke(e.Character);
+}
+
+internal sealed class GameWindowKeyEventSource : IWindowKeyEventSource
+{
+    private readonly GameWindow _window;
+    private Action<Keys, bool>? _onKey;
+
+    public GameWindowKeyEventSource(GameWindow window) => _window = window;
+
+    public void Subscribe(Action<Keys, bool> onKey)
+    {
+        _onKey = onKey;
+        _window.KeyDown += HandleKeyDown;
+        _window.KeyUp += HandleKeyUp;
+    }
+
+    public void Unsubscribe(Action<Keys, bool> onKey)
+    {
+        _window.KeyDown -= HandleKeyDown;
+        _window.KeyUp -= HandleKeyUp;
+        _onKey = null;
+    }
+
+    private void HandleKeyDown(object? sender, InputKeyEventArgs e) => _onKey?.Invoke(e.Key, true);
+
+    private void HandleKeyUp(object? sender, InputKeyEventArgs e) => _onKey?.Invoke(e.Key, false);
 }
 #endif

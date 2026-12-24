@@ -30,6 +30,15 @@ public class KeyboardStateProcessor
     internal Func<bool>? ReadIsGameFocused { get; set; }
 
     /// <summary>
+    /// Whether <see cref="Update"/> reads the device. False before the first update, and for a subclass that replaces the input
+    /// source, whose scripted keys must not mix with the game window's key events.
+    /// </summary>
+    internal bool ReadsDevice { get; private set; }
+
+    /// <summary>Wall-clock milliseconds, replaced in tests.</summary>
+    internal Func<long> ReadMilliseconds { get; set; } = () => Environment.TickCount64;
+
+    /// <summary>
     /// Returns whether any key was pushed (down this frame, not down last frame).
     /// </summary>
     public virtual bool AnyKeyPushed()
@@ -55,7 +64,7 @@ public class KeyboardStateProcessor
     {
         mKeyboardState = new KeyboardState();
         mLastFrameKeyboardState = new KeyboardState();
-        _keyTransitions.Clear();
+        DropQueuedKeys();
         _keysIgnoredUntilReleased.Clear();
     }
 
@@ -95,6 +104,8 @@ public class KeyboardStateProcessor
     public virtual void Update()
     {
         mLastFrameKeyboardState = mKeyboardState;
+        DropStaleKeys();
+        _editingKeysPlayedBeforeThisUpdate = _editingKeysPlayed;
         mKeyboardState = ApplyKeyTransitions(IgnoreKeysPressedOutsideGame(GetKeyboardState()));
     }
 
@@ -102,7 +113,11 @@ public class KeyboardStateProcessor
     /// Reads the keyboard for this frame. <see cref="Update"/> calls it; a subclass overrides it to
     /// replace the input source, for automation and tests, without reading the OS keyboard.
     /// </summary>
-    protected virtual KeyboardState GetKeyboardState() => ReadKeyboardState();
+    protected virtual KeyboardState GetKeyboardState()
+    {
+        ReadsDevice = true;
+        return ReadKeyboardState();
+    }
 
     // Keys the engine reported down while the game didn't have keyboard focus (#9147). Each stays ignored
     // until the engine reports it up or the game records a fresh press of it, so a key held in another page
@@ -141,11 +156,12 @@ public class KeyboardStateProcessor
         return new KeyboardState(down.ToArray());
     }
 
-    // Key changes reported by a platform that raises key events (a KNI or MonoGame browser build, #9134),
+    // Key changes reported by a platform that raises key events (a browser build, #9134; a desktop
+    // MonoGame or KNI window, #9705),
     // oldest first. Polling once per frame misses a key pressed and released between two frames, so
     // Update plays these out one per frame instead; with none queued it uses the polled state.
-    readonly System.Collections.Generic.Queue<(Keys Key, bool IsDown)> _keyTransitions =
-        new System.Collections.Generic.Queue<(Keys Key, bool IsDown)>();
+    readonly System.Collections.Generic.Queue<(Keys Key, bool IsDown, bool IsEditingPress)> _keyTransitions =
+        new System.Collections.Generic.Queue<(Keys Key, bool IsDown, bool IsEditingPress)>();
 
     /// <summary>
     /// Records that a key went down, from a platform that raises key events. A key already down is
@@ -166,14 +182,89 @@ public class KeyboardStateProcessor
     {
         if (IsKeyDownAfterQueue(key) != isDown)
         {
-            _keyTransitions.Enqueue((key, isDown));
+            bool isEditingPress = isDown && IsEditingPress(key);
+            _keyTransitions.Enqueue((key, isDown, isEditingPress));
+            _oldestUnseenKeyTime ??= ReadMilliseconds();
+            if (isEditingPress)
+            {
+                EditingKeysQueued++;
+            }
         }
     }
+
+    // A game that keeps running without updating Gum still receives key events. Presses older than this at
+    // the next Update are dropped instead of replayed. A slow frame is not affected: the window delivers
+    // the keys pressed during it just before the Update that follows.
+    const long StaleKeyMilliseconds = 1000;
+
+    // When the oldest change recorded since the last Update arrived.
+    long? _oldestUnseenKeyTime;
+
+    void DropStaleKeys()
+    {
+        if (_oldestUnseenKeyTime is long time && ReadMilliseconds() - time > StaleKeyMilliseconds)
+        {
+            DropQueuedKeys();
+        }
+        _oldestUnseenKeyTime = null;
+    }
+
+    /// <summary>Forgets the key changes not played yet, so the next <see cref="Update"/> uses the polled state.</summary>
+    internal void DropQueuedKeys()
+    {
+        _keyTransitions.Clear();
+        _oldestUnseenKeyTime = null;
+        _editingKeysPlayed = EditingKeysQueued;
+    }
+
+    // Text arrives all at once while keys play one change per Update, so text typed after a key that edits
+    // or moves (Backspace, Tab, Ctrl+A) waits for that key. These count such presses, in order.
+    long _editingKeysPlayed;
+    long _editingKeysPlayedBeforeThisUpdate;
+
+    /// <summary>How many editing presses were ever queued. Typed text notes it on arrival.</summary>
+    internal long EditingKeysQueued { get; private set; }
+
+    /// <summary>
+    /// Whether text that arrived when <see cref="EditingKeysQueued"/> was <paramref name="editingKeysQueued"/>
+    /// can be delivered: every editing key pressed before it played on an earlier Update. A count this
+    /// processor never reached comes from a processor it replaced, and doesn't wait.
+    /// </summary>
+    internal bool HavePlayedEditingKeys(long editingKeysQueued) =>
+        editingKeysQueued <= _editingKeysPlayedBeforeThisUpdate || editingKeysQueued > EditingKeysQueued;
+
+    bool IsEditingPress(Keys key)
+    {
+        switch (key)
+        {
+            case Keys.LeftShift:
+            case Keys.RightShift:
+            case Keys.LeftControl:
+            case Keys.RightControl:
+            case Keys.LeftAlt:
+            case Keys.RightAlt:
+            case Keys.LeftWindows:
+            case Keys.RightWindows:
+            case Keys.CapsLock:
+                return false;
+        }
+
+        bool isTextKey = key == Keys.Space ||
+            (key >= Keys.D0 && key <= Keys.Z) ||
+            (key >= Keys.NumPad0 && key <= Keys.Divide) ||
+            (key >= Keys.OemSemicolon && key <= Keys.OemBackslash);
+
+        // With Ctrl or Command a text key is a shortcut.
+        return !isTextKey ||
+            IsKeyDownAfterQueue(Keys.LeftControl) || IsKeyDownAfterQueue(Keys.RightControl) ||
+            IsKeyDownAfterQueue(Keys.LeftWindows) || IsKeyDownAfterQueue(Keys.RightWindows);
+    }
+
 
     bool IsKeyDownAfterQueue(Keys key)
     {
         bool isDown = mKeyboardState.IsKeyDown(key);
-        foreach ((Keys Key, bool IsDown) transition in _keyTransitions)
+        foreach ((Keys Key, bool IsDown, bool IsEditingPress) transition in _keyTransitions)
         {
             if (transition.Key == key)
             {
@@ -183,9 +274,12 @@ public class KeyboardStateProcessor
         return isDown;
     }
 
-    bool IsStillQueued(Keys key)
+    /// <summary>
+    /// Whether a change of this key is still queued. A key that is down with a change queued was already released.
+    /// </summary>
+    internal bool IsStillQueued(Keys key)
     {
-        foreach ((Keys Key, bool IsDown) transition in _keyTransitions)
+        foreach ((Keys Key, bool IsDown, bool IsEditingPress) transition in _keyTransitions)
         {
             if (transition.Key == key)
             {
@@ -204,7 +298,11 @@ public class KeyboardStateProcessor
             return polled;
         }
 
-        (Keys Key, bool IsDown) played = _keyTransitions.Dequeue();
+        (Keys Key, bool IsDown, bool IsEditingPress) played = _keyTransitions.Dequeue();
+        if (played.IsEditingPress)
+        {
+            _editingKeysPlayed++;
+        }
         System.Collections.Generic.List<Keys> down = new System.Collections.Generic.List<Keys>();
         if (played.IsDown)
         {
