@@ -110,11 +110,17 @@ public class AnimationTabController
     }
 
     /// <summary>
-    /// Adds one <see cref="TopLevelName"/> per persisted animation on <paramref name="element"/>, for
-    /// the tool's element-navigation search. Mirrors <c>PluginBase.FillTopLevelNames</c>.
+    /// Implements <c>PluginBase.FillTopLevelNames</c>: adds one <see cref="TopLevelName"/> per animation of
+    /// <paramref name="element"/>. The tab's animations stand for themselves, so the name check can leave out
+    /// the one being renamed (#9774); another element's come from its file.
     /// </summary>
     public void FillTopLevelNames(ElementSave element, List<TopLevelName> names)
     {
+        if (ViewModel is { } viewModel && viewModel.Element == element)
+        {
+            names.AddRange(viewModel.Animations.Select(animation => new TopLevelName(animation.Name, "Animation", animation)));
+            return;
+        }
         AnimationTopLevelNames.Add(_animationCollectionViewModelManager.GetElementAnimationsSave(element), names);
     }
 
