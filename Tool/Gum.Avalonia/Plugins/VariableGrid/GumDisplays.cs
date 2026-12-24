@@ -320,10 +320,18 @@ public class ColorDisplay : DataUiDisplayBase
         {
             _propertyType = this.GetPropertyType();
         }
-        if (this.TryGetValueOnInstance(out object? valueOnInstance) && valueOnInstance is DrawingColor color)
+        if (this.TryGetValueOnInstance(out object? valueOnInstance))
         {
-            _current = color;
-            SyncUiFromCurrent(updateHex: forceRefreshEvenIfFocused || !_hexTextBox.IsFocused);
+            bool updateHex = forceRefreshEvenIfFocused || !_hexTextBox.IsFocused;
+            if (valueOnInstance is DrawingColor color)
+            {
+                _current = color;
+                SyncUiFromCurrent(updateHex);
+            }
+            else if (InstanceMember.IsIndeterminate)
+            {
+                ShowNoColor(updateHex);
+            }
         }
         RefreshIsEnabled();
         _label.Text = InstanceMember.DisplayName;
@@ -499,6 +507,18 @@ public class ColorDisplay : DataUiDisplayBase
         if (updateHex)
         {
             SetHexText(HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
+        }
+    }
+
+    // Several objects with different colors: blank, as a new row is.
+    private void ShowNoColor(bool updateHex)
+    {
+        _current = default;
+        _swatch.Background = null;
+        _colorPicker.Color = Colors.Black;
+        if (updateHex)
+        {
+            SetHexText(string.Empty);
         }
     }
 
@@ -692,14 +712,34 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             return;
         }
 
-        if (this.TryGetValueOnInstance(out object? valueOnInstance) && valueOnInstance != null)
+        if (this.TryGetValueOnInstance(out object? valueOnInstance))
         {
-            TrySetValueOnUi(valueOnInstance);
+            if (valueOnInstance != null)
+            {
+                TrySetValueOnUi(valueOnInstance);
+            }
+            else
+            {
+                ClearFields();
+            }
         }
         _label.Text = InstanceMember.DisplayName;
         SetIsEditable(!InstanceMember.IsReadOnly);
         RefreshHint(_hint);
         RefreshBackgrounds();
+    }
+
+    // Several objects with different values: blank, whether the row is linked or not.
+    private void ClearFields()
+    {
+        _isSyncing = true;
+        _currentUniform = null;
+        _uniformTextBox.Text = string.Empty;
+        foreach (TextBox corner in _cornerTextBoxes)
+        {
+            corner.Text = string.Empty;
+        }
+        _isSyncing = false;
     }
 
     /// <summary>Reads the composite a value holds into the uniform value, the four overrides and whether it is linked.</summary>

@@ -157,7 +157,7 @@ public class AngleSelectorDisplay : DataUiDisplayBase
         }
 
         SuppressSettingProperty = true;
-        if (this.TryGetValueOnInstance(out object? valueOnInstance) && valueOnInstance != null)
+        if (this.TryGetValueOnInstance(out object? valueOnInstance))
         {
             TrySetValueOnUi(valueOnInstance);
         }
@@ -178,14 +178,6 @@ public class AngleSelectorDisplay : DataUiDisplayBase
     /// <inheritdoc/>
     public override ApplyValueResult TrySetValueOnUi(object? value)
     {
-        if (value is null)
-        {
-            Angle = null;
-            _textBox.Text = null;
-            RefreshPlaceholderText();
-            return ApplyValueResult.Success;
-        }
-
         if (!_angleLogic.TryGetDisplayedDegrees(value, TypeToPushToInstance, out float? degrees))
         {
             return ApplyValueResult.NotSupported;

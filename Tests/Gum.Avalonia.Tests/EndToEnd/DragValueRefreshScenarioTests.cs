@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Wireframe;
@@ -175,6 +176,75 @@ public class DragValueRefreshScenarioTests
             canvas.ReleaseButton();
             canvas.Tree.Grid.FieldText("Y").ShouldBe("100");
         });
+    }
+
+    /// <summary>
+    /// The first object's X or Width, which the drag changes, sets the other rows through lines, one for each
+    /// kind of editor. Those rows are equal at the push, mixed after the first step and equal again after the second,
+    /// which puts the dragged value back. The boxes start turned by 90 degrees, so a resize first widens along canvas Y
+    /// and, once the rotations differ, along canvas X.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("move", "X", 0, 0)]
+    [InlineData("resize", "Width", -10, -40)]
+    public void Drag_ShowsRowsThatBecomeMixedAndEqualAgain(string drag, string source, float backX, float backY)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave first = AddBox(tree, card, "First", x: 90);
+        InstanceSave second = AddBox(tree, card, "Second", x: 90);
+        string[] targets = { "Rotation", "StrokeWidth", "CornerRadius", "StrokeAlpha", "StrokeRed" };
+        StateSave state = card.DefaultState!;
+        foreach (string name in new[] { "First", "Second" })
+        {
+            state.SetValue($"{name}.Width", 90f, "float");
+            state.SetValue($"{name}.Rotation", 90f, "float");
+            state.SetValue($"{name}.StrokeWidth", 90f, "float");
+            state.SetValue($"{name}.CornerRadius", 90f, "float");
+            state.SetValue($"{name}.StrokeAlpha", 90, "int");
+            state.SetValue($"{name}.StrokeRed", 90, "int");
+            state.SetValue($"{name}.StrokeGreen", 0, "int");
+            state.SetValue($"{name}.StrokeBlue", 0, "int");
+        }
+        state.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "First.VariableReferences",
+            Type = "string",
+            Value = targets.Select(target => $"{target} = First.{source}").ToList(),
+        });
+        tree.SaveAll();
+        tree.Grid.Select(first, second);
+        string[] rows = { "Rotation", "StrokeWidth", "CornerRadius", "StrokeAlpha", "StrokeColor" };
+        string equal = ShownTexts(tree, rows);
+        List<string> shown = new List<string>();
+
+        Drag(drag, () => shown.Add(ShownTexts(tree, rows)), (30, -40), (backX, backY));
+
+        equal.ShouldBe("Rotation=90, StrokeWidth=90, CornerRadius=90, StrokeAlpha=90, StrokeColor=5A0000");
+        shown.ShouldBe(new[] { "Rotation=, StrokeWidth=, CornerRadius=, StrokeAlpha=, StrokeColor=", equal });
+    }
+
+    /// <summary>Only the first of several objects turns, so the shared angle is mixed until the first is back at the others' angle.</summary>
+    [AvaloniaFact]
+    public void Rotate_OfSeveral_ShowsWhetherTheAnglesDifferAtEachStepAndAfterRelease()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.Grid.Select(AddBox(tree, card, "First", x: 10), AddBox(tree, card, "Second", x: 90));
+        List<string> shown = new List<string> { Shown(tree, "Rotation") };
+
+        Drag("rotate", () => shown.Add(Shown(tree, "Rotation")), (0, 40), (0, 0), (0, 40));
+
+        shown.Add(Shown(tree, "Rotation"));
+        shown.ShouldBe(new[] { "0", "mixed", "0", "mixed", "mixed" });
+    }
+
+    private static string ShownTexts(ProjectTreeHarness tree, string[] rows)
+    {
+        tree.Grid.Settle();
+        return string.Join(", ", rows.Select(row => $"{row}=" + (tree.Grid.Row(row).Displayer is LinkedOverridesDisplay linked
+            ? linked.UniformTextBox.Text
+            : tree.Grid.FieldText(row))));
     }
 
     /// <summary>What the row's field shows, or "mixed" for an empty one because the objects differ.</summary>
