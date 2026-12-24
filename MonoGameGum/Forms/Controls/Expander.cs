@@ -137,9 +137,7 @@ public class Expander : FrameworkElement
             interactiveHeader.Click += HandleHeaderClick;
         }
 
-        GraphicalUiElement? previousContent = contentContainer;
-        contentContainer = FindNamedChild("ContentContainer", contentContainer);
-        MoveContent(previousContent, contentContainer);
+        contentContainer = FindContentPanel("ContentContainer", contentContainer);
 
         _codeText.MoveTo(ref textComponent, Visual.GetGraphicalUiElementByName("TextInstance"));
     }

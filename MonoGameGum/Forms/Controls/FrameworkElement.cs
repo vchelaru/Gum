@@ -1611,6 +1611,31 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         Visual?.GetGraphicalUiElementByName(name) ?? (IsRefreshingAfterReload ? current : null);
 
     /// <summary>
+    /// <see cref="FindNamedChild"/> for a panel that holds content, which moves to the panel that is there now.
+    /// </summary>
+    private protected GraphicalUiElement? FindContentPanel(string name, GraphicalUiElement? current)
+    {
+        GraphicalUiElement? found = FindNamedChild(name, current);
+        MoveContent(current, found);
+        _missingContentPanels?.Remove(name);
+        if (found != null && Visual?.GetGraphicalUiElementByName(name) == null)
+        {
+            (_missingContentPanels ??= new Dictionary<string, GraphicalUiElement>())[name] = found;
+        }
+        return found;
+    }
+
+    // The panels a hot reload removed and this control stays on, by name.
+    private Dictionary<string, GraphicalUiElement>? _missingContentPanels;
+
+    /// <summary>
+    /// The name of a panel that a hot reload removed while it held content, or null. The content does not show, where a
+    /// restart would show it somewhere else.
+    /// </summary>
+    internal string? GetMissingPanelWithContent() =>
+        _missingContentPanels?.FirstOrDefault(panel => panel.Value.Children.Count > 0).Key;
+
+    /// <summary>
     /// Moves what code or a screen put into a container that a hot reload replaced. The Visual's own instances are
     /// left out, since the reload places those.
     /// </summary>

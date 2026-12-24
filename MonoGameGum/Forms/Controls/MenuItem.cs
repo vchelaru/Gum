@@ -414,6 +414,12 @@ public class MenuItem : ItemsControl
                 {
                     foreach (var item in items)
                     {
+                        // A hot reload that put it here may have made it an item already, or removed it since.
+                        if (item.Visual.Parent != container || Items.Contains(item))
+                        {
+                            continue;
+                        }
+
                         // This item could have been added through a state.
                         // If that's the case, layout will be suspended. Let's
                         // force resume it now:
@@ -455,6 +461,43 @@ public class MenuItem : ItemsControl
             UpdateToObject(_shownObject);
             // A header set in code wins over the item's text.
             _codeText.Restore(text);
+        }
+    }
+
+    // Sub-items are out of the tree or in a popup, so their order comes from the project and not from a panel.
+    private protected override List<FrameworkElement> GetAuthoredRowsAfterReload()
+    {
+        IEnumerable<FrameworkElement> inContainer = _subscribedSubItemContainer == null
+            ? Enumerable.Empty<FrameworkElement>()
+            : _subscribedSubItemContainer.Children.Select(child => (child as InteractiveGue)?.FormsControlAsObject).OfType<MenuItem>();
+        return Items.OfType<MenuItem>().Concat(inContainer).Distinct()
+            .Where(row => row.Visual.Tag is global::Gum.DataTypes.InstanceSave && row.Visual.ElementGueContainingThis != null)
+            .OrderBy(row => GetOwnerDistance(row.Visual.ElementGueContainingThis))
+            .ThenBy(row => row.Visual.ElementGueContainingThis?.ElementSave?.Instances
+                .FindIndex(instance => instance.Name == row.Visual.Name) ?? -1)
+            .ToList();
+    }
+
+    internal override bool AdoptsRowsOfOtherElements => true;
+
+    // 0 for this item's own component, 1 for what holds an instance of it, and so on.
+    private int GetOwnerDistance(GraphicalUiElement? owner)
+    {
+        int distance = 0;
+        for (GraphicalUiElement? current = Visual; current != null && current != owner; current = current.ElementGueContainingThis)
+        {
+            distance++;
+        }
+        return distance;
+    }
+
+    /// <inheritdoc/>
+    private protected override void OnAuthoredItemsSynced()
+    {
+        // The reload puts an open popup's rows back in the container it made them in.
+        if (itemsPopup != null && popupRows.Any(row => row.Visual.Parent != itemsPopup.InnerPanel))
+        {
+            RefreshOpenPopup();
         }
     }
 
