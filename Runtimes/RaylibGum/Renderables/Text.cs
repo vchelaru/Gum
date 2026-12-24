@@ -371,7 +371,7 @@ public class Text : IVisible, IRenderableIpso,
             // cache this to make checking this faster
             UpdateLineHeightInPixels();
 
-            if (isNewFont)
+            if (isNewFont || IsWrapPending)
             {
                 // A font reassignment invalidates any wrap/pre-render dimensions measured against
                 // the previous font -- most notably raylib's native GetFontDefault() placeholder,
@@ -802,7 +802,7 @@ public class Text : IVisible, IRenderableIpso,
         get => mRawText;
         set
         {
-            if (mRawText != value)
+            if (mRawText != value || IsWrapPending)
             {
                 mRawText = value;
                 // The tags belong to the previous text. The markup path sets them again after assigning RawText.
@@ -822,7 +822,7 @@ public class Text : IVisible, IRenderableIpso,
         {
             mRawText = value;
             ParsedBbCodeTags = null;
-            OnGlyphGrowthCheck?.Invoke();
+            CheckGlyphGrowth();
         }
     }
 
@@ -1009,7 +1009,7 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Height");
-            if (mHeight != value)
+            if (mHeight != value || IsWrapPending)
             {
                 mHeight = value;
 
@@ -1216,10 +1216,30 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     public void UpdateWrappedText()
     {
-        OnGlyphGrowthCheck?.Invoke();
+        IsWrapPending = false;
+        CheckGlyphGrowth();
 
         UpdateWrappedTextCount++;
         this.RebuildLines(mWrappedText, mPreviousWrappedText);
+    }
+
+    /// <inheritdoc cref="IRewrappableText.IsWrapPending"/>
+    internal bool IsWrapPending { get; private set; }
+
+    bool IRewrappableText.IsWrapPending => IsWrapPending;
+
+    // Growing a font throws on a thread without an OpenGL context, after the setter stored its value.
+    private void CheckGlyphGrowth()
+    {
+        try
+        {
+            OnGlyphGrowthCheck?.Invoke();
+        }
+        catch
+        {
+            IsWrapPending = true;
+            throw;
+        }
     }
 
     private void WrapAndMeasure()

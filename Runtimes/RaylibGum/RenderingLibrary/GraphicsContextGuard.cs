@@ -4,18 +4,6 @@ using System.Runtime.InteropServices;
 namespace RenderingLibrary;
 
 /// <summary>
-/// Thrown when a texture or font is created on a thread that has no current OpenGL context. Kept apart from
-/// the load failures <see cref="Gum.Wireframe.GraphicalUiElement.MissingFileBehavior"/> covers, so handlers of
-/// those rethrow it.
-/// </summary>
-internal sealed class MissingGraphicsContextException : InvalidOperationException
-{
-    public MissingGraphicsContextException(string message) : base(message)
-    {
-    }
-}
-
-/// <summary>
 /// Stops a texture or font from being created on a thread without a current OpenGL context, where raylib only
 /// logs a warning and returns an empty texture. raylib cannot report the current context, so the operating
 /// system is asked. Called where a texture or font is created, never while drawing an existing one.

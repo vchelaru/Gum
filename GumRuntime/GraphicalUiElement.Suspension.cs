@@ -180,7 +180,16 @@ public partial class GraphicalUiElement
             {
                 // Cleared first so the layout the load may run doesn't load the font again.
                 isFontDirty = false;
-                this.UpdateToFontValues();
+                try
+                {
+                    this.UpdateToFontValues();
+                }
+                catch (global::RenderingLibrary.MissingGraphicsContextException)
+                {
+                    // Still due, for the thread that can load it.
+                    isFontDirty = true;
+                    throw;
+                }
             }
         }
         bool resumeDescendants = resumeDescendantsOnResume && !IsAllLayoutSuspended;
