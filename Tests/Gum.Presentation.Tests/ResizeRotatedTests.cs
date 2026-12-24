@@ -376,6 +376,24 @@ public class ResizeRotatedTests : ResizeDragTestBase
         void Hold((bool Alt, bool Shift) keys) => (_isResizeFromCenterHeld, _isKeepAspectRatioHeld) = keys;
     }
 
+    [Theory]
+    [InlineData(false, 14.667f, 28, 33.333f, 20)]
+    [InlineData(true, 14.667f, 28, 166.667f, 100)]
+    public void KeepingTheAspectRatio_PastTheOppositeCorner_FlipsToTheSideOfTheCursor(bool isFromCenter, float left, float top, float width, float height)
+    {
+        Add("Box", DimensionUnitType.Absolute, 48, 48, 100, 60, 5, 5);
+        _isKeepAspectRatioHeld = true;
+        _isResizeFromCenterHeld = isFromCenter;
+
+        // From the bottom right corner to 28, 28 in small steps.
+        Drag(snapToGrid: false, ResizeSide.BottomRight, Enumerable.Range(1, 40).Select(step => (-3f * step, -2f * step)).ToArray(),
+            () => { }, startX: 148, startY: 108);
+
+        Box after = Box.Of(_visuals[0]);
+        (after.TopLeft - new Vector2(left, top)).Length().ShouldBeLessThan(.01f, after.ToString());
+        (after.Size - new Vector2(width, height)).Length().ShouldBeLessThan(.01f, after.ToString());
+    }
+
     [Fact]
     public void ReleasingAlt_OnAnObjectWithARatioSize_AlsoTakesBackTheChangeOfTheRatiosNextToIt()
     {
