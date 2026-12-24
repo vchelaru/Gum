@@ -91,7 +91,8 @@ state animation preview, an animated text effect) animates in the editor with no
   **`FlatRedBall.InterpolationCore`** package — an easing/tweening library under the FlatRedBall
   brand, NOT the FRB engine. The animation data model serializes these into `.ganx`.
 - **Sidecar must follow the element.** Element rename/duplicate/delete must move the `.ganx`;
-  wired via RenameManager/DuplicateService/ElementDeleteService in `AssignEvents`.
+  wired via RenameManager/DuplicateService/ElementDeleteService in `AssignEvents`. A rename, move, undo or
+  redo onto a sidecar that already exists is refused up front by `ElementAnimationFiles.WhyCannotRename`.
 - **One user action, one undo step.** Hold `IUndoManager.RequestLock()` (ctor-injected into
   `ElementAnimationsViewModel`) around any action that changes the keyframe/animation lists more
   than once; the plugin's per-change undo flush then records once when the lock is released. Declare

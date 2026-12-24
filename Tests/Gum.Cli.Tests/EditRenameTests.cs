@@ -213,6 +213,44 @@ public class EditRenameTests : BaseTestClass
         ShouldBeCleanAndStable(projectPath);
     }
 
+    [Fact]
+    public void RenameElement_ToANameWithAnAnimationFile_IsRefusedNamingTheFile()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """{ "op": "addComponent", "name": "Card" }""");
+        WriteAnimations(projectPath, "Components", "Card", new AnimationSave { Name = "Intro" });
+        WriteAnimations(projectPath, "Components", "Cards/Panel", new AnimationSave { Name = "LeftBehind" });
+        Dictionary<string, string> before = Snapshot(projectPath);
+
+        CliTestHelper result = Edit(projectPath, """{ "op": "renameElement", "name": "Card", "newName": "Cards/Panel" }""");
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain("\"Components/Cards/PanelAnimations.ganx\" already exists");
+        Snapshot(projectPath).ShouldBe(before);
+    }
+
+    [Fact]
+    public void RenameElement_ToANameAnEarlierRenameFreed_MovesBothAnimationFiles()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addComponent", "name": "Other" }
+            """);
+        WriteAnimations(projectPath, "Components", "Card", new AnimationSave { Name = "CardIntro" });
+        WriteAnimations(projectPath, "Components", "Other", new AnimationSave { Name = "OtherIntro" });
+
+        EditOk(projectPath, """
+            { "op": "renameElement", "name": "Card", "newName": "Panel" },
+            { "op": "renameElement", "name": "Other", "newName": "Card" }
+            """);
+
+        string components = Path.Combine(Folder(projectPath), "Components");
+        ElementAnimationsSave.Load(Path.Combine(components, "PanelAnimations.ganx")).Animations.Single().Name.ShouldBe("CardIntro");
+        ElementAnimationsSave.Load(Path.Combine(components, "CardAnimations.ganx")).Animations.Single().Name.ShouldBe("OtherIntro");
+        File.Exists(Path.Combine(components, "OtherAnimations.ganx")).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("""{ "op": "renameElement", "name": "Text", "newName": "Words" }""", "standard element")]
     [InlineData("""{ "op": "renameElement", "name": "Card", "newName": "card" }""", "letter case")]

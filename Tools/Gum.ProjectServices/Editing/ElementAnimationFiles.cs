@@ -175,6 +175,27 @@ public static class ElementAnimationFiles
     }
 
     /// <summary>
+    /// Why <paramref name="element"/> can't be renamed or moved from <paramref name="oldName"/> to
+    /// <paramref name="newName"/>, or null when it can: its sidecar takes the new name, and an animation file already
+    /// there would be replaced. A rename that changes only letter case finds the element's own file.
+    /// </summary>
+    public static string? WhyCannotRename(ElementSave element, string oldName, string newName, GumProjectSave project)
+    {
+        if (string.IsNullOrEmpty(project.FullFileName))
+        {
+            return null;
+        }
+        string newPath = GetRelativePath(element, newName, project);
+        bool isOwnFile = string.Equals(newPath, GetRelativePath(element, oldName, project), System.StringComparison.OrdinalIgnoreCase);
+        if (isOwnFile || !File.Exists(Path.Combine(FileManager.GetDirectory(project.FullFileName), newPath)))
+        {
+            return null;
+        }
+        return $"\"{oldName}\" can't be renamed to \"{newName}\" because the animation file \"{newPath}\" already exists. " +
+            "Rename or delete that file, then try again.";
+    }
+
+    /// <summary>
     /// Writes <paramref name="save"/> to <paramref name="path"/>. A save with no animations deletes the file instead,
     /// so an element with none has no sidecar.
     /// </summary>
