@@ -49,6 +49,8 @@ A value to save is worked out inside `IWireframeObjectManager.LayoutWithoutSnapp
 
 Esc goes through `SelectionManager.TryCancelDrag`, one path for every handler and the marquee: it drops the open gesture, puts back the state and its category from the copies made at the push (`GestureStartState.Restore`) and rebuilds the canvas. So a drag writes only to the selected state and its category before release; anything else it writes would survive Esc.
 
+A stored Width or Height is the size on the canvas only for Absolute units; for others it is padding, an offset or scaled. Resize math that writes one goes through `ResizeInputHandler.GetSizeFromStoredValue`.
+
 ### `IsActive` Flag
 
 `IsActive = true` signals that a handler owns the current drag gesture. It suppresses the rectangle selector — `SelectionManager` passes `isHandlerActive = true` to `RectangleSelector.HandleDrag`, which returns immediately. Must be set in `HandlePush` when claiming a gesture and reset in `OnRelease`.

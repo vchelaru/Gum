@@ -1,7 +1,9 @@
+using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Diagnostics;
 using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
+using Gum.Wireframe;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -43,5 +45,24 @@ internal static class SelectionEditLog
             VariableLocks? locks = selectedState.GetVariableLocks(instance);
             return string.Concat(new[] { "X", "Y" }.Select(name => locks?.Find(name) is { } found ? $" ({name} stays: {found.Describe()})" : ""));
         }
+    }
+
+    /// <summary>
+    /// Writes one line with the values a resize left. <paramref name="gridSize"/> is null when snap to grid is off.
+    /// </summary>
+    public static void WriteResize(string side, int? gridSize, ISelectedState selectedState, IEnumerable<GraphicalUiElement> visuals)
+    {
+        if (!ToolLog.IsEnabled)
+        {
+            return;
+        }
+
+        IEnumerable<string> parts = visuals.Select(visual =>
+            $"{visual.Name} X {visual.X}, Y {visual.Y}, Width {visual.Width} {visual.WidthUnits}, Height {visual.Height} {visual.HeightUnits}" +
+            (visual.Tag is InstanceSave { Locked: true } ? " (skipped, locked)" : "") +
+            (gridSize != null && !(visual.XUnits.GetIsPixelBased() && visual.WidthUnits.GetIsPixelBased()) ? " (X and Width not in pixels, not snapped)" : "") +
+            (gridSize != null && !(visual.YUnits.GetIsPixelBased() && visual.HeightUnits.GetIsPixelBased()) ? " (Y and Height not in pixels, not snapped)" : ""));
+        ToolLog.Write("edit.resize", detail:
+            $"{selectedState.SelectedElement?.Name}/{selectedState.SelectedStateSave?.Name}, {side}, snap to grid {gridSize?.ToString() ?? "off"}: {string.Join("; ", parts)}");
     }
 }

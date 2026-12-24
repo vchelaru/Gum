@@ -9,6 +9,7 @@ using Gum.Diagnostics;
 using Gum.Input;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
+using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Wireframe.Editors.Visuals;
 using RenderingLibrary;
@@ -29,6 +30,10 @@ public class ResizeInputHandler : InputHandlerBase
 
     // Where each selected instance inside another selected one was on the canvas at the push.
     private readonly Dictionary<InstanceSave, CanvasBox> _carriedAtPush = new Dictionary<InstanceSave, CanvasBox>();
+
+    // How much snap to grid has changed each object's size since the push, on top of the drag. The key is the instance,
+    // or the element when it is resized itself.
+    private readonly Dictionary<object, Vector2> _sizeAddedBySnap = new Dictionary<object, Vector2>();
 
     private readonly IResizeHandlesVisual _resizeHandlesVisual;
 
@@ -118,6 +123,7 @@ public class ResizeInputHandler : InputHandlerBase
         _sideGrabbed = _sideOver;
         Context.UpdateAspectRatioForGrabbedIpso();
         _carriedAtPush.Clear();
+        _sizeAddedBySnap.Clear();
         foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
         {
             if (!instance.Locked && Context.WireframeObjectManager.GetRepresentation(instance) is { } visual && HasSelectedParent(visual))
@@ -201,6 +207,8 @@ public class ResizeInputHandler : InputHandlerBase
                     string.Join(", ", offCanvas.Select(instance => $"{instance.ParentContainer?.Name}.{instance.Name}")));
             }
             RoundSelectionToUnitValues(isMove: false);
+            SelectionEditLog.WriteResize(_sideGrabbed.ToString(), Context.SnapToGrid ? Context.GridSize : null,
+                Context.SelectedState, Context.SelectionManager.SelectedGues);
             Context.DoEndOfSettingValuesLogic();
         }
 
@@ -270,43 +278,60 @@ public class ResizeInputHandler : InputHandlerBase
         float xOriginRatio = GetRatioXOverInSelection(gue, GetCurrentXOrigin(instanceSave));
         float yOriginRatio = GetRatioYDownInSelection(gue, GetCurrentYOrigin(instanceSave));
 
+        object key = instanceSave ?? (object)selectedElement;
+        _sizeAddedBySnap.TryGetValue(key, out Vector2 addedBySnap);
+
         GetDifferenceToGridForResizeAxis(gridSize,
             grabStartPosition.X, grabStartSize.X, trueSizeOffset.X, widthMultiplier, xOriginRatio,
             gue.XUnits.GetIsPixelBased(), gue.WidthUnits.GetIsPixelBased(),
-            gue.AbsoluteLeft, gue.X, gue.Width,
+            gue.AbsoluteLeft, gue.X, gue.AbsoluteWidth,
+            GetSizeFromStoredValue(gue.WidthUnits, gue.Width, grabStartSize.X + trueSizeOffset.X, addedBySnap.X),
             out float differenceToGridX, out float differenceToGridWidth);
 
         GetDifferenceToGridForResizeAxis(gridSize,
             grabStartPosition.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio,
             gue.YUnits.GetIsPixelBased(), gue.HeightUnits.GetIsPixelBased(),
-            gue.AbsoluteTop, gue.Y, gue.Height,
+            gue.AbsoluteTop, gue.Y, gue.AbsoluteHeight,
+            GetSizeFromStoredValue(gue.HeightUnits, gue.Height, grabStartSize.Y + trueSizeOffset.Y, addedBySnap.Y),
             out float differenceToGridY, out float differenceToGridHeight);
+
+        _sizeAddedBySnap[key] = addedBySnap + new Vector2(differenceToGridWidth, differenceToGridHeight);
 
         if (differenceToGridX != 0)
         {
-            gue.X = instanceSave != null
-                ? Context.ElementCommands.ModifyVariable("X", differenceToGridX, instanceSave)
-                : Context.ElementCommands.ModifyVariable("X", differenceToGridX, selectedElement);
+            gue.X = Modify("X", differenceToGridX);
         }
         if (differenceToGridY != 0)
         {
-            gue.Y = instanceSave != null
-                ? Context.ElementCommands.ModifyVariable("Y", differenceToGridY, instanceSave)
-                : Context.ElementCommands.ModifyVariable("Y", differenceToGridY, selectedElement);
+            gue.Y = Modify("Y", differenceToGridY);
         }
         if (differenceToGridWidth != 0)
         {
-            gue.Width = instanceSave != null
-                ? Context.ElementCommands.ModifyVariable("Width", differenceToGridWidth, instanceSave)
-                : Context.ElementCommands.ModifyVariable("Width", differenceToGridWidth, selectedElement);
+            gue.Width = Modify("Width", differenceToGridWidth);
         }
         if (differenceToGridHeight != 0)
         {
-            gue.Height = instanceSave != null
-                ? Context.ElementCommands.ModifyVariable("Height", differenceToGridHeight, instanceSave)
-                : Context.ElementCommands.ModifyVariable("Height", differenceToGridHeight, selectedElement);
+            gue.Height = Modify("Height", differenceToGridHeight);
         }
+
+        float Modify(string name, float difference) => instanceSave != null
+            ? Context.ElementCommands.ModifyVariable(name, difference, instanceSave)
+            : Context.ElementCommands.ModifyVariable(name, difference, selectedElement);
     }
+
+    /// <summary>
+    /// The size, in canvas pixels, that the stored Width or Height stands for. When the stored value is an offset from
+    /// the parent's or children's size, this is what the drag and the snap have made of the size at the push. The drawn
+    /// size can't be used: a min or max, or a parent larger than the children, can hold it while the value changes, and
+    /// the snap would then change the value again on every frame.
+    /// </summary>
+    private static float GetSizeFromStoredValue(DimensionUnitType units, float storedValue, float signedDraggedSize, float addedBySnap) =>
+        units switch
+        {
+            DimensionUnitType.Absolute => storedValue,
+            DimensionUnitType.AbsoluteMultipliedByFontScale => storedValue * GraphicalUiElement.GlobalFontScale,
+            _ => Math.Abs(signedDraggedSize) + addedBySnap,
+        };
 
     private HorizontalAlignment GetCurrentXOrigin(InstanceSave? instanceSave)
     {
@@ -338,13 +363,15 @@ public class ResizeInputHandler : InputHandlerBase
     /// from the same resolved pair of edges via <paramref name="originRatio"/> (0 = Left/Top origin,
     /// .5 = Center, 1 = Right/Bottom), so a Center-origin object's X/Y (which tracks neither edge
     /// alone) comes out correct too. Axes where either the position or size units aren't pixel-based
-    /// are left untouched.
+    /// are left untouched. <paramref name="liveSizeAxis"/> is the size on the canvas, and
+    /// <paramref name="sizeFromStoredValueAxis"/> the size the stored value stands for
+    /// (<see cref="GetSizeFromStoredValue"/>), which the size difference is measured from.
     /// </summary>
     internal static void GetDifferenceToGridForResizeAxis(float gridSize,
         float grabStartPositionAxis, float grabStartSizeAxis, float trueSizeOffsetSinceGrabAxis,
         float sizeMultiplier, float originRatio,
         bool positionIsPixelBased, bool sizeIsPixelBased,
-        float liveAbsoluteMin, float livePositionAxis, float liveSizeAxis,
+        float liveAbsoluteMin, float livePositionAxis, float liveSizeAxis, float sizeFromStoredValueAxis,
         out float differenceToGridPosition, out float differenceToGridSize)
     {
         differenceToGridPosition = 0;
@@ -371,7 +398,7 @@ public class ResizeInputHandler : InputHandlerBase
             out float newPositionLocal, out float newSize);
 
         differenceToGridPosition = newPositionLocal - livePositionAxis;
-        differenceToGridSize = newSize - liveSizeAxis;
+        differenceToGridSize = newSize - sizeFromStoredValueAxis;
     }
 
     /// <summary>
