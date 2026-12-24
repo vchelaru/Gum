@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Numerics;
 using ToolsUtilities;
 
 namespace Gum.ToolCommands;
@@ -313,16 +314,17 @@ public class ElementCommands : IElementCommands
 
             // Read once for both axes: this runs on every step of a drag.
             VariableLocks? locks = _selectedState.GetVariableLocks(instance);
+            Vector2 change = GetPositionChange(instance, new Vector2(xToMoveBy, yToMoveBy), offCanvas, locks);
             // This could prevent a double-layout by locking layout until all values have been set
-            if (xToMoveBy != 0 && locks?.IsLocked("X") != true && !ShouldSkipDraggingMovementOn(instance, "X"))
+            if (change.X != 0)
             {
                 hasChangeOccurred = true;
-                ModifyVariable("X", xToMoveBy, instance, offCanvas, locks);
+                ModifyVariable("X", change.X, instance, offCanvas, locks);
             }
-            if (yToMoveBy != 0 && locks?.IsLocked("Y") != true && !ShouldSkipDraggingMovementOn(instance, "Y"))
+            if (change.Y != 0)
             {
                 hasChangeOccurred = true;
-                ModifyVariable("Y", yToMoveBy, instance, offCanvas, locks);
+                ModifyVariable("Y", change.Y, instance, offCanvas, locks);
             }
         }
 
@@ -335,10 +337,95 @@ public class ElementCommands : IElementCommands
     }
 
     /// <inheritdoc/>
-    public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave, string variableName) =>
-        GetAncestors(instanceSave).Any(ancestor => !ancestor.Locked &&
-            _selectedState.SelectedInstances.Contains(ancestor) &&
-            !_selectedState.IsVariableLocked(ancestor, variableName));
+    public Vector2 GetPositionChange(InstanceSave instance, float xToMoveBy, float yToMoveBy)
+    {
+        using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+        return GetPositionChange(instance, new Vector2(xToMoveBy, yToMoveBy), offCanvas, _selectedState.GetVariableLocks(instance));
+    }
+
+    private Vector2 GetPositionChange(InstanceSave instance, Vector2 movement, OffCanvasElements offCanvas, VariableLocks? locks)
+    {
+        Vector2 change = Vector2.TransformNormal(movement, GetMovementToPosition(instance, offCanvas));
+        return new Vector2(locks?.IsLocked("X") == true ? 0 : change.X, locks?.IsLocked("Y") == true ? 0 : change.Y);
+    }
+
+    /// <inheritdoc/>
+    public bool ShouldSkipDraggingMovementOn(InstanceSave instanceSave, string variableName)
+    {
+        using OffCanvasElements offCanvas = new OffCanvasElements(_pluginManager);
+        List<InstanceSave> movingAncestors = GetMovingAncestors(instanceSave);
+        if (movingAncestors.Count == 0)
+        {
+            return false;
+        }
+        Matrix3x2 toPosition = GetMovementToPosition(instanceSave, movingAncestors, offCanvas);
+        return variableName == "X"
+            ? toPosition.M11 == 0 && toPosition.M21 == 0
+            : toPosition.M12 == 0 && toPosition.M22 == 0;
+    }
+
+    // Outermost first. A locked one carries nothing.
+    private List<InstanceSave> GetMovingAncestors(InstanceSave instance) =>
+        GetAncestors(instance).Where(ancestor => !ancestor.Locked && _selectedState.SelectedInstances.Contains(ancestor)).Reverse().ToList();
+
+    private Matrix3x2 GetMovementToPosition(InstanceSave instance, OffCanvasElements offCanvas) =>
+        GetMovementToPosition(instance, GetMovingAncestors(instance), offCanvas);
+
+    /// <summary>
+    /// Turns a movement on the canvas into the change of the instance's X and Y: what its selected parents do not carry
+    /// it by, in its own parent's rotated space. The instance's own locks are not applied.
+    /// </summary>
+    private Matrix3x2 GetMovementToPosition(InstanceSave instance, List<InstanceSave> movingAncestors, OffCanvasElements offCanvas)
+    {
+        // The part of the movement that is still to be made, which each ancestor lowers by what its X and Y can do.
+        Matrix3x2 remaining = Matrix3x2.Identity;
+        foreach (InstanceSave ancestor in movingAncestors)
+        {
+            VariableLocks? locks = _selectedState.GetVariableLocks(ancestor);
+            (bool isXLocked, bool isYLocked) = (locks?.IsLocked("X") == true, locks?.IsLocked("Y") == true);
+            if (!isXLocked && !isYLocked)
+            {
+                return default;
+            }
+            GraphicalUiElement? visual = GetRepresentation(ancestor, offCanvas);
+            Matrix3x2 change = remaining * visual.GetCanvasToParentRotation() * Matrix3x2.CreateScale(isXLocked ? 0 : 1, isYLocked ? 0 : 1);
+            remaining -= change * visual.GetParentToCanvasRotation();
+        }
+        return RemoveNoise(remaining * GetRepresentation(instance, offCanvas).GetCanvasToParentRotation());
+    }
+
+    private GraphicalUiElement? GetRepresentation(InstanceSave instance, OffCanvasElements offCanvas) =>
+        _selectedState.GetOwnerOf(instance) == _selectedState.SelectedElement
+            ? _wireframeObjectManager.GetRepresentation(instance, null)
+            : offCanvas.GetRepresentation(instance);
+
+    private static Matrix3x2 RemoveNoise(Matrix3x2 matrix)
+    {
+        return new Matrix3x2(Clean(matrix.M11), Clean(matrix.M12), Clean(matrix.M21), Clean(matrix.M22), 0, 0);
+
+        static float Clean(float value) => Math.Abs(value) < .00001f ? 0 : value;
+    }
+
+    /// <inheritdoc/>
+    public void RoundPositionMadeFractional(InstanceSave instance, float oldX, float oldY)
+    {
+        if (_projectManager.GumProjectSave?.RestrictToUnitValues != true)
+        {
+            return;
+        }
+        Round("X", oldX);
+        Round("Y", oldY);
+
+        void Round(string variableName, float oldValue)
+        {
+            if (oldValue == MathF.Round(oldValue) &&
+                GetCurrentValueForVariable(variableName, instance) is float value && value != MathF.Round(value) &&
+                UnitConverter.ConvertToGeneralUnit(GetCurrentValueForVariable(variableName + "Units", instance)).GetIsPixelBased())
+            {
+                AddToVariable(variableName, MathF.Round(value) - value, instance);
+            }
+        }
+    }
 
     private IEnumerable<InstanceSave> GetAncestors(InstanceSave instance)
     {
@@ -625,6 +712,12 @@ public class ElementCommands : IElementCommands
             // GraphicalUiElement.UpdateDimensions's AbsoluteMultipliedByFontScale case), so a raw 1:1
             // pixel-to-value mapping (correct for plain Absolute) over-scales the drag by GlobalFontScale.
             return GraphicalUiElement.GlobalFontScale == 0 ? 0 : amount / GraphicalUiElement.GlobalFontScale;
+        }
+
+        if (unitsVariableAsObject is DimensionUnitType.ScreenPixel)
+        {
+            // Size on the canvas = raw Width/Height / camera zoom, read from the same camera as the layout reads it.
+            return amount * ((ipso?.EffectiveManagers ?? ISystemManagers.Default)?.Renderer.Camera.Zoom ?? 1);
         }
 
         GeneralUnitType generalUnitType = UnitConverter.ConvertToGeneralUnit(unitsVariableAsObject);

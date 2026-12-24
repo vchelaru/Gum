@@ -10,8 +10,6 @@ using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using RenderingLibrary;
-using RenderingLibrary.Math;
-using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
 
 namespace Gum.Wireframe.Editors.Handlers;
 
@@ -27,9 +25,15 @@ public class MoveInputHandler : InputHandlerBase
     private Vector2 _unlockedMovement;
     private Vector2 _appliedMovement;
 
+    // Where each selected instance was on the canvas at the push.
+    private readonly Dictionary<InstanceSave, Vector2> _canvasPositionsAtPush;
+
     public override int Priority => 80; // Lower than resize/rotation
 
-    public MoveInputHandler(EditorContext context) : base(context) { }
+    public MoveInputHandler(EditorContext context) : base(context)
+    {
+        _canvasPositionsAtPush = new Dictionary<InstanceSave, Vector2>();
+    }
 
     public override bool HasCursorOver(float worldX, float worldY)
     {
@@ -40,8 +44,8 @@ public class MoveInputHandler : InputHandlerBase
     {
         if (Context.SelectionManager.IsOverBody)
         {
-            bool canX = Context.IsXMovementEnabled;
-            bool canY = Context.IsYMovementEnabled;
+            bool canX = IsMovementEnabledAlong(XOrY.X);
+            bool canY = IsMovementEnabledAlong(XOrY.Y);
 
             if (canX && canY) return GumCursorKind.SizeAll;
             if (canX) return GumCursorKind.SizeWE;
@@ -69,10 +73,18 @@ public class MoveInputHandler : InputHandlerBase
         _hasGrabbed = Context.SelectionManager.HasSelection;
         _unlockedMovement = Vector2.Zero;
         _appliedMovement = Vector2.Zero;
+        _canvasPositionsAtPush.Clear();
 
         if (_hasGrabbed)
         {
             Context.UpdateAspectRatioForGrabbedIpso();
+            foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
+            {
+                if (Context.WireframeObjectManager.GetRepresentation(instance) is { } gue)
+                {
+                    _canvasPositionsAtPush[instance] = new Vector2(gue.AbsoluteX, gue.AbsoluteY);
+                }
+            }
         }
     }
 
@@ -133,6 +145,11 @@ public class MoveInputHandler : InputHandlerBase
                 Context.GrabbedState.InstancePositions[(InstanceSave)gue.Tag!] =
                     new StateAndAbsoluteVector2 { AbsoluteX = gue.X, AbsoluteY = gue.Y };
             }
+            Vector2 movement = Context.GrabbedState.TrueComponentPositionOffset;
+            foreach (InstanceSave instance in instances)
+            {
+                AccumulateTrueOffset(instance, movement.X, movement.Y);
+            }
         }
 
         XOrY? heldAxis = GetAxisHeldAtGrab();
@@ -161,29 +178,15 @@ public class MoveInputHandler : InputHandlerBase
         }
     }
 
+    // Everything here is movement on the canvas. ElementCommands turns it into the rotated space of each object's parent.
     private void ApplyCursorMovement()
     {
-        float xToMoveBy = Context.IsXMovementEnabled
+        float xToMoveBy = IsMovementEnabledAlong(XOrY.X)
             ? GetCursorXChange()
             : 0;
-        float yToMoveBy = Context.IsYMovementEnabled
+        float yToMoveBy = IsMovementEnabledAlong(XOrY.Y)
             ? GetCursorYChange()
             : 0;
-
-        var vector2 = new Vector2(xToMoveBy, yToMoveBy);
-        var selectedObject = GetFirstMovedRepresentation();
-
-        if (selectedObject?.Parent != null)
-        {
-            var parentRotationDegrees = selectedObject.Parent.GetAbsoluteRotation();
-            if (parentRotationDegrees != 0)
-            {
-                var parentRotation = MathHelper.ToRadians(parentRotationDegrees);
-                MathFunctions.RotateVector(ref vector2, parentRotation);
-                xToMoveBy = vector2.X;
-                yToMoveBy = vector2.Y;
-            }
-        }
 
         Context.GrabbedState.AccumulatedXOffset += xToMoveBy;
         Context.GrabbedState.AccumulatedYOffset += yToMoveBy;
@@ -193,17 +196,17 @@ public class MoveInputHandler : InputHandlerBase
             AccumulateTrueOffsetForGridSnap(xToMoveBy, yToMoveBy);
         }
 
-        var shouldSnapX = Context.SelectionManager.SelectedGues.Any(
-            item => item.XUnits.GetIsPixelBased());
-        var shouldSnapY = Context.SelectionManager.SelectedGues.Any(
-            item => item.YUnits.GetIsPixelBased());
+        var shouldSnapX = Context.SelectionManager.SelectedGues.Any(item => ChangesAlong(item, XOrY.X,
+            item.XUnits.GetIsPixelBased(), item.YUnits.GetIsPixelBased()));
+        var shouldSnapY = Context.SelectionManager.SelectedGues.Any(item => ChangesAlong(item, XOrY.Y,
+            item.XUnits.GetIsPixelBased(), item.YUnits.GetIsPixelBased()));
 
         var effectiveXToMoveBy = xToMoveBy;
         var effectiveYToMoveBy = yToMoveBy;
 
         if (shouldSnapX)
         {
-            var accumulatedXAsInt = (int)Context.GrabbedState.AccumulatedXOffset;
+            var accumulatedXAsInt = GetWholePixels(Context.GrabbedState.AccumulatedXOffset);
             effectiveXToMoveBy = 0;
             if (accumulatedXAsInt != 0)
             {
@@ -214,7 +217,7 @@ public class MoveInputHandler : InputHandlerBase
 
         if (shouldSnapY)
         {
-            var accumulatedYAsInt = (int)Context.GrabbedState.AccumulatedYOffset;
+            var accumulatedYAsInt = GetWholePixels(Context.GrabbedState.AccumulatedYOffset);
             effectiveYToMoveBy = 0;
             if (accumulatedYAsInt != 0)
             {
@@ -251,34 +254,42 @@ public class MoveInputHandler : InputHandlerBase
         }
     }
 
-    // One that is locked, or that its selected parent carries, does not move itself, so its parent's rotation does not count.
-    private GraphicalUiElement? GetFirstMovedRepresentation()
-    {
-        InstanceSave? firstMoved = Context.SelectedState.SelectedInstances.FirstOrDefault(instance =>
-            !instance.Locked && (Moves(instance, "X") || Moves(instance, "Y")));
-        return firstMoved == null || firstMoved == Context.SelectedState.SelectedInstance
-            ? Context.WireframeObjectManager.GetSelectedRepresentation()
-            : Context.WireframeObjectManager.GetRepresentation(firstMoved);
+    // The steps of a drag on a zoomed canvas add up to slightly less than a whole pixel.
+    private static int GetWholePixels(float offset) => (int)(offset + MathF.CopySign(.001f, offset));
 
-        bool Moves(InstanceSave instance, string variableName) =>
-            !Context.SelectedState.IsVariableLocked(instance, variableName) &&
-            !Context.ElementCommands.ShouldSkipDraggingMovementOn(instance, variableName);
+    /// <summary>
+    /// Whether a movement along <paramref name="canvasAxis"/> changes X and <paramref name="x"/> is true, or changes Y and
+    /// <paramref name="y"/> is true. Inside a rotated parent it can change the other variable or both.
+    /// </summary>
+    private static bool ChangesAlong(GraphicalUiElement gue, XOrY canvasAxis, bool x, bool y)
+    {
+        Vector2 change = Vector2.TransformNormal(canvasAxis == XOrY.X ? Vector2.UnitX : Vector2.UnitY, gue.GetCanvasToParentRotation());
+        return (x && change.X != 0) || (y && change.Y != 0);
+    }
+
+    private bool IsMovementEnabledAlong(XOrY canvasAxis)
+    {
+        List<GraphicalUiElement>? gues = Context.SelectionManager.SelectedGues;
+        return gues is { Count: > 0 }
+            ? gues.Any(gue => ChangesAlong(gue, canvasAxis, Context.IsXMovementEnabled, Context.IsYMovementEnabled))
+            : canvasAxis == XOrY.X ? Context.IsXMovementEnabled : Context.IsYMovementEnabled;
     }
 
     private void AccumulateTrueOffsetForGridSnap(float deltaX, float deltaY)
     {
-        if (Context.SelectedState.SelectedInstances.Count() == 0 &&
-            (Context.SelectedState.SelectedComponent != null || Context.SelectedState.SelectedStandardElement != null))
+        // The movement on the canvas, which is also the change of a selected element's own position.
+        Context.GrabbedState.AccumulateTruePositionOffset(instance: null, deltaX, deltaY);
+        // MoveInstancesOffCanvas does the others when the drag ends, because it has to build their elements.
+        foreach (InstanceSave instance in Context.SelectedState.SelectedInstances.Except(Context.SelectedState.GetSelectedInstancesOffCanvas()))
         {
-            Context.GrabbedState.AccumulateTruePositionOffset(instance: null, deltaX, deltaY);
+            AccumulateTrueOffset(instance, deltaX, deltaY);
         }
-        else
-        {
-            foreach (var instance in Context.SelectedState.SelectedInstances)
-            {
-                Context.GrabbedState.AccumulateTruePositionOffset(instance, deltaX, deltaY);
-            }
-        }
+    }
+
+    private void AccumulateTrueOffset(InstanceSave instance, float deltaX, float deltaY)
+    {
+        Vector2 change = Context.ElementCommands.GetPositionChange(instance, deltaX, deltaY);
+        Context.GrabbedState.AccumulateTruePositionOffset(instance, change.X, change.Y);
     }
 
     /// <summary>
@@ -322,8 +333,8 @@ public class MoveInputHandler : InputHandlerBase
     }
 
     /// <summary>
-    /// Sets the selection's state value and visual on <paramref name="axis"/> back to where they
-    /// were when grabbed. Returns whether anything changed.
+    /// Puts the selection back where it was when grabbed along <paramref name="axis"/> of the canvas, in the state and
+    /// the visual. Returns whether anything changed.
     /// </summary>
     private bool ReturnAxisToGrabPosition(XOrY axis)
     {
@@ -358,14 +369,47 @@ public class MoveInputHandler : InputHandlerBase
                     continue;
                 }
 
+                bool changesX = ChangesAlong(gue, axis, x: true, y: false);
+                if (changesX && ChangesAlong(gue, axis, x: false, y: true))
+                {
+                    didChange |= ReturnToGrabPositionOnCanvas(instance, gue, axis);
+                    continue;
+                }
+
                 // Despite the field names, AbsoluteX/Y are the local X/Y at grab.
-                didChange |= axis == XOrY.X
-                    ? SetAxisValue(gue, axis, stateSave, instance.Name + ".X", grabbed.AbsoluteX, grabbed.StateX)
-                    : SetAxisValue(gue, axis, stateSave, instance.Name + ".Y", grabbed.AbsoluteY, grabbed.StateY);
+                didChange |= changesX
+                    ? SetAxisValue(gue, XOrY.X, stateSave, instance.Name + ".X", grabbed.AbsoluteX, grabbed.StateX)
+                    : SetAxisValue(gue, XOrY.Y, stateSave, instance.Name + ".Y", grabbed.AbsoluteY, grabbed.StateY);
             }
         }
 
         return didChange;
+    }
+
+    // In a parent that is not at a right angle, both X and Y hold part of the movement along each canvas axis.
+    private bool ReturnToGrabPositionOnCanvas(InstanceSave instance, GraphicalUiElement gue, XOrY axis)
+    {
+        if (!_canvasPositionsAtPush.TryGetValue(instance, out Vector2 grabbed))
+        {
+            return false;
+        }
+        float difference = axis == XOrY.X ? grabbed.X - gue.AbsoluteX : grabbed.Y - gue.AbsoluteY;
+        // Less than this is rounding, which would write the values again on every frame.
+        if (Math.Abs(difference) < .001f)
+        {
+            return false;
+        }
+        Vector2 change = Context.ElementCommands.GetPositionChange(instance,
+            axis == XOrY.X ? difference : 0, axis == XOrY.Y ? difference : 0);
+        if (change.X != 0)
+        {
+            Context.ElementCommands.ModifyVariable("X", change.X, instance);
+        }
+        if (change.Y != 0)
+        {
+            Context.ElementCommands.ModifyVariable("Y", change.Y, instance);
+        }
+        return change != Vector2.Zero;
     }
 
     private static bool SetAxisValue(GraphicalUiElement gue, XOrY axis, StateSave stateSave,
@@ -403,8 +447,7 @@ public class MoveInputHandler : InputHandlerBase
 
             GetDifferenceToGrid(elementGue, gridSize,
                 Context.GrabbedState.ComponentPosition, Context.GrabbedState.TrueComponentPositionOffset,
-                out float differenceToGridX, out float differenceToGridY);
-            ClearHeldAxis(axisHeldAtGrab, ref differenceToGridX, ref differenceToGridY);
+                out float differenceToGridX, out float differenceToGridY, axisHeldAtGrab);
 
             if (differenceToGridX != 0)
             {
@@ -446,8 +489,7 @@ public class MoveInputHandler : InputHandlerBase
                 Vector2 trueOffset = Context.GrabbedState.GetTruePositionOffset(instanceSave);
 
                 GetDifferenceToGrid(gue, gridSize, grabStartLocal, trueOffset,
-                    out float differenceToGridX, out float differenceToGridY);
-                ClearHeldAxis(axisHeldAtGrab, ref differenceToGridX, ref differenceToGridY);
+                    out float differenceToGridX, out float differenceToGridY, axisHeldAtGrab);
 
                 if (differenceToGridX != 0 && !Context.ElementCommands.ShouldSkipDraggingMovementOn(instanceSave, "X"))
                 {
@@ -465,19 +507,6 @@ public class MoveInputHandler : InputHandlerBase
         return wasAnythingModified;
     }
 
-    // An axis-locked drag leaves the held axis where it was grabbed, even off the grid.
-    private static void ClearHeldAxis(XOrY? axisHeldAtGrab, ref float differenceX, ref float differenceY)
-    {
-        if (axisHeldAtGrab == XOrY.X)
-        {
-            differenceX = 0;
-        }
-        else if (axisHeldAtGrab == XOrY.Y)
-        {
-            differenceY = 0;
-        }
-    }
-
     /// <summary>
     /// Computes the delta to apply to <paramref name="gue"/>'s local X/Y so its world-space anchor
     /// lands on the nearest grid line at or below where it would be with NO snapping ever applied
@@ -489,32 +518,41 @@ public class MoveInputHandler : InputHandlerBase
     /// review: "movement fights you"). The live value is still what the returned delta is relative
     /// to, since that's what the caller applies via <c>ModifyVariable</c>. Axes using non-pixel
     /// units are left untouched (0 difference) - grid snap only applies to pixel-based positioning.
+    /// The grid is on the canvas and X/Y are along the parent's axes, so inside a rotated parent the
+    /// positions are turned to the canvas and the difference is turned back.
     /// </summary>
     internal static void GetDifferenceToGrid(GraphicalUiElement gue, float gridSize,
         Vector2 grabStartLocal, Vector2 trueOffsetSinceGrab,
-        out float differenceToGridX, out float differenceToGridY)
+        out float differenceToGridX, out float differenceToGridY, XOrY? axisHeldAtGrab = null)
     {
         differenceToGridX = 0;
         differenceToGridY = 0;
 
+        bool isXPixelBased = gue.XUnits.GetIsPixelBased();
+        bool isYPixelBased = gue.YUnits.GetIsPixelBased();
+        Matrix3x2 toCanvas = gue.GetParentToCanvasRotation();
+
         // The parent's own absolute offset doesn't change during this drag (only this object
         // moves), so live AbsoluteX/Y minus live X/Y always yields the current parent offset -
         // valid at any point in the drag, not just at grab time.
-        float parentOffsetX = gue.AbsoluteX - gue.X;
-        float parentOffsetY = gue.AbsoluteY - gue.Y;
+        Vector2 livePosition = Vector2.TransformNormal(new Vector2(gue.X, gue.Y), toCanvas);
+        Vector2 truePosition = Vector2.TransformNormal(grabStartLocal + trueOffsetSinceGrab, toCanvas);
+        float parentOffsetX = gue.AbsoluteX - livePosition.X;
+        float parentOffsetY = gue.AbsoluteY - livePosition.Y;
 
-        if (gue.XUnits.GetIsPixelBased())
+        // An axis-locked drag leaves the held axis where it was grabbed, even off the grid.
+        Vector2 differenceOnCanvas = Vector2.Zero;
+        if (axisHeldAtGrab != XOrY.X && ChangesAlong(gue, XOrY.X, isXPixelBased, isYPixelBased))
         {
-            float trueWorldX = grabStartLocal.X + trueOffsetSinceGrab.X + parentOffsetX;
-            float snappedWorldX = GridSnapper.Snap(trueWorldX, gridSize);
-            differenceToGridX = snappedWorldX - gue.AbsoluteX;
+            differenceOnCanvas.X = GridSnapper.Snap(truePosition.X + parentOffsetX, gridSize) - gue.AbsoluteX;
+        }
+        if (axisHeldAtGrab != XOrY.Y && ChangesAlong(gue, XOrY.Y, isXPixelBased, isYPixelBased))
+        {
+            differenceOnCanvas.Y = GridSnapper.Snap(truePosition.Y + parentOffsetY, gridSize) - gue.AbsoluteY;
         }
 
-        if (gue.YUnits.GetIsPixelBased())
-        {
-            float trueWorldY = grabStartLocal.Y + trueOffsetSinceGrab.Y + parentOffsetY;
-            float snappedWorldY = GridSnapper.Snap(trueWorldY, gridSize);
-            differenceToGridY = snappedWorldY - gue.AbsoluteY;
-        }
+        Vector2 difference = Vector2.TransformNormal(differenceOnCanvas, gue.GetCanvasToParentRotation());
+        differenceToGridX = isXPixelBased ? difference.X : 0;
+        differenceToGridY = isYPixelBased ? difference.Y : 0;
     }
 }

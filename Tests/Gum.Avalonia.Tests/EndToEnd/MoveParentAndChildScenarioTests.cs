@@ -131,11 +131,7 @@ public class MoveParentAndChildScenarioTests
     {
         OnCanvas((canvas, card) =>
         {
-            Parent(canvas, card);
-            card.GetDefaultStateOrThrow().SetValue("Panel.Y", 240f, "float");
-            card.GetDefaultStateOrThrow().SetValue("Panel.Rotation", 90f, "float");
-            canvas.Tree.SaveAll();
-            canvas.Wireframe.RefreshAll(forceLayout: true);
+            RotatePanel(canvas, card);
             Select(canvas, card, "Kid", "Panel");
 
             canvas.Drag(canvas.WindowPointOf(180, 200), canvas.WindowPointOf(197, 200), steps: 4);
@@ -183,6 +179,53 @@ public class MoveParentAndChildScenarioTests
             kid.AbsoluteY.ShouldBe(y + 24, tolerance: 1);
             Saved(canvas, card, "Panel.X").ShouldBe(40);
             Saved(canvas, card, "Panel.Y").ShouldBe(240);
+        });
+    }
+
+    // A line in Panel's component locks its X. Panel is turned, so Kid's Y is what makes up for it.
+    [Theory]
+    [InlineData("Panel,Kid")]
+    [InlineData("Kid,Panel")]
+    public void Drag_WithARotatedParentWhoseXIsLocked_KeepsTheChildUnderTheCursor(string selection)
+    {
+        OnCanvas((canvas, card) =>
+        {
+            ComponentSave frame = AddFrame(canvas, card);
+            canvas.AddInstance(frame, "Mark", "Container", 40, 0, 5, 5);
+            frame.GetDefaultStateOrThrow().VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "VariableReferences", Type = "string", Value = new List<string> { "X = Mark.X" }
+            });
+            RotatePanel(canvas, card);
+            Select(canvas, card, selection.Split(','));
+
+            // Kid spans 60..120 by 100..160 on the canvas.
+            canvas.Drag(canvas.WindowPointOf(105, 115), canvas.WindowPointOf(122, 124), steps: 4);
+
+            Saved(canvas, card, "Panel.X").ShouldBe(40);
+            Saved(canvas, card, "Panel.Y").ShouldBe(249);
+            Saved(canvas, card, "Kid.X").ShouldBe(80);
+            Saved(canvas, card, "Kid.Y").ShouldBe(37);
+        });
+    }
+
+    [Fact]
+    public void ArrowKey_InARotatedParent_FollowsTheScreen_InOneUndoStep()
+    {
+        OnCanvas((canvas, card) =>
+        {
+            RotatePanel(canvas, card);
+            Select(canvas, card, "Kid");
+            ProjectFileSnapshot start = canvas.Tree.SnapshotFiles();
+            float left = canvas.Wireframe.GetRepresentation(card.GetInstance("Kid")!)!.AbsoluteX;
+
+            canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+
+            canvas.Wireframe.GetRepresentation(card.GetInstance("Kid")!)!.AbsoluteX.ShouldBe(left + 1);
+            Saved(canvas, card, "Kid.X").ShouldBe(80);
+            Saved(canvas, card, "Kid.Y").ShouldBe(21);
+            canvas.Undo();
+            canvas.Tree.SnapshotFiles().ShouldMatch(start, "undo");
         });
     }
 
@@ -277,6 +320,16 @@ public class MoveParentAndChildScenarioTests
         canvas.Tree.Drag(canvas.Tree.NodeFor(card.GetInstance("Deep")!), canvas.Tree.NodeFor(card.GetInstance("Kid")!)).ShouldBe(DragDropEffects.Move);
         canvas.Wireframe.RefreshAll(forceLayout: true);
         canvas.Frame();
+    }
+
+    // Parent, with Panel turned a quarter and lowered so it stays on the canvas.
+    private static void RotatePanel(CanvasHarness canvas, ElementSave card)
+    {
+        Parent(canvas, card);
+        card.GetDefaultStateOrThrow().SetValue("Panel.Y", 240f, "float");
+        card.GetDefaultStateOrThrow().SetValue("Panel.Rotation", 90f, "float");
+        canvas.Tree.SaveAll();
+        canvas.Wireframe.RefreshAll(forceLayout: true);
     }
 
     private static ComponentSave AddFrame(CanvasHarness canvas, ElementSave card)

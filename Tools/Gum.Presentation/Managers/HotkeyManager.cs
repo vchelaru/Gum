@@ -15,6 +15,7 @@ using Gum.Wireframe;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Gum.SelectionHistory;
 using Gum.Undo;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
@@ -134,6 +135,7 @@ public class HotkeyManager : IHotkeyManager
         Delete = KeyCombination.Pressed(operatingSystemInfo.IsMacOS ? GumKey.Back : GumKey.Delete);
         DeleteAlt = operatingSystemInfo.IsMacOS ? KeyCombination.Pressed(GumKey.Delete) : null;
 
+        _positionsBeforeNudge = new Dictionary<InstanceSave, Vector2>();
         _nudgedStates = new Dictionary<ElementSave, (StateSave State, StateSaveCategory? Category, GestureStartState Start)>();
         _copyPasteLogic = copyPasteLogic;
         _guiCommands = guiCommands;
@@ -433,6 +435,10 @@ public class HotkeyManager : IHotkeyManager
             using (_fileCommands.BeginAutoSaveBatch())
             using (_pluginManager.BeginVariableSetBatch())
             {
+                foreach ((InstanceSave instance, Vector2 before) in _positionsBeforeNudge)
+                {
+                    _elementCommands.RoundPositionMadeFractional(instance, before.X, before.Y);
+                }
                 foreach ((ElementSave element, (StateSave state, StateSaveCategory? category, GestureStartState start)) in _nudgedStates)
                 {
                     if (start.RemoveVariablesAddedWithoutChange(state, category))
@@ -446,6 +452,7 @@ public class HotkeyManager : IHotkeyManager
             }
             _undoManager.RecordUndo();
             _nudgedStates.Clear();
+            _positionsBeforeNudge.Clear();
         }
     }
 
@@ -453,6 +460,7 @@ public class HotkeyManager : IHotkeyManager
     {
         _isNudging = false;
         _nudgedStates.Clear();
+        _positionsBeforeNudge.Clear();
     }
 
     bool _isNudging;
@@ -460,6 +468,9 @@ public class HotkeyManager : IHotkeyManager
     // The elements the nudge under way changed, each with the state it writes and what that held before; the selection can
     // hold instances of several.
     private readonly Dictionary<ElementSave, (StateSave State, StateSaveCategory? Category, GestureStartState Start)> _nudgedStates;
+
+    // The X and Y of each instance the nudge under way moves.
+    private readonly Dictionary<InstanceSave, Vector2> _positionsBeforeNudge;
 
     public bool ProcessCmdKeyWireframe(GumKey? key, bool isShiftDown, bool isCtrlDown, bool isAltDown)
     {
@@ -506,7 +517,7 @@ public class HotkeyManager : IHotkeyManager
                 _undoManager.FinishOpenGesture("arrow key");
             }
             List<NudgedObject> nudged = GetObjectsToNudge()
-                .Select(item => item with { MovesX = nudgeX != 0 && CanNudge(item, "X"), MovesY = nudgeY != 0 && CanNudge(item, "Y") })
+                .Select(item => WithMovement(item, nudgeX, nudgeY))
                 .Where(item => item.MovesX || item.MovesY)
                 .ToList();
             // The first press only: a held key repeats.
@@ -540,6 +551,13 @@ public class HotkeyManager : IHotkeyManager
                     _nudgedStates.Add(element, (state, category, new GestureStartState(state, category)));
                 }
             }
+            foreach (NudgedObject item in nudged)
+            {
+                if (item.Instance != null)
+                {
+                    _positionsBeforeNudge.TryAdd(item.Instance, new Vector2(item.OldX, item.OldY));
+                }
+            }
             handled = true;
             using (_pluginManager.BeginVariableSetBatch())
             {
@@ -564,8 +582,20 @@ public class HotkeyManager : IHotkeyManager
     private record struct NudgedObject(ElementSave? Element, InstanceSave? Instance, float OldX, float OldY,
         bool MovesX = false, bool MovesY = false);
 
-    private bool CanNudge(NudgedObject item, string variableName) => !_selectedState.IsVariableLocked(item.Instance, variableName) &&
-        (item.Instance == null || !_elementCommands.ShouldSkipDraggingMovementOn(item.Instance, variableName));
+    private NudgedObject WithMovement(NudgedObject item, int nudgeX, int nudgeY)
+    {
+        if (item.Instance == null)
+        {
+            return item with
+            {
+                MovesX = nudgeX != 0 && !_selectedState.IsVariableLocked(null, "X"),
+                MovesY = nudgeY != 0 && !_selectedState.IsVariableLocked(null, "Y"),
+            };
+        }
+        // Inside a rotated parent, a nudge along one axis of the screen can change the other variable or both.
+        Vector2 change = _elementCommands.GetPositionChange(item.Instance, nudgeX, nudgeY);
+        return item with { MovesX = change.X != 0, MovesY = change.Y != 0 };
+    }
 
     /// <summary>
     /// What an arrow key moves: the selected instances that can move, each with its own element, or the
