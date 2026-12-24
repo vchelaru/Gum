@@ -7,7 +7,8 @@ the `manual-ci` label needs (CLAUDE.md "Building and Testing"). Same command on 
 Affected projects are the ones a changed file belongs to or is included by, plus every project that
 references them. Their tests run as CI runs them: Release build, whole projects, this OS's list in
 .github/scripts (windows-test-groups.txt, macos-test-groups.txt) through test-concurrent.sh,
-Gum.Avalonia.Tests through test-sharded.sh, and Tools/project-sweep.ps1 when gumcli is affected.
+Gum.Avalonia.Tests through test-sharded.sh, and Tools/project-sweep.ps1 when gumcli is affected. On Windows
+also CI's jobs Build-Generated-Code and, with the C++ tools of Visual Studio, Native-AOT-Smoke.
 An affected test project or CI job that does not run here is named in the output and the comment.
 
 Differences from CI: it tests the PR's commit, not the merge with its base, and the GPU projects draw
@@ -197,14 +198,19 @@ $groupFolders = @($groups | ForEach-Object Folder)
 $runAvalonia = $affectedFolders -contains $avalonia
 $runSweep = $affected.Contains('Tools/Gum.Cli/Gum.Cli.csproj')
 
+# CI jobs that are not test projects. CI runs them on Windows only.
+$generatedAffected = $runSweep -or @($affected | Where-Object { $_ -like 'Tests/CodeGen_*' }).Count -gt 0
+$runGenerated = $generatedAffected -and $os -eq 'windows'
+$aot = 'Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj'
+$runAot = $affected.Contains($aot) -and $os -eq 'windows' -and (Test-NativeLinker)
+
 $notRun = [System.Collections.Generic.List[string]]::new()
 foreach ($folder in $affectedFolders) {
     if ($folder -eq $avalonia -or $groupFolders -contains $folder) { continue }
     $notRun.Add("$folder ($(if ($otherFolders -contains $folder) { "only on CI's $otherOsName list" } else { 'on no CI list' }))")
 }
-# CI jobs that are not test projects.
-if ($affected.Contains('Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj')) { $notRun.Add('CI job Native-AOT-Smoke') }
-if ($runSweep -or ($affected | Where-Object { $_ -like 'Tests/CodeGen_*' })) { $notRun.Add('CI job Build-Generated-Code') }
+if ($affected.Contains($aot) -and -not $runAot) { $notRun.Add("CI job Native-AOT-Smoke ($(if ($os -eq 'windows') { 'needs the C++ tools of Visual Studio, which are not on this computer' } else { 'only on Windows' }))") }
+if ($generatedAffected -and -not $runGenerated) { $notRun.Add('CI job Build-Generated-Code (only on Windows)') }
 if ($All -or ($changed | Where-Object { $_ -like 'Samples/*' })) { $notRun.Add('CI workflow Samples') }
 
 $warnings = [System.Collections.Generic.List[string]]::new()
@@ -231,6 +237,8 @@ if ($everythingBecause.Count -gt 0) { Write-Host "Every project counts as affect
 foreach ($line in $manifest) { $stream, $folder, $rest = $line -split ' ', 3; Write-Host "test         $folder  [$stream] $rest".TrimEnd() }
 if ($runAvalonia) { Write-Host "test         $avalonia  [$($size.Shards) shards]" }
 if ($runSweep) { Write-Host 'sweep        Tools/project-sweep.ps1' }
+if ($runGenerated) { Write-Host 'generated    Tools/build-generated-code.ps1' }
+if ($runAot) { Write-Host "aot          $aot" }
 foreach ($entry in $notRun) { Write-Host "NOT RUN      $entry" }
 foreach ($entry in $warnings) { Write-Host "WARNING      $entry" }
 if ($ListOnly) { exit 0 }
@@ -250,13 +258,7 @@ function Start-Step([string]$Name, [int]$Minutes, [string]$Program, [string[]]$A
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
-    $psi.Environment['MSBUILDTERMINALLOGGER'] = 'off'
-    # MSBuild nodes that stay alive would keep the output pipe open.
-    $psi.Environment['MSBUILDDISABLENODEREUSE'] = '1'
-    # As in CI: a GL test that finds no context fails instead of skipping, and allocation tests explain themselves.
-    $psi.Environment['GUM_REQUIRE_GL'] = '1'
-    $psi.Environment['GUM_ALLOCATION_EVENTS'] = '1'
-    foreach ($variable in 'GALLIUM_DRIVER', 'LIBGL_ALWAYS_SOFTWARE') { [void]$psi.Environment.Remove($variable) }
+    Set-StepEnvironment $psi
     # Not for builds: ending the step would also end the compiler server that other builds on this computer share.
     $process, $job = if ($Program -eq $bash) { Start-StepProcess $psi } else { [System.Diagnostics.Process]::Start($psi), [IntPtr]::Zero }
     return [pscustomobject]@{
@@ -313,12 +315,12 @@ $total = [System.Diagnostics.Stopwatch]::StartNew()
 $allSteps = [System.Collections.Generic.List[object]]::new()
 $quiet = @('--configuration', 'Release', '--verbosity', 'quiet', '-p:WarningLevel=0')
 # Builds run one after another because they share project output; each one builds its projects in parallel.
-function Invoke-Build([string]$Name, [int]$Minutes, [string[]]$Arguments) {
-    $step = Start-Step $Name $Minutes 'dotnet' $Arguments
+function Invoke-Build([string]$Name, [int]$Minutes, [string[]]$Arguments, [string]$Program = 'dotnet') {
+    $step = Start-Step $Name $Minutes $Program $Arguments
     $allSteps.Add($step)
     Wait-Steps @($step)
     if ($step.Status -eq 'ok') { return $true }
-    Select-String -Path $step.Log -Pattern ': error ' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 20 | Out-Host
+    Select-String -Path $step.Log -Pattern ': error |^::error::' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 20 | Out-Host
     return $false
 }
 
@@ -328,10 +330,10 @@ if ($runAvalonia) {
     $buildsOk = (Invoke-Build 'build Gum.slnx' 15 (@('build', 'Gum.slnx') + $quiet)) -and
         (Invoke-Build 'publish gumcli for Gum.Avalonia.Tests' 10 (@('publish', 'Tools/Gum.Cli/Gum.Cli.csproj', '--self-contained', 'false', '-o', "$avalonia/bin/Release/net10.0/GumCli") + $quiet))
 }
-if ($buildsOk -and ($groups.Count -gt 0 -or $runSweep)) {
+if ($buildsOk -and ($groups.Count -gt 0 -or $runSweep -or $runGenerated)) {
     # One solution filter, so projects that share references build them once.
     $toBuild = @($affectedTests | Where-Object { $groupFolders -contains (Get-Folder $_) })
-    if ($runSweep) { $toBuild += 'Tools/Gum.Cli/Gum.Cli.csproj' }
+    if ($runSweep -or $runGenerated) { $toBuild += 'Tools/Gum.Cli/Gum.Cli.csproj' }
     $filter = Join-Path $work 'manual-ci.slnf'
     @{ solution = @{ path = '..\..\AllLibraries.sln'; projects = @($toBuild | ForEach-Object { $_ -replace '/', '\' }) } } | ConvertTo-Json -Depth 4 | Set-Content $filter
     $buildsOk = Invoke-Build 'build test projects' 20 (@('build', $filter) + $quiet)
@@ -354,6 +356,18 @@ if ($buildsOk) {
     )
     foreach ($step in $testSteps) { $allSteps.Add($step) }
     if ($testSteps.Count -gt 0) { Wait-Steps $testSteps }
+}
+
+# After the tests, one after another: they build projects the running tests use.
+if ($buildsOk) {
+    if ($runGenerated) {
+        $gumcli = Join-Path $repo "Tools/Gum.Cli/bin/Release/net10.0/GumCli$(if ($IsWindows) { '.exe' })"
+        [void](Invoke-Build 'Build-Generated-Code' (20 * $size.LimitFactor) @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build-generated-code.ps1'), '-Cli', $gumcli) 'pwsh')
+    }
+    # As in CI, the harness's exit code is the assertion.
+    if ($runAot -and (Invoke-Build 'publish Native-AOT-Smoke' (10 * $size.LimitFactor) @('publish', $aot, '--configuration', 'Release', '-r', 'win-x64', '--self-contained'))) {
+        [void](Invoke-Build 'Native-AOT-Smoke' 10 @() (Join-Path $repo "$(Get-Folder $aot)/bin/Release/net8.0/win-x64/publish/NativeAotSmoke.Harness.exe"))
+    }
 }
 
 # --- Report ---
@@ -385,7 +399,7 @@ $comment = @(
     }
     else { 'No test project that CI runs on this OS is affected.' }
     ''
-    foreach ($step in $allSteps | Where-Object { $_.Status -ne 'ok' -or $_.Name -eq 'project sweep' }) { "- $($step.Name): $($step.Status), $($step.Seconds) s" }
+    foreach ($step in $allSteps | Where-Object { $_.Status -ne 'ok' -or $_.Name -in 'project sweep', 'Build-Generated-Code', 'Native-AOT-Smoke' }) { "- $($step.Name): $($step.Status), $($step.Seconds) s" }
     foreach ($project in $rows.Keys) { if ($rows[$project].FromLog) { "- $project was stopped before it finished; its counts include only the tests that had run." } }
     foreach ($test in $failedTests | Sort-Object -Unique) { "- Failed: ``$test``" }
     if ($moved) { '- The commit or the working tree changed during the run, so it does not count.' }

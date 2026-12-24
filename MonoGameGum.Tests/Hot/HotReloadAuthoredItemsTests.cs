@@ -28,7 +28,8 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         base.Dispose();
     }
 
-    // "Controls/Host" is the control, shown as Host1 in the screen. The items are its own or the screen's.
+    // "Controls/Host" is the control, shown as Host1 in the screen. The items are its own or the screen's, and one
+    // that starts with ^ is always the screen's.
     private static GumProjectSave Project(string kind, bool isInScreen, params string[] items)
     {
         (string hostBehavior, string itemBehavior, string container) = kind switch
@@ -52,12 +53,13 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         project.Components.Add(host);
         ScreenSave screen = project.Screens.Single();
         PreviewAccuracyWorld.AddInstance(screen, "Host1", "Controls/Host");
-        ElementSave owner = isInScreen ? screen : host;
         foreach (string item in items)
         {
-            string[] nameAndType = item.Split(':');
+            bool isScreens = isInScreen || item.StartsWith('^');
+            ElementSave owner = isScreens ? screen : host;
+            string[] nameAndType = item.TrimStart('^').Split(':');
             PreviewAccuracyWorld.AddInstance(owner, nameAndType[0], nameAndType.Length > 1 ? nameAndType[1] : "Controls/Item");
-            PreviewAccuracyWorld.Set(owner, nameAndType[0] + ".Parent", "string", (isInScreen ? "Host1." : "") + container);
+            PreviewAccuracyWorld.Set(owner, nameAndType[0] + ".Parent", "string", (isScreens ? "Host1." : "") + container);
         }
         foreach (string name in new[] { hostBehavior, itemBehavior }.Distinct())
         {
@@ -326,6 +328,145 @@ public class HotReloadAuthoredItemsTests : BaseTestClass
         Reload(screen, Project(kind, false, "A", "B"));
 
         changes.ShouldBe(0);
+    }
+
+    private static string[] RowNames(ItemsControl control)
+    {
+        (control as MenuItem)?.TryShowPopup();
+        return Order(control switch
+        {
+            Menu menu => menu.MenuItems,
+            ListBox listBox => listBox.ListBoxItems,
+            TabControl tabControl => tabControl.TabItems,
+            _ => ((MenuItem)control).OpenSubItems
+        });
+    }
+
+    [Theory]
+    [InlineData("Menu", false)]
+    [InlineData("Menu", true)]
+    [InlineData("MenuItem", false)]
+    [InlineData("MenuItem", true)]
+    [InlineData("ListBox", false)]
+    [InlineData("ListBox", true)]
+    [InlineData("TabControl", false)]
+    [InlineData("TabControl", true)]
+    public void ChildThatIsNotARow_AtAnyPlace_LoadsWithItemsAndRowsInTheSameOrder(string kind, bool isInScreen)
+    {
+        const string Line = "Line:ColoredRectangle";
+        // A Menu and a TabControl show the rows a screen puts in them without making them items.
+        bool areRowsItems = !isInScreen || kind is "ListBox" or "MenuItem";
+        foreach (string[] authored in new[] { new[] { Line, "A", "B" }, new[] { "A", Line, "B" }, new[] { "A", "B", Line } })
+        {
+            string place = string.Join(",", authored);
+            (GraphicalUiElement _, ItemsControl control) = Load(Project(kind, isInScreen, authored));
+            Order(control.Items.Cast<object>()).ShouldBe(areRowsItems ? new[] { "A", "B" } : new string[0], place);
+            RowNames(control).ShouldBe(new[] { "A", "B" }, place);
+
+            control.Items.Add("code");
+
+            Order(control.Items.Cast<object>()).ShouldBe(areRowsItems ? new[] { "A", "B", "code" } : new[] { "code" }, place);
+            RowNames(control).ShouldBe(new[] { "A", "B", "code" }, place);
+            if (control is ListBox listBox)
+            {
+                listBox.SelectedIndex = 2;
+                (listBox.SelectedObject, listBox.SelectedIndex).ShouldBe(("code", 2), place);
+            }
+            else if (control is TabControl tabControl)
+            {
+                tabControl.SelectedIndex = 2;
+                (tabControl.SelectedObject, tabControl.SelectedIndex).ShouldBe(("code", 2), place);
+            }
+        }
+    }
+
+    // The panel is of another type, so a reload replaces it.
+    private static GumProjectSave WithAnotherPanel(GumProjectSave project)
+    {
+        project.Components.Single(component => component.Name == "Controls/Host").Instances
+            .Single(instance => instance.Name is "InnerPanelInstance" or "SubItemContainerInstance").BaseType = "ColoredRectangle";
+        return project;
+    }
+
+    [Theory]
+    [InlineData("Menu", "^S")]
+    [InlineData("Menu", "A,^S")]
+    [InlineData("MenuItem", "^S")]
+    [InlineData("MenuItem", "A,^S")]
+    [InlineData("ListBox", "^S")]
+    [InlineData("ListBox", "A,^S")]
+    [InlineData("TabControl", "^S")]
+    [InlineData("TabControl", "A,^S")]
+    public void PanelReplacedByAReload_KeepsTheRowsOfTheScreen(string kind, string authored)
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project(kind, false, authored.Split(',')));
+        string[] rows = authored.Replace("^", "").Split(',');
+        RowNames(control).ShouldBe(rows);
+
+        Reload(screen, WithAnotherPanel(Project(kind, false, authored.Split(','))));
+
+        RowNames(control).ShouldBe(rows);
+        control.Items.Add("code");
+        RowNames(control).ShouldBe(rows.Append("code"));
+    }
+
+    [Fact]
+    public void ListBox_PanelReplacedByAReload_SelectsByItemsIndexPastOtherChildren()
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project("ListBox", false, "A"));
+        ListBox listBox = (ListBox)control;
+        listBox.Items.Add("code");
+        GraphicalUiElement oldPanel = listBox.InnerPanel;
+
+        Reload(screen, WithAnotherPanel(Project("ListBox", false, "Line:ColoredRectangle", "A")));
+        listBox.SelectedIndex = 1;
+
+        listBox.InnerPanel.ShouldNotBe(oldPanel);
+        Order(listBox.Items.Cast<object>()).ShouldBe(new[] { "A", "code" });
+        (listBox.SelectedObject, listBox.SelectedIndex).ShouldBe(("code", 1));
+    }
+
+    [Theory]
+    [InlineData("Menu")]
+    [InlineData("TabControl")]
+    public void CodeItems_GoAfterTheRowsAScreenPutsInTheControl(string kind)
+    {
+        (GraphicalUiElement _, ItemsControl control) = Load(Project(kind, true, "A", "B"));
+
+        control.Items.Add("code");
+
+        RowNames(control).ShouldBe(new[] { "A", "B", "code" });
+    }
+
+    [Theory]
+    [InlineData("Menu")]
+    [InlineData("ListBox")]
+    [InlineData("TabControl")]
+    public void FirstRowOfTheScreen_GoesBetweenTheControlsOwnRowsAndCodeItems(string kind)
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project(kind, false, "Own"));
+        control.Items.Add("code");
+
+        Reload(screen, Project(kind, false, "Own", "^A"));
+
+        RowNames(control).ShouldBe(new[] { "Own", "A", "code" });
+    }
+
+    [Theory]
+    [InlineData("Menu")]
+    [InlineData("MenuItem")]
+    [InlineData("ListBox")]
+    [InlineData("TabControl")]
+    public void ChildThatIsNotARow_MovedPastACodeItem_LeavesItemsAndRowsInTheSameOrder(string kind)
+    {
+        (GraphicalUiElement screen, ItemsControl control) = Load(Project(kind, false, "A", "B", "Line:ColoredRectangle"));
+        control.Items.Insert(1, "code");
+
+        Reload(screen, Project(kind, false, "Line:ColoredRectangle", "A", "B"));
+
+        string[] rows = RowNames(control);
+        rows.Where(name => name != "code").ShouldBe(new[] { "A", "B" });
+        Order(control.Items.Cast<object>()).ShouldBe(rows);
     }
 
     [Fact]

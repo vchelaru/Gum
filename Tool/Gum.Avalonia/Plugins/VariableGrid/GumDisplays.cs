@@ -197,6 +197,12 @@ public class ColorDisplay : DataUiDisplayBase
     private bool _isSyncing;
     private bool _needsFullCommit;
 
+    // Several objects with different colors: the swatch and hex field are blank.
+    private bool _isShowingDifferentColors;
+
+    // Which of R, G and B the pending edit changed.
+    private readonly bool[] _editedChannels = new bool[3];
+
     /// <summary>Builds the editor.</summary>
     public ColorDisplay()
     {
@@ -205,7 +211,7 @@ public class ColorDisplay : DataUiDisplayBase
         AvaloniaTreeIcons.FollowBaseFontSize(_swatch, Layoutable.HeightProperty, 18);
 
         _colorPicker = new CompactColorPicker();
-        _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color);
+        _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color, _colorPicker.EditedChannel);
         _colorPicker.AddHandler(PointerReleasedEvent, (_, _) => CommitPendingFull(), RoutingStrategies.Bubble, handledEventsToo: true);
         // A drag that loses the pointer never releases it; the cascade waits for the full commit.
         // Avalonia raises the capture loss on the capturing control and each of its ancestors.
@@ -329,7 +335,8 @@ public class ColorDisplay : DataUiDisplayBase
                 _current = color;
                 SyncUiFromCurrent(updateHex);
             }
-            else if (InstanceMember.IsIndeterminate)
+            // The full commit still needs the color of a pending edit.
+            else if (InstanceMember.IsIndeterminate && !_needsFullCommit)
             {
                 ShowNoColor(updateHex);
             }
@@ -442,16 +449,33 @@ public class ColorDisplay : DataUiDisplayBase
     }
 
     /// <summary>Takes the picker's color, keeping alpha, as an intermediate write, as dragging does.</summary>
-    internal void HandleColorPicked(Color picked)
+    /// <param name="picked">The picker's color.</param>
+    /// <param name="channel">The channel (0 to 2) that was edited, or null for the whole color.</param>
+    internal void HandleColorPicked(Color picked, int? channel = null)
     {
         // Only a change is a write, or the value would be written and an undo recorded for nothing.
-        if (picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
+        bool isChannelOfDifferentColors = channel != null && _isShowingDifferentColors;
+        if (!_isShowingDifferentColors && picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
         {
             return;
         }
-        _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
-        SyncUiFromCurrent(updateHex: true, updatePicker: false);
-        Commit(SetPropertyCommitType.Intermediate);
+        for (int i = 0; i < _editedChannels.Length; i++)
+        {
+            _editedChannels[i] |= channel == null || channel == i;
+        }
+        if (isChannelOfDifferentColors)
+        {
+            _current = DrawingColor.FromArgb(_current.A,
+                channel == 0 ? picked.R : _current.R,
+                channel == 1 ? picked.G : _current.G,
+                channel == 2 ? picked.B : _current.B);
+        }
+        else
+        {
+            _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
+            SyncUiFromCurrent(updateHex: true, updatePicker: false);
+        }
+        CommitEditedChannels(SetPropertyCommitType.Intermediate);
         _needsFullCommit = true;
     }
 
@@ -461,9 +485,30 @@ public class ColorDisplay : DataUiDisplayBase
         if (_needsFullCommit)
         {
             _needsFullCommit = false;
-            Commit(SetPropertyCommitType.Full);
+            CommitEditedChannels(SetPropertyCommitType.Full);
+            Array.Clear(_editedChannels);
         }
     }
+
+    // Selected objects keep their own value of a channel that was not edited.
+    private void CommitEditedChannels(SetPropertyCommitType commitType)
+    {
+        if (InstanceMember is MultiSelectInstanceMember && _editedChannels.Contains(false))
+        {
+            Commit(commitType, new MemberValueEdit(WithEditedChannels));
+        }
+        else
+        {
+            Commit(commitType);
+        }
+    }
+
+    private object? WithEditedChannels(object? current) => current is DrawingColor own
+        ? DrawingColor.FromArgb(own.A,
+            _editedChannels[0] ? _current.R : own.R,
+            _editedChannels[1] ? _current.G : own.G,
+            _editedChannels[2] ? _current.B : own.B)
+        : _current;
 
     /// <summary>Applies the hex field, keeping alpha, as Enter does; invalid text reverts.</summary>
     internal void CommitHexText()
@@ -471,7 +516,7 @@ public class ColorDisplay : DataUiDisplayBase
         if (HexColorParser.TryParse(_hexTextBox.Text, out byte r, out byte g, out byte b))
         {
             DrawingColor newColor = DrawingColor.FromArgb(_current.A, r, g, b);
-            if (newColor != _current)
+            if (newColor != _current || _isShowingDifferentColors)
             {
                 _current = newColor;
                 SyncUiFromCurrent(updateHex: false);
@@ -479,10 +524,10 @@ public class ColorDisplay : DataUiDisplayBase
             }
         }
 
-        SetHexText(HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
+        SetHexText(_isShowingDifferentColors ? string.Empty : HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
     }
 
-    private void Commit(SetPropertyCommitType commitType)
+    private void Commit(SetPropertyCommitType commitType, MemberValueEdit? edit = null)
     {
         if (SuppressSettingProperty)
         {
@@ -491,15 +536,39 @@ public class ColorDisplay : DataUiDisplayBase
 
         _isSetting = true;
         if (TryGetValueOnUi(out object? value) == ApplyValueResult.Success &&
-            this.TrySetValueOnInstance(value, commitType) == ApplyValueResult.NotSupported)
+            this.TrySetValueOnInstance(edit ?? value, commitType) == ApplyValueResult.NotSupported)
         {
             SetIsEditable(false);
         }
         _isSetting = false;
+        ShowWhetherColorsDiffer(commitType);
+    }
+
+    // An edit can make the colors of the selected objects equal, and Refresh ignores what changes during a write.
+    private void ShowWhetherColorsDiffer(SetPropertyCommitType commitType)
+    {
+        if (!this.TryGetValueOnInstance(out object? value))
+        {
+            return;
+        }
+        if (value is DrawingColor color)
+        {
+            if (_isShowingDifferentColors)
+            {
+                _current = color;
+                SyncUiFromCurrent(updateHex: !_hexTextBox.IsFocused);
+            }
+        }
+        // As in Refresh, a pending edit keeps its color until the full commit.
+        else if (commitType == SetPropertyCommitType.Full && InstanceMember!.IsIndeterminate)
+        {
+            ShowNoColor(updateHex: !_hexTextBox.IsFocused);
+        }
     }
 
     private void SyncUiFromCurrent(bool updateHex, bool updatePicker = true)
     {
+        _isShowingDifferentColors = false;
         _swatch.Background = new SolidColorBrush(Color.FromRgb(_current.R, _current.G, _current.B));
         if (updatePicker)
         {
@@ -511,16 +580,27 @@ public class ColorDisplay : DataUiDisplayBase
         }
     }
 
-    // Several objects with different colors: blank, as a new row is.
+    // Several objects with different colors: blank, as a new row is. The picker shows the channels they share.
     private void ShowNoColor(bool updateHex)
     {
+        _isShowingDifferentColors = true;
         _current = default;
         _swatch.Background = null;
-        _colorPicker.Color = Colors.Black;
+        _colorPicker.ShowDifferentColors(GetSharedChannels());
         if (updateHex)
         {
             SetHexText(string.Empty);
         }
+    }
+
+    private byte?[] GetSharedChannels()
+    {
+        List<DrawingColor> colors = (InstanceMember as MultiSelectInstanceMember)?.InstanceMembers
+            .Select(member => member.Value).OfType<DrawingColor>().ToList() ?? new List<DrawingColor>();
+        return new[] { Shared(color => color.R), Shared(color => color.G), Shared(color => color.B) };
+
+        byte? Shared(Func<DrawingColor, byte> channel) =>
+            colors.Select(channel).Distinct().Count() == 1 ? channel(colors[0]) : null;
     }
 
     private void SetHexText(string text)
@@ -721,7 +801,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             }
             else
             {
-                ClearFields(forceRefreshEvenIfFocused);
+                ShowDifferentValues(forceRefreshEvenIfFocused);
             }
         }
         _label.Text = InstanceMember.DisplayName;
@@ -730,19 +810,46 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         RefreshBackgrounds();
     }
 
-    // Several objects with different values: blank, whether the row is linked or not. A field someone types in keeps its text.
-    private void ClearFields(bool clearEvenIfFocused)
+    // Several objects with different values: a corner they all set to the same value shows it, and the other fields are
+    // blank, whether the row is linked or not. A field someone types in or drags the label of keeps its text.
+    private void ShowDifferentValues(bool includeFocused)
     {
+        float?[] shared = GetSharedOverrides();
         _isSyncing = true;
         _currentUniform = null;
-        foreach (TextBox field in new[] { _uniformTextBox }.Concat(_cornerTextBoxes))
+        Show(_uniformTextBox, null);
+        for (int i = 0; i < 4; i++)
         {
-            if (clearEvenIfFocused || !field.IsFocused)
-            {
-                field.Text = string.Empty;
-            }
+            Show(_cornerTextBoxes[i], shared[i]);
         }
         _isSyncing = false;
+
+        void Show(TextBox field, float? value)
+        {
+            if (field != _draggingTextBox && (includeFocused || !field.IsFocused))
+            {
+                field.Text = _logic.FormatNullableFloat(value);
+            }
+        }
+    }
+
+    // The overrides that are the same on every selected object; null for the others.
+    private float?[] GetSharedOverrides()
+    {
+        float?[]? shared = null;
+        foreach (InstanceMember member in (InstanceMember as MultiSelectInstanceMember)?.InstanceMembers ?? Array.Empty<InstanceMember>())
+        {
+            TryReadComposite(member.Value, out _, out float?[] overrides, out _);
+            shared ??= overrides;
+            for (int i = 0; i < 4; i++)
+            {
+                if (shared[i] != overrides[i])
+                {
+                    shared[i] = null;
+                }
+            }
+        }
+        return shared ?? new float?[4];
     }
 
     /// <summary>Reads the composite a value holds into the uniform value, the four overrides and whether it is linked.</summary>
@@ -750,6 +857,9 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
 
     /// <summary>Composes the fields' text into the composite value.</summary>
     protected abstract object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform);
+
+    /// <summary>The composite value holding the uniform value and the four overrides; the reverse of <see cref="TryReadComposite"/>.</summary>
+    protected abstract object CreateComposite(float? uniform, float?[] overrides);
 
     /// <inheritdoc/>
     public override ApplyValueResult TrySetValueOnUi(object? valueOnInstance)
@@ -796,26 +906,75 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         bool wasLinked = _isLinked;
         SetLinkedState(!wasLinked);
 
-        if (wasLinked)
+        if (!wasLinked)
         {
-            // Seeding keeps the visual radius until a corner is edited.
-            foreach (TextBox corner in _cornerTextBoxes)
-            {
-                corner.Text = _uniformTextBox.Text;
-            }
+            // Each object keeps its own uniform value.
+            CommitEdit((uniform, _) => (uniform, new float?[4]), SetPropertyCommitType.Full);
+            return;
+        }
 
-            if (string.IsNullOrEmpty(_uniformTextBox.Text))
-            {
-                // A blank uniform seeds blank fields, which reads back as linked once committed, so stay
-                // unlinked without committing until a field is typed.
-                return;
-            }
+        if (string.IsNullOrEmpty(_uniformTextBox.Text))
+        {
+            // The fields already show what the objects share. Seeding them with a blank uniform reads back as linked once
+            // committed, so stay unlinked without committing until a field is typed.
+            return;
+        }
+
+        // Seeding keeps the visual radius until a corner is edited.
+        foreach (TextBox corner in _cornerTextBoxes)
+        {
+            corner.Text = _uniformTextBox.Text;
         }
 
         Commit(SetPropertyCommitType.Full);
     }
 
-    /// <summary>Commits the fields, as Enter or focus loss does.</summary>
+    /// <summary>Commits one field, as Enter or focus loss does; every selected object keeps its other values.</summary>
+    private void CommitField(TextBox field, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
+    {
+        if (InstanceMember is MultiSelectInstanceMember && !string.IsNullOrEmpty(field.Text) && _logic.ParseFloat(field.Text) == null)
+        {
+            // Text that is no number would remove a value only some of the objects have.
+            Refresh(forceRefreshEvenIfFocused: true);
+            return;
+        }
+
+        int corner = Array.IndexOf(_cornerTextBoxes, field);
+        CommitEdit((uniform, overrides) =>
+        {
+            if (corner < 0)
+            {
+                return (_logic.ParseUniform(field.Text, uniform), overrides);
+            }
+            overrides[corner] = _logic.ParseFloat(field.Text);
+            return (uniform, overrides);
+        }, commitType);
+    }
+
+    private void CommitEdit(Func<float?, float?[], (float? Uniform, float?[] Overrides)> edit, SetPropertyCommitType commitType)
+    {
+        if (_isSyncing || InstanceMember == null)
+        {
+            return;
+        }
+
+        object? value = InstanceMember is MultiSelectInstanceMember
+            ? new MemberValueEdit(Apply)
+            : Apply(InstanceMember.Value);
+        this.TrySetValueOnInstance(value, commitType);
+
+        object? Apply(object? current)
+        {
+            if (!TryReadComposite(current, out float? uniform, out float?[] overrides, out _))
+            {
+                return current;
+            }
+            (uniform, overrides) = edit(uniform, overrides);
+            return CreateComposite(uniform, overrides);
+        }
+    }
+
+    /// <summary>Commits all the fields together.</summary>
     internal void Commit(SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (_isSyncing)
@@ -836,11 +995,11 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         {
             if (e.Key == Key.Enter)
             {
-                Commit();
+                CommitField(field);
                 e.Handled = true;
             }
         }, RoutingStrategies.Tunnel);
-        field.EditCommitRequested += (_, _) => Commit();
+        field.EditCommitRequested += (_, _) => CommitField(field);
         return field;
     }
 
@@ -921,7 +1080,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             {
                 if (_hasScrubbed)
                 {
-                    Commit(SetPropertyCommitType.Full);
+                    CommitField(target);
                 }
                 _draggingTextBox = null;
                 _dragLastPosition = null;
@@ -935,7 +1094,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         // back once the commit round-trips through Decompose's clamp.
         double rounded = _scrubLogic.ApplyDelta(difference, changeMultiplier: _scrubMultiplier, rounding: _scrubRounding, min: 0m, max: null);
         _draggingTextBox!.Text = _logic.FormatFloat((float)rounded);
-        Commit(SetPropertyCommitType.Intermediate);
+        CommitField(_draggingTextBox, SetPropertyCommitType.Intermediate);
     }
 }
 
@@ -981,6 +1140,10 @@ public class CornerRadiusDisplay : LinkedOverridesDisplay
     protected override object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform) =>
         Logic.Compose(isLinked, uniformText, overrideTexts[0], overrideTexts[1], overrideTexts[2], overrideTexts[3],
             new CornerRadiusComposite(currentUniform ?? 0, null, null, null, null));
+
+    /// <inheritdoc/>
+    protected override object CreateComposite(float? uniform, float?[] overrides) =>
+        new CornerRadiusComposite(uniform ?? 0, overrides[0], overrides[1], overrides[2], overrides[3]);
 }
 
 /// <summary>
@@ -1021,6 +1184,10 @@ public abstract class NineSliceSidesDisplay : LinkedOverridesDisplay
     /// <inheritdoc/>
     protected override object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform) =>
         _sidesLogic.Compose(isLinked, uniformText, overrideTexts, new NineSliceSidesComposite(currentUniform, null, null, null, null));
+
+    /// <inheritdoc/>
+    protected override object CreateComposite(float? uniform, float?[] overrides) =>
+        new NineSliceSidesComposite(uniform, overrides[0], overrides[1], overrides[2], overrides[3]);
 }
 
 /// <summary>

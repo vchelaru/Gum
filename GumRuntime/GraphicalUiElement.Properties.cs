@@ -771,7 +771,8 @@ public partial class GraphicalUiElement
                 {
                     // A container with no renderable lays out what it contains, which this no longer is.
                     mWhatContainsThis.InvalidateLayoutPath(markInput: true, flushPending: true);
-                    mWhatContainsThis.mWhatThisContains.Remove(this); ;
+                    mWhatContainsThis.mWhatThisContains.Remove(this);
+                    mWhatContainsThis._childrenChangeCount++;
                 }
 
                 mWhatContainsThis = value;
@@ -779,6 +780,7 @@ public partial class GraphicalUiElement
                 if (mWhatContainsThis != null)
                 {
                     mWhatContainsThis.mWhatThisContains.Add(this);
+                    mWhatContainsThis._childrenChangeCount++;
                 }
                 MarkLayoutInputChanged();
                 RefreshEffectiveSnap();

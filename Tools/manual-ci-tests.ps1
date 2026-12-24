@@ -39,6 +39,12 @@ Assert-Plan 'GPU projects never get a stream name that forces software rendering
 Assert-Plan 'the Cli tests do not wait for the integration tests' windows 'GumCommon/GumCommon.csproj' `
     @('test Tests/Gum.Cli.Tests `[tests-1`] *!~*', 'test Tests/Gum.Cli.Tests `[gpu-2`] *', 'test MonoGameGum.Tests `[tests-2`] *', 'test Tests/MonoGameGum.IntegrationTests `[gpu-1`] 30 *')
 
+Assert-Plan 'the CI jobs that are not test projects run or are named' windows 'GumCommon/GumCommon.csproj' `
+    @('generated Tools/build-generated-code.ps1', '*Native*Aot*Smoke*') @('NOT RUN CI job Build-Generated-Code*')
+
+Assert-Plan 'macOS names the CI jobs that only run on Windows' macos 'GumCommon/GumCommon.csproj' `
+    @('NOT RUN CI job Build-Generated-Code (only on Windows)', 'NOT RUN CI job Native-AOT-Smoke (only on Windows)') @('generated *', 'aot *')
+
 Assert-Plan 'both halves of a split project run, with their filters' windows 'MonoGameGum.Tests/BaseTestClass.cs' `
     @('test MonoGameGum.Tests *--filter "FullyQualifiedName~*', 'test MonoGameGum.Tests *--filter "FullyQualifiedName!~*') @('test Tests/Gum.Cli.Tests *')
 
@@ -78,6 +84,28 @@ function Assert-All([string]$Name, [string[]]$List, [int]$ExitCode, [string]$Has
 Assert-All '-All plans the whole list without origin/main' 'macos-1 Tests/Real.Tests' 0 'test Tests/Real.Tests *'
 Assert-All 'a listed folder that does not exist stops the run' 'macos-1 Tests/Real.Tests', 'macos-1 Tests/Gone' 1 'Refused: * Tests/Gone'
 Assert-All 'a listed project that is no test project stops the run' 'macos-1 Tests/Real.Tests', 'macos-1 Tests/Library' 1 'Refused: * Tests/Library'
+
+# build-generated-code.ps1 in a repo with one project and a gumcli that only exits with $CliExit; none if it is empty.
+function Assert-GeneratedCode([string]$Name, [string]$CliExit, [string]$Has, [string]$HasNot) {
+    $repo = Join-Path ([System.IO.Path]::GetTempPath()) "manual-ci-tests-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType File -Force (Join-Path $repo 'Tests/CodeGen_One/One.gumx') | Out-Null
+    if ($CliExit) { Set-Content (Join-Path $repo 'gumcli.ps1') "exit $CliExit" }
+    git -C $repo init --quiet
+    git -C $repo add .
+    git -C $repo -c user.name=test -c user.email=test@example.com commit --quiet -m test
+    Push-Location $repo
+    $output = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'build-generated-code.ps1') -Cli ./gumcli.ps1 2>&1 | ForEach-Object { "$_" })
+    $exit = $LASTEXITCODE
+    Pop-Location
+    Remove-Item -Recurse -Force $repo
+    if ($exit -eq 1 -and $output -like $Has -and -not ($output -like $HasNot)) { Write-Host "pass  $Name" }
+    else { Write-Host "FAIL  $Name`n  exit code $exit, output:`n    $($output -join "`n    ")"; $script:failures++ }
+}
+
+# The small repo has no solution, so a script that gets past gumcli fails at the restore.
+Assert-GeneratedCode 'a gumcli that crashes stops the generated code check' '-1073741819' '::error::codegen * exit code -1073741819.' '*restore the generated code*'
+Assert-GeneratedCode 'a gumcli that is missing stops the generated code check' '' '*gumcli.ps1*' '*finished in*'
+Assert-GeneratedCode 'a gumcli that skips broken elements does not stop the generated code check' '1' '::error::restore the generated code *' '::error::codegen *'
 
 . (Join-Path $PSScriptRoot 'manual-ci-lib.ps1')
 
@@ -188,6 +216,13 @@ Assert-Equal 'a group without options gets the default limit and prints every te
 Assert-Equal 'a group keeps its own limit, logger and filter' (Get-GroupArguments '15 --logger "console;verbosity=detailed" --filter "A|B"') '15 --logger "console;verbosity=detailed" --filter "A|B"'
 
 Assert-Equal 'a time limit grows, with and without its own number' "$((Get-GroupArguments '15 --x' 2) -split ' ' | Select-Object -First 1) $((Get-GroupArguments '' 2) -split ' ' | Select-Object -First 1)" '30 20'
+
+$language = $env:DOTNET_CLI_UI_LANGUAGE
+$env:DOTNET_CLI_UI_LANGUAGE = 'de'
+$info = [System.Diagnostics.ProcessStartInfo]::new('dotnet')
+Set-StepEnvironment $info
+$env:DOTNET_CLI_UI_LANGUAGE = $language
+Assert-Equal 'dotnet writes the English output that the counting reads' $info.Environment['DOTNET_CLI_UI_LANGUAGE'] 'en'
 
 if ($IsWindows) {
     # Both ways test-concurrent.sh and test-sharded.sh start a process: from a function in the background, and directly.
