@@ -240,7 +240,7 @@ public abstract class StateAnimationPluginBase : PluginBase, IAnimationUndoProvi
     ElementAnimationsSave? IAnimationUndoProvider.GetCurrentAnimations(ElementSave element) =>
         _controller.GetCurrentAnimations(element);
 
-    void IAnimationUndoProvider.ApplyAnimations(ElementSave element, ElementAnimationsSave animations) =>
+    bool IAnimationUndoProvider.ApplyAnimations(ElementSave element, ElementAnimationsSave animations) =>
         _controller.ApplyAnimations(element, animations);
 
     void IAnimationUndoProvider.ReadAnimationsChangedOnDisk(ElementSave element) =>

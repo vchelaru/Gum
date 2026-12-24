@@ -77,38 +77,52 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     }
 
     /// <inheritdoc/>
-    public bool Save(ElementAnimationsViewModel viewModel)
+    public AnimationSaveResult Save(ElementAnimationsViewModel viewModel)
     {
         ElementSave? currentElement = _selectedState.SelectedElement;
         if (currentElement == null)
         {
-            return true;
+            return AnimationSaveResult.Saved;
         }
-        bool isSaved = Write(currentElement, viewModel.ToSave(), (path, save) => save.Save(path));
-        if (isSaved)
+        KnownFile known = ReadFile(currentElement);
+        if (!known.IsUnreadable && known.HasBecomeReadable)
+        {
+            return AnimationSaveResult.ReadableSinceLoad;
+        }
+        AnimationSaveResult result = Write(currentElement, viewModel.ToSave(), (path, save) => save.Save(path));
+        if (result == AnimationSaveResult.Saved)
         {
             // The file no longer holds a change made on disk before this.
-            _knownFiles.GetOrCreateValue(currentElement).HasChanged = false;
+            known.HasChanged = false;
         }
-        return isSaved;
+        return result;
     }
 
     /// <inheritdoc/>
-    public bool SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true) =>
+    public AnimationSaveResult SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true) =>
         Write(element, save, ElementAnimationFiles.WriteOrDelete, updateElement);
 
     // Every write goes through here, so a file that cannot be read is never written over.
-    private bool Write(ElementSave element, ElementAnimationsSave save, Action<string, ElementAnimationsSave> write, bool updateElement = true)
+    private AnimationSaveResult Write(ElementSave element, ElementAnimationsSave save, Action<string, ElementAnimationsSave> write, bool updateElement = true)
     {
-        if (IsAnimationFileUnreadable(element))
+        KnownFile known = ReadFile(element);
+        if (known.IsUnreadable)
         {
-            return false;
+            return known.IsInUse ? AnimationSaveResult.CannotOpen : AnimationSaveResult.CannotRead;
         }
         if (_animationFilePathService.GetAbsoluteAnimationFileNameFor(element) is { } file)
         {
             _fileWatchManager.IgnoreNextChangeUntil(file.FullPath);
-            write(file.FullPath, save);
-            KnownFile known = _knownFiles.GetOrCreateValue(element);
+            try
+            {
+                write(file.FullPath, save);
+            }
+            catch (Exception exception) when (FileOperationFailure.IsAccessFailure(exception))
+            {
+                // Otherwise the watcher takes the next change, by the program that holds the file, for this save.
+                _fileWatchManager.RecordWrittenContent(file.FullPath);
+                return AnimationSaveResult.CannotOpen;
+            }
             bool hadChanged = known.HasChanged;
             ReadFile(element);
             known.HasChanged = hadChanged;
@@ -117,7 +131,7 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
                 UpdateAnimationFileReference(element, save);
             }
         }
-        return true;
+        return AnimationSaveResult.Saved;
     }
 
     /// <inheritdoc/>
@@ -126,14 +140,12 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
         KnownFile known = ReadFile(element);
         bool hasChanged = known.HasChanged;
         known.HasChanged = false;
+        known.HasBecomeReadable = false;
         return hasChanged;
     }
 
     /// <inheritdoc/>
     public bool IsAnimationFileUnreadable(ElementSave element) => ReadFile(element).IsUnreadable;
-
-    /// <inheritdoc/>
-    public bool IsAnimationFileInUse(ElementSave element) => ReadFile(element).IsInUse;
 
     private KnownFile ReadFile(ElementSave element)
     {
@@ -166,9 +178,11 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
             }
         }
 
+        bool isChanged = known.IsKnown && !AreSame(contents, known.Contents);
+        known.HasChanged |= isChanged;
+        known.HasBecomeReadable |= known.IsUnreadable && isChanged;
         known.IsUnreadable = false;
         known.IsInUse = false;
-        known.HasChanged |= known.IsKnown && !AreSame(contents, known.Contents);
         known.IsKnown = true;
         known.Contents = contents;
         known.IsJson = isJson;
@@ -201,6 +215,12 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
 
         /// <summary>Whether the contents changed on disk and <see cref="TakeDiskChange"/> has not told so yet.</summary>
         public bool HasChanged;
+
+        /// <summary>
+        /// Whether a file that could not be read turned out to hold something else than <see cref="Contents"/>, so that a tab
+        /// loaded before does not show it. Until <see cref="TakeDiskChange"/>.
+        /// </summary>
+        public bool HasBecomeReadable;
 
         public bool IsUnreadable;
 

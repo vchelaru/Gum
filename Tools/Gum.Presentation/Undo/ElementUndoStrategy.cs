@@ -645,11 +645,12 @@ public class ElementUndoStrategy
         string? whyNot = WhyLeaveAnimationsAlone(step, element, isUndo);
         string? nothingToRestore = null;
         List<string> keptFromDisk = new List<string>();
+        bool isWritten = true;
         if (whyNot == null && !step.AnimationsChangedOnDisk)
         {
             if ((isUndo ? step.UndoState : step.RedoState)!.Animations is { } recorded)
             {
-                _animationUndoProvider.ApplyAnimations(element, recorded);
+                isWritten = _animationUndoProvider.ApplyAnimations(element, recorded);
             }
         }
         // An element that only follows its base had no keyframes rewritten by the edit.
@@ -659,12 +660,17 @@ public class ElementUndoStrategy
             AnimationStepReplay replay = new AnimationStepReplay(step, isUndo);
             if (replay.Apply(current, out keptFromDisk) is { } animations)
             {
-                _animationUndoProvider.ApplyAnimations(element, animations);
+                isWritten = _animationUndoProvider.ApplyAnimations(element, animations);
             }
             else if (keptFromDisk.Count == 0 && !replay.IsDone(current))
             {
                 nothingToRestore = "their file changed on disk";
             }
+        }
+
+        if (!isWritten)
+        {
+            whyNot = "their file cannot be written. It may be in use by another program";
         }
 
         string operation = isUndo ? "Undo" : "Redo";

@@ -65,7 +65,7 @@ namespace StateAnimationPlugin.Managers
                     {
                         // Before the save, which lists the new sidecar, so the element keeps one reference, not two.
                         _animationCollectionViewModelManager.RetargetAnimationFileReference(elementSave, oldName);
-                        succeeded = _animationCollectionViewModelManager.Save(viewModel);
+                        succeeded = _animationCollectionViewModelManager.Save(viewModel) == AnimationSaveResult.Saved;
                     }
                 }
                 catch
@@ -180,7 +180,7 @@ namespace StateAnimationPlugin.Managers
         }
 
         public void HandleRename(AnimationViewModel animationViewModel, string oldAnimationName,
-            IEnumerable<AnimationViewModel> animations, ElementSave element)
+            IEnumerable<AnimationViewModel> animations)
         {
             foreach (var keyframe in animations.SelectMany(item => item.Keyframes))
             {
@@ -189,18 +189,10 @@ namespace StateAnimationPlugin.Managers
                     keyframe.AnimationName = animationViewModel.Name;
                 }
             }
-
-            RenameAnimationReferencesInOtherElements(element, oldAnimationName, animationViewModel.Name);
         }
 
         public void RenameAnimationReferencesInOtherElements(ElementSave element, string oldAnimationName, string newAnimationName)
         {
-            // The rename itself is refused then.
-            if (_animationCollectionViewModelManager.IsAnimationFileUnreadable(element))
-            {
-                return;
-            }
-
             // Unfortunately we have to jump out of the view model and
             // look at any object where this is an instance, and see if
             // its animation is referenced.
@@ -237,7 +229,13 @@ namespace StateAnimationPlugin.Managers
 
                         if(didChange)
                         {
-                            _animationCollectionViewModelManager.SaveElementAnimations(elementReferencing, animationSave, updateElement: false);
+                            AnimationSaveResult result = _animationCollectionViewModelManager.SaveElementAnimations(
+                                elementReferencing, animationSave, updateElement: false);
+                            if (result == AnimationSaveResult.CannotOpen)
+                            {
+                                _outputManager.AddError($"The animations of \"{elementReferencing.Name}\" still play \"{oldAnimationName}\" " +
+                                    "because their file cannot be written. It may be in use by another program");
+                            }
                         }
                     }
                     catch (Exception e)

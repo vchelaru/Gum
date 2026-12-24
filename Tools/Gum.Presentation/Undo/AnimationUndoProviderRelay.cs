@@ -20,8 +20,8 @@ public class AnimationUndoProviderRelay : IAnimationUndoProvider, IAnimationUndo
     public ElementAnimationsSave? GetCurrentAnimations(ElementSave element)
         => _provider?.GetCurrentAnimations(element);
 
-    public void ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
-        => _provider?.ApplyAnimations(element, animations);
+    public bool ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
+        => _provider?.ApplyAnimations(element, animations) ?? true;
 
     public void ReadAnimationsChangedOnDisk(ElementSave element)
         => _provider?.ReadAnimationsChangedOnDisk(element);

@@ -152,12 +152,12 @@ public class AnimationTabController
     /// snapshot during undo/redo, suppressing the undo-lock that <see cref="HandleDataChange"/> would
     /// otherwise take for the resulting save.
     /// </summary>
-    public void ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
+    public bool ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
     {
         // Suppress undo recording for the write itself and the after-undo tab repaint that follows
         // (HandleAfterUndo clears the flag once the repaint is done).
         _isApplyingUndo = true;
-        _animationCollectionViewModelManager.SaveElementAnimations(element, animations);
+        return _animationCollectionViewModelManager.SaveElementAnimations(element, animations) == AnimationSaveResult.Saved;
     }
 
     /// <summary>
@@ -380,17 +380,25 @@ public class AnimationTabController
 
         ElementAnimationsSave? save = _animationCollectionViewModelManager.GetElementAnimationsSave(element);
         int removedCount = save?.Animations.Sum(animation => animation.Animations.RemoveAll(item => item.SourceObject == instanceName)) ?? 0;
-        if (removedCount > 0 && !_animationCollectionViewModelManager.SaveElementAnimations(element, save!))
+        if (removedCount > 0)
         {
-            TellFileIsUnreadable(element);
+            TellIfNotSaved(element, _animationCollectionViewModelManager.SaveElementAnimations(element, save!));
         }
     }
 
-    private void TellFileIsUnreadable(ElementSave element)
+    private void TellIfNotSaved(ElementSave element, AnimationSaveResult result)
     {
-        (string reason, string advice) = _animationCollectionViewModelManager.IsAnimationFileInUse(element)
-            ? ("cannot be opened. It may be in use by another program", "Try again when it is free.")
-            : ("cannot be read", "Repair or delete the file to edit them again.");
+        if (result == AnimationSaveResult.Saved)
+        {
+            return;
+        }
+        (string reason, string advice) = result switch
+        {
+            AnimationSaveResult.CannotOpen => ("cannot be opened. It may be in use by another program", "Try again when it is free."),
+            AnimationSaveResult.ReadableSinceLoad =>
+                ("could not be read before", "It can be read now, and the tab shows what it holds. Make the change again."),
+            _ => ("cannot be read", "Repair or delete the file to edit them again."),
+        };
         _dialogService.ShowMessage($"The animations of \"{element.Name}\" were not changed because their file {reason}:\n" +
             $"{_animationFilePathService.GetAbsoluteAnimationFileNameFor(element)}\n\n{advice}");
     }
@@ -700,11 +708,12 @@ public class AnimationTabController
         {
             try
             {
-                if (!_animationCollectionViewModelManager.Save(ViewModel!))
+                AnimationSaveResult result = _animationCollectionViewModelManager.Save(ViewModel!);
+                if (result != AnimationSaveResult.Saved)
                 {
                     // The tab takes the edit back.
                     ReloadTab();
-                    TellFileIsUnreadable(ViewModel!.Element);
+                    TellIfNotSaved(ViewModel!.Element, result);
                     return;
                 }
             }

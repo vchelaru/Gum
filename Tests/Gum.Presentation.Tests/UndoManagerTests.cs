@@ -52,9 +52,16 @@ public class UndoManagerTests : BaseTestClass
             return FileManager.CloneSaveObject(save);
         }
 
-        public void ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
+        /// <summary>False stands in for an animation file another program holds.</summary>
+        public bool CanWrite { get; set; } = true;
+
+        public bool ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
         {
-            Store[element] = FileManager.CloneSaveObject(animations);
+            if (CanWrite)
+            {
+                Store[element] = FileManager.CloneSaveObject(animations);
+            }
+            return CanWrite;
         }
 
         public void ReadAnimationsChangedOnDisk(ElementSave element)
@@ -1379,6 +1386,35 @@ public class UndoManagerTests : BaseTestClass
         _undoManager.PerformUndo();
 
         _animationUndoProvider.ReferenceRenames.ShouldBe(new[] { ("Flash", "Wink"), ("Wink", "Blink") });
+    }
+
+    [Fact]
+    public void PerformUndo_WhenTheAnimationsCannotBeWritten_RestoresTheElement_AndLeavesTheElementsPlayingThemAlone()
+    {
+        ComponentSave component = _selectedState.Object.SelectedComponent!;
+        component.DefaultState.SetValue("X", 1f);
+        _animationUndoProvider.Store[component] = AnimationsWithKeyframes("Blink", "Default");
+        _undoManager.RecordState();
+        using (_undoManager.RequestLock())
+        {
+            component.DefaultState.SetValue("X", 11f);
+            _animationUndoProvider.Store[component] = AnimationsWithKeyframes("Wink", "Default");
+            _undoManager.RecordAnimationRename("Blink", "Wink");
+        }
+
+        _animationUndoProvider.CanWrite = false;
+        _undoManager.PerformUndo();
+        component.DefaultState.GetValue("X").ShouldBe(1f);
+        _animationUndoProvider.Store[component].Animations[0].Name.ShouldBe("Wink");
+        _animationUndoProvider.ReferenceRenames.ShouldBeEmpty();
+
+        _animationUndoProvider.CanWrite = true;
+        _undoManager.PerformRedo();
+        component.DefaultState.GetValue("X").ShouldBe(11f);
+        _undoManager.PerformUndo();
+        component.DefaultState.GetValue("X").ShouldBe(1f);
+        _animationUndoProvider.Store[component].Animations[0].Name.ShouldBe("Blink");
+        _animationUndoProvider.ReferenceRenames.Last().ShouldBe(("Wink", "Blink"));
     }
 
     [Fact]
