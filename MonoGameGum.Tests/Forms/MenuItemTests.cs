@@ -241,6 +241,28 @@ public class MenuItemTests : BaseTestClass
         sut.Header.ShouldBe("File");
     }
 
+    private sealed class MenuItemWithOwnReferences : MenuItem
+    {
+        public MenuItemWithOwnReferences(InteractiveGue visual) : base(visual) { }
+
+        protected override void RefreshInternalVisualReferences() { }
+    }
+
+    [Fact]
+    public void Items_ShouldContainAuthoredSubItems_WhenSubclassOverridesRefreshInternalVisualReferencesWithoutBase()
+    {
+        ContainerRuntime authoredVisual = new();
+        ContainerRuntime subItemContainer = new() { Name = "SubItemContainerInstance" };
+        authoredVisual.AddChild(subItemContainer);
+        MenuItem authoredSubItem = new();
+        subItemContainer.Children.Add(authoredSubItem.Visual);
+
+        MenuItem sut = new MenuItemWithOwnReferences(authoredVisual);
+
+        sut.Items.Count.ShouldBe(1);
+        sut.Items[0].ShouldBe(authoredSubItem);
+    }
+
     [Fact]
     public void Items_ShouldContainAuthoredSubItems_WhenVisualAssignedToFreshMenuItem()
     {

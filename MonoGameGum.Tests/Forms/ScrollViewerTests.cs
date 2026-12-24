@@ -40,6 +40,29 @@ public class ScrollViewerTests : BaseTestClass
         scrollViewer.VerticalScrollBarMaximum.ShouldBe(0);
     }
 
+    // Code written before RefreshInternalVisualReferences did any setup has no reason to call base.
+    private sealed class ScrollViewerWithOwnReferences : ScrollViewer
+    {
+        protected override void RefreshInternalVisualReferences() { }
+    }
+
+    private sealed class ListBoxWithOwnReferences : ListBox
+    {
+        protected override void RefreshInternalVisualReferences() { }
+    }
+
+    [Theory]
+    [InlineData(typeof(ScrollViewerWithOwnReferences))]
+    [InlineData(typeof(ListBoxWithOwnReferences))]
+    public void ScrollBar_ShouldBeSetUp_WhenSubclassOverridesRefreshInternalVisualReferencesWithoutBase(Type type)
+    {
+        ScrollViewer scrollViewer = (ScrollViewer)Activator.CreateInstance(type)!;
+
+        scrollViewer.VerticalScrollBarMaximum.ShouldBe(100);
+        scrollViewer.SmallChange.ShouldBe(10);
+        scrollViewer.LargeChange.ShouldBeGreaterThan(0);
+    }
+
     [Fact]
     public void Children_Containers_ShouldNotHaveEvents()
     {
@@ -203,6 +226,27 @@ public class ScrollViewerTests : BaseTestClass
         button1.IsFocused.ShouldBeFalse();
         button2.IsFocused.ShouldBeTrue();
 
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoveChild_WithoutAVisual_ShouldLeaveAChildWithNoParentAlone(bool isVisual)
+    {
+        ScrollViewer scrollViewer = new();
+        Button button = new();
+        scrollViewer.Visual = null!;
+
+        if (isVisual)
+        {
+            Should.NotThrow(() => scrollViewer.RemoveChild(button.Visual));
+        }
+        else
+        {
+            Should.NotThrow(() => scrollViewer.RemoveChild(button));
+        }
+
+        button.Visual.Parent.ShouldBeNull();
     }
 
     [Fact]

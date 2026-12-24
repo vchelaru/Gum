@@ -18,7 +18,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
+  Manual-CI:
+    if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/manual-ci.yaml
+
   Verify-Script-Tests:
+    needs: Manual-CI
+    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:

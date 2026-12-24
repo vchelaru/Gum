@@ -5,6 +5,7 @@ import ApplicationServices
 // Needs the Accessibility permission for the app that launches it. Coordinates are screen points.
 //
 //   click X Y [right|double]   move X Y   drag X1 Y1 X2 Y2   scroll X Y LINES
+//   dragmods X1 Y1 X2 Y2 MODS until-release|let-go   press MODS halfway through a drag; hold them, or let go at 3/4
 //   key NAME [cmd,shift,alt,ctrl]   type TEXT
 //   activate PID   active PID   title PID   windows PID   tree PID [maxDepth]
 //   setframe PID X Y W H             move and resize the first window
@@ -19,10 +20,10 @@ func post(_ e: CGEvent?) { e?.post(tap: .cghidEventTap); usleep(15000) }
 
 let eventSource = CGEventSource(stateID: .hidSystemState)
 
-func mouse(_ type: CGEventType, _ x: Double, _ y: Double, _ btn: CGMouseButton = .left, clicks: Int64 = 1) {
+func mouse(_ type: CGEventType, _ x: Double, _ y: Double, _ btn: CGMouseButton = .left, clicks: Int64 = 1, held: CGEventFlags = []) {
     let e = CGEvent(mouseEventSource: eventSource, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: btn)
     e?.setIntegerValueField(.mouseEventClickState, value: clicks)
-    e?.flags = []  // a mouse event must not inherit a modifier the system believes is held
+    e?.flags = held  // only what the caller holds; never a modifier the system believes is held
     post(e)
 }
 
@@ -58,19 +59,27 @@ func flags(_ s: String) -> CGEventFlags {
 // into a move, which a Copy-only drop target rejects.
 let modifierKeys: [(CGEventFlags, CGKeyCode)] = [(.maskCommand, 55), (.maskShift, 56), (.maskAlternate, 58), (.maskControl, 59)]
 
-func keyPress(_ code: CGKeyCode, _ f: CGEventFlags) {
-    let held = modifierKeys.filter { f.contains($0.0) }
+func pressModifiers(_ f: CGEventFlags) {
     var current: CGEventFlags = []
-    for (flag, key) in held {
+    for (flag, key) in modifierKeys where f.contains(flag) {
         current.insert(flag)
         let d = CGEvent(keyboardEventSource: eventSource, virtualKey: key, keyDown: true); d?.type = .flagsChanged; d?.flags = current; post(d)
     }
-    let d = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: true); d?.flags = f; post(d)
-    let u = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: false); u?.flags = f; post(u)
-    for (flag, key) in held.reversed() {
+}
+
+func releaseModifiers(_ f: CGEventFlags) {
+    var current = f
+    for (flag, key) in modifierKeys.reversed() where f.contains(flag) {
         current.remove(flag)
         let r = CGEvent(keyboardEventSource: eventSource, virtualKey: key, keyDown: false); r?.type = .flagsChanged; r?.flags = current; post(r)
     }
+}
+
+func keyPress(_ code: CGKeyCode, _ f: CGEventFlags) {
+    pressModifiers(f)
+    let d = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: true); d?.flags = f; post(d)
+    let u = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: false); u?.flags = f; post(u)
+    releaseModifiers(f)
 }
 
 func clearModifiers() {
@@ -172,6 +181,21 @@ case "drag":
     let dwell = a.count > 6 ? Int(a[6])! : 300
     for i in 0..<max(1, dwell / 50) { mouse(.leftMouseDragged, x2 + Double(i % 2), y2); usleep(50000) }
     mouse(.leftMouseUp, x2, y2)
+case "dragmods":
+    let x1 = Double(a[2])!, y1 = Double(a[3])!, x2 = Double(a[4])!, y2 = Double(a[5])!
+    let mods = flags(a[6]), letGo = a[7] == "let-go"
+    var held: CGEventFlags = []
+    mouse(.mouseMoved, x1, y1); usleep(200000)
+    mouse(.leftMouseDown, x1, y1); usleep(250000)
+    for i in 1...40 {
+        if i == 20 { pressModifiers(mods); held = mods; usleep(100000) }
+        if i == 30 && letGo { releaseModifiers(mods); held = []; usleep(100000) }
+        let t = Double(i) / 40
+        mouse(.leftMouseDragged, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, held: held); usleep(30000)
+    }
+    usleep(200000)
+    mouse(.leftMouseUp, x2, y2, held: held)
+    if !letGo { usleep(100000); releaseModifiers(mods) }
 case "key":
     guard let code = keyCodes[a[2].lowercased()] else { print("unknown key \(a[2])"); exit(2) }
     keyPress(code, a.count > 3 ? flags(a[3]) : [])
@@ -259,7 +283,7 @@ case "menu":
     print(r == .success ? "pressed" : "press failed \(r.rawValue)")
     exit(r == .success ? 0 : 4)
 case "find":
-    guard let el = findElement(AXUIElementCreateApplication(pid_t(a[2])!), a[3], a[4], 40), let c = center(el) else { exit(3) }
+    guard let el = findElement(AXUIElementCreateApplication(pid_t(a[2])!), a[3], a[4], 100), let c = center(el) else { exit(3) }
     print("\(Int(c.x)) \(Int(c.y))")
 case "menuinfo":
     let app = AXUIElementCreateApplication(pid_t(a[2])!)

@@ -67,6 +67,7 @@ Hot reload is focused on Gum element definitions. The following are **not** auto
 * **Images that changed size**: an image replaced with one of another size keeps showing the old art until the game restarts. So does a compressed image such as `.dds`, and any image when `LoaderManager.Self.CacheTextures` is `false`. Gum reports the file as a `ReloadFailed` issue, so `MatchesRestart` is `false`, and lists it in every later result until the game restarts.
 * **SVG and Lottie files (Skia)**: a changed `.svg` that an SvgRuntime shows, or a Lottie `.json` that a LottieAnimationRuntime plays, keeps showing the old document until the game restarts. Gum reports it as a `ReloadFailed` issue.
 * **Forms behaviors on existing visuals**: a visual already on screen keeps the Forms control it was built with when its component gains or loses a behavior such as `ButtonBehavior`. A visual created after the reload uses the saved behaviors. Gum reports a `BehaviorsChanged` issue.
+* **Children your own controls look up**: Gum's Forms controls use a child such as `TextInstance` as soon as a reload adds or replaces it. A field your code fills in `CustomInitialize` or `ReactToVisualChanged` keeps the old child until the game restarts.
 * **Runtime state on existing instances**: a reload applies the variables the project changed and leaves the rest alone, so a value your code set (e.g., `Text` or `Width`) stays unless the project changed that variable. See [Preserving Runtime State](#preserving-runtime-state) below.
 
 
@@ -171,7 +172,7 @@ Every reload's result lists every issue that reload had, including one an earlie
 | `MissingFile`         | The project lists a file that is not on disk. The reload went on without it.                        | `false`          |
 | `FontFailure`         | A changed font file could not be copied. It is tried again on the next reload.                      | `false`          |
 | `FontSourceChanged`   | A font source file (`.ttf` or `.otf`) changed. Fonts already generated from it keep the old glyphs until a restart. | `false`          |
-| `ReloadFailed`        | The project or a changed localization file could not be read, applying it threw, or a changed file cannot be applied while the game runs (an image that changed size). The UI is unchanged or partly updated. | `false`          |
+| `ReloadFailed`        | The project or a changed localization file could not be read, applying it threw, a changed file cannot be applied while the game runs (an image that changed size), or a panel was removed from a control while it held content. The UI is unchanged or partly updated. | `false`          |
 | `ShownElementGone`    | The screen or component the game shows was renamed, moved or deleted. It stays on screen as it was. | `false`          |
 | `InstanceRemoved`     | An instance of a deleted component was removed, as a restart would.                                 | `true`           |
 | `InstanceRebuilt`     | An instance's component changed or was renamed, so its visual was rebuilt. References and handlers on it are stale. | `true` |

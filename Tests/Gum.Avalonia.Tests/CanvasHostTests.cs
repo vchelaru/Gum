@@ -58,6 +58,7 @@ public class CanvasHostTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void FrameLoop_DrawsIntoTheSharedDevice_AndReadsBack()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -113,6 +114,7 @@ public class CanvasHostTests
     // #9312: a failed draw retries at the slow rate, and the frame after it draws again returns to
     // the desired rate.
     [Fact]
+    [NeedsDisplay]
     public void FrameLoop_RetriesSlowlyWhileADrawFails_ThenReturnsToTheDesiredRate()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -136,6 +138,7 @@ public class CanvasHostTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void TwoHosts_ShareOneDevice()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -154,6 +157,7 @@ public class CanvasHostTests
     // never returns under Xvfb and Mesa. The device lives for the process, so releasing the last
     // host must leave it for the next one.
     [Fact]
+    [NeedsDisplay]
     public void ReleasingTheLastHost_KeepsTheSharedDevice()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -327,6 +331,7 @@ public class CanvasHostTests
     // be shown opaque or the window bleeds through translucent texels (#5171). With no texture it
     // draws nothing, and forcing that transparent frame opaque would show black.
     [Fact]
+    [NeedsDisplay]
     public void ImageRegionCanvas_DrawsOpaqueFrames_OnlyWhileShowingATexture()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);

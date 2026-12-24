@@ -4,6 +4,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Forms.Controls;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -1953,12 +1954,14 @@ public class GumHotReloadManager : IGumHotReloadManager
         // project whatever it held before, and the caller's project is put back afterward.
         GumProjectSave? previousProject = ObjectFinder.Self.GumProjectSave;
         ObjectFinder.Self.GumProjectSave = newProject;
+        GraphicalUiElement.IsReapplyingStyles = true;
         try
         {
             ApplyDiffToNewProject(roots, newProject, systemManagers, oldProject, printedProblems, issues, memory);
         }
         finally
         {
+            GraphicalUiElement.IsReapplyingStyles = false;
             ObjectFinder.Self.GumProjectSave = previousProject;
         }
     }
@@ -2042,6 +2045,17 @@ public class GumHotReloadManager : IGumHotReloadManager
             ReorderDesignTimeChildren(element, element.ElementSave!, context);
         }
 
+        // After the children have their values and places, and before the controls restore what they hold.
+        foreach (GraphicalUiElement element in context.ToReorder)
+        {
+            RefreshNamedChildrenOfControl(element, context);
+        }
+        foreach (GraphicalUiElement element in context.ToReorder)
+        {
+            ((element as InteractiveGue)?.FormsControlAsObject as ItemsControl)?.SyncAuthoredItemsAfterReload();
+            ReportMissingContentPanel(element, context);
+        }
+
         // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
         // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
         foreach (GraphicalUiElement root in rootList)
@@ -2055,6 +2069,53 @@ public class GumHotReloadManager : IGumHotReloadManager
         }
 
         PrintIssues(issues, printedProblems);
+    }
+
+    // A Forms control finds children by name when it gets its visual, so it has to look again when the reload changed
+    // them (#9739). A control that cannot work with what is there now keeps the children it had: a restart would throw,
+    // and the reload must not. It is tried again on every reload until it succeeds.
+    private static void RefreshNamedChildrenOfControl(GraphicalUiElement element, ReloadContext context)
+    {
+        if (!context.ChildrenChanged.Contains(element) && !context.Memory.IsControlStale(element))
+        {
+            return;
+        }
+        if ((element as InteractiveGue)?.FormsControlAsObject is not FrameworkElement control)
+        {
+            return;
+        }
+
+        try
+        {
+            control.RefreshNamedChildrenAfterReload();
+            context.Memory.SetControlStale(element, false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            context.Memory.SetControlStale(element, true);
+            context.ReportOnce(
+                $"children:{element.ElementSave?.Name}",
+                new HotReloadIssue(
+                    HotReloadIssueKind.ReloadFailed,
+                    $"Hot reload: the {control.GetType().Name} '{element.ElementSave?.Name}' keeps using the instances it had. {exception.Message}",
+                    element.ElementSave?.Name,
+                    element.Name));
+        }
+    }
+
+    // Reported by every reload until the panel is back or the content is gone, since the content stays hidden.
+    private static void ReportMissingContentPanel(GraphicalUiElement element, ReloadContext context)
+    {
+        if ((element as InteractiveGue)?.FormsControlAsObject is FrameworkElement control &&
+            control.GetMissingPanelWithContent() is { } panelName)
+        {
+            context.Report(new HotReloadIssue(
+                HotReloadIssueKind.ReloadFailed,
+                $"Hot reload: '{panelName}' was removed from the {control.GetType().Name} '{element.Name}' ({element.ElementSave?.Name}) " +
+                "while it held content. The content does not show until the panel is back or the game restarts.",
+                element.ElementSave?.Name,
+                element.Name));
+        }
     }
 
     // Printing is the only place that remembers what was already said: a shown element that stays gone
@@ -2233,6 +2294,9 @@ public class GumHotReloadManager : IGumHotReloadManager
             new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
 
         public HashSet<GraphicalUiElement> Recreated { get; } = new HashSet<GraphicalUiElement>();
+
+        // Visuals whose instances this walk added, removed or replaced.
+        public HashSet<GraphicalUiElement> ChildrenChanged { get; } = new HashSet<GraphicalUiElement>();
 
         // Visuals of a component or screen, whose instances are put in a restart's order when the walk is done.
         public List<GraphicalUiElement> ToReorder { get; } = new List<GraphicalUiElement>();
@@ -2555,6 +2619,21 @@ public class GumHotReloadManager : IGumHotReloadManager
             if (_builtShapes.TryGetValue(visual, out Dictionary<string, DefinitionShape>? shapes))
             {
                 shapes.Remove(elementName);
+            }
+        }
+
+        // Visuals whose Forms control still uses children the reload removed, because it needs one that is gone.
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, object> _staleControls =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, object>();
+
+        public bool IsControlStale(GraphicalUiElement visual) => _staleControls.TryGetValue(visual, out _);
+
+        public void SetControlStale(GraphicalUiElement visual, bool isStale)
+        {
+            _staleControls.Remove(visual);
+            if (isStale)
+            {
+                _staleControls.Add(visual, visual.GetType());
             }
         }
 
@@ -3203,6 +3282,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         void Forget(string name)
         {
+            context.ChildrenChanged.Add(parent);
             designTimeByName.Remove(name);
             anyByName.Remove(name);
         }
@@ -3212,6 +3292,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             GraphicalUiElement? created = CreateAndAttach(parent, instance, systemManagers);
             if (created != null)
             {
+                context.ChildrenChanged.Add(parent);
                 context.Recreated.Add(created);
                 designTimeByName[instance.Name!] = created;
                 anyByName[instance.Name!] = created;
@@ -3272,6 +3353,12 @@ public class GumHotReloadManager : IGumHotReloadManager
                 else
                 {
                     existingChild.Tag = newInstance;
+                    if (existingChild.Name != newInstance.Name)
+                    {
+                        // Matched ignoring case; everything that finds the child by name is case sensitive.
+                        existingChild.Name = newInstance.Name;
+                        context.ChildrenChanged.Add(parent);
+                    }
                 }
             }
             else if (anyByName.ContainsKey(newInstance.Name))
@@ -3373,12 +3460,60 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         foreach (GraphicalUiElement container in containers)
         {
+            if ((container.ElementGueContainingThis as InteractiveGue)?.FormsControlAsObject is ItemsControl items && items.InnerPanel == container)
+            {
+                PlaceCreatedRows(container.Children, orderByInstance, container.ElementGueContainingThis == element || items.AdoptsRowsOfOtherElements, context);
+            }
             ReorderWithinContainer(container.Children, orderByInstance);
         }
     }
 
     // Added to the order of an instance moved out of its place, so it sorts after every one that is in it.
     private const int MovedLater = 1 << 20;
+
+    // A new row goes next to the row before or after it in the project, so rows of items added in code stay after or
+    // before the authored ones as they were. With no other authored row, one that becomes an item comes first, as in a restart.
+    private static void PlaceCreatedRows(
+        ObservableCollection<GraphicalUiElement> children,
+        Dictionary<InstanceSave, int> orderByInstance,
+        bool isFirst,
+        ReloadContext context)
+    {
+        List<GraphicalUiElement> authored = children
+            .Where(child => child.Tag is InstanceSave instance && orderByInstance.ContainsKey(instance))
+            .OrderBy(child => orderByInstance[(InstanceSave)child.Tag!])
+            .ToList();
+        for (int i = 0; i < authored.Count; i++)
+        {
+            GraphicalUiElement created = authored[i];
+            if (!context.Recreated.Contains(created))
+            {
+                continue;
+            }
+
+            int from = children.IndexOf(created);
+            GraphicalUiElement? next = i > 0 ? null : authored.Skip(1).FirstOrDefault(row => !context.Recreated.Contains(row));
+            int to;
+            if (i > 0)
+            {
+                int previous = children.IndexOf(authored[i - 1]);
+                to = previous < from ? previous + 1 : previous;
+            }
+            else if (next != null)
+            {
+                int following = children.IndexOf(next);
+                to = following < from ? following : following - 1;
+            }
+            else
+            {
+                to = isFirst ? 0 : from;
+            }
+            if (to != from)
+            {
+                children.Move(from, to);
+            }
+        }
+    }
 
     private static void ReorderWithinContainer(
         ObservableCollection<GraphicalUiElement> children,

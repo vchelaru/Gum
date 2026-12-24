@@ -36,12 +36,21 @@ concurrency:
 
 # Define the jobs to run
 jobs:
+  # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
+  Manual-CI:
+    if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/manual-ci.yaml
+
   # The Avalonia head (Direction/avalonia-migration/phase-110): self-contained builds for Windows,
   # macOS and Linux, the release's packages (the WPF tool no longer ships; Gum.Wpf.sln stays buildable). macOS
   # builds run on a Mac so the SDK signs the app host (Apple Silicon refuses unsigned native code);
   # the bundle is then signed ad hoc. Developer ID signing and notarization need an Apple account and
   # CI secrets that do not exist yet, so the packages are unsigned beyond that.
   publish-avalonia:
+    needs: Manual-CI
+    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -219,7 +228,9 @@ jobs:
     # The Avalonia packages are the release, so a failed one fails the release.
     needs: publish-avalonia
     # Releasing is manual only; pull requests stop after the packages are smoke-tested.
-    if: github.event_name == 'workflow_dispatch'
+    # Not the default success(): it also counts the skipped Manual-CI job behind publish-avalonia and
+    # would skip every release.
+    if: ${{ !cancelled() && needs.publish-avalonia.result == 'success' && github.event_name == 'workflow_dispatch' }}
     # Which OS to run on
     runs-on: windows-latest
 
@@ -333,7 +344,8 @@ jobs:
   # to the upm branch happens in the NuGet workflow (dotnet-nuget.yaml).
   # Windows because the package ships the win-x64 HarfBuzz native.
   pack-unity:
-    if: github.event_name == 'pull_request'
+    needs: Manual-CI
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.Manual-CI.outputs.skip != 'true' }}
     runs-on: windows-latest
     steps:
       - name: Checkout code

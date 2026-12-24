@@ -25,9 +25,12 @@ public class ProgressBar : RangeBase
 
     public ProgressBar(InteractiveGue visual) : base(visual) { }
 
-    private protected override void ReactToVisualChangedBeforeRangeDefaults()
+    private protected override void ReactToVisualChangedBeforeRangeDefaults() => RefreshNamedChildren();
+
+    internal override void RefreshNamedChildren()
     {
         _indicator = Visual.GetGraphicalUiElementByName("IndicatorInstance");
+        UpdateIndicatorWidth();
     }
 
     protected override void ReactToVisualChanged()

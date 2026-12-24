@@ -16,6 +16,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// a parent picked there gets the checks of an ordinary Parent (#9563).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ExposedParentDropDownScenarioTests
 {
     private static readonly string[] Parents = { "<NONE>", "Box", "Host", "Host.Slot", "TextsOnly", "Nest", "Chip" };

@@ -10,6 +10,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// #9608 on the canvas. CI runs the canvas tests by class name, so they are apart from <see cref="InheritedReferenceScenarioTests"/>.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class InheritedReferenceCanvasScenarioTests
 {
     // Lid's Y follows Cap's X, which the drag changes. Card owns the line and Big inherits it; both behave the same.

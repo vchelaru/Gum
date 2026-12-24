@@ -52,7 +52,14 @@ Assert-Plan 'file named differently from the class it declares runs that class' 
 Assert-Plan 'file in a test project that declares no class builds the project and says so' `
     'Tests/Gum.Bundle.Tests/AssemblyInfo.cs' 'no test class Tests/Gum.Bundle.Tests/AssemblyInfo.cs, building its project only; build Tests/Gum.Bundle.Tests/Gum.Bundle.Tests.csproj'
 
-Assert-Plan 'file in a *TestsCommon library builds it' `
+# Any project can link a shared test file, so only the library's own line is checked, not today's other users.
+function Assert-PlanIncludes([string]$name, [string]$file, [string]$expected) {
+    $output = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify.ps1') -Files $file -ListOnly 6>&1 | ForEach-Object { (("$_" -replace '\s+', ' ').Trim()) -replace '\\', '/' })
+    if ($output -ccontains $expected) { Write-Host "pass  $name" }
+    else { Write-Host "FAIL  $name`n  expected a line: $expected`n  output:`n    $($output -join "`n    ")"; $script:failures++ }
+}
+
+Assert-PlanIncludes 'file in a *TestsCommon library builds it' `
     'Tests/MonoGameGum.TestsCommon/StaticRegistrationScope.cs' 'build Tests/MonoGameGum.TestsCommon/MonoGameGum.TestsCommon.csproj'
 
 Assert-Builds 'file linked by a Directory.Build.props builds the projects under that props' `

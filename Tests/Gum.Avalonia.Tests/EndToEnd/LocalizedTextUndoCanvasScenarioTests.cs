@@ -17,6 +17,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// restored value, as it does after the edit itself (#8493). Runs where <see cref="CanvasHarness"/> can.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class LocalizedTextUndoCanvasScenarioTests
 {
     private static IServiceProvider Services => TestAppBuilder.Services;

@@ -1,0 +1,33 @@
+name: Manual CI label
+
+# Called by the pull-request workflows that are not required checks. `skip` is 'true' only when the PR
+# carries the `manual-ci` label right now; a failed read leaves it empty, so the caller runs as usual.
+# Read live because a rerun keeps the event payload, and its labels, of the original run.
+# build-and-test.yaml reads the label in its own Changes job.
+on:
+  workflow_call:
+    outputs:
+      skip:
+        value: ${{ jobs.Check.outputs.skip }}
+
+jobs:
+  Check:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.scope.outputs.skip }}
+    steps:
+      # fast-ci-label.yaml finds this step by the start of its name, "Scope (".
+      - name: Scope (manual-ci label)
+        id: scope
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"
+          if echo "$labels" | grep -qx 'manual-ci'; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "manual-ci label: this PR was tested by hand, so CI runs nothing." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

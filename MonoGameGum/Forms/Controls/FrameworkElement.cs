@@ -1573,6 +1573,89 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     protected virtual void RefreshInternalVisualReferences() { }
 
     /// <summary>
+    /// Looks up the children of <see cref="Visual"/> this control finds by name and moves its event
+    /// subscriptions to them. Runs for a new Visual, and again (<see cref="IsRefreshingAfterReload"/> is true) when a hot
+    /// reload added, removed or replaced children, so it must be safe to run twice on one Visual and must keep what
+    /// the control holds (text, value, items, focus). When a child the control cannot work without is missing it
+    /// throws before it changes anything.
+    /// </summary>
+    internal virtual void RefreshNamedChildren() { }
+
+    /// <summary>Runs <see cref="RefreshNamedChildren"/> for a hot reload that changed the children of the same Visual.</summary>
+    internal void RefreshNamedChildrenAfterReload()
+    {
+        IsRefreshingAfterReload = true;
+        try
+        {
+            RefreshNamedChildren();
+        }
+        finally
+        {
+            IsRefreshingAfterReload = false;
+        }
+    }
+
+    /// <summary>
+    /// True only while a hot reload runs <see cref="RefreshNamedChildren"/>. It cannot be derived from the Visual being
+    /// assigned: a control generated in code sets itself up after its Visual was assigned, once its children exist.
+    /// </summary>
+    private protected bool IsRefreshingAfterReload { get; private set; }
+
+    /// <summary>
+    /// The Visual's child with this name. If a hot reload left the Visual without one, <paramref name="current"/> stays
+    /// in use until a later reload brings one back. For a child the control's members throw without, and for the panel
+    /// that holds its content, so game code that runs while an edit is half done still works. Any other child is let go,
+    /// as after a restart.
+    /// </summary>
+    private protected GraphicalUiElement? FindNamedChild(string name, GraphicalUiElement? current) =>
+        Visual?.GetGraphicalUiElementByName(name) ?? (IsRefreshingAfterReload ? current : null);
+
+    /// <summary>
+    /// <see cref="FindNamedChild"/> for a panel that holds content, which moves to the panel that is there now.
+    /// </summary>
+    private protected GraphicalUiElement? FindContentPanel(string name, GraphicalUiElement? current)
+    {
+        GraphicalUiElement? found = FindNamedChild(name, current);
+        MoveContent(current, found);
+        _missingContentPanels?.Remove(name);
+        if (found != null && Visual?.GetGraphicalUiElementByName(name) == null)
+        {
+            (_missingContentPanels ??= new Dictionary<string, GraphicalUiElement>())[name] = found;
+        }
+        return found;
+    }
+
+    // The panels a hot reload removed and this control stays on, by name.
+    private Dictionary<string, GraphicalUiElement>? _missingContentPanels;
+
+    /// <summary>
+    /// The name of a panel that a hot reload removed while it held content, or null. The content does not show, where a
+    /// restart would show it somewhere else.
+    /// </summary>
+    internal string? GetMissingPanelWithContent() =>
+        _missingContentPanels?.FirstOrDefault(panel => panel.Value.Children.Count > 0).Key;
+
+    /// <summary>
+    /// Moves what code or a screen put into a container that a hot reload replaced. The Visual's own instances are
+    /// left out, since the reload places those.
+    /// </summary>
+    private protected void MoveContent(GraphicalUiElement? from, GraphicalUiElement? to)
+    {
+        if (!IsRefreshingAfterReload || from == null || to == null || from == to)
+        {
+            return;
+        }
+
+        foreach (GraphicalUiElement child in from.Children.ToList())
+        {
+            if (child.ElementGueContainingThis != Visual)
+            {
+                child.Parent = to;
+            }
+        }
+    }
+
+    /// <summary>
     /// Method raised when the current visual is changed or set to null. If the visual
     /// is being replaced, this is called before the new visual is assigned.
     /// </summary>
@@ -3031,6 +3114,16 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             return textComponent is ILocalizedTextTarget localizedText
                 ? localizedText.GetUnboundValue("Text", Read(textComponent))
                 : new NoTranslateText(Read(textComponent));
+        }
+
+        /// <summary>Points the control at the text component it has now, which gets the text set in code.</summary>
+        public void MoveTo(ref GraphicalUiElement? textComponent, GraphicalUiElement? found)
+        {
+            if (textComponent != found)
+            {
+                textComponent = found;
+                Restore(found);
+            }
         }
 
         public void Restore(GraphicalUiElement? textComponent)

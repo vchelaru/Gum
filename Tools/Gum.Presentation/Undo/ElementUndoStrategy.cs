@@ -110,8 +110,8 @@ public class ElementUndoStrategy
     }
 
     // A baseline of element: a clone with its enumerations fixed, the state names to reselect on undo,
-    // and the element's animations (the live tab when loaded, else the .ganx, else null; a freshly
-    // produced object, so safe to hold as-is).
+    // and the element's animations (as last recorded, or the .ganx when nothing was; null when it
+    // has none; never changed afterwards, so safe to hold as-is).
     private UndoSnapshot BuildSnapshot(ElementSave element, string? stateName, string? categoryName)
     {
         return new UndoSnapshot
@@ -495,7 +495,8 @@ public class ElementUndoStrategy
     /// <summary>
     /// Whether <paramref name="step"/> can be applied in the given direction. An animation already using
     /// the name a rename would give back (or forward) refuses it up front, so the undo or redo changes
-    /// nothing rather than half of it.
+    /// nothing rather than half of it. A name two animations already shared when the step was recorded is not taken
+    /// since, so it refuses nothing.
     /// </summary>
     public bool CanApply(HistoryAction step, bool isUndo)
     {
@@ -503,9 +504,12 @@ public class ElementUndoStrategy
         {
             return true;
         }
+        ElementAnimationsSave? leftByTheStep = (isUndo ? step.RedoState : step.UndoState)?.Animations;
         foreach (CrossElementAnimationRename rename in step.AnimationRenames)
         {
-            if (!_animationUndoProvider.CanRenameAnimation(step.Element, isUndo ? rename.OldName : rename.NewName))
+            string toName = isUndo ? rename.OldName : rename.NewName;
+            bool wasAlreadyShared = leftByTheStep?.Animations.Any(animation => animation.Name == toName) == true;
+            if (!wasAlreadyShared && !_animationUndoProvider.CanRenameAnimation(step.Element, toName))
             {
                 return false;
             }

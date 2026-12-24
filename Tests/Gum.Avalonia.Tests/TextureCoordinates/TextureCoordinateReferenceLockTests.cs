@@ -11,6 +11,7 @@ namespace Gum.Avalonia.Tests.TextureCoordinates;
 /// way an unexposed one is (#7577): the selector cannot change it, the free coordinates still work.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class TextureCoordinateReferenceLockTests
 {
     #region Pinned exposure behavior

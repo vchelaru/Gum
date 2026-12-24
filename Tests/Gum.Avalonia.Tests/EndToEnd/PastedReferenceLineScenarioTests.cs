@@ -253,6 +253,7 @@ public class PastedReferenceLineScenarioTests
 
     // The value comes from the layout of the element the line lands in, so this needs the real canvas.
     [Theory]
+    [NeedsDisplay]
     [InlineData(true)]
     [InlineData(false)]
     public void LineReadingALaidOutValue_StoresTheNewValue(bool drag)

@@ -371,6 +371,20 @@ public class ListBox : ItemsControl, IInputReceiver
         }
     }
 
+    /// <summary>Takes over how rows are made, for a list box that replaces <paramref name="other"/> in a hot reload.</summary>
+    internal void TakeRowTemplatesFrom(ListBox other)
+    {
+        VisualTemplate = other.VisualTemplate ?? VisualTemplate;
+        FrameworkElementTemplate = other.FrameworkElementTemplate ?? FrameworkElementTemplate;
+#pragma warning disable CS0618 // The obsolete type is still honored.
+        ItemGumType = other.ItemGumType ?? ItemGumType;
+#pragma warning restore CS0618
+        if (other.isItemTypeSetExplicitly)
+        {
+            ItemFormsType = other.ItemFormsType;
+        }
+    }
+
     public object? SelectedObject
     {
         get
@@ -823,6 +837,8 @@ public class ListBox : ItemsControl, IInputReceiver
 
     /// <inheritdoc/>
     protected override bool IsAuthoredRow(FrameworkElement control) => control is ListBoxItem;
+
+    internal override bool AdoptsRowsOfOtherElements => true;
 
     /// <inheritdoc/>
     protected override void AdoptAuthoredRow(FrameworkElement row, int rowIndex)
@@ -1704,7 +1720,12 @@ public class ListBox : ItemsControl, IInputReceiver
                 newItem.UpdateState();
             }
 
-            if (!_isAddingFromItemsCollection && !Items.Contains(listBoxItem))
+            bool isReloadIntoAssignedItems = false;
+#if !FRB
+            // SyncAuthoredItemsAfterReload takes the row out again.
+            isReloadIntoAssignedItems = GraphicalUiElement.IsReapplyingStyles && !CanAdoptVisualAuthoredItems;
+#endif
+            if (!_isAddingFromItemsCollection && !isReloadIntoAssignedItems && !Items.Contains(listBoxItem))
             {
                 // Directly-added ListBoxItem is its own backing object in Items (issue #556).
                 listBoxItem.DataObject = listBoxItem;

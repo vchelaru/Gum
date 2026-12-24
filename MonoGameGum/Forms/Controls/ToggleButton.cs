@@ -171,11 +171,13 @@ public class ToggleButton : ButtonBase
     {
         // The new visual's text is authoritative; text set on the previous visual does not carry over.
         _codeText.Clear();
-
-        // text component is optional — visuals without a "TextInstance" child are
-        // still valid (icon-only toggles, for example).
-        textComponent = base.Visual?.GetGraphicalUiElementByName("TextInstance");
+        RefreshNamedChildren();
     }
+
+    // text component is optional — visuals without a "TextInstance" child are
+    // still valid (icon-only toggles, for example).
+    internal override void RefreshNamedChildren() =>
+        _codeText.MoveTo(ref textComponent, FindNamedChild("TextInstance", textComponent));
 
 #if FULL_DIAGNOSTICS
     private void ReportMissingTextInstance()

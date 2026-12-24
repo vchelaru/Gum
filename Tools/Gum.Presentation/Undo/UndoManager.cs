@@ -452,7 +452,7 @@ public class UndoManager : IUndoManager
         _messenger.Send(new AfterUndoMessage());
 
         // After AfterUndo, not before: the animation plugin repaints its tab from the restored .ganx
-        // there, and the baseline reads the tab's live animations.
+        // there, which is when the animations the baseline reads are replaced.
         RecordState();
 
         foreach (ElementUndoStrategy.RestoredElement restored in restoredElements)

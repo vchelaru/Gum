@@ -67,7 +67,9 @@ description: Writing unit tests in the Gum repo. Triggers: tests in Gum.ProjectS
   the whole test run.
 - `MainWindow` is a container singleton that `HeadCompositionTests` shows and closes. A test that needs it must not `Show()` it again (a closed window cannot be re-shown) and must not build a second one through `ActivatorUtilities` (it re-parents the singleton plugin tab controls and breaks unrelated tests). Read its state through `window.Content` without showing it.
 - `HeadProcessTests` launches the built head (`Tool/Gum.Avalonia/bin/<Config>/net10.0`) on a copied
-  fixture; it skips without a display and on CI.
+  fixture; it skips without a display.
+- A test that skips without a display needs `[NeedsDisplay]` (on it or its class), which is what CI's
+  Xvfb step selects; `TestEnvironment` fails one that lacks it.
 - To drive a whole plugin tab with real input, build on the shared pieces in `Harness/README.md`:
   `ToolProjectFixture` (temp project, scripted dialogs, editor tab plugin kept out) and
   `HeadlessWindowDriver` (input, pixel reads). `Animations/AnimationEditorHarness` and

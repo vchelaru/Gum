@@ -17,6 +17,7 @@ namespace Gum.Avalonia.Tests;
 /// runners unless <c>GUM_RUN_HEAD_PROCESS_TEST=1</c> opts in (the Linux CI job does, under Xvfb with
 /// Mesa's software GL).
 /// </remarks>
+[NeedsDisplay]
 public class HeadProcessTests
 {
     private const string SkipReason = "needs a display and a GL driver; set GUM_RUN_HEAD_PROCESS_TEST=1 to run it on CI";
