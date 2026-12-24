@@ -2003,7 +2003,8 @@ public class ScrollViewer :
         {
             return length;
         }
-        if (units != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren)
+        // A viewer in here can lose its own bar too, which gives its content more room than crossGrowth.
+        if (units != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren || element is InteractiveGue { FormsControlAsObject: ScrollViewer })
         {
             return 0;
         }

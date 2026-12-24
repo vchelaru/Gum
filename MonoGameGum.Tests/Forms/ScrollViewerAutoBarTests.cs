@@ -895,6 +895,38 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         checks.ShouldBe(6);
     }
 
+    // The inner viewer is 76 tall beside the outer bar and 70 without it, since it loses its own bar too.
+    [Fact]
+    public void VerticalScrollBar_ShouldHide_WhenAContentSizedInnerViewerGetsShorterWithoutIt()
+    {
+        ScrollViewer outer = CreateViewer(out ScrollViewerVisual outerVisual);
+        outerVisual.Height = 200;
+        ScrollViewer inner = CreateViewer(out ScrollViewerVisual innerVisual);
+        innerVisual.Width = 0;
+        innerVisual.WidthUnits = DimensionUnitType.RelativeToParent;
+        innerVisual.Height = 0;
+        innerVisual.HeightUnits = DimensionUnitType.RelativeToChildren;
+        innerVisual.ScrollAndClipContainer.HeightUnits = DimensionUnitType.RelativeToChildren;
+        innerVisual.ClipContainerContainer.HeightUnits = DimensionUnitType.RelativeToChildren;
+        innerVisual.ClipContainerContainer.Height = 4;
+        innerVisual.ClipContainerInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+        innerVisual.ClipContainerInstance.Height = 0;
+        innerVisual.ClipContainerInstance.MaxHeight = 76;
+        ContainerRuntime boxes = CreateWrappingBoxes(70, 10);
+        inner.AddChild(boxes);
+        SetBoxCount(boxes, 14);
+        ContainerRuntime extra = new() { Width = 10, Height = 150 };
+        outer.AddChild(extra);
+        outer.AddChild(inner);
+        outerVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        innerVisual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        extra.Height = 122;
+
+        outerVisual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+        innerVisual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
     [Fact]
     public void InnerViewer_ShouldBeSkipped_WhenItsVisualIsTakenAwayWhileTheOuterOneSettles()
     {

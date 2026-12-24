@@ -131,7 +131,8 @@ A new texture, source file or font setter that writes the renderable directly sk
 an edit that leaves its size alone and so raises no `SizeChanged` (text re-wrapped to the same size). `ScrollViewer`
 uses it to decide whether an Auto bar is still needed. A path that changes content with no layout must call
 `NotifyContentWatches`. An edit behind an element whose own size does not come from its children is not reported,
-and queued checks run outermost first.
+and queued checks run outermost first. A check that changes the content it watches is run again at most twice for the
+same edit; whatever is queued after that is dropped, so a check cannot keep itself going.
 
 ## Circular Input Is Undefined
 
