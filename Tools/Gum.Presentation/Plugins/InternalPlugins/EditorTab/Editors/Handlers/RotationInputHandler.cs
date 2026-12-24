@@ -90,6 +90,7 @@ public class RotationInputHandler : InputHandlerBase
             rotationValueDegrees - parentRotation,
             Context.SelectedState.SelectedInstance,
             "float");
+        Context.ElementCommands.ApplyReferencesAfterChange("Rotation", Context.SelectedState.SelectedInstance);
 
         Context.VariablePropagationLogic.PropagateVariablesInCategory(
             nameWithInstance,
