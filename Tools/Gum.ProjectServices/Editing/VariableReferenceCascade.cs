@@ -25,8 +25,9 @@ public record ReferenceCascadeResult(StoredValueChange[] Changes, IReadOnlyColle
 /// <param name="OldReferenceRows">For an edit of a <c>VariableReferences</c> list, its rows before the edit, so the
 /// values that removed rows wrote on an instance inside a component instance can be removed too.</param>
 /// <param name="KeepsValue">Whether the set value stays even when a behavior's tool-only line derives another one.</param>
+/// <param name="OldValue">The member's value before the edit, for a caller whose snapshot of the state is taken after it.</param>
 public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, string QualifiedName,
-    IEnumerable<string>? OldReferenceRows = null, bool KeepsValue = false);
+    IEnumerable<string>? OldReferenceRows = null, bool KeepsValue = false, object? OldValue = null);
 
 /// <summary>What <see cref="IVariableReferenceCascade.ReactToEdit"/> did.</summary>
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>

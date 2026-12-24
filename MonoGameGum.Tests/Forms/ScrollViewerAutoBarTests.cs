@@ -1069,6 +1069,9 @@ public class ScrollViewerAutoBarTests : BaseTestClass
     {
         ScrollViewerVisual visual = null!;
         ContainerRuntime rows = null!;
+        // Loads the viewer's fonts here: raylib creates their textures with OpenGL, which crashes the process on a
+        // thread that has no OpenGL context.
+        CreateViewer(out _);
         RunOnAnotherThread(() =>
         {
             ScrollViewer viewer = CreateViewer(out visual);
