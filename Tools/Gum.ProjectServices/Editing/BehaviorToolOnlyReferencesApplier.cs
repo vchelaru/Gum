@@ -313,13 +313,17 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
+        ValuesInEffect values = GetValuesInEffect(element, selectedState != null && selectedState != defaultState
+            ? selectedState.Variables
+            : Enumerable.Empty<VariableSave>());
         CanvasPass pass = new CanvasPass();
 
         foreach (InstanceSave instance in element.Instances)
         {
             if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave component)
             {
-                CollectValuesThroughExposedVariables(effective, instance.Name, component, instance.Name, result, pass, depth: 0);
+                CollectValuesThroughExposedVariables(effective, instance.Name, GetValuesOf(instance, values.Applied), component,
+                    instance.Name, result, pass, depth: 0);
             }
         }
 
@@ -347,9 +351,10 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>
     /// <paramref name="suppliedValues"/> holds the values the owner of <paramref name="component"/>'s instance sets, by exposed name behind <paramref name="suppliedPrefix"/>.
+    /// <paramref name="setByOwner"/> holds everything the owner sets for the instance, the states it puts it in included.
     /// </summary>
-    private static void CollectValuesThroughExposedVariables(StateSave suppliedValues, string suppliedPrefix, ComponentSave component,
-        string outputPrefix, StateSave result, CanvasPass pass, int depth)
+    private static void CollectValuesThroughExposedVariables(StateSave suppliedValues, string suppliedPrefix, List<VariableSave> setByOwner,
+        ComponentSave component, string outputPrefix, StateSave result, CanvasPass pass, int depth)
     {
         StateSave? componentDefault = component.DefaultState;
         if (componentDefault == null || depth > 16)
@@ -358,7 +363,7 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         List<VariableSave> exposures = GetExposures(component);
-        ValuesInEffect componentValues = pass.GetValuesInEffect(component);
+        ValuesInEffect componentValues = setByOwner.Count == 0 ? pass.GetValuesInEffect(component) : GetValuesInEffect(component, setByOwner);
         HashSet<string>? setByPickedStates = null;
         foreach (InstanceSave inner in component.Instances)
         {
@@ -413,7 +418,7 @@ public static class BehaviorToolOnlyReferencesApplier
                 }
             }
 
-            CollectValuesThroughExposedVariables(innerState, "", innerComponent, $"{outputPrefix}.{inner.Name}", result, pass, depth + 1);
+            CollectValuesThroughExposedVariables(innerState, "", innerValues.Applied.ToList(), innerComponent, $"{outputPrefix}.{inner.Name}", result, pass, depth + 1);
         }
     }
 
@@ -481,25 +486,37 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             onTopList.AddRange(GetStatesPickedThroughExposures(component, onTopList));
         }
+        List<VariableSave> applied = new List<VariableSave>(defaults);
+        HashSet<string> setByDefaults = new HashSet<string>(defaults.Where(item => item.SetsValue && item.Value != null).Select(item => item.Name));
         foreach (StateSaveCategory category in InheritedCategories.GetCategories(element))
         {
             string selectorName = category.Name + "State";
-            object? selectedOnTop = onTopList.LastOrDefault(item => item.Name == selectorName && item.SetsValue)?.Value;
-            object? selected = selectedOnTop
-                ?? inEffect.Variables.FirstOrDefault(item => item.Name == selectorName)?.Value;
-            if (selected is string stateName && category.States.FirstOrDefault(item => item.Name == stateName) is { } categoryState)
+            StateSave? own = category.States.FirstOrDefault(item => item.Name == FindSetValue(inEffect, selectorName) as string);
+            List<StateSave> picked = onTopList.Where(item => item.Name == selectorName && item.SetsValue)
+                .Select(item => category.States.FirstOrDefault(state => state.Name == item.Value as string)).OfType<StateSave>().ToList();
+            // A game applies every state picked on the way, and a control keeps the properties a later one does not set.
+            // A property the Default sets itself is set again after the state it picks.
+            if (own != null)
             {
-                SetValuesOn(inEffect, categoryState.Variables);
-                if (selectedOnTop == null)
-                {
-                    pickedByDefaults.AddRange(categoryState.Variables);
-                }
+                pickedByDefaults.AddRange(own.Variables);
+                applied.AddRange(own.Variables.Where(item => IsControlState(element, item) ? picked.Count == 0 : !setByDefaults.Contains(item.Name)));
+            }
+            for (int i = 0; i < picked.Count; i++)
+            {
+                applied.AddRange(picked[i].Variables.Where(item => i == picked.Count - 1 || !IsControlState(element, item)));
             }
         }
-
-        SetValuesOn(inEffect, onTopList);
-        return new ValuesInEffect(inEffect, defaults, pickedByDefaults, onTopList);
+        applied.AddRange(onTopList);
+        SetValuesOn(inEffect, applied);
+        return new ValuesInEffect(inEffect, defaults, pickedByDefaults, onTopList) { Applied = applied };
     }
+
+    /// <summary>Whether <paramref name="variable"/> of a state of <paramref name="element"/> stores a state a control's behavior line picks.</summary>
+    private static bool IsControlState(ElementSave element, VariableSave variable) =>
+        variable.SourceObject is { Length: > 0 } instanceName && variable.GetRootName().EndsWith("State", StringComparison.Ordinal) &&
+        element.Instances.FirstOrDefault(item => item.Name == instanceName) is { } instance &&
+        ObjectFinder.Self.GetElementSave(instance.BaseType) is ComponentSave component &&
+        GetReferenceLines(component).Any(line => line.Left == variable.GetRootName());
 
     /// <summary>
     /// The states of components inside <paramref name="component"/> that <paramref name="supplied"/> picks by an exposed name,
@@ -510,7 +527,8 @@ public static class BehaviorToolOnlyReferencesApplier
         List<VariableSave> result = new List<VariableSave>();
         foreach (VariableSave exposure in GetExposures(component))
         {
-            if (supplied.LastOrDefault(item => item.Name == exposure.ExposedAsName && item.SetsValue)?.Value is not string stateName ||
+            List<VariableSave> picks = supplied.Where(item => item.Name == exposure.ExposedAsName && item.SetsValue && item.Value is string).ToList();
+            if (picks.Count == 0 ||
                 component.Instances.FirstOrDefault(item => item.Name == exposure.SourceObject) is not { } instance ||
                 ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave inner)
             {
@@ -521,7 +539,7 @@ public static class BehaviorToolOnlyReferencesApplier
             if (InheritedCategories.GetCategories(inner).Any(item => item.Name + "State" == innerName) &&
                 !GetReferenceLines(inner).Any(line => line.Left == innerName))
             {
-                result.Add(new VariableSave { Name = exposure.Name, Type = exposure.Type, Value = stateName, SetsValue = true });
+                result.AddRange(picks.Select(item => new VariableSave { Name = exposure.Name, Type = exposure.Type, Value = item.Value, SetsValue = true }));
             }
         }
         return result;
@@ -692,9 +710,9 @@ public static class BehaviorToolOnlyReferencesApplier
 
                 // What the owner sets for this instance (Row1.RowModeState, Row1.Play.IsEnabled) applies inside it.
                 string ownerPrefix = instance.Name + ".";
-                List<VariableSave> setByOwner = GetValuesOf(instance, ownerState.Variables);
+                List<VariableSave> setByOwner = GetValuesOf(instance, ownerValues.Applied);
                 HashSet<string> setThroughExposures = ownerValues.GetNamesSetThroughExposures(instance);
-                StateSave onTop = new StateSave { Name = "SetByOwner", ParentContainer = component, Variables = setByOwner };
+                StateSave onTop = new StateSave { Name = "SetByOwner", ParentContainer = component, Variables = GetValuesOf(instance, ownerState.Variables) };
                 TabPlaces tabsInside = new TabPlaces(InstancePlaces.GetChainBaseFirst(component), onTop,
                     ShownTabs.IsTabControl(component) ? tabs.GetTabControl(instance.Name) : null, (tabs, instance.Name));
                 HashSet<string> setInsideBySelectedState = GetNamesSetBy(component,
@@ -1361,6 +1379,9 @@ public static class BehaviorToolOnlyReferencesApplier
     private sealed record ValuesInEffect(StateSave State, IReadOnlyList<VariableSave> Defaults, IReadOnlyList<VariableSave> PickedByDefaults,
         IReadOnlyList<VariableSave> OnTop)
     {
+        /// <summary>What <see cref="State"/> is merged from, in the order a game applies it; a name can be in it more than once.</summary>
+        public IReadOnlyList<VariableSave> Applied { get; init; } = Array.Empty<VariableSave>();
+
         /// <summary>The names of the element's own variables that the component around it sets through an exposed name.</summary>
         public HashSet<string> SetThroughExposures { get; init; } = new HashSet<string>();
 
@@ -1407,7 +1428,10 @@ public static class BehaviorToolOnlyReferencesApplier
             StateSave state = new StateSave { Name = "Inside", ParentContainer = innerComponent };
             SetValuesOn(state, GetValuesOf(inner, State.Variables));
             SetValuesOn(state, onTop);
-            return new ValuesInEffect(state, GetValuesOf(inner, Defaults), GetValuesOf(inner, PickedByDefaults), onTop);
+            return new ValuesInEffect(state, GetValuesOf(inner, Defaults), GetValuesOf(inner, PickedByDefaults), onTop)
+            {
+                Applied = GetValuesOf(inner, Applied).Concat(onTop).ToList()
+            };
         }
 
         private static object? FindLast(IReadOnlyList<VariableSave> step, string name) =>

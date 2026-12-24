@@ -20,6 +20,7 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
     // Evaluating a line is slow, and the controls of a screen mostly share their values.
     private readonly Dictionary<(BehaviorToolOnlyReferencesApplier.SetterLine Line, string Values), string?> _states =
         new Dictionary<(BehaviorToolOnlyReferencesApplier.SetterLine, string), string?>();
+    private string _storedAtBuild = "";
     private readonly Dictionary<GraphicalUiElement, List<SetterCategory>> _controls = new Dictionary<GraphicalUiElement, List<SetterCategory>>();
 
     /// <summary>
@@ -46,6 +47,32 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
                 category.Final = visual.GetAppliedState(category.Line.Category.Name);
             }
         }
+    }
+
+    /// <summary>Keeps what <paramref name="element"/>, just built, stores now for <see cref="IsOutdated"/>.</summary>
+    public void Remember(ElementSave element) => _storedAtBuild = GetStored(element);
+
+    /// <summary>
+    /// Whether <paramref name="element"/> stores something else now that can change what <see cref="Follow"/> ended with, so
+    /// that <see cref="Reapply"/> would put back an old state. Editing one variable can remove another.
+    /// </summary>
+    public bool IsOutdated(ElementSave element) => _storedAtBuild != GetStored(element);
+
+    // The states and the properties the setters read, under an exposed name too, which keeps the type.
+    private string GetStored(ElementSave element)
+    {
+        List<BehaviorToolOnlyReferencesApplier.SetterLine> lines = _lines.Values.SelectMany(item => item.Select(line => line.Line)).ToList();
+        if (lines.Count == 0)
+        {
+            return "";
+        }
+        HashSet<string> names = lines.SelectMany(line => line.Properties.Keys).ToHashSet();
+        HashSet<string> types = lines.Select(line => line.Category.Name).ToHashSet();
+        IEnumerable<string> stored = element.AllStates.SelectMany(state => state.Variables
+            .Where(item => item.SetsValue && item.Value != null)
+            .Where(item => item.Name.EndsWith("State", StringComparison.Ordinal) || names.Contains(item.GetRootName()) || types.Contains(item.Type))
+            .Select(item => $"{state.Name}.{item.Name}={item.Value}"));
+        return string.Join("\n", stored);
     }
 
     /// <summary>Puts back the states <see cref="Follow"/> ended with on every control inside <paramref name="root"/>.</summary>

@@ -253,6 +253,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
                     {
                         _setterStates = new FormsSetterStates();
                         _setterStates.Follow(() => RootGue = _pluginManager.CreateGraphicalUiElement(elementSave));
+                        _setterStates.Remember(elementSave);
 
                         if(RootGue != null)
                         {
@@ -410,12 +411,17 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         return BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(elementSave);
     }
 
-    public void ReapplySelectedStateLayers()
+    public bool ReapplySelectedStateLayers()
     {
         if (RootGue != null && ElementShowing != null)
         {
+            if (_setterStates.IsOutdated(ElementShowing))
+            {
+                return true;
+            }
             ApplySelectedStateAfterCreation(RootGue, ElementShowing, isNewBuild: false);
         }
+        return false;
     }
 
     /// <summary>
