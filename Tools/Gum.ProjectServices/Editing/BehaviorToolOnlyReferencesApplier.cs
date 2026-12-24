@@ -40,9 +40,8 @@ public static class BehaviorToolOnlyReferencesApplier
     // A ScrollViewer picks its scroll bar state again on each layout, over the one a state sets through an exposed variable.
     private const string CategoryAppliedOnEachLayout = "ScrollBarVisibility";
 
-    // Every instance of a control reads the same few lines, and each parse is a Roslyn one.
+    // Keyed by a behavior's line as written, so there are as many entries as different lines.
     private static readonly ConcurrentDictionary<string, IReadOnlyList<string>> IdentifiersByLine = new ConcurrentDictionary<string, IReadOnlyList<string>>();
-    private static readonly ConcurrentDictionary<string, ExpressionSyntax> ExpressionsByLine = new ConcurrentDictionary<string, ExpressionSyntax>();
 
     /// <param name="element">The element whose lines apply.</param>
     /// <param name="stateSave">The state the lines read from and write into.</param>
@@ -252,6 +251,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
         TabPlaces tabs = GetTabPlaces(element, selectedState);
+        CanvasPass pass = new CanvasPass();
 
         foreach (InstanceSave instance in element.Instances)
         {
@@ -261,7 +261,7 @@ public static class BehaviorToolOnlyReferencesApplier
             }
 
             Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(instanceComponent, instance);
-            foreach ((string left, string right) in GetReferenceLines(instanceComponent))
+            foreach ((string left, string right, StateSaveCategory? category) in pass.GetLines(instanceComponent))
             {
                 // Only a Forms value the author set counts: with every Forms property at its default, a state
                 // that sets the category state is the author choosing that look.
@@ -272,12 +272,12 @@ public static class BehaviorToolOnlyReferencesApplier
                     continue;
                 }
 
-                EvaluatedLine? line = EvaluateLine(left, right, instance, effective, fallback, tabs);
+                EvaluatedLine? line = EvaluateLine(left, right, instance, effective, fallback, tabs, pass);
                 if (line != null)
                 {
                     bool isStoredBySelected = selectedState != null && selectedState != defaultState &&
                         selectedState.Variables.Any(item => item.Name == line.EffectiveLeft && item.SetsValue);
-                    object value = GetValueInGame(line.Value, instanceComponent, left, right, effective, instance.Name + ".", fallback,
+                    object value = GetValueInGame(line.Value, instanceComponent, category, left, right, effective, instance.Name + ".", fallback,
                         isStoredBySelected);
                     toReassert.SetValue(line.EffectiveLeft, value, instance);
                 }
@@ -305,12 +305,13 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
+        CanvasPass pass = new CanvasPass();
 
         foreach (InstanceSave instance in element.Instances)
         {
             if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave component)
             {
-                CollectValuesThroughExposedVariables(effective, instance.Name, component, instance.Name, result, depth: 0);
+                CollectValuesThroughExposedVariables(effective, instance.Name, component, instance.Name, result, pass, depth: 0);
             }
         }
 
@@ -340,7 +341,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <paramref name="suppliedValues"/> holds the values the owner of <paramref name="component"/>'s instance sets, by exposed name behind <paramref name="suppliedPrefix"/>.
     /// </summary>
     private static void CollectValuesThroughExposedVariables(StateSave suppliedValues, string suppliedPrefix, ComponentSave component,
-        string outputPrefix, StateSave result, int depth)
+        string outputPrefix, StateSave result, CanvasPass pass, int depth)
     {
         StateSave? componentDefault = component.DefaultState;
         if (componentDefault == null || depth > 16)
@@ -349,7 +350,6 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         List<VariableSave> exposures = GetExposures(component);
-        StateSave? valuesInside = null;
         foreach (InstanceSave inner in component.Instances)
         {
             if (ObjectFinder.Self.GetElementSave(inner.BaseType) is not ComponentSave innerComponent)
@@ -374,33 +374,32 @@ public static class BehaviorToolOnlyReferencesApplier
             }
 
             // A value the owner does not set comes from the component holding the control (IsChecked beside an exposed IsEnabled).
-            valuesInside ??= BuildStateInEffect(component, Enumerable.Empty<VariableSave>());
             StateSave innerValues = new StateSave { Name = "InsideExposed", ParentContainer = innerComponent };
-            SetValuesOn(innerValues, GetValuesOf(inner, valuesInside));
+            SetValuesOn(innerValues, GetValuesOf(inner, pass.GetStateInEffect(component)));
             SetValuesOn(innerValues, innerState.Variables);
             Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(innerComponent, instance: null);
-            foreach ((string left, string right) in GetReferenceLines(innerComponent))
+            foreach ((string left, string right, StateSaveCategory? category) in pass.GetLines(innerComponent))
             {
                 if (!ReadIdentifiers(right).Any(identifier => innerState.Variables.Any(item => item.Name == identifier)))
                 {
                     continue;
                 }
 
-                EvaluatedLine? line = EvaluateLine(left, right, instance: null, innerValues, fallback);
+                EvaluatedLine? line = EvaluateLine(left, right, instance: null, innerValues, fallback, pass: pass);
                 if (line != null)
                 {
                     result.Variables.Add(new VariableSave
                     {
                         Name = $"{outputPrefix}.{inner.Name}.{left}",
                         Type = ResolveLeftSideType(left, instance: null, innerState) ?? "string",
-                        Value = GetValueInGame(line.Value, innerComponent, left, right, innerValues, prefix: "", fallback,
+                        Value = GetValueInGame(line.Value, innerComponent, category, left, right, innerValues, prefix: "", fallback,
                             isStoredBySelected: innerState.Variables.Any(item => item.Name == left)),
                         SetsValue = true
                     });
                 }
             }
 
-            CollectValuesThroughExposedVariables(innerState, "", innerComponent, $"{outputPrefix}.{inner.Name}", result, depth + 1);
+            CollectValuesThroughExposedVariables(innerState, "", innerComponent, $"{outputPrefix}.{inner.Name}", result, pass, depth + 1);
         }
     }
 
@@ -434,7 +433,7 @@ public static class BehaviorToolOnlyReferencesApplier
             ? selectedState.Variables
             : Enumerable.Empty<VariableSave>();
         CollectFormsDefaultCategoryStates(instances, BuildStateInEffect(element, onTop), GetNamesSetBy(element, onTop),
-            GetTabPlaces(element, selectedState), outputPrefix: "", result, depth: 0, isDeep);
+            GetTabPlaces(element, selectedState), outputPrefix: "", result, new CanvasPass(), depth: 0, isDeep);
         return result;
     }
 
@@ -539,10 +538,11 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="tabs">Where the owner's tabs are.</param>
     /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
     /// <param name="result">Gets one value per instance category-state line.</param>
+    /// <param name="pass">What this walk already worked out for each component.</param>
     /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
     /// <param name="isDeep">Whether to visit the instances inside those too.</param>
     private static void CollectFormsDefaultCategoryStates(IEnumerable<InstanceSave> instances, StateSave ownerState,
-        HashSet<string> setBySelectedState, TabPlaces tabs, string outputPrefix, StateSave result, int depth, bool isDeep)
+        HashSet<string> setBySelectedState, TabPlaces tabs, string outputPrefix, StateSave result, CanvasPass pass, int depth, bool isDeep)
     {
         if (depth > 16)
         {
@@ -561,8 +561,13 @@ public static class BehaviorToolOnlyReferencesApplier
             if (componentDefault != null)
             {
                 Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
-                foreach ((string left, string right) in GetReferenceLines(component))
+                foreach ((string left, string right, StateSaveCategory? category) in pass.GetLines(component))
                 {
+                    if (category == null || category.States.Count == 0)
+                    {
+                        continue;
+                    }
+
                     string outputName = $"{instancePath}.{left}";
                     string ownerName = $"{instance.Name}.{left}";
                     // The stored state of a tab is the one of the default state, saved by an older version perhaps.
@@ -573,15 +578,13 @@ public static class BehaviorToolOnlyReferencesApplier
                         stored = null;
                         isSetBySelected = false;
                     }
-                    StateSaveCategory? category = GetCategoryWrittenBy(component, left, componentDefault);
-                    if (category == null || category.States.Count == 0 ||
-                        isSetBySelected ||
+                    if (isSetBySelected ||
                         (stored != null && !ReplacesStoredState(component, left, right, category, ownerState, instance.Name + ".", fallback)))
                     {
                         continue;
                     }
 
-                    if (EvaluateLine(left, right, instance, ownerState, fallback, tabs)?.Value is string stateName)
+                    if (EvaluateLine(left, right, instance, ownerState, fallback, tabs, pass)?.Value is string stateName)
                     {
                         stateName = GetStateInGame(category, stateName, component, right, ownerState, instance.Name + ".", fallback, stored);
                         result.Variables.Add(new VariableSave
@@ -613,8 +616,9 @@ public static class BehaviorToolOnlyReferencesApplier
                         .Where(item => setInsideBySelectedState.Contains(item.ExposedAsName!) && item.GetRootName() != CategoryAppliedOnEachLayout + "State")
                         .Select(item => item.Name).ToList());
                 }
-                CollectFormsDefaultCategoryStates(component.Instances, BuildStateInEffect(component, setByOwner), setInsideBySelectedState,
-                    tabsInside, instancePath + ".", result, depth + 1, isDeep);
+                StateSave stateInside = setByOwner.Count == 0 ? pass.GetStateInEffect(component) : BuildStateInEffect(component, setByOwner);
+                CollectFormsDefaultCategoryStates(component.Instances, stateInside, setInsideBySelectedState,
+                    tabsInside, instancePath + ".", result, pass, depth + 1, isDeep);
             }
         }
     }
@@ -658,13 +662,12 @@ public static class BehaviorToolOnlyReferencesApplier
             .Select(element => element.DefaultState?.Variables.FirstOrDefault(item => item.Name == name && item.SetsValue)?.Value)
             .FirstOrDefault(value => value != null);
 
-    /// <summary><paramref name="value"/>, or what <see cref="GetStateInGame"/> gives when <paramref name="left"/> names a category state.</summary>
+    /// <summary><paramref name="value"/>, or what <see cref="GetStateInGame"/> gives when the line picks a state of <paramref name="category"/>.</summary>
     /// <param name="state">What the owner sets for the control, with names starting with <paramref name="prefix"/>.</param>
-    private static object GetValueInGame(object value, ComponentSave component, string left, string right,
+    private static object GetValueInGame(object value, ComponentSave component, StateSaveCategory? category, string left, string right,
         StateSave state, string prefix, Func<string, object?> fallback, bool isStoredBySelected)
     {
-        if (value is not string stateName || component.DefaultState is not { } defaultState ||
-            GetCategoryWrittenBy(component, left, defaultState) is not { } category)
+        if (value is not string stateName || category == null)
         {
             return value;
         }
@@ -1188,6 +1191,52 @@ public static class BehaviorToolOnlyReferencesApplier
         return shown == null ? line.IsResting : ElementSaveExtensions.ValueEquality(shown, line.Value);
     }
 
+    /// <summary>
+    /// What one walk over an element works out once for each component, however many instances it has. It holds no data
+    /// after the walk, so an edit never meets an old value.
+    /// </summary>
+    private sealed class CanvasPass
+    {
+        private readonly Dictionary<ComponentSave, List<ControlLine>> _lines = new Dictionary<ComponentSave, List<ControlLine>>();
+        private readonly Dictionary<ComponentSave, StateSave> _statesInEffect = new Dictionary<ComponentSave, StateSave>();
+        private readonly Dictionary<(string Right, string? InstanceName), ExpressionSyntax> _expressions = new Dictionary<(string, string?), ExpressionSyntax>();
+
+        public IReadOnlyList<ControlLine> GetLines(ComponentSave component)
+        {
+            if (!_lines.TryGetValue(component, out List<ControlLine>? lines))
+            {
+                lines = GetReferenceLines(component).Select(line => new ControlLine(line.Left, line.Right,
+                    component.DefaultState == null ? null : GetCategoryWrittenBy(component, line.Left, component.DefaultState))).ToList();
+                _lines[component] = lines;
+            }
+            return lines;
+        }
+
+        /// <summary>The values in effect inside <paramref name="component"/> when its owner sets none. Not to be changed.</summary>
+        public StateSave GetStateInEffect(ComponentSave component)
+        {
+            if (!_statesInEffect.TryGetValue(component, out StateSave? state))
+            {
+                state = BuildStateInEffect(component, Enumerable.Empty<VariableSave>());
+                _statesInEffect[component] = state;
+            }
+            return state;
+        }
+
+        public ExpressionSyntax Parse(string right, string? instanceName)
+        {
+            if (!_expressions.TryGetValue((right, instanceName), out ExpressionSyntax? expression))
+            {
+                expression = ParseLine(right, instanceName);
+                _expressions[(right, instanceName)] = expression;
+            }
+            return expression;
+        }
+    }
+
+    /// <summary>A behavior line of a control's component, with the category whose state it picks, or null when it sets something else.</summary>
+    private sealed record ControlLine(string Left, string Right, StateSaveCategory? Category);
+
     /// <summary>One reference line evaluated against a state: where it writes, what it resolves to, and whether that is the resting value.</summary>
     private sealed class EvaluatedLine
     {
@@ -1206,7 +1255,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// "with nothing authored" lives in FromSyntaxNodeUsingDefaultsOnly (issue #3082).
     /// </summary>
     private static EvaluatedLine? EvaluateLine(string left, string right, InstanceSave? instance, StateSave stateSave, Func<string, object?> fallback,
-        TabPlaces? tabs = null)
+        TabPlaces? tabs = null, CanvasPass? pass = null)
     {
         bool isReplaced = false;
         if (instance != null)
@@ -1234,10 +1283,9 @@ public static class BehaviorToolOnlyReferencesApplier
             }
             right = ElementSaveExtensions.ResolveOwnerPrefix(
                 withAncestors, instance.Name, ElementSaveExtensions.GetReferencableInstanceNames(instance.ParentContainer));
-            right = QualifyBareIdentifiersWithInstance(right, instance.Name);
         }
 
-        ExpressionSyntax rightSyntax = ExpressionsByLine.GetOrAdd(right, line => SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(line)));
+        ExpressionSyntax rightSyntax = pass?.Parse(right, instance?.Name) ?? ParseLine(right, instance?.Name);
         EvaluatedSyntax? evaluated = EvaluatedSyntax.FromSyntaxNode(rightSyntax, stateSave, fallback);
         if (evaluated?.Value == null)
         {
@@ -1265,6 +1313,11 @@ public static class BehaviorToolOnlyReferencesApplier
 
         return new EvaluatedLine { EffectiveLeft = effectiveLeft, Value = evaluated.Value!, LazyIsResting = isResting };
     }
+
+    /// <summary>Parses <paramref name="right"/>, with its bare names qualified with <paramref name="instanceName"/> when there is one.</summary>
+    private static ExpressionSyntax ParseLine(string right, string? instanceName) =>
+        SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(
+            instanceName == null ? right : QualifyBareIdentifiersWithInstance(right, instanceName)));
 
     private static string? ResolveLeftSideType(string qualifiedLeftName, InstanceSave? instance, StateSave stateSave)
     {
