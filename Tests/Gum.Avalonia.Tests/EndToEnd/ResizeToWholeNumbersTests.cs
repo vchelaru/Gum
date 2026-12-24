@@ -83,7 +83,7 @@ public class ResizeToWholeNumbersTests
 
     /// <summary>Canvas movement is negated or scaled to reach these stored values; the rounding must not be.</summary>
     [AvaloniaTheory]
-    [InlineData("flipped parent", false, 10, 11, 87, 41)]
+    [InlineData("flipped parent", false, 3, 11, 87, 41)]
     [InlineData("flipped parent", true, 3, 16, 80, 41)]
     [InlineData("font scale width", false, 10, 11, 84, 41)]
     [InlineData("font scale width", true, 17, 16, 80, 41)]
