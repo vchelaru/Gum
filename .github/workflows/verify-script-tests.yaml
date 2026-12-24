@@ -1,7 +1,8 @@
 name: Verify Script Tests
 
 # Tests which projects Tools/verify.ps1 builds for a changed file, and which projects and filters
-# Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick. No build, under a minute.
+# Tools/fast-test.ps1 and Tools/manual-ci.ps1 pick, and that every test project is on a CI list. No build,
+# under a minute.
 on:
   # Not for a stacked PR; see build-and-test.yaml.
   pull_request:
@@ -13,7 +14,10 @@ on:
       - 'Tools/IncludeIndex.ps1'
       - 'Tools/TestProjects.ps1'
       - 'Tools/Get-PublishablePackages*.ps1'
-      - '.github/workflows/verify-script-tests.yaml'
+      - 'Tools/ci-test-list-tests.ps1'
+      - '**/*.csproj'
+      - '.github/scripts/*-test-groups.txt'
+      - '.github/workflows/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -45,6 +49,9 @@ jobs:
       - name: Test manual-ci.ps1 project selection
         shell: pwsh
         run: ./Tools/manual-ci-tests.ps1
+      - name: Test that every test project is on a CI list
+        shell: pwsh
+        run: ./Tools/ci-test-list-tests.ps1
       - name: Test Get-PublishablePackages.ps1 hold
         shell: pwsh
         run: ./Tools/Get-PublishablePackages-tests.ps1

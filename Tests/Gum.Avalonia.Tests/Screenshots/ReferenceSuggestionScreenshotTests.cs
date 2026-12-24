@@ -2,9 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
-using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
@@ -67,10 +65,7 @@ public class ReferenceSuggestionScreenshotTests
         window.Width = 1000;
         window.Height = 1000;
         window.Show();
-        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
-        {
-            canvas.IsVisible = false;
-        }
+        HiddenCanvases.HideUntilDetached(window);
         Dispatcher.UIThread.RunJobs();
 
         foreach ((string state, string typed) in cases)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -223,7 +224,8 @@ public static class SiblingDependentReferences
     /// The behavior lines of the elements that inherit from <paramref name="element"/>, after an edit of a value they inherit
     /// (<c>Tabs.SelectedIndex</c>). An inheriting element derives only the instances the change reaches, and stores nothing
     /// it already inherits. An edit of a value of the element itself (a tab control component's <c>SelectedIndex</c>) also
-    /// reaches the tabs inside its instances in other elements, where the instance does not set its own.
+    /// reaches the tabs inside its instances in other elements, where the instance does not set its own. There, a value the
+    /// instance's own line wrote (<c>Check.CheckBoxCategoryState</c>) follows too, and one the user stored stays.
     /// A <c>Parent</c> edit is <see cref="ApplyWithInheritingElements"/>'s.
     /// </summary>
     /// <param name="element">The edited element.</param>
@@ -231,12 +233,14 @@ public static class SiblingDependentReferences
     /// elements whose Default state selects it, <paramref name="element"/> included.</param>
     /// <param name="edits">What the edit set.</param>
     /// <param name="changedNames">What the edit changed in <paramref name="state"/>, from <see cref="EditReaction"/>.</param>
+    /// <param name="valuesBeforeEdit">The values of <paramref name="state"/> before the edit.</param>
     /// <param name="cascade">Re-applies what reads the changed values.</param>
     /// <param name="liveRootFor">An element's displayed tree, or null when nothing is displayed.</param>
     /// <param name="beforeChange">Gets the elements this can change before it changes any, for a caller that records undo.</param>
     /// <returns>The elements whose values changed, which the caller saves.</returns>
     public static IReadOnlyCollection<ElementSave> ApplyEditToDependentElements(ElementSave element, StateSave state,
-        IReadOnlyList<EditedMember> edits, IReadOnlyCollection<string> changedNames, IVariableReferenceCascade cascade,
+        IReadOnlyList<EditedMember> edits, IReadOnlyCollection<string> changedNames,
+        IReadOnlyDictionary<string, object?> valuesBeforeEdit, IVariableReferenceCascade cascade,
         Func<ElementSave, GraphicalUiElement?> liveRootFor, Action<IReadOnlyCollection<ElementSave>>? beforeChange = null)
     {
         HashSet<ElementSave> changedElements = new HashSet<ElementSave>();
@@ -253,6 +257,14 @@ public static class SiblingDependentReferences
         List<ElementSave> users = namesReadFromInside.Count == 0
             ? new List<ElementSave>()
             : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet());
+        List<string> ownNames = isDefault
+            ? namesInLines.Where(name => string.IsNullOrEmpty(VariableSave.GetSourceObject(name)) &&
+                BehaviorToolOnlyReferencesApplier.IsReadByAnyLine(name)).ToList()
+            : new List<string>();
+        List<ElementSave> holders = ownNames.Count == 0
+            ? new List<ElementSave>()
+            : GetElementsWithInstanceOf(inheriting.Prepend(element).ToHashSet())
+                .Where(item => item.Instances.Any(instance => BehaviorToolOnlyReferencesApplier.StoresValueOfALine(item, instance))).ToList();
         if (!isDefault && namesInLines.Count > 0)
         {
             string stateVariable = element.Categories.FirstOrDefault(category => category.States.Contains(state))?.Name + "State";
@@ -260,12 +272,12 @@ public static class SiblingDependentReferences
             users = users.Where(user => user.Instances.Any(instance => SelectsState(user, $"{instance.Name}.{stateVariable}", state) ||
                 (ShownTabs.GetTabControl(instance) is { } component && SelectsState(component, stateVariable, state)))).ToList();
         }
-        if (inheriting.Count == 0 && users.Count == 0)
+        if (inheriting.Count == 0 && users.Count == 0 && holders.Count == 0)
         {
             return changedElements;
         }
 
-        beforeChange?.Invoke(inheriting.Concat(users).ToList());
+        beforeChange?.Invoke(inheriting.Concat(users).Union(holders).ToList());
         List<string> keptNames = edits.Where(edit => edit.KeepsValue).Select(edit => edit.QualifiedName).ToList();
         // What changed in each element, for the ones that inherit from it directly.
         Dictionary<ElementSave, HashSet<string>> changedIn = new Dictionary<ElementSave, HashSet<string>> { [element] = namesInLines };
@@ -303,20 +315,57 @@ public static class SiblingDependentReferences
                     namesReadFromInside.Any(name => changed.Contains(name) && IsFromComponent(chain, instance.Name, name))
                 : (_, _, component) => ShownTabs.IsTabControl(component),
             cascade, liveRootFor, changedElements);
+        if (holders.Count > 0)
+        {
+            ProjectBeforeReload before = GetProjectBeforeEdit(element, ownNames, valuesBeforeEdit);
+            foreach (ElementSave holder in holders.Where(item => item.DefaultState != null))
+            {
+                Write(holder, state => BehaviorToolOnlyReferencesApplier.ApplyToInstances(holder, state,
+                    instance => ObjectFinder.Self.GetElementSave(instance) is { } component &&
+                        changedIn.TryGetValue(component, out HashSet<string>? changed) &&
+                        ownNames.Any(name => changed.Contains(name) &&
+                            BehaviorToolOnlyReferencesApplier.GetUnderlyingMembersDrivenBy(holder, instance, name).Count > 0),
+                    StoredValuesToKeep.AfterReload(before, holder)));
+            }
+        }
         // The caller saves the edited element.
         changedElements.Remove(element);
         return changedElements;
 
-        void Derive(ElementSave target, HashSet<string> reached, bool skipsInherited)
+        void Derive(ElementSave target, HashSet<string> reached, bool skipsInherited) =>
+            Write(target, defaultState => BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(target, defaultState, reached.ToHashSet(),
+                keptNames, skipsInherited));
+
+        void Write(ElementSave target, Action<StateSave> applyLines)
         {
             StateSave defaultState = target.DefaultState!;
             Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
-            BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(target, defaultState, reached.ToHashSet(), keptNames, skipsInherited);
+            applyLines(defaultState);
             if (ReactToWrittenValues(target, defaultState, valuesBefore, cascade, liveRootFor, changedElements).Count > 0)
             {
                 changedElements.Add(target);
             }
         }
+    }
+
+    // The project with the values of names in element as they were before the edit.
+    private static ProjectBeforeReload GetProjectBeforeEdit(ElementSave element, IEnumerable<string> names,
+        IReadOnlyDictionary<string, object?> valuesBeforeEdit)
+    {
+        ElementSave copy = CopyPlaces(element);
+        foreach (string name in names)
+        {
+            if (valuesBeforeEdit.GetValueOrDefault(name) is { } value)
+            {
+                copy.DefaultState!.SetValue(name, value);
+            }
+            else
+            {
+                BehaviorToolOnlyReferencesApplier.RemoveValue(copy.DefaultState!, name);
+            }
+        }
+        return new ProjectBeforeReload(ObjectFinder.Self.GumProjectSave!,
+            new Dictionary<ElementSave, ElementSave> { [element] = copy }, new Dictionary<BehaviorSave, BehaviorSave>());
     }
 
     // Whether building element applies state through the selector, which a state that is selected can set too.
@@ -416,7 +465,14 @@ public static class SiblingDependentReferences
     // What the places and the values of the lines are read from. ElementSave.Clone round trips through XML.
     private static ElementSave CopyPlaces(ElementSave element)
     {
-        ComponentSave copy = new ComponentSave { Name = element.Name, BaseType = element.BaseType };
+        ElementSave copy = element switch
+        {
+            ComponentSave component => new ComponentSave { Behaviors = component.Behaviors.ToList() },
+            StandardElementSave => new StandardElementSave(),
+            _ => new ScreenSave(),
+        };
+        copy.Name = element.Name;
+        copy.BaseType = element.BaseType;
         copy.States.AddRange(element.States.Select(state => state.Clone()));
         copy.Categories.AddRange(element.Categories.Select(category => category.Clone()));
         copy.Instances.AddRange(element.Instances.Select(instance =>

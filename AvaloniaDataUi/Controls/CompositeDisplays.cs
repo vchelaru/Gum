@@ -90,7 +90,7 @@ public class AngleSelectorDisplay : DataUiDisplayBase
         // were added in, and the logic would commit the old angle.
         field.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.Enter && e.Source == _textBox)
+            if (e.Key == Key.Enter && e.Source == _textBox && !_textBox.IsUntouchedBlank)
             {
                 ApplyTextBoxText();
             }
