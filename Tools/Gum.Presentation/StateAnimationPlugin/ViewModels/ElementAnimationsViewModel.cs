@@ -860,8 +860,10 @@ public partial class ElementAnimationsViewModel : ViewModel
                     Name = dialogViewModel.Name,
                     Loops = dialogViewModel.Loops
                 };
-                Shown.Animations.Add(newAnimation);
-                Shown.SelectedAnimation = newAnimation;
+                // Adding it replaces what is shown when the animation file cannot be read.
+                ElementAnimationsViewModel shown = Shown;
+                shown.Animations.Add(newAnimation);
+                shown.SelectedAnimation = newAnimation;
             }
         }
     }

@@ -155,6 +155,7 @@ public class ExternalChangeTests
 
         File.ReadAllText(path).ShouldBe(Unreadable);
         Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
+        editor.ViewModel.Animations.ShouldContain(editor.ViewModel.SelectedAnimation.ShouldNotBeNull());
         editor.Dialogs.Messages.Skip(messages).Count(message => message.Contains(path) && message.Contains("Repair or delete")).ShouldBe(1);
         // The element's own part of a state, category or instance rename is still made, and undoes alone.
         bool changesTheElement = edit is "RenameState" or "RenameCategory" or "RenameInstance";
@@ -853,13 +854,13 @@ public class ExternalChangeTests
         editor.Layout();
         editor.ThrowIfPluginFailed();
 
-        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe(expected);
-        Describe(editor.ViewModel.ToSave()).ShouldBe(expected);
+        DescribeNames(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe(expected);
+        DescribeNames(editor.ViewModel.ToSave()).ShouldBe(expected);
         editor.Undo();
-        Describe(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe("Walk:Pressed, Run:Pressed");
+        DescribeNames(editor.ReadSavedAnimations(button).ShouldNotBeNull()).ShouldBe("Walk:Pressed, Run:Pressed");
     }
 
-    private static string Describe(ElementAnimationsSave save) => string.Join(", ", save.Animations.Select(animation =>
+    private static string DescribeNames(ElementAnimationsSave save) => string.Join(", ", save.Animations.Select(animation =>
         $"{animation.Name}:{string.Concat(animation.States.Select(state => state.StateName.Split('/').Last()))}" +
         string.Concat(animation.Animations.Select(played => $">{played.Name}")) + string.Concat(animation.Events.Select(named => $"!{named.Name}"))));
 
