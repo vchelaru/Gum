@@ -63,6 +63,35 @@ public class FailedErrorCheckTests
         }
     }
 
+    /// <summary>The row has no stack, so Output gets the whole exception, once however often the check runs.</summary>
+    [AvaloniaFact]
+    public void ACheckThatThrows_PrintsTheWholeExceptionInOutput_Once()
+    {
+        using ToolProjectFixture tool = new ToolProjectFixture("FailedErrorCheckOutput");
+        ComponentSave button = tool.AddComponent("Button");
+        IServiceProvider services = TestAppBuilder.Services;
+        IHeadlessErrorChecker checker = services.GetRequiredService<IHeadlessErrorChecker>();
+        MainOutputViewModel output = services.GetRequiredService<MainOutputViewModel>();
+        const string line = "Error check \"Behavior requirements\" failed on \"Button\": System.NullReferenceException";
+        button.Behaviors.Add(null!);
+        try
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                checker.GetErrorsFor(button, tool.Project);
+            }
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            button.Behaviors.Clear();
+        }
+
+        string[] parts = output.OutputText.Split(line);
+        parts.Length.ShouldBe(2, output.OutputText);
+        parts[1].ShouldContain("   at Gum.ProjectServices.HeadlessErrorChecker.");
+    }
+
     private class ThrowingSource : IAdditionalErrorSource
     {
         public bool Throws { get; set; } = true;

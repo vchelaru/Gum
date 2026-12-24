@@ -234,7 +234,13 @@ public static class GumCoreServiceCollectionExtensions
                 orphanCodeFileProvider: null,
                 provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>())
             {
-                LogFailedCheck = Diagnostics.ToolLog.WriteException
+                // The row has no stack, and the log is off in a release build. Project checks run on a worker thread.
+                LogFailedCheck = (description, exception) =>
+                {
+                    Diagnostics.ToolLog.WriteException(description, exception);
+                    provider.GetRequiredService<IDispatcher>().Post(() =>
+                        provider.GetRequiredService<IOutputManager>().AddOutput($"{description}: {exception}"));
+                }
             });
         services.AddSingleton<ProjectServices.IErrorDocsRegistry, ProjectServices.ErrorDocsRegistry>();
         services.AddSingleton<ErrorChecker>();

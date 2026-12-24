@@ -33,6 +33,7 @@ public class FailedErrorCheckTests : CheckHandWrittenFileHarness
         CheckEntry failed = run.Entries.Where(entry => entry.Code == "GUM0056").ShouldHaveSingleItem();
         failed.Element.ShouldBe("First");
         failed.Message.ShouldContain(nameof(TestSource));
+        failed.Message.ShouldContain("InvalidOperationException: unexpected");
         run.Entries.Where(entry => entry.Message.Contains("NoSuchType")).Select(entry => entry.Element).ShouldBe(["First", "Second"], ignoreOrder: true);
         run.StandardError.ShouldContain(nameof(InvalidOperationException));
         run.StandardError.ShouldContain("   at ");
@@ -56,6 +57,32 @@ public class FailedErrorCheckTests : CheckHandWrittenFileHarness
         _source.Rows = true;
 
         Edit(project, """{ "op": "addInstance", "element": "First", "name": "Another", "type": "Container" }""").ExitCode.ShouldBe(0);
+    }
+
+    /// <summary>A failed project check is a row of the project, but the rows it gives when it works name elements.</summary>
+    [Fact]
+    public void Edit_IsNotRefused_WhenAFailedProjectCheckWorksAfterIt()
+    {
+        string project = CreateProjectWithTwoComponents();
+        AddReference(project, """  <ComponentReference Name="Second" />""");
+        Check(project).Entries.ShouldContain(entry => entry.Code == "GUM0023" && entry.Element == "Second");
+        // The null reference breaks the duplicate references check before the edit, and is gone for the one after it.
+        bool isAfterEdit = false;
+        _source.OnCheck = (_, save) =>
+        {
+            isAfterEdit |= save.Components.Any(component => component.Name == "First" && component.Instances.Count > 1);
+            save.ComponentReferences.RemoveAll(reference => reference == null);
+            if (!isAfterEdit)
+            {
+                save.ComponentReferences.Add(null!);
+            }
+        };
+
+        CliTestHelper run = Edit(project, """{ "op": "addInstance", "element": "First", "name": "Another", "type": "Container" }""");
+
+        run.StandardError.ShouldContain("\"Duplicate references\" failed");
+        run.StandardOutput.ShouldNotContain("referenced more than once");
+        run.ExitCode.ShouldBe(0, run.StandardOutput + run.StandardError);
     }
 
     [Fact]
@@ -92,8 +119,11 @@ public class FailedErrorCheckTests : CheckHandWrittenFileHarness
         /// <summary>Gives a row for every element it does not fail on.</summary>
         public bool Rows { get; set; }
 
+        public Action<ElementSave, GumProjectSave> OnCheck { get; set; } = (_, _) => { };
+
         public IEnumerable<ErrorResult> GetErrors(ElementSave element, GumProjectSave project)
         {
+            OnCheck(element, project);
             if (FailsOn(element))
             {
                 throw new InvalidOperationException("unexpected");

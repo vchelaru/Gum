@@ -72,6 +72,8 @@ Each line follows the format: `<severity>: <element>: <message>`
 
 `code` is the error's stable code, such as `GUM0006`. `details` holds the values the error is about, with fields that depend on the code, or `null` when the code has none. Match on `code` and `details` rather than `message` in scripts, because message wording can change between releases.
 
+If one of the checks itself fails, `check` reports [GUM0056](../gum-tool/project-files/README.md#check-that-failed-gum0056) as an error, prints the full exception to stderr, and still runs the other checks.
+
 ## Exit Codes
 
 | Code | Meaning |

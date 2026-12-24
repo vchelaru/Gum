@@ -10,8 +10,11 @@ public partial class HeadlessErrorChecker
     // Also run by ProjectErrorCheck, whose result only decides which files the project rows skip.
     internal const string ReferencedFilesCheck = "Referenced files";
 
-    /// <summary>The <see cref="ErrorResult.ElementName"/> of a row that belongs to no element.</summary>
-    internal const string ProjectRowName = "(project)";
+    /// <summary>
+    /// The <see cref="ErrorResult.ElementName"/> of a row that belongs to no element. A failed project check has it even
+    /// when the check's own rows each name an element.
+    /// </summary>
+    public const string ProjectRowName = "(project)";
 
     /// <summary>
     /// Receives a description and the exception of a check that threw. A check that keeps failing the same way
@@ -43,7 +46,7 @@ public partial class HeadlessErrorChecker
             {
                 ElementName = elementName,
                 Code = "GUM0056",
-                Message = $"The \"{checkName}\" check failed on {place}, so its errors are not listed: {exception.Message}",
+                Message = $"The \"{checkName}\" check failed on {place}, so its errors are not listed: {exception.GetType().Name}: {exception.Message}",
                 Severity = ErrorSeverity.Error,
                 CheckName = checkName,
                 Details = new FailedCheckDetails { CheckName = checkName, ExceptionType = exception.GetType().Name }

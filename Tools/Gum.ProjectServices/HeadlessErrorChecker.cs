@@ -151,12 +151,12 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     internal void AddFontRangeAndBaseTypeErrors(List<ErrorResult> errors, GumProjectSave project)
     {
         RunCheck(errors, "Font ranges", ProjectRowName, () => GetFontRangeEntryErrors(project));
-        RunCheck(errors, "Component base types", ProjectRowName, () => GetMissingComponentBaseTypeErrors(project));
+        RunCheck(errors, ComponentBaseTypesCheck, ProjectRowName, () => GetMissingComponentBaseTypeErrors(project));
     }
 
     internal void AddReferenceErrors(List<ErrorResult> errors, GumProjectSave project)
     {
-        RunCheck(errors, "Duplicate references", ProjectRowName, () => GetDuplicateReferenceErrors(project));
+        RunCheck(errors, DuplicateReferencesCheck, ProjectRowName, () => GetDuplicateReferenceErrors(project));
         RunCheck(errors, "Behavior variables", ProjectRowName, () => GetConflictingBehaviorVariableErrors(project));
         RunCheck(errors, "Behavior default components", ProjectRowName, () => GetMissingDefaultImplementationErrors(project));
         RunCheck(errors, "Orphaned code files", ProjectRowName, () => GetOrphanCodeFileErrors(project));
