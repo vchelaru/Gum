@@ -158,7 +158,7 @@ Only the default mode (above) and `UpdateSourceTrigger.LostFocus`, which never f
 
 **A focused TextBox/PasswordBox with the PropertyChanged trigger is not rewritten mid-typing.** A source value raised during its own edit is deferred (`_hasDeferredTargetUpdate`) and shown on `LostFocus` or `EditCommitted`. Tests: `TextBoxPropertyChangedEditTests`.
 
-**A source that changes while its target is being written is shown once that write finishes** (`NpcBindingExpression.UpdateTarget`), for example a `TextChanged` handler that sets the bound view model property again. A handler that changes it every time stops after four more writes. A setter that keeps another value than the one written is covered by the read-back in `SetValueToSource`. Tests: `TwoWayBindingCorrectedValueTests`, `TwoWayBindingSourceReReadTests`.
+**A source that changes while its target is being written is shown once the outermost update finishes** (`NpcBindingExpression.TargetWriteBatch`), for example a `TextChanged` handler that sets the bound view model property again. Only the outermost update repeats writes, for every binding involved, up to a limit; repeating inside nested updates multiplies the writes by the number of controls on the property. A setter that keeps another value than the one written is covered by the read-back in `SetValueToSource`. Tests: `TwoWayBindingCorrectedValueTests`, `TwoWayBindingSourceReReadTests`.
 
 **A setter-only target property binds OneWay on every target.** Nothing may read the target without checking `CanRead` (`NpcBindingExpression.ShouldUpdateSource`, `NpcBindingExpression.PushTargetToSource`); a default TwoWay binding only pushes source values, and `OneWayToSource` on a setter-only target throws.
 

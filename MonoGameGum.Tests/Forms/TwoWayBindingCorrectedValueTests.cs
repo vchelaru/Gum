@@ -332,6 +332,146 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
         sut.Shown.ShouldBe("good");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PathBreaksAndTheHandlerRestoresTheSameValue_ShouldShowIt(bool isCompiled)
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel { Child = new CorrectingViewModel { Text = "a" } };
+        TextBox sut = new TextBox { BindingContext = viewModel };
+        if (isCompiled)
+        {
+            sut.SetCompiledBinding(nameof(TextBox.Text), "Child.Text",
+                (CorrectingViewModel v) => v.Child!.Text, (v, value) => v.Child!.Text = value);
+        }
+        else
+        {
+            sut.SetBinding(nameof(TextBox.Text), "Child.Text");
+        }
+        sut.TextChanged += (_, _) => viewModel.Child ??= new CorrectingViewModel { Text = "a" };
+
+        viewModel.Child = null;
+
+        sut.Text.ShouldBe("a");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HandlerBreaksThePath_ShouldShowNull(bool isCompiled)
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel { Child = new CorrectingViewModel { Text = "a" } };
+        ProbeVisual sut = new ProbeVisual { BindingContext = viewModel };
+        if (isCompiled)
+        {
+            sut.SetCompiledBinding(nameof(ProbeVisual.Shown), "Child.Text", (CorrectingViewModel v) => v.Child!.Text);
+        }
+        else
+        {
+            sut.SetBinding(nameof(ProbeVisual.Shown), "Child.Text");
+        }
+        sut.ShownChanged = () => viewModel.Child = null;
+
+        viewModel.Child!.Text = "bad";
+
+        sut.Shown.ShouldBeNull();
+    }
+
+    [Fact]
+    public void BrokenPathsHandlerReplacesTheContextAndBreaksItsPath_ShouldShowNull()
+    {
+        CorrectingViewModel first = new CorrectingViewModel { Child = new CorrectingViewModel { Text = "a" } };
+        CorrectingViewModel second = new CorrectingViewModel { Child = new CorrectingViewModel { Text = "b" } };
+        ProbeVisual sut = new ProbeVisual { BindingContext = first };
+        sut.SetCompiledBinding(nameof(ProbeVisual.Shown), "Child.Text", (CorrectingViewModel v) => v.Child!.Text);
+        sut.ShownChanged = () =>
+        {
+            if (sut.BindingContext == first)
+            {
+                sut.BindingContext = second;
+                second.Child = null;
+            }
+        };
+
+        first.Child = null;
+
+        sut.Shown.ShouldBeNull();
+    }
+
+    [Fact]
+    public void FourControlsWhoseHandlersAlwaysChangeTheValue_ShouldEndWithinAFewTimesTheOrdinaryWrites()
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel();
+        int writeCount = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            ProbeVisual visual = new ProbeVisual { BindingContext = viewModel };
+            visual.SetBinding(nameof(ProbeVisual.Shown), nameof(CorrectingViewModel.Text));
+            visual.ShownChanged = () =>
+            {
+                writeCount++;
+                // Ends the test instead of hanging it.
+                writeCount.ShouldBeLessThan(2000);
+                viewModel.Text = writeCount.ToString();
+            };
+        }
+
+        viewModel.Text = "start";
+
+        // Every control's handler notifies the other three, 64 writes in all before any is repeated.
+        writeCount.ShouldBeLessThanOrEqualTo(64 * 6);
+    }
+
+    [Theory]
+    [InlineData(10, 20)]
+    [InlineData(20, 10)]
+    public void ControlAttachedLater_BothHandlersClampTheValue_ShouldShowTheSameValueInBoth(double firstLimit, double secondLimit)
+    {
+        CorrectingViewModel viewModel = new CorrectingViewModel();
+        Slider first = new Slider { Minimum = 0, Maximum = 100, BindingContext = viewModel };
+        first.SetBinding(nameof(Slider.Value), nameof(CorrectingViewModel.Number));
+        viewModel.Number = 50;
+        first.ValueChanged += (_, _) => viewModel.Number = Math.Min(viewModel.Number, firstLimit);
+        Slider second = new Slider { Minimum = 0, Maximum = 100 };
+        second.SetBinding(nameof(Slider.Value), nameof(CorrectingViewModel.Number));
+        second.ValueChanged += (_, _) => viewModel.Number = Math.Min(viewModel.Number, secondLimit);
+
+        second.BindingContext = viewModel;
+
+        viewModel.Number.ShouldBeLessThanOrEqualTo(20);
+        first.Value.ShouldBe(viewModel.Number);
+        second.Value.ShouldBe(viewModel.Number);
+    }
+
+    [Fact]
+    public void SeveralControlsRoundOrClampTheValue_ShouldAllShowTheOneItSettlesOn()
+    {
+        Random random = new Random(9721);
+        for (int caseIndex = 0; caseIndex < 300; caseIndex++)
+        {
+            CorrectingViewModel viewModel = new CorrectingViewModel();
+            int controlCount = random.Next(1, 6);
+            Slider[] sliders = new Slider[controlCount];
+            for (int i = 0; i < controlCount; i++)
+            {
+                double amount = random.Next(2, 12);
+                bool isRounding = random.Next(2) == 0;
+                sliders[i] = new Slider { Minimum = 0, Maximum = 100, BindingContext = viewModel };
+                sliders[i].SetBinding(nameof(Slider.Value), nameof(CorrectingViewModel.Number));
+                sliders[i].ValueChanged += (_, _) => viewModel.Number = isRounding
+                    ? Math.Floor(viewModel.Number / amount) * amount
+                    : Math.Min(viewModel.Number, amount * 5);
+            }
+
+            viewModel.Number = random.Next(20, 100);
+
+            foreach (Slider slider in sliders)
+            {
+                slider.Value.ShouldBe(viewModel.Number, $"case {caseIndex}, {controlCount} controls");
+            }
+        }
+    }
+
     [Fact]
     public void SetterAlwaysChangesTheValue_ShouldEndWithBothControlsShowingIt()
     {
@@ -381,6 +521,11 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
 
         sut.Shown.ShouldBe("next");
         sut.WriteCount.ShouldBe(1);
+
+        sut.ShownChanged = () => viewModel.Text = "corrected again";
+        viewModel.Text = "last";
+
+        sut.Shown.ShouldBe("corrected again");
     }
 
     private static ProbeVisual CreateProbe(CorrectingViewModel viewModel, bool isCompiled)
@@ -437,6 +582,8 @@ public class TwoWayBindingCorrectedValueTests : BaseTestClass
     private class CorrectingViewModel : ViewModel
     {
         public string? Text { get => Get<string?>(); set => Set(value); }
+
+        public CorrectingViewModel? Child { get => Get<CorrectingViewModel?>(); set => Set(value); }
 
         public double Number { get => Get<double>(); set => Set(value); }
 

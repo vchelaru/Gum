@@ -374,6 +374,12 @@ internal abstract class CompiledTargetWriter
     /// last one written. Returns false, setting nothing, when the root is not the view model type.
     /// </summary>
     public abstract bool TryWrite(object root, bool onlyIfChanged);
+
+    /// <summary>Remembers a value the binding wrote to the target without this writer.</summary>
+    public abstract void RecordWritten(object? value);
+
+    /// <summary>Whether the value equals the last one written to the target, by this writer or without it.</summary>
+    public abstract bool IsLastWritten(object? value);
 }
 
 internal sealed class CompiledBindingSource<TVm, TValue> : CompiledBindingSource
@@ -438,6 +444,12 @@ internal sealed class CompiledBindingSource<TVm, TValue> : CompiledBindingSource
             _setTarget(value);
             return true;
         }
+
+        public override void RecordWritten(object? value) => _lastWritten = value is TValue written ? written : default;
+
+        public override bool IsLastWritten(object? value) => value is TValue written
+            ? EqualityComparer<TValue>.Default.Equals(written, _lastWritten!)
+            : value is null && _lastWritten is null;
     }
 }
 

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -50,8 +51,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
     private bool _hasDeferredTargetUpdate;
     // The source changed while the target was being written, by a handler of the target's changed event for example.
     private bool _hasSourceChangedDuringTargetWrite;
-    // Sets the target straight from a compiled getter; LastTargetValue is not kept: the writer remembers
-    // its own last value, and the LostFocus trigger, which also reads it, never gets a direct writer.
+    // Sets the target straight from a compiled getter. A binding with one keeps the last written value there,
+    // unboxed, instead of in LastTargetValue; the LostFocus trigger, which reads that too, never gets a writer.
     private readonly CompiledTargetWriter? _directTargetWriter;
 
     [UnconditionalSuppressMessage("Trimming", "IL2072",
@@ -293,9 +294,10 @@ internal class NpcBindingExpression : UntypedBindingExpression
                     EndNestedTargetWrite();
                 }
             }
-            else if (!IsBindingContextTarget)
+            else if (!IsBindingContextTarget && !_hasSourceChangedDuringTargetWrite)
             {
                 _hasSourceChangedDuringTargetWrite = true;
+                TargetWriteBatch.ForThisThread.Outdated.Add(this);
             }
             return;
         }
@@ -308,22 +310,86 @@ internal class NpcBindingExpression : UntypedBindingExpression
         _hasDeferredTargetUpdate = false;
 
         _hasSourceChangedDuringTargetWrite = false;
-        WriteSourceToTarget(onlyIfChanged: false);
-        WriteSourceChangedDuringTargetWrite();
+        TargetWriteBatch batch = TargetWriteBatch.ForThisThread;
+        bool isOutermost = !IsBindingContextTarget && batch.TryOpen();
+        try
+        {
+            WriteSourceToTarget(onlyIfChanged: false);
+            if (isOutermost)
+            {
+                batch.WriteOutdatedTargets();
+            }
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                batch.Close();
+            }
+        }
     }
 
     /// <summary>
-    /// Shows a value the source took while the target was being written, now that the target's setter has finished.
-    /// A nested write leaves this to the outermost one, and a handler that changes the source every time stops at
-    /// the limit.
+    /// The target writes of one outermost update and of every update its handlers cause, on any binding. A binding
+    /// whose source changes while its target is being written waits here, and the outermost update writes it again
+    /// once every setter has finished. Repeating inside each nested update would multiply the writes by control.
     /// </summary>
-    private void WriteSourceChangedDuringTargetWrite()
+    private sealed class TargetWriteBatch
     {
-        for (int i = 0; i < MaxNestedTargetWrites && _hasSourceChangedDuringTargetWrite && !IsInNestedTargetWrite &&
-            CurrentRoot is not null; i++)
+        // Handlers that change the source every time stop once the repeats cost this many times the first pass.
+        private const int MaxRepeats = 4;
+        // Several controls correcting one value in turn may take more rounds than that to settle, and few writes each.
+        private const int MinWriteLimitForSeveralWrites = 64;
+
+        [ThreadStatic]
+        private static TargetWriteBatch? _forThisThread;
+
+        public static TargetWriteBatch ForThisThread => _forThisThread ??= new TargetWriteBatch();
+
+        public List<NpcBindingExpression> Outdated { get; } = new List<NpcBindingExpression>();
+
+        public int WriteCount { get; set; }
+
+        private bool _isOpen;
+
+        public bool TryOpen()
         {
-            _hasSourceChangedDuringTargetWrite = false;
-            WriteSourceToTarget(onlyIfChanged: true);
+            if (_isOpen)
+            {
+                return false;
+            }
+            _isOpen = true;
+            WriteCount = 0;
+            return true;
+        }
+
+        public void WriteOutdatedTargets()
+        {
+            int maxWriteCount = WriteCount * (1 + MaxRepeats);
+            if (WriteCount > 1)
+            {
+                maxWriteCount = System.Math.Max(maxWriteCount, MinWriteLimitForSeveralWrites);
+            }
+            // Grows while it runs, when a repeated write changes a source again.
+            for (int i = 0; i < Outdated.Count && WriteCount < maxWriteCount; i++)
+            {
+                NpcBindingExpression binding = Outdated[i];
+                if (binding._hasSourceChangedDuringTargetWrite && binding.CurrentRoot is not null)
+                {
+                    binding._hasSourceChangedDuringTargetWrite = false;
+                    binding.WriteSourceToTarget(onlyIfChanged: true);
+                }
+            }
+        }
+
+        public void Close()
+        {
+            foreach (NpcBindingExpression binding in Outdated)
+            {
+                binding._hasSourceChangedDuringTargetWrite = false;
+            }
+            Outdated.Clear();
+            _isOpen = false;
         }
     }
 
@@ -335,6 +401,8 @@ internal class NpcBindingExpression : UntypedBindingExpression
     {
         if (_directTargetWriter is not null && TryGetSourceRoot(out object? root))
         {
+            _targetWriteCount++;
+            TargetWriteBatch.ForThisThread.WriteCount++;
             IsUpdatingTarget = true;
             try
             {
@@ -397,7 +465,7 @@ internal class NpcBindingExpression : UntypedBindingExpression
             value = DefaultTargetValue;
         }
 
-        if (onlyIfChanged && Equals(value, LastTargetValue))
+        if (onlyIfChanged && (_directTargetWriter?.IsLastWritten(value) ?? Equals(value, LastTargetValue)))
         {
             return;
         }
@@ -425,13 +493,29 @@ internal class NpcBindingExpression : UntypedBindingExpression
             value = IsBindingContextTarget ? null : UnboundTargetValue;
         }
         _hasSourceChangedDuringTargetWrite = false;
-        SetTargetValue(value);
-        WriteSourceChangedDuringTargetWrite();
+        TargetWriteBatch batch = TargetWriteBatch.ForThisThread;
+        bool isOutermost = !IsBindingContextTarget && batch.TryOpen();
+        try
+        {
+            SetTargetValue(value);
+            if (isOutermost)
+            {
+                batch.WriteOutdatedTargets();
+            }
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                batch.Close();
+            }
+        }
     }
 
     private void SetTargetValue(object? value)
     {
         int write = ++_targetWriteCount;
+        TargetWriteBatch.ForThisThread.WriteCount++;
         IsUpdatingTarget = true;
         try
         {
@@ -444,7 +528,15 @@ internal class NpcBindingExpression : UntypedBindingExpression
         // A nested write came later and already recorded its value.
         if (write == _targetWriteCount)
         {
-            LastTargetValue = value is NoTranslateText ? TargetProperty.GetValue(TargetElement) : value;
+            object? written = value is NoTranslateText ? TargetProperty.GetValue(TargetElement) : value;
+            if (_directTargetWriter is not null)
+            {
+                _directTargetWriter.RecordWritten(written);
+            }
+            else
+            {
+                LastTargetValue = written;
+            }
         }
     }
 
