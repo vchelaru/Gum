@@ -296,11 +296,8 @@ public class HotReloadNamedChildTests : BaseTestClass
         int textChanges = 0;
         textBox.TextChanged += (_, _) => textChanges++;
 
-        // Every reload puts the text back once, whatever it changed.
         HotReloadFormsProjects.Reload(screen, Project(
             behavior, "Old:Container", "TextInstance:Text@Old", "CaretInstance:Container", "SelectionInstance:ColoredRectangle"));
-        int changesPerReload = textChanges;
-        textChanges = 0;
 
         // A removal and an addition under the same name in two saves, since one save keeps the instance.
         HotReloadFormsProjects.Reload(screen, Project(behavior, "SelectionInstance:Container"));
@@ -308,7 +305,7 @@ public class HotReloadNamedChildTests : BaseTestClass
             behavior, "TextInstance:Text", "CaretInstance:ColoredRectangle", "SelectionInstance:ColoredRectangle"));
 
         TextOf(visual).ShouldNotBe(oldText);
-        (textBox.Text, textBox.CaretIndex, textBox.IsFocused, textChanges).ShouldBe(("abcd", 2, true, 2 * changesPerReload));
+        (textBox.Text, textBox.CaretIndex, textBox.IsFocused, textChanges).ShouldBe(("abcd", 2, true, 0));
         textChanges = 0;
         textBox.HandleCharEntered('X');
         ShownText(visual).ShouldBe("abXcd");
@@ -366,6 +363,54 @@ public class HotReloadNamedChildTests : BaseTestClass
         {
         }
         return world.Results[world.Results.Count - 1];
+    }
+
+    [Theory]
+    [InlineData("ScrollViewerBehavior", "InnerPanelInstance", true)]
+    [InlineData("ScrollViewerBehavior", "InnerPanelInstance", false)]
+    [InlineData("ListBoxBehavior", "InnerPanelInstance", true)]
+    [InlineData("ListBoxBehavior", "InnerPanelInstance", false)]
+    [InlineData("ExpanderBehavior", "ContentContainer", true)]
+    [InlineData("ExpanderBehavior", "ContentContainer", false)]
+    public void ContentPanelRemoved_DoesNotMatchARestartWhileItHoldsContent(string behavior, string panel, bool hasContent)
+    {
+        using PreviewAccuracyWorld world = new PreviewAccuracyWorld();
+        world.Boot();
+        Action<GumProjectSave> With(params string[] instances) => project =>
+        {
+            AddButtonStandard(project);
+            AddTested(project, behavior, instances);
+            PreviewAccuracyWorld.AddInstance(PreviewAccuracyWorld.MainScreen(project), "Tested1", "Controls/Tested");
+        };
+        world.Save(With(panel + ":Container"));
+        Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+        world.Screen = ObjectFinder.Self.GetElementSave("MainScreen")!.ToGraphicalUiElement(RenderingLibrary.SystemManagers.Default, addToManagers: false);
+        FrameworkElement control = HotReloadFormsProjects.Control<FrameworkElement>(world.Find("Tested1")!);
+        if (hasContent)
+        {
+            switch (control)
+            {
+                case ListBox listBox:
+                    listBox.Items.Add("a");
+                    break;
+                case Expander expander:
+                    expander.AddContent(new Button());
+                    break;
+                default:
+                    control.AddChild(new Button());
+                    break;
+            }
+        }
+
+        // The second reload changes something else.
+        foreach (string[] instances in new[] { new string[0], new[] { "Extra:Container" } })
+        {
+            HotReloadResult result = SaveWithoutFreshLoad(world, With(instances));
+            result.MatchesRestart.ShouldBe(!hasContent);
+            result.Issues.Count(issue => issue.Message.Contains(panel) && issue.Message.Contains("Tested1")).ShouldBe(hasContent ? 1 : 0);
+        }
+
+        SaveWithoutFreshLoad(world, With(panel + ":Container")).MatchesRestart.ShouldBeTrue();
     }
 
     // ---- Parts that are controls ----

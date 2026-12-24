@@ -35,6 +35,7 @@ using Gum.Startup;
 using Gum.Startup.SingleInstance;
 using Gum.ToolStates;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Gum.Avalonia;
 
@@ -125,9 +126,12 @@ public sealed class App : Application
             desktop.MainWindow = window;
             StartupTiming.Mark("MainWindow resolved");
             _previousSessionEndedDirty = _freezeDiagnostics.BeginSession();
+            IDisposable hostStopShutdown = HostStopShutdown.Install(
+                _services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping, desktop);
 
             desktop.Exit += (_, _) =>
             {
+                hostStopShutdown.Dispose();
                 new ApplicationTeardown(messenger).Run();
                 inputHooks.Dispose();
                 _freezeDiagnostics.EndSessionCleanly();

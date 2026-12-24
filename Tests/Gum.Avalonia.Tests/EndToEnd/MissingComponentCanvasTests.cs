@@ -11,6 +11,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// Same conventions as <see cref="CanvasScenarioTests"/>.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class MissingComponentCanvasTests
 {
     [Fact]

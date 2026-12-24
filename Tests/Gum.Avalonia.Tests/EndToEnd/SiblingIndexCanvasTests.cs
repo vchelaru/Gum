@@ -15,6 +15,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// evaluator as its live root. Same conventions as <see cref="CanvasScenarioTests"/>.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class SiblingIndexCanvasTests
 {
     [Fact]

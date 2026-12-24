@@ -30,6 +30,7 @@ namespace Gum.Avalonia.Tests;
 /// The Texture Coordinates tab on a real canvas and graphics device, driven with real pointer
 /// input. Needs a display and a GL driver, like <see cref="CanvasHostTests"/>.
 /// </summary>
+[NeedsDisplay]
 public class TextureCoordinateTabTests
 {
     private const string SkipReason = "needs a display and a GL driver, and not macOS; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";

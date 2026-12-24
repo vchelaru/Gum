@@ -17,6 +17,7 @@ namespace Gum.Avalonia.Tests;
 /// runners unless <c>GUM_RUN_HEAD_PROCESS_TEST=1</c> opts in (the Linux CI job does, under Xvfb with
 /// Mesa's software GL).
 /// </remarks>
+[NeedsDisplay]
 public class HeadProcessTests
 {
     private const string SkipReason = "needs a display and a GL driver; set GUM_RUN_HEAD_PROCESS_TEST=1 to run it on CI";
@@ -283,6 +284,47 @@ public class HeadProcessTests
                 process.Kill(entireProcessTree: true);
             }
             await output;
+        }
+    }
+
+    // The generic host catches the signal and cancels its default exit, so the head has to close itself.
+    // --capture-delay keeps the background run alive until the signal arrives.
+    [Fact]
+    public async Task Run_Terminated_Exits()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no SIGTERM");
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
+        using ScratchProject scratch = ScratchProject.Create();
+        string logPath = Path.Combine(Path.GetTempPath(), "GumHeadLog_" + Guid.NewGuid().ToString("N") + ".log");
+        ProcessStartInfo startInfo = HeadStartInfo(scratch.Project, "--exit-after", "120", "--capture-delay", "100", "--user-data", scratch.UserData);
+        startInfo.Environment["GUM_TOOL_LOG"] = logPath;
+        using Process process = Process.Start(startInfo)!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Task<string> errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            Stopwatch startup = Stopwatch.StartNew();
+            while (CountLogLines(logPath, "device.ready") == 0)
+            {
+                process.HasExited.ShouldBeFalse("the head exited before its canvas was ready");
+                startup.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(90), ReadLogTail(logPath));
+                await Task.Delay(250, TestContext.Current.CancellationToken);
+            }
+
+            using Process kill = Process.Start("kill", new[] { "-TERM", process.Id.ToString(CultureInfo.InvariantCulture) });
+
+            using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await process.WaitForExitAsync(timeout.Token);
+            process.ExitCode.ShouldBe(1, await errors);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            await output;
+            File.Delete(logPath);
         }
     }
 

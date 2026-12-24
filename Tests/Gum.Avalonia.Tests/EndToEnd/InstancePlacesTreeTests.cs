@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// saves values computed either way.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class InstancePlacesTreeTests
 {
     private const int ProjectCount = 100;

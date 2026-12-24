@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// as <see cref="CanvasScenarioTests"/>.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class RenderSurfaceCatchUpTests
 {
     // An edit made before the surface was ready reached no canvas; the catch-up builds from the

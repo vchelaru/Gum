@@ -18,6 +18,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 public class ResizeRotatedCanvasScenarioTests
 {
     [Theory]
+    [NeedsDisplay]
     [InlineData(0, 30)]
     [InlineData(0, 90)]
     [InlineData(30, 0)]
@@ -99,6 +100,7 @@ public class ResizeRotatedCanvasScenarioTests
 
     /// <summary>With Alt, the dragged corner goes to the grid and the center stays (#9772).</summary>
     [Fact]
+    [NeedsDisplay]
     public void AltDrag_WithSnapToGrid_GrowsAroundTheCenter()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

@@ -598,10 +598,29 @@ public class Menu : ItemsControl
     {
         if (newItem is MenuItem menuItem)
         {
-            MenuItemsInternal.Insert(newItemIndex, menuItem);
+            RefreshMenuItemsFromPanel();
             SubscribeToItem(menuItem);
         }
     }
+
+    // The panel can also hold controls that are not MenuItems, so its indexes are not those of MenuItems.
+    private void RefreshMenuItemsFromPanel()
+    {
+        MenuItemsInternal.Clear();
+        foreach (GraphicalUiElement child in InnerPanel.Children)
+        {
+            if ((child as InteractiveGue)?.FormsControlAsObject is MenuItem menuItem)
+            {
+                MenuItemsInternal.Add(menuItem);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void HandleCollectionItemMoved(int oldIndex, int newIndex) => RefreshMenuItemsFromPanel();
+
+    /// <inheritdoc/>
+    protected override void HandleInnerPanelChildMovedExternally(int newPanelIndex) => RefreshMenuItemsFromPanel();
 
     //private void HandleMenuItemHighlightChanged(object? sender, EventArgs e)
     //{
@@ -631,9 +650,10 @@ public class Menu : ItemsControl
 
     protected override void HandleCollectionItemRemoved(int inexToRemoveFrom, FrameworkElement removedItem)
     {
-        // removedItem is accepted to match the base signature (issue #556 reworked ListBox to
-        // remove by reference). Menu keeps its existing index-based removal unchanged.
-        MenuItemsInternal.RemoveAt(inexToRemoveFrom);
+        if (removedItem is MenuItem menuItem)
+        {
+            MenuItemsInternal.Remove(menuItem);
+        }
     }
 
     protected override void HandleCollectionReset()

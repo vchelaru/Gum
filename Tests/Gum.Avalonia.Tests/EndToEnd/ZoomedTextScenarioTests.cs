@@ -26,6 +26,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// drawn from: nothing moves, wraps differently or changes size, and the project's FontCache stays as it was.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ZoomedTextScenarioTests
 {
     private static readonly string[] TextNames = { "Wrapped", "Centered", "Right", "AutoSized", "Tagged", "Shadowed" };
