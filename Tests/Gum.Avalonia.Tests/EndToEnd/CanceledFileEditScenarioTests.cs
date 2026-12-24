@@ -132,6 +132,7 @@ public class CanceledFileEditScenarioTests
     }
 
     [Theory]
+    [NeedsDisplay]
     [InlineData("Outside.png")]
     [InlineData("Outside.achx")]
     public void CanceledFileDroppedOnAnInstance_StoresNothing(string fileName)

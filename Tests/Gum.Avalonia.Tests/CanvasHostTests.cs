@@ -21,13 +21,13 @@ namespace Gum.Avalonia.Tests;
 /// skipped on a headless machine and on CI runners unless <c>GUM_RUN_CANVAS_DEVICE_TESTS=1</c>
 /// opts in (the Linux CI job does, under Xvfb with Mesa's software GL). A GPU-less runner is not
 /// merely slow: KNI's device creation fails there and the half-built device's finalizer crashes
-/// the whole test host. They never run on macOS (see <see cref="TestEnvironment.CanCreateDeviceInProcess"/>).
+/// the whole test host.
 /// </summary>
 public class CanvasHostTests
 {
-    private const string SkipReason = "needs a display and a GL driver, and not macOS; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";
+    private const string SkipReason = "needs a display and a GL driver; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI";
 
-    private static bool HasDisplay => TestEnvironment.CanCreateDeviceInProcess("GUM_RUN_CANVAS_DEVICE_TESTS");
+    private static bool HasDisplay => TestEnvironment.CanUseDisplay("GUM_RUN_CANVAS_DEVICE_TESTS");
 
     private static void OnUiThread(Action action) => DeviceTestThread.Run(action);
 
@@ -58,6 +58,7 @@ public class CanvasHostTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void FrameLoop_DrawsIntoTheSharedDevice_AndReadsBack()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -113,6 +114,7 @@ public class CanvasHostTests
     // #9312: a failed draw retries at the slow rate, and the frame after it draws again returns to
     // the desired rate.
     [Fact]
+    [NeedsDisplay]
     public void FrameLoop_RetriesSlowlyWhileADrawFails_ThenReturnsToTheDesiredRate()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -136,6 +138,7 @@ public class CanvasHostTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void TwoHosts_ShareOneDevice()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -154,6 +157,7 @@ public class CanvasHostTests
     // never returns under Xvfb and Mesa. The device lives for the process, so releasing the last
     // host must leave it for the next one.
     [Fact]
+    [NeedsDisplay]
     public void ReleasingTheLastHost_KeepsTheSharedDevice()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);
@@ -327,6 +331,7 @@ public class CanvasHostTests
     // be shown opaque or the window bleeds through translucent texels (#5171). With no texture it
     // draws nothing, and forcing that transparent frame opaque would show black.
     [Fact]
+    [NeedsDisplay]
     public void ImageRegionCanvas_DrawsOpaqueFrames_OnlyWhileShowingATexture()
     {
         Assert.SkipUnless(HasDisplay, SkipReason);

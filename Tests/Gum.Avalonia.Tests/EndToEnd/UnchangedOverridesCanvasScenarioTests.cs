@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// <see cref="CanvasHarness"/> can.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class UnchangedOverridesCanvasScenarioTests
 {
     [Fact]

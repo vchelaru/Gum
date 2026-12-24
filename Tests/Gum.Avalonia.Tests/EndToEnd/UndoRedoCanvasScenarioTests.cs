@@ -24,6 +24,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// <see cref="CanvasHarness"/> can.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class UndoRedoCanvasScenarioTests
 {
     private static IServiceProvider Services => TestAppBuilder.Services;

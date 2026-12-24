@@ -301,6 +301,7 @@ public class FileMenuScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     [Trait("Feature", "FILE-007")]
     public void ExportAsImage_WritesTheCanvasToAPng_AndPutsTheEditorsGuidesBack() =>
         ExportButtonAsImage(inRenderTarget: false, gridOverlay: false, (canvas, image, box) =>
@@ -314,6 +315,7 @@ public class FileMenuScenarioTests
     // left out, and so is the snap grid overlay, including when the element draws through its own
     // render target.
     [Theory]
+    [NeedsDisplay]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -391,6 +393,7 @@ public class FileMenuScenarioTests
     // The dotted Container outline is editor-only chrome, so it is left out of the export and is
     // back on the canvas afterward.
     [Fact]
+    [NeedsDisplay]
     [Trait("Feature", "FILE-007")]
     public void ExportAsImage_LeavesOutContainerOutlines_AndRestoresThem()
     {

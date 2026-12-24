@@ -509,9 +509,7 @@ public class ScrollViewer :
     internal override void RefreshNamedChildren()
     {
         UnhookInnerPanel();
-        GraphicalUiElement? previousPanel = innerPanel;
-        innerPanel = FindNamedChild("InnerPanelInstance", innerPanel);
-        MoveContent(previousPanel, innerPanel);
+        innerPanel = FindContentPanel("InnerPanelInstance", innerPanel);
         if (innerPanel != null)
         {
             innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
@@ -762,7 +760,7 @@ public class ScrollViewer :
     public override void RemoveChild(FrameworkElement child)
     {
         // A child added before a hot reload brought the panel is still on the Visual.
-        if (InnerPanel != null && child.Visual?.Parent != Visual)
+        if (InnerPanel != null && (Visual == null || child.Visual?.Parent != Visual))
         {
             RemoveChildVisual(child.Visual!);
         }
@@ -786,7 +784,7 @@ public class ScrollViewer :
 
     public override void RemoveChild(GraphicalUiElement child)
     {
-        if (InnerPanel != null && child?.Parent != Visual)
+        if (InnerPanel != null && (Visual == null || child?.Parent != Visual))
         {
             RemoveChildVisual(child!);
         }

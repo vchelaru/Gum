@@ -14,6 +14,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// alpha = a2 + a1 * (1 - a2), color = (c2 * a2 + c1 * a1 * (1 - a2)) / alpha. Runs on the straight and the
 /// premultiplied pipeline. Set GUM_EXPORT_ALPHA_DIR to keep the exported PNG and the measured values.
 /// </summary>
+[NeedsDisplay]
 public class ExportAsImageAlphaTests
 {
     private static IServiceProvider Services => TestAppBuilder.Services;
