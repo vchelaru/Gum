@@ -186,6 +186,57 @@ public class OneFieldOfMixedRowScenarioTests
         grid.Editor<LinkedOverridesDisplay>("CornerRadius").IsLinked.ShouldBeTrue();
     }
 
+    public static TheoryData<string, int, string, string> TextsThatAreNoNumber()
+    {
+        TheoryData<string, int, string, string> texts = new();
+        foreach (string row in Channels.Keys)
+        {
+            foreach (string text in new[] { " ", "zz", "" })
+            {
+                foreach (string gesture in new[] { "Enter", "Leave" })
+                {
+                    // The shared field, the first field, and the one the second object has its own value for.
+                    texts.Add(row, 0, text, gesture);
+                    texts.Add(row, 1, text, gesture);
+                    texts.Add(row, 2, text, gesture);
+                }
+            }
+        }
+        return texts;
+    }
+
+    // The empty text is a number typed and deleted again.
+    [AvaloniaTheory]
+    [MemberData(nameof(TextsThatAreNoNumber))]
+    public void TextThatIsNoNumber_InABlankField_WritesNothing(string row, int channel, string text, string gesture)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave card, LinkedOverridesDisplay display) = SelectDifferent(grid, row);
+        SortedDictionary<string, string> before = Stored(card);
+        TextBox field = display.UniformTextBox;
+        if (channel > 0)
+        {
+            display.ToggleLinked();
+            grid.Settle();
+            field = display.CornerTextBoxes[channel - 1];
+        }
+
+        if (text.Length == 0)
+        {
+            grid.Input.TypeInto(field, "4");
+        }
+        grid.Input.TypeInto(field, text);
+        if (gesture == "Enter")
+        {
+            grid.Input.Press(Key.Enter, PhysicalKey.Enter);
+        }
+        grid.Input.Press(Key.Tab, PhysicalKey.Tab);
+        grid.Settle();
+
+        Stored(card).ShouldBe(before);
+        (field.Text ?? "").ShouldBe("");
+    }
+
     /// <summary>Linking again drops the overrides and leaves each object its own shared value.</summary>
     [AvaloniaTheory]
     [InlineData("CornerRadius")]

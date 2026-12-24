@@ -852,6 +852,13 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
     /// <summary>Commits one field, as Enter or focus loss does; every selected object keeps its other values.</summary>
     private void CommitField(TextBox field, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
+        if (InstanceMember is MultiSelectInstanceMember && !string.IsNullOrEmpty(field.Text) && _logic.ParseFloat(field.Text) == null)
+        {
+            // Text that is no number would remove a value only some of the objects have.
+            Refresh(forceRefreshEvenIfFocused: true);
+            return;
+        }
+
         int corner = Array.IndexOf(_cornerTextBoxes, field);
         CommitEdit((uniform, overrides) =>
         {
