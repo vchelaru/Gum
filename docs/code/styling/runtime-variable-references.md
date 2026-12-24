@@ -189,7 +189,18 @@ All Forms controls automatically re-apply their current categorical state after 
 * MenuItem `IsSelected` and `IsHighlighted`
 * Button, Label, and all controls' `IsEnabled` / `IsFocused` interaction states
 
-These properties are Forms-level backing fields that are not overwritten by Gum state re-application, so they survive `RefreshStyles` naturally.
+### Values Set by the Project and by Code
+
+These properties keep the value set by your code or the player, even when the Gum project also gives them one:
+
+* `IsEnabled`
+* `IsChecked`, `IsExpanded`, `IsSelected`, and `SelectedIndex`
+* `Minimum`, `Maximum`, and `Value`
+* `Password`
+
+If you change the value in the project, `RefreshStyles` applies the new value and replaces the one set by code. [Hot reload](../debugging/hot-reload.md) works the same way.
+
+To return a control to the project's value, set the property in code. `RefreshStyles` does not reset it.
 
 ### Explicit Value Preservation
 

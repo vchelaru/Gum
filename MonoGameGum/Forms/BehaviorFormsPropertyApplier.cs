@@ -247,13 +247,19 @@ internal static class BehaviorFormsPropertyApplier
 
             object? oldValue = Effective(visual, oldContainer, oldOwn, declaration.Name);
             object? newValue = Effective(visual, newContainer, newOwn, declaration.Name);
-            if (Equals(oldValue, newValue) || oldValue?.ToString() == newValue?.ToString())
+            if (!ProjectValueRule.DidChange(oldValue, newValue))
             {
                 continue;
             }
 
-            TrySet(formsControl, formsType, declaration.Name, newValue ?? declaration.Value);
             wroteAProperty = true;
+            if (newValue != null && visual.HasProjectFormsValue(declaration.Name))
+            {
+                // Already decided with the values of every layer.
+                continue;
+            }
+            visual.ForgetProjectFormsValue(declaration.Name);
+            TrySet(formsControl, formsType, declaration.Name, newValue ?? declaration.Value);
         }
 
         ReapplyAuthoredCategoryStates(formsControl, visual, oldContainer, oldOwn, newContainer, newOwn, wroteAProperty);

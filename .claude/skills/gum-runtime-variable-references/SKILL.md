@@ -91,7 +91,7 @@ A row reading `@Texture.Width` (a Sprite or NineSlice's loaded texture) reads it
 - The first apply at load and live re-evaluation agree: `WithFormsPropertyInputs` puts the control's value (or, with no control, the stored value else the declared default) in a copy of the state the first apply reads. Live re-evaluation reads the control in `TryReadLiveInput`.
 - A code change to a declared Forms property is seen at once: its setter reports to the rows that read it. `RefreshReferences("Slider.Minimum")` is only needed for a property no setter reports.
 - The tool has no Forms control: it reads the stored value, else the behavior-declared default.
-- `RefreshStyles` re-applies authored data over code-set values, by design.
+- `RefreshStyles` re-applies authored data over code-set values, by design, except the Forms properties of `ProjectValueRule.KeptFormsProperties`.
 - The GUM0009 check accepts exactly what the resolver finds: a read of an instance's own FormsProperty that declares a default.
 
 ## An exposed variable and the variable it exposes

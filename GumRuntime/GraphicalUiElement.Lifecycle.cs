@@ -176,7 +176,10 @@ public partial class GraphicalUiElement
             {
                 ForEachRoot(roots, static (root, visited) => root.VisitFormsParts(visited, KeepFormsPartsAction));
             }
-            ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited));
+            ApplyKeepingFormsValues(
+                roots,
+                () => ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited)),
+                appliesOnlyChanges: false);
         }
         finally
         {

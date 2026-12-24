@@ -240,7 +240,15 @@ public partial class GraphicalUiElement
             return false;
         }
 
-        return TrySetPropertyThroughReflection(this.GetType(), this, propertyName, value);
+        // InteractiveGue holds IsEnabled for its Forms control.
+        if (propertyName == nameof(InteractiveGue.IsEnabled) && HoldFormsValue(propertyName, value))
+        {
+            return true;
+        }
+
+        bool wasSet = TrySetPropertyThroughReflection(this.GetType(), this, propertyName, value);
+        RecordBuiltFormsValue(propertyName, value);
+        return wasSet;
     }
 
     /// <summary>
@@ -258,9 +266,15 @@ public partial class GraphicalUiElement
         }
 
         object? formsControl = interactiveGue.FormsControlAsObject;
+        if (HoldFormsValue(propertyName, value))
+        {
+            return true;
+        }
         if (formsControl != null)
         {
-            return TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, propertyName, value);
+            bool wasSet = TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, propertyName, value);
+            RecordBuiltFormsValue(propertyName, value);
+            return wasSet;
         }
 
         if (_pendingCustomVariables == null)
@@ -298,6 +312,7 @@ public partial class GraphicalUiElement
         foreach (KeyValuePair<string, object?> variable in pending)
         {
             TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, variable.Key, variable.Value);
+            RecordBuiltFormsValue(variable.Key, variable.Value);
         }
     }
 
@@ -2869,13 +2884,19 @@ public partial class GraphicalUiElement
     /// The value the project gives this visual's variable: the outermost element that sets it wins. States picked by
     /// a category and values set through an exposed name are not looked at.
     /// </summary>
-    internal object? FindProjectValue(string variableName)
+    internal object? FindProjectValue(string variableName) =>
+        FindContainerValue(variableName) ?? ElementSave?.DefaultState?.GetValueRecursive(variableName);
+
+    /// <summary>
+    /// The value the elements around this visual give its variable, as <see cref="FindProjectValue"/> finds it.
+    /// </summary>
+    private object? FindContainerValue(string variableName)
     {
-        object? value = ElementSave?.DefaultState?.GetValueRecursive(variableName);
         if (Tag is not InstanceSave instance)
         {
-            return value;
+            return null;
         }
+        object? value = null;
         string path = instance.Name;
         GraphicalUiElement? container = ElementGueContainingThis;
         ElementSave? containerElement = container?.ElementSave ?? instance.ParentContainer;

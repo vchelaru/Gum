@@ -96,7 +96,9 @@ After calling `ApplyAllVariableReferences()` to propagate variable reference cha
    Forms control. Controls save values that are stored on the visual layer and would be
    lost during state re-application.
 2. **Refresh** — walks the tree calling `SetVariablesRecursively` (children first, then
-   parent instance-qualified variables on top).
+   parent instance-qualified variables on top). `IsChecked`, `Value` and the other
+   `ProjectValueRule.KeptFormsProperties` are written after all layers, only when the project
+   changed them (`GraphicalUiElement.KeptFormsValues.cs`, shared with hot reload).
 3. **Restore** — walks the tree calling `UpdateState()` + `ApplyRuntimeProperties()` on
    each Forms control. This re-applies the current categorical state and restores any
    saved runtime values.
