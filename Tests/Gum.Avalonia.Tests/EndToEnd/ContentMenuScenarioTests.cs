@@ -11,7 +11,9 @@ using Gum.Services;
 using Gum.Services.Dialogs;
 using HtmlToGumPlugin;
 using Microsoft.Extensions.DependencyInjection;
+using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
+using System.Collections.Concurrent;
 using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -100,13 +102,48 @@ public class ContentMenuScenarioTests
         tree.PickMainMenu("Content", "Re-create missing font files");
         Settle(tree);
         fonts.RequestedFntPaths().Count.ShouldBe(requested, "no font is missing");
-        tree.PickMainMenu("Content", "Force re-create all font files");
-        tree.WaitUntil(() => fonts.RequestedFntPaths().Skip(requested).Contains(font), AsyncWork, "the font to be requested again");
+        HeldFontFileGenerator held = new HeldFontFileGenerator();
+        fonts.Real = held;
+        try
+        {
+            tree.PickMainMenu("Content", "Force re-create all font files");
+            tree.WaitUntil(() => fonts.RequestedFntPaths().Skip(requested).Contains(font), AsyncWork, "the font to be requested again");
 
-        tree.PickMainMenu("Content", "Clear Font Cache");
-        Directory.EnumerateFileSystemEntries(fontCache).ShouldBeEmpty();
+            // Clear is picked while that font is still being made. It waits for the font, so the file written
+            // after the pick goes too.
+            tree.PickMainMenu("Content", "Clear Font Cache");
+            held.Release();
+            tree.WaitUntil(() => held.WrittenPaths.Contains(font) && !Directory.EnumerateFileSystemEntries(fontCache).Any(),
+                AsyncWork, "the font being made to be written, then cleared");
+        }
+        finally
+        {
+            held.Release();
+            fonts.Real = null;
+        }
 
         tree.AssertOracles();
+    }
+
+    /// <summary>Writes each font only once <see cref="Release"/> is called, as a slow generator would.</summary>
+    private sealed class HeldFontFileGenerator : IFontFileGenerator
+    {
+        private readonly TaskCompletionSource _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ConcurrentQueue<string> _writtenPaths = new ConcurrentQueue<string>();
+
+        public IReadOnlyCollection<string> WrittenPaths => _writtenPaths;
+
+        public bool RequiresSizeEstimation => false;
+
+        public void Release() => _released.TrySetResult();
+
+        public async Task<GeneralResponse> GenerateFont(BmfcSave bmfcSave, string outputFntPath, bool createTask)
+        {
+            await _released.Task;
+            File.WriteAllText(outputFntPath, "info");
+            _writtenPaths.Enqueue(outputFntPath);
+            return GeneralResponse.SuccessfulResponse;
+        }
     }
 
     [AvaloniaFact]

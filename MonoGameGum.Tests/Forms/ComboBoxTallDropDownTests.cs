@@ -68,12 +68,6 @@ public class ComboBoxTallDropDownTests : BaseTestClass
         Frame();
     }
 
-    public override void Dispose()
-    {
-        ComboBox.FromFileDropDownTemplate = null;
-        base.Dispose();
-    }
-
     #region Helpers
 
     private static void ResizeCanvas(float width, float height)

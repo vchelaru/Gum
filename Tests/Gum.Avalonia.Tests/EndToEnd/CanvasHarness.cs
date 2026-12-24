@@ -86,6 +86,7 @@ internal sealed class CanvasHarness : IDisposable
             ResetCamera();
             ClearGuides();
             Frame();
+            _driver.ClickUnusedCorner(Canvas, Frame);
         }
         catch
         {

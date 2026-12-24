@@ -183,20 +183,6 @@ public class DisplayScaleCanvasScenarioTests
         canvas.FramePresented += ObservePresentedFrame;
         try
         {
-            // The canvas and its cursor outlive each test, but SetTimeProvider restarts the clock at zero, so
-            // the previous test's last click can sit within the double-click window of this test's first
-            // click and read as a double click. Click once at the same spot first, then move the clock a
-            // second on, so the cursor's last click is this test's own and long past.
-            window.MouseMove(first, RawInputModifiers.None);
-            Step();
-            window.MouseDown(first, MouseButton.Left, RawInputModifiers.None);
-            Step();
-            window.MouseUp(first, MouseButton.Left, RawInputModifiers.None);
-            Step();
-            time.Advance(TimeSpan.FromSeconds(1));
-            Step();
-            sawDoubleClick = false;
-
             window.MouseMove(first, RawInputModifiers.None);
             Step();
             window.MouseDown(first, MouseButton.Left, RawInputModifiers.None);

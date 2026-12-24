@@ -8,6 +8,7 @@ using Gum.Avalonia.Services;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.Services.Dialogs;
+using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using RenderingLibrary.Graphics;
@@ -218,15 +219,19 @@ public class CanvasScenarioTests
     [Trait("Feature", "CANV-005")]
     public void CtrlOrAltHeldBeforeTheDrag_StillMovesTheSelectedInstance()
     {
+        // On macOS a Ctrl press is a right-click, and Cmd is the key that does what Ctrl does elsewhere.
+        (Key key, PhysicalKey physicalKey, RawInputModifiers modifiers) = OperatingSystem.IsMacOS()
+            ? (Key.LWin, PhysicalKey.MetaLeft, RawInputModifiers.Meta)
+            : (Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
         OnCanvas(canvas =>
         {
             ComponentSave button = canvas.Project.AddComponent("Button");
             InstanceSave box = canvas.AddInstance(button, "Box", "Rectangle", x: 40, y: 40, width: 60, height: 40);
             canvas.Tree.Click(canvas.Tree.NodeFor(box));
 
-            canvas.HoldKey(Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
-            canvas.Drag(canvas.WindowPointOf(70, 60), canvas.WindowPointOf(90, 70), RawInputModifiers.Control);
-            canvas.ReleaseKey(Key.LeftCtrl, PhysicalKey.ControlLeft);
+            canvas.HoldKey(key, physicalKey, modifiers);
+            canvas.Drag(canvas.WindowPointOf(70, 60), canvas.WindowPointOf(90, 70), modifiers);
+            canvas.ReleaseKey(key, physicalKey);
 
             canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(box, canvas.Describe());
             canvas.SavedValue(button, "Box.X").ShouldBe(60f);
@@ -313,6 +318,45 @@ public class CanvasScenarioTests
 
             canvas.AssertOracles();
         });
+    }
+
+    [Fact]
+    public void AnEarlierTestsClickOnTheSameSpot_DoesNotMakeTheFirstClickADoubleClick()
+    {
+        // The canvas and its cursor outlive each test. A double click selects past the instance it lands on,
+        // so an earlier test's click must not pair with this test's first one. The clock stands still here:
+        // both clicks fall inside the double-click window however fast the machine is.
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            TimeManager.Self.SetTimeProvider(new ManualTimeProvider());
+            try
+            {
+                using (CanvasHarness earlier = new CanvasHarness())
+                {
+                    ClickBoxInANewComponent(earlier);
+                }
+
+                using CanvasHarness canvas = new CanvasHarness();
+                canvas.Canvas.IsFocused.ShouldBeFalse("a scenario starts before any press gave the canvas the keyboard");
+                InstanceSave box = ClickBoxInANewComponent(canvas);
+
+                canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(box, canvas.Describe());
+            }
+            finally
+            {
+                TimeManager.Self.SetTimeProvider(TimeProvider.System);
+            }
+        });
+    }
+
+    private static InstanceSave ClickBoxInANewComponent(CanvasHarness canvas)
+    {
+        ComponentSave button = canvas.Project.AddComponent("Button");
+        InstanceSave box = canvas.AddInstance(button, "Box", "Container", x: 40, y: 40, width: 60, height: 40);
+        canvas.Tree.Click(canvas.Tree.NodeFor(button));
+        canvas.Click(canvas.WindowPointOf(70, 60));
+        return box;
     }
 
     [Fact]

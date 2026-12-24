@@ -41,6 +41,9 @@ public class BaseTestClass : IDisposable
         // Same reasoning: a test outside this hierarchy that builds a GumProjectSave in memory and
         // never clears it changes how the next test resolves fonts and elements (see Dispose).
         ObjectFinder.Self.GumProjectSave = null;
+        // The drop-down and submenu templates a loaded project registered would be used by every later
+        // ComboBox and MenuItem without a list or popup of its own.
+        FormsUtilities.UnregisterFromFileFormRuntimeDefaults();
         // Renderer.TextureFilter is process-wide; a test (or a project it loads) that sets Linear
         // would change how every later test's sprites sample.
         Renderer.TextureFilter = TextureFilter.Point;
@@ -141,6 +144,7 @@ public class BaseTestClass : IDisposable
         // not after Reset — so this Reset is intended for test-introduced state.
         RenderableRegistry.Reset();
 
+        FormsUtilities.UnregisterFromFileFormRuntimeDefaults();
         _registrations.Dispose();
         ObjectFinderState.Reset();
 

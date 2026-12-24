@@ -193,6 +193,8 @@ Gotchas in scenario setup:
 - Gesture timing (a canvas cursor's double-click window) runs on a `ManualTimeProvider` the harness
   advances one frame per drawn frame, never on the real clock: on a slow CI renderer the frames
   between two clicks outlast the 0.25 s window, and the double click reads as two clicks.
+- A canvas's cursor outlives each test. A canvas harness calls `HeadlessWindowDriver.ClickUnusedCorner` when it starts,
+  so an earlier test's last click cannot make the new test's first click a double click.
 
 ### Canvas scenarios
 
