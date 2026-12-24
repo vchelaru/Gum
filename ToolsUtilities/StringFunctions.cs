@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
 using System.Text.RegularExpressions;
 using System.Linq;
 
@@ -294,6 +296,7 @@ namespace ToolsUtilities
         /// This method begins looking at the end of a string for numbers and moves towards the beginning of the string
         /// until it encounters a character which is not a numerical digit or the beginning of the string.  "Sprite123" would return
         /// "Sprite124", and "MyString" would return "MyString1".
+        /// The number can have any count of digits, and its leading zeros are dropped: "Sprite007" returns "Sprite8".
         /// </remarks>
         /// <param name="originalString">The string to "increment".</param>
         /// <returns>Returns a string with the number at the end incremented, or with a number added on the end if none existed before.</returns>
@@ -305,28 +308,20 @@ namespace ToolsUtilities
                 return "1";
             }
 
-            // first we get the number at the end of the string
-
-            // start at the end of the string and move backwards until reacing a non-Digit.
-            int letterChecking = originalString.Length;
-            do
+            int numberStart = originalString.Length;
+            while (numberStart > 0 && originalString[numberStart - 1] is >= '0' and <= '9')
             {
-                letterChecking--;
-            } while (letterChecking > -1 && Char.IsDigit(originalString[letterChecking]));
-
-
-            if (letterChecking == originalString.Length - 1 && !Char.IsDigit(originalString[letterChecking]))
-            {
-                // we don't have a number there, so let's add one
-                originalString = originalString + ((int)1).ToString();
-                return originalString;
+                numberStart--;
             }
-            string numAtEnd = originalString.Substring(letterChecking + 1, originalString.Length - letterChecking - 1);
-            string baseString = originalString.Remove(letterChecking + 1, originalString.Length - letterChecking - 1);
-            int numAtEndAsInt = System.Convert.ToInt32(numAtEnd);
-            numAtEndAsInt++;
-            return baseString + numAtEndAsInt.ToString();
 
+            if (numberStart == originalString.Length)
+            {
+                return originalString + "1";
+            }
+
+            // Not an int: a name can end in a number of any length, such as a timestamp.
+            BigInteger number = BigInteger.Parse(originalString.Substring(numberStart), CultureInfo.InvariantCulture);
+            return originalString.Substring(0, numberStart) + (number + 1).ToString(CultureInfo.InvariantCulture);
         }
 
         #region XML Docs

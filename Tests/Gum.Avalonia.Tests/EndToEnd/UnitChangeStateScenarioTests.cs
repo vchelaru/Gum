@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// the edited state inherits the value, and writes the converted value to the edited state only (#9545).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class UnitChangeStateScenarioTests
 {
     private static readonly string[] Values = { "X", "Y", "Width", "Height" };

@@ -31,6 +31,34 @@ public class ElementNameValidatorTests : BaseTestClass
     }
 
     [Fact]
+    public void ChangingOnlyTheCasing_IsValidForTheItemBeingRenamed()
+    {
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave counter = new InstanceSave { Name = "Counter", BaseType = "Text", ParentContainer = hud };
+        hud.Instances.Add(counter);
+        StateSave open = new StateSave { Name = "Open", ParentContainer = hud };
+        StateSaveCategory visibility = new StateSaveCategory { Name = "Visibility" };
+        visibility.States.Add(open);
+        hud.Categories.Add(visibility);
+        VariableSave custom = new VariableSave { Name = "Score", Type = "int", IsCustomVariable = true };
+        VariableSave exposed = new VariableSave { Name = "Counter.Text", Type = "string", ExposedAsName = "Label" };
+        hud.DefaultState!.Variables.Add(custom);
+        hud.DefaultState.Variables.Add(exposed);
+        ComponentSave bigHud = EditingTestProject.AddComponent(Project, "BigHud", baseType: "Hud");
+        bigHud.Instances.Add(new InstanceSave { Name = "Counter", BaseType = "Text", DefinedByBase = true, ParentContainer = bigHud });
+        BehaviorSave behavior = new BehaviorSave { Name = "HudBehavior" };
+        ElementNameValidator validator = new ElementNameValidator(null);
+
+        validator.IsInstanceNameValid("COUNTER", counter, hud, out string? whyNot).ShouldBeTrue(whyNot);
+        validator.IsStateNameValid("OPEN", visibility, open, out whyNot).ShouldBeTrue(whyNot);
+        validator.IsCategoryNameValid("VISIBILITY", hud, out whyNot, visibility).ShouldBeTrue(whyNot);
+        validator.IsVariableNameValid("SCORE", hud, custom, out whyNot).ShouldBeTrue(whyNot);
+        validator.IsVariableNameValid("LABEL", hud, exposed, out whyNot).ShouldBeTrue(whyNot);
+        validator.IsElementNameValid("HUD", null, hud, out whyNot).ShouldBeTrue(whyNot);
+        new NameRules().IsBehaviorNameValid("HUDBEHAVIOR", behavior, new[] { behavior }, out whyNot).ShouldBeTrue(whyNot);
+    }
+
+    [Fact]
     public void IsVariableNameValid_RejectsAFormsPropertyNameOfTheElementsBehaviors()
     {
         BehaviorSave behavior = new BehaviorSave { Name = "SliderBehavior" };

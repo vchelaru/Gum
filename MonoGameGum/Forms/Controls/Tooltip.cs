@@ -81,14 +81,16 @@ public class Tooltip : FrameworkElement
     protected override void ReactToVisualChanged()
     {
         RefreshInternalVisualReferences();
-        ApplyContentToText();
         base.ReactToVisualChanged();
     }
 
     /// <inheritdoc/>
-    protected override void RefreshInternalVisualReferences()
+    protected override void RefreshInternalVisualReferences() => RefreshNamedChildren();
+
+    internal override void RefreshNamedChildren()
     {
         _textInstance = Visual?.GetGraphicalUiElementByName("TextInstance");
+        ApplyContentToText();
     }
 
     private void ApplyContentToText()

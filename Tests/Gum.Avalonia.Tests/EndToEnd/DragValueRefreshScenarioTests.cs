@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.Avalonia.Plugins.VariableGrid;
@@ -145,6 +146,7 @@ public class DragValueRefreshScenarioTests
         isMarked.ShouldBe(new[] { true });
     }
 
+    [NeedsDisplay]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -237,6 +239,56 @@ public class DragValueRefreshScenarioTests
 
         shown.Add(Shown(tree, "Rotation"));
         shown.ShouldBe(new[] { "0", "mixed", "0", "mixed", "mixed" });
+    }
+
+    /// <summary>
+    /// A value refresh keeps what is typed in a row whose objects differ, and Enter then gives it to all of them.
+    /// <paramref name="field"/> is the unlinked field to type in, or -1 for the row's single or shared one.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("Rectangle", "Rotation", "Rotation", -1)]
+    [InlineData("Rectangle", "CornerRadius", "CornerRadius", -1)]
+    [InlineData("Rectangle", "CornerRadius", "CustomRadiusTopLeft", 0)]
+    [InlineData("Rectangle", "CornerRadius", "CustomRadiusTopRight", 1)]
+    [InlineData("Rectangle", "CornerRadius", "CustomRadiusBottomLeft", 2)]
+    [InlineData("Rectangle", "CornerRadius", "CustomRadiusBottomRight", 3)]
+    [InlineData("NineSlice", "BorderScale", "BorderScale", -1)]
+    [InlineData("NineSlice", "BorderScale", "CustomBorderScaleTop", 1)]
+    [InlineData("NineSlice", "CustomFrameTextureCoordinateWidth", "CustomFrameTextureCoordinateWidth", -1)]
+    public void Refresh_WhileTypingInAMixedRow_KeepsTheTextForEnter(string type, string row, string variable, int field)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        InstanceSave first = tree.Project.AddInstance(card, "First", type);
+        InstanceSave second = tree.Project.AddInstance(card, "Second", type);
+        card.DefaultState!.SetValue("First." + row, 9f, "float");
+        card.DefaultState.SetValue("Second." + row, 20f, "float");
+        tree.SaveAll();
+        tree.Grid.Select(first, second);
+        tree.Grid.Member(row).IsIndeterminate.ShouldBeTrue();
+        TextBox box;
+        if (tree.Grid.Row(row).Displayer is LinkedOverridesDisplay linked)
+        {
+            if (field >= 0)
+            {
+                linked.ToggleLinked();
+                tree.Grid.Settle();
+            }
+            box = field >= 0 ? linked.CornerTextBoxes[field] : linked.UniformTextBox;
+        }
+        else
+        {
+            box = tree.Grid.TextField(row);
+        }
+
+        tree.Grid.Input.TypeInto(box, "4");
+        tree.Grid.GridManager.RefreshVariablesDataGridValues();
+        tree.Grid.Settle();
+        box.Text.ShouldBe("4");
+        tree.Grid.Input.Press(Key.Enter, PhysicalKey.Enter);
+
+        card.DefaultState.GetValue("First." + variable).ShouldBe(4f);
+        card.DefaultState.GetValue("Second." + variable).ShouldBe(4f);
     }
 
     private static string ShownTexts(ProjectTreeHarness tree, string[] rows)

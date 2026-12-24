@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Input;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Plugins;
@@ -17,6 +18,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 public class ResizeRotatedCanvasScenarioTests
 {
     [Theory]
+    [NeedsDisplay]
     [InlineData(0, 30)]
     [InlineData(0, 90)]
     [InlineData(30, 0)]
@@ -94,5 +96,42 @@ public class ResizeRotatedCanvasScenarioTests
             double radians = (parentRotation + rotation) * Math.PI / 180;
             return new Vector(vector.X * Math.Cos(radians) + vector.Y * Math.Sin(radians), vector.Y * Math.Cos(radians) - vector.X * Math.Sin(radians));
         }
+    }
+
+    /// <summary>With Alt, the dragged corner goes to the grid and the center stays (#9772).</summary>
+    [Fact]
+    [NeedsDisplay]
+    public void AltDrag_WithSnapToGrid_GrowsAroundTheCenter()
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            using CanvasHarness canvas = new CanvasHarness();
+            ComponentSave card = canvas.Project.AddComponent("Card");
+            InstanceSave box = canvas.AddInstance(card, "Box", "Container", x: 50, y: 50, width: 100, height: 60);
+            canvas.Tree.SaveAll();
+            canvas.Tree.Click(canvas.Tree.NodeFor(box));
+            canvas.Frame();
+            (bool snap, int gridSize) = (canvas.Editor.SnapToGrid, canvas.Editor.GridSize);
+            try
+            {
+                canvas.Editor.SnapToGrid = true;
+                canvas.Editor.GridSize = 16;
+                Point from = canvas.WindowPointOf(156, 116);
+                canvas.HoldKey(Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
+                canvas.Drag(from, from + new Vector(24, 18), RawInputModifiers.Alt, steps: 4);
+                canvas.ReleaseKey(Key.LeftAlt, PhysicalKey.AltLeft);
+            }
+            finally
+            {
+                canvas.Editor.SnapToGrid = snap;
+                canvas.Editor.GridSize = gridSize;
+            }
+
+            // The corner goes from 150, 110 to 174, 128, next to 176, 128. The center is 100, 80.
+            GraphicalUiElement visual = canvas.Wireframe.GetRepresentation(card.GetInstance("Box")!)!;
+            new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight }.ShouldBe(new[] { 24f, 32f, 152f, 96f });
+            canvas.AssertOracles();
+        });
     }
 }

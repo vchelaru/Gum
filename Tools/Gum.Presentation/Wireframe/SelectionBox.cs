@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -26,11 +27,15 @@ public readonly record struct SelectionBox(Vector2 TopLeft, float Width, float H
             max.X - min.X, max.Y - min.Y, rotation);
     }
 
-    /// <summary>The rotation on the canvas that all of <paramref name="objects"/> have, or 0 when they differ.</summary>
+    /// <summary>
+    /// The rotation on the canvas that all of <paramref name="objects"/> have, or 0 when they differ. Whole turns do not
+    /// count, so 180 and -180 are the same.
+    /// </summary>
     public static float GetSharedRotation(IEnumerable<IRenderableIpso> objects)
     {
-        List<float> rotations = objects.Select(item => item.GetAbsoluteRotation()).Distinct().ToList();
-        return rotations.Count == 1 ? rotations[0] : 0;
+        List<float> rotations = objects.Select(item => item.GetAbsoluteRotation()).ToList();
+        return rotations.Count > 0 && rotations.All(rotation => MathF.Abs(MathF.IEEERemainder(rotation - rotations[0], 360)) < .001f)
+            ? rotations[0] : 0;
     }
 
     private static IEnumerable<Vector2> GetCorners(IRenderableIpso item, Matrix3x2 toBox)

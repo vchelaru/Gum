@@ -189,6 +189,23 @@ public abstract class ThumbRangeBase : RangeBase
 
     private protected override void ReactToVisualChangedBeforeRangeDefaults()
     {
+        RefreshNamedChildren();
+#if FRB
+        Visual.RollOver += HandleThisRollOverFrb;
+#else
+        Visual.RollOver += HandleThisRollOver;
+#endif
+
+        SetComputedSmallChange(10);
+    }
+
+    // The thumb and track HookParts last subscribed to. Track can fall back to the thumb's parent, which a
+    // detached thumb no longer has, so the property cannot be used to unsubscribe.
+    private Button? _hookedThumb;
+    private InteractiveGue? _hookedTrack;
+
+    internal override void RefreshNamedChildren()
+    {
         var thumbInstanceUncasted =
             this.Visual.GetGraphicalUiElementByName("ThumbInstance");
         var thumbVisual = thumbInstanceUncasted as InteractiveGue;
@@ -204,59 +221,89 @@ public abstract class ThumbRangeBase : RangeBase
 
         RefreshInternalVisualReferences();
 
-        if (thumbVisual != null)
+        if (thumbVisual == null)
         {
-            if (thumbVisual.FormsControlAsObject == null)
-            {
-                thumb = new Button(thumbVisual);
-            }
-            else
-            {
-                thumb = thumbVisual.FormsControlAsObject as Button;
-            }
-            if (thumb != null)
-            {
-                thumb.IsDragHandle = true;
-                // An internal part of this control, never a tab stop of its own (#7422).
-                thumb.GamepadTabbingFocusBehavior = TabbingFocusBehavior.SkipOnTab;
-                thumb.Push += HandleThumbPush;
+            thumb = null;
+        }
+        else if (thumbVisual.FormsControlAsObject == null)
+        {
+            thumb = new Button(thumbVisual);
+        }
+        else
+        {
+            thumb = thumbVisual.FormsControlAsObject as Button;
+        }
 
-                // A visual assigned (or reassigned) while this control is disabled
-                // must start out disabled too. Only disable here: an enabled control
-                // must not re-enable a thumb the Visual authored as disabled.
-                if (!IsEnabled)
-                {
-                    thumb.IsEnabled = false;
-                }
+        if (thumb != null && thumb != _hookedThumb)
+        {
+            thumb.IsDragHandle = true;
+            // An internal part of this control, never a tab stop of its own (#7422).
+            thumb.GamepadTabbingFocusBehavior = TabbingFocusBehavior.SkipOnTab;
+
+            // A visual assigned (or reassigned) while this control is disabled
+            // must start out disabled too. Only disable here: an enabled control
+            // must not re-enable a thumb the Visual authored as disabled.
+            if (!IsEnabled)
+            {
+                thumb.IsEnabled = false;
             }
         }
-#if FRB
-        if(thumb != null)
-        {
-            thumb.Visual.DragOver += HandleThumbDragFrb;
-        }
-        Visual.RollOver += HandleThisRollOverFrb;
-        if (Track != null)
-        {
-            Track.Push += HandleTrackPushFrb;
-            Track.RollOver += HandleTrackHoverFrb;
-            Track.DragOver += HandleTrackDraggingFrb;
-        }
-#else
+
+        UnhookParts(_hookedThumb, _hookedTrack);
+        _hookedThumb = thumb;
+        _hookedTrack = Track;
+        HookParts(_hookedThumb, _hookedTrack);
+    }
+
+    /// <summary>Subscribes to the thumb and track. Every subscription is undone in <see cref="UnhookParts"/>.</summary>
+    private protected virtual void HookParts(Button? thumb, InteractiveGue? track)
+    {
         if (thumb != null)
         {
+            thumb.Push += HandleThumbPush;
+#if FRB
+            thumb.Visual.DragOver += HandleThumbDragFrb;
+#else
             thumb.Visual.Dragging += HandleDragOver;
-        }
-        Visual.RollOver += HandleThisRollOver;
-        if(Track != null)
-        {
-            Track.Push += HandleTrackPush;
-            Track.HoverOver += HandleTrackHover;
-            Track.Dragging += HandleTrackDragging;
-        }
 #endif
+        }
+        if (track != null)
+        {
+#if FRB
+            track.Push += HandleTrackPushFrb;
+            track.RollOver += HandleTrackHoverFrb;
+            track.DragOver += HandleTrackDraggingFrb;
+#else
+            track.Push += HandleTrackPush;
+            track.HoverOver += HandleTrackHover;
+            track.Dragging += HandleTrackDragging;
+#endif
+        }
+    }
 
-        SetComputedSmallChange(10);
+    private protected virtual void UnhookParts(Button? thumb, InteractiveGue? track)
+    {
+        if (thumb != null)
+        {
+            thumb.Push -= HandleThumbPush;
+#if FRB
+            thumb.Visual.DragOver -= HandleThumbDragFrb;
+#else
+            thumb.Visual.Dragging -= HandleDragOver;
+#endif
+        }
+        if (track != null)
+        {
+#if FRB
+            track.Push -= HandleTrackPushFrb;
+            track.RollOver -= HandleTrackHoverFrb;
+            track.DragOver -= HandleTrackDraggingFrb;
+#else
+            track.Push -= HandleTrackPush;
+            track.HoverOver -= HandleTrackHover;
+            track.Dragging -= HandleTrackDragging;
+#endif
+        }
     }
 
     // WARNING: This intentionally uses `virtual` (hiding FrameworkElement.RefreshInternalVisualReferences)
@@ -309,32 +356,14 @@ public abstract class ThumbRangeBase : RangeBase
     {
         base.ReactToVisualRemoved();
 
-        if (thumb != null)
-        {
-            thumb.Push -= HandleThumbPush;
-#if FRB
-            thumb.Visual.DragOver -= HandleThumbDragFrb;
-#else
-            thumb.Visual.Dragging -= HandleDragOver;
-#endif
-        }
+        UnhookParts(_hookedThumb, _hookedTrack);
+        _hookedThumb = null;
+        _hookedTrack = null;
 #if FRB
         Visual.RollOver -= HandleThisRollOverFrb;
 #else
         Visual.RollOver -= HandleThisRollOver;
 #endif
-        if (Track != null)
-        {
-#if FRB
-            Track.Push -= HandleTrackPushFrb;
-            Track.RollOver -= HandleTrackHoverFrb;
-            Track.DragOver -= HandleTrackDraggingFrb;
-#else
-            Track.Push -= HandleTrackPush;
-            Track.HoverOver -= HandleTrackHover;
-            Track.Dragging -= HandleTrackDragging;
-#endif
-        }
     }
 
 

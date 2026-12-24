@@ -1,13 +1,5 @@
-using Gum.Mvvm;
 using StateAnimationPlugin.ViewModels;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Gum.Services;
 using Gum.Services.Dialogs;
-using ToolsUtilities;
 
 namespace StateAnimationPlugin.Managers
 {
@@ -40,12 +32,7 @@ namespace StateAnimationPlugin.Managers
                 {
                     var toPaste = CopiedData.CopiedAnimation.Clone();
 
-                    toPaste.Name = CopiedData.CopiedAnimation.Name;
-                    while (mainViewModel.Animations.Any(item => item.Name == toPaste.Name))
-                    {
-                        toPaste.Name = StringFunctions.IncrementNumberAtEnd(toPaste.Name);
-                    }
-                    mainViewModel.Animations.Add(toPaste);
+                    mainViewModel.AddCopy(toPaste, toPaste.Name);
                     mainViewModel.SelectedAnimation = toPaste;
                 }
             }

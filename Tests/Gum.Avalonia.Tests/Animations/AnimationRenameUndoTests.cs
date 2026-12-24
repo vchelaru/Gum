@@ -143,6 +143,59 @@ public class AnimationRenameUndoTests
 
     #endregion
 
+    #region Changing only the casing
+
+    [AvaloniaFact]
+    public void RenamingToAnotherCasing_IsFollowedByEveryKeyframe_AndUndoesAndRedoes()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        (ComponentSave button, InstanceSave icon) = InstanceSubAnimationTests.ButtonWithAnimatedIcon(editor);
+        InstanceSubAnimationTests.AddIconBlink(editor, icon);
+        ComponentSave iconType = editor.Project.Components.Single(component => component.Name == "Icon");
+        editor.Select(iconType);
+        editor.AddAnimation("Intro");
+        editor.Dialogs.AnswerNext<SubAnimationSelectionDialogViewModel>(dialog =>
+        {
+            dialog.SelectedContainer = dialog.AnimationContainers!.First();
+            dialog.SelectedAnimation = dialog.Animations.Single(animation => animation.Name == "Blink");
+            return true;
+        });
+        editor.PickAddKeyframe("Sub-Animation");
+
+        ProjectFileSnapshot start = RenameBlink(editor, iconType, "BLINK");
+
+        editor.ViewModel.Animations.Select(animation => animation.Name).ShouldBe(new[] { "BLINK", "Intro" });
+        PlayedAnimations(editor, iconType).ShouldBe(new[] { "BLINK" });
+        PlayedAnimations(editor, button).ShouldBe(new[] { "IconInstance.BLINK" });
+        ProjectFileSnapshot renamed = editor.SnapshotFiles();
+        editor.Undo();
+        editor.SnapshotFiles().ShouldMatch(start, "undo");
+        editor.Redo();
+        editor.SnapshotFiles().ShouldMatch(renamed, "redo");
+        editor.Undo();
+        editor.SnapshotFiles().ShouldMatch(start, "second undo");
+    }
+
+    [AvaloniaFact]
+    public void RenamingToTheSameName_TakesNoUndoStep_AndWritesNoFile()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        Scenario scenario = RenameBlinkToWink(editor);
+        PlayedAnimations(editor, scenario.Button).ShouldBe(new[] { "IconInstance.Wink" });
+        // A save drops comments, so they show whether a file was written with the same animations.
+        File.AppendAllText(editor.AnimationFilePath(scenario.Button), "<!-- by hand -->");
+        File.AppendAllText(editor.AnimationFilePath(scenario.IconType), "<!-- by hand -->");
+        int steps = editor.UndoManager.History.Actions.Count();
+        ProjectFileSnapshot before = editor.SnapshotFiles();
+
+        RenameAnimation(editor, scenario.IconType, "Wink", "Wink");
+
+        editor.UndoManager.History.Actions.Count().ShouldBe(steps);
+        editor.SnapshotFiles().ShouldMatch(before, "nothing was renamed");
+    }
+
+    #endregion
+
     #region Nested sub-animations
 
     [AvaloniaFact]

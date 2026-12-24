@@ -269,6 +269,9 @@ public class ItemsControl : ScrollViewer
     {
         base.ReactToVisualChanged();
 
+        // RefreshNamedChildren subscribed; until the rows are in place their changes are not item changes.
+        UnhookInnerPanelChildren();
+
         // The row bookkeeping describes the previous Visual's panel (if any).
         HandleCollectionReset();
 
@@ -300,6 +303,169 @@ public class ItemsControl : ScrollViewer
             {
                 AddItemsToInnerPanel(codeAddedItems);
             }
+        }
+    }
+
+    internal override void RefreshNamedChildren()
+    {
+        // Unsubscribed while the rows move to a panel a hot reload replaced, so they stay the same items.
+        UnhookInnerPanelChildren();
+        GraphicalUiElement? previousPanel = InnerPanel;
+        base.RefreshNamedChildren();
+        if (InnerPanel != null)
+        {
+            InnerPanel.Children.CollectionChanged += HandleInnerPanelCollectionChanged;
+        }
+
+        if (IsRefreshingAfterReload && InnerPanel != null && InnerPanel != previousPanel)
+        {
+            // Items added while the Visual never had a panel have no rows yet.
+            List<object>? itemsWithoutRows = previousPanel == null && items.Count > 0 ? items.Cast<object>().ToList() : null;
+            TakeAuthoredRowsOfReplacedPanel();
+            if (itemsWithoutRows != null)
+            {
+                AddItemsToInnerPanel(itemsWithoutRows);
+            }
+        }
+    }
+
+    // The reload already put the rows the Visual authored in the new panel, which the control did not see.
+    private void TakeAuthoredRowsOfReplacedPanel()
+    {
+        List<(GraphicalUiElement Visual, FrameworkElement Row)> authoredRows = new();
+        foreach (GraphicalUiElement child in InnerPanel.Children)
+        {
+            if (child.ElementGueContainingThis == Visual &&
+                (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && IsAuthoredRow(control))
+            {
+                authoredRows.Add((child, control));
+            }
+        }
+
+        if (_isItemsAssigned)
+        {
+            _detachedAuthoredRows.Clear();
+            InnerPanel.Children.CollectionChanged -= HandleInnerPanelCollectionChanged;
+            DetachAuthoredRows(authoredRows);
+            InnerPanel.Children.CollectionChanged += HandleInnerPanelCollectionChanged;
+            return;
+        }
+
+        foreach ((GraphicalUiElement visual, FrameworkElement row) in authoredRows)
+        {
+            HandleCollectionNewItemCreated(row, InnerPanel.Children.IndexOf(visual));
+        }
+    }
+
+    /// <summary>
+    /// Gives <see cref="Items"/> the authored rows a hot reload left in the control, in the order the reload put them.
+    /// Items added in code keep their places. Runs after every reload and changes nothing when nothing differs.
+    /// </summary>
+    internal void SyncAuthoredItemsAfterReload()
+    {
+        List<FrameworkElement> rows = GetAuthoredRowsAfterReload();
+        if (_isItemsAssigned)
+        {
+            // The caller's collection is not the reload's to edit, so a new authored row leaves, as when Items was assigned.
+            _detachedAuthoredRows.RemoveAll(detached =>
+                detached.Row.ElementGueContainingThis == null || rows.Any(row => row.Visual == detached.Row));
+            DetachAuthoredRows(rows.Where(row => row.Visual.Parent == InnerPanel && !items.Contains(row))
+                .Select(row => ((GraphicalUiElement)row.Visual, row)).ToList());
+            return;
+        }
+
+        // Found first: an open submenu shows the remaining items again as each one is removed.
+        List<object> removed = items.OfType<FrameworkElement>()
+            .Where(item => item.Visual is { } visual && IsRemovedByReload(visual)).ToList<object>();
+        foreach (object item in removed)
+        {
+            _isSyncingVisualAuthoredItems = true;
+            try
+            {
+                items.Remove(item);
+            }
+            finally
+            {
+                _isSyncingVisualAuthoredItems = false;
+            }
+        }
+
+        rows.RemoveAll(row => row.Visual.ElementGueContainingThis != Visual && !items.Contains(row) && !AdoptsRowsOfOtherElements);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (!items.Contains(rows[i]))
+            {
+                int next = i == 0 ? rows.FindIndex(items.Contains) : -1;
+                AdoptVisualAuthoredItem(rows[i], i > 0 ? items.IndexOf(rows[i - 1]) + 1 : next > -1 ? items.IndexOf(rows[next]) : 0);
+            }
+            else if (rows[i].Visual.ElementGueContainingThis == Visual && !IsVisualAuthoredItem(rows[i]))
+            {
+                _visualAuthoredItems.Add(rows[i]);
+            }
+        }
+
+        List<object> ordered = items.Cast<object>().ToList();
+        List<int> places = rows.Select(row => ordered.IndexOf(row)).OrderBy(place => place).ToList();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            ordered[places[i]] = rows[i];
+        }
+        _isSyncingVisualAuthoredItems = true;
+        try
+        {
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                // Not by value: Items can hold equal objects more than once.
+                if (!ReferenceEquals(items[i], ordered[i]) && items is ObservableCollection<object> collection)
+                {
+                    int from = i;
+                    while (!ReferenceEquals(collection[from], ordered[i]))
+                    {
+                        from++;
+                    }
+                    collection.Move(from, i);
+                }
+            }
+        }
+        finally
+        {
+            _isSyncingVisualAuthoredItems = false;
+        }
+        OnAuthoredItemsSynced();
+    }
+
+    /// <summary>The rows made from instances of the project that are still in it, in the order a restart shows them.</summary>
+    private protected virtual List<FrameworkElement> GetAuthoredRowsAfterReload()
+    {
+        List<FrameworkElement> rows = new List<FrameworkElement>();
+        if (InnerPanel != null)
+        {
+            foreach (GraphicalUiElement child in InnerPanel.Children)
+            {
+                if (child.Tag is global::Gum.DataTypes.InstanceSave && child.ElementGueContainingThis != null &&
+                    (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement row && IsAuthoredRow(row))
+                {
+                    rows.Add(row);
+                }
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>Called when <see cref="Items"/> matches the reloaded project.</summary>
+    private protected virtual void OnAuthoredItemsSynced() { }
+
+    /// <summary>Whether a row that a screen, not this control's own component, puts in the control becomes one of <see cref="Items"/>.</summary>
+    internal virtual bool AdoptsRowsOfOtherElements => false;
+
+    private static bool IsRemovedByReload(GraphicalUiElement visual) =>
+        visual.Tag is global::Gum.DataTypes.InstanceSave && visual.ElementGueContainingThis == null && visual.Parent == null;
+
+    private void UnhookInnerPanelChildren()
+    {
+        if (InnerPanel != null)
+        {
+            InnerPanel.Children.CollectionChanged -= HandleInnerPanelCollectionChanged;
         }
     }
 
@@ -552,11 +718,7 @@ public class ItemsControl : ScrollViewer
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
-
-        if (InnerPanel != null)
-        {
-            InnerPanel.Children.CollectionChanged -= HandleInnerPanelCollectionChanged;
-        }
+        UnhookInnerPanelChildren();
 
         RestoreDetachedAuthoredRows();
         DropVisualAuthoredItems();
@@ -930,6 +1092,9 @@ public class ItemsControl : ScrollViewer
         {
             case NotifyCollectionChangedAction.Add when e.NewItems != null:
                 InsertItemVisuals(e.NewItems, e.NewStartingIndex);
+                break;
+            case NotifyCollectionChangedAction.Move when _isSyncingVisualAuthoredItems:
+                // The rows are already in this order.
                 break;
             case NotifyCollectionChangedAction.Move:
                 {

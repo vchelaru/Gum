@@ -113,6 +113,18 @@ internal sealed class ToolProjectFixture : IDisposable
 
     public IElementCommands ElementCommands { get; }
 
+    /// <summary>
+    /// Puts a project where the New Project dialog's default name and location point, so the dialog opens refusing them, as it
+    /// does for a user who kept the default name once. OK stays off until the folder checks of the next edit finish.
+    /// </summary>
+    public void TakeDefaultNewProjectName()
+    {
+        string parent = Path.Combine(ProjectFolder, "Taken");
+        Directory.CreateDirectory(Path.Combine(parent, "MyGame"));
+        File.WriteAllText(Path.Combine(parent, "MyGame", "MyGame.gumj"), string.Empty);
+        Services.GetRequiredService<INewProjectLocationSettings>().RememberNewProjectParent(parent);
+    }
+
     #region Building the project
 
     /// <summary>

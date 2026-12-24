@@ -549,22 +549,27 @@ public partial class ElementAnimationsViewModel : ViewModel
                 _nameValidator.IsAnimationNameValid(v, Element, Animations, out string? whyInvalid, SelectedAnimation) ? null : whyInvalid,
         };
 
-        if (_dialogService.GetUserString(message, null, options) is { } result)
+        if (_dialogService.GetUserString(message, null, options) is { } result && result != SelectedAnimation.Name)
         {
             using UndoLock undoLock = _undoManager.RequestLock();
             using (CoalesceSaves())
             {
                 var oldAnimationName = SelectedAnimation.Name;
+                // Of two animations with one name, keyframes play the first, so they don't follow the other's rename.
+                bool isPlayedByName = !Animations.TakeWhile(animation => animation != SelectedAnimation)
+                    .Any(animation => animation.Name == oldAnimationName);
                 SelectedAnimation.Name = result;
 
-                _renameManager.HandleRename(
-                    SelectedAnimation,
-                    oldAnimationName, Animations, Element);
+                if (isPlayedByName)
+                {
+                    _renameManager.HandleRename(
+                        SelectedAnimation,
+                        oldAnimationName, Animations, Element);
+                    _undoManager.RecordAnimationRename(oldAnimationName, result);
+                }
 
                 // A keyframe left broken may name the animation's new name.
                 LinkPlayedAnimations();
-
-                _undoManager.RecordAnimationRename(oldAnimationName, result);
             }
         }
     }
@@ -636,9 +641,21 @@ public partial class ElementAnimationsViewModel : ViewModel
 
         // The copy is a new animation; the keyframes that play the original keep playing it, here
         // and in the elements whose instances play it, so this is not a rename.
-        copyOfAnimation.Name = $"Copy of {copyOfAnimation.Name}";
+        AddCopy(copyOfAnimation, $"Copy of {copyOfAnimation.Name}");
+    }
 
-        Animations.Add(copyOfAnimation);
+    /// <summary>
+    /// Adds <paramref name="copy"/>, a duplicated or pasted animation, as <paramref name="name"/>, with a number
+    /// at the end when an animation of this element already has that name. Ignores case, as the name validator does.
+    /// </summary>
+    public void AddCopy(AnimationViewModel copy, string name)
+    {
+        while (Animations.Any(animation => string.Equals(animation.Name, name, StringComparison.InvariantCultureIgnoreCase)))
+        {
+            name = StringFunctions.IncrementNumberAtEnd(name);
+        }
+        copy.Name = name;
+        Animations.Add(copy);
     }
 
     private void OnAnyChange(object? sender, string? propertyName)
