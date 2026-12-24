@@ -37,6 +37,10 @@ public class ResizeInputHandler : InputHandlerBase
     // The value at the push of every variable the drag can change.
     private readonly List<(InstanceSave? Instance, string Name, float Value)> _valuesAtPush = new List<(InstanceSave?, string, float)>();
 
+    // Each of several objects' share of the drag, measured at the push so that the sizes on the way make no difference.
+    // Empty between drags.
+    private readonly Dictionary<object, Vector2> _shares = new Dictionary<object, Vector2>();
+
     // How much the drag has changed each object's size since the push, before any snap. For the keys, see GetKey.
     private readonly Dictionary<object, Vector2> _sizeOffsets = new Dictionary<object, Vector2>();
 
@@ -151,7 +155,31 @@ public class ResizeInputHandler : InputHandlerBase
             }
         }
         RecordValuesAtPush();
+        RecordSharesAtPush();
     }
+
+    private void RecordSharesAtPush()
+    {
+        _shares.Clear();
+        // The handles were last fitted to the canvas as drawn, which may be rounded to whole pixels.
+        _resizeHandlesVisual.Update();
+        List<ElementWithState> elementStack = Context.SelectedState.GetTopLevelElementStack();
+        foreach (InstanceSave instance in Context.SelectedState.SelectedInstances)
+        {
+            if (GetVisual(instance, elementStack) is { } visual)
+            {
+                _shares[GetKey(instance)] = GetShare(visual);
+            }
+        }
+    }
+
+    /// <summary>
+    /// How much of a drag the object takes: all of it when it is the only one, and otherwise its part of the width and
+    /// height the handles go around.
+    /// </summary>
+    private Vector2 GetShare(IPositionedSizedObject visual) => Context.SelectedState.SelectedInstances.Count() < 2 ? Vector2.One : new Vector2(
+        _resizeHandlesVisual.HandlesWidth != 0 ? visual.Width / _resizeHandlesVisual.HandlesWidth : 1,
+        _resizeHandlesVisual.HandlesHeight != 0 ? visual.Height / _resizeHandlesVisual.HandlesHeight : 1);
 
     private void RecordValuesAtPush()
     {
@@ -340,6 +368,7 @@ public class ResizeInputHandler : InputHandlerBase
         }
 
         _sideGrabbed = ResizeSide.None;
+        _shares.Clear();
     }
 
     /// <summary>
@@ -1247,15 +1276,9 @@ public class ResizeInputHandler : InputHandlerBase
                 break;
         }
 
-        if (_resizeHandlesVisual.HandlesWidth != 0)
-        {
-            widthMultiplier *= (((IPositionedSizedObject)ipso).Width / _resizeHandlesVisual.HandlesWidth);
-        }
-
-        if (_resizeHandlesVisual.HandlesHeight != 0)
-        {
-            heightMultiplier *= (((IPositionedSizedObject)ipso).Height / _resizeHandlesVisual.HandlesHeight);
-        }
+        Vector2 share = _shares.TryGetValue(GetKey(instanceSave), out Vector2 atPush) ? atPush : GetShare(ipso);
+        widthMultiplier *= share.X;
+        heightMultiplier *= share.Y;
 
         if (Context.HotkeyManager.IsPressedInControl(Context.HotkeyManager.ResizeFromCenter))
         {

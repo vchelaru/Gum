@@ -301,7 +301,7 @@ public class ResizeRotatedTests : ResizeDragTestBase
         float grandparentRotation, float parentRotation, float rotation, bool isFlipped, DragMode mode)
     {
         int seed = GetSeed(grandparentRotation, parentRotation, rotation, isFlipped, mode);
-        // Float noise can round a half the other way.
+        // The results match before the rounding on release, which can take two sides of a half to different whole numbers.
         float tolerance = mode.HasFlag(DragMode.WholeNumbers) ? 1.02f : .02f;
         List<string> wrong = new List<string>();
         for (int i = 0; i < Sides.Length; i++)
@@ -323,6 +323,7 @@ public class ResizeRotatedTests : ResizeDragTestBase
                 _camera.Zoom = random.Next(1, 3);
                 GraphicalUiElement.GlobalFontScale = 2;
                 _restrictToUnitValues = mode.HasFlag(DragMode.WholeNumbers);
+                _haveHandlesSize = true;
                 GraphicalUiElement grandparent = AddParent(_root, 100, 80, 400, 320, grandparentRotation);
                 GraphicalUiElement parent = AddParent(grandparent, 40, 20, 240, 200, parentRotation, isFlipped);
                 ResizeSide side = Sides[i];
@@ -392,6 +393,32 @@ public class ResizeRotatedTests : ResizeDragTestBase
         Box after = Box.Of(_visuals[0]);
         (after.TopLeft - new Vector2(left, top)).Length().ShouldBeLessThan(.01f, after.ToString());
         (after.Size - new Vector2(width, height)).Length().ShouldBeLessThan(.01f, after.ToString());
+    }
+
+    /// <summary>Each object's share of the drag is measured at the push, so the way to the end makes no difference.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeveralObjects_GetTheSameSizes_WhateverPathTheCursorTook(bool isFromCenter)
+    {
+        _haveHandlesSize = true;
+        _isResizeFromCenterHeld = isFromCenter;
+        List<float> straight = DragAlong((60, 44));
+        List<float> around = DragAlong(Enumerable.Range(1, 40).Select(step => (step * 3f, step * -1f)).Append((-70, 90)).Append((60, 44)).ToArray());
+        List<float> outAndBack = DragAlong((60, 44), (-20, 15), (0, 0));
+
+        around.Zip(straight).ShouldAllBe(pair => MathF.Abs(pair.First - pair.Second) < .01f);
+        outAndBack.Zip(new[] { 50f, 50, 100, 60, 170, 70, 60, 80 }).ShouldAllBe(pair => MathF.Abs(pair.First - pair.Second) < .01f);
+
+        List<float> DragAlong(params (float X, float Y)[] path)
+        {
+            Clear();
+            Add("Wide", DimensionUnitType.Absolute, 50, 50, 100, 60, 5, 5);
+            Add("Tall", DimensionUnitType.Absolute, 170, 70, 60, 80, 5, 5);
+            _root.UpdateLayout();
+            Drag(snapToGrid: false, ResizeSide.BottomRight, path);
+            return _visuals.SelectMany(visual => new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight }).ToList();
+        }
     }
 
     [Fact]
