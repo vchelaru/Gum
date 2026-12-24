@@ -164,26 +164,107 @@ public class LayoutReferenceCanvasScenarioTests
         Stored("F.X").ShouldBe(100f);
     });
 
-    /// <summary>A line that feeds itself has no final value: an edit ends, and adds one evaluation and not one per pass.</summary>
     [Fact]
-    public void ALoopThroughTheLayout_Ends() => OnCard((canvas, card) =>
+    public void TypedEdit_InADerivedComponent_StoresItsOwnResults() => OnCard((canvas, card) =>
     {
-        canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
-        TypeLines(canvas, "A", "Width = A.AbsoluteWidth + 10");
-        float drawn = Drawn(canvas, "A.Width");
-
-        canvas.Tree.Grid.TypeAndEnter("Y", "60");
+        AddChain(canvas, card, isEndFirst: true);
+        canvas.Tree.SaveAll();
+        canvas.Project.AddComponent("Derived", "Card");
+        canvas.Project.SaveAndReload();
+        canvas.Tree.TreeManager.RefreshUi();
+        ElementSave derived = ObjectFinder.Self.GetElementSave("Derived")!;
+        canvas.Tree.Click(canvas.Tree.NodeFor(derived.Instances.Single(instance => instance.Name == "A")));
         canvas.Frame();
 
-        Stored("A.Width").ShouldBe(drawn + 10f);
+        canvas.Tree.Grid.TypeAndEnter("Width", "62");
+        canvas.Frame();
+
+        derived.DefaultState!.GetValue("B.X").ShouldBe(66f);
+        derived.DefaultState!.GetValue("C.X").ShouldBe(90f);
+        Expect(canvas, isDrawn: false, ("B.X", 44f), ("C.X", 68f));
+    });
+
+    /// <summary>
+    /// A line that feeds itself has no final value: an edit evaluates it once for the file. The canvas evaluates it for each
+    /// of its own layouts, here for the edit and for the lines that follow it. Settling the others must not add to that.
+    /// </summary>
+    [Theory]
+    [InlineData("+ 10")]
+    [InlineData("* 10")]
+    public void ALineThatFeedsItself_IsEvaluatedOnce_AndTheOthersSettle(string change) => OnCard((canvas, card) =>
+    {
+        float Change(float value) => change == "+ 10" ? value + 10 : value * 10;
+        AddFollowers(canvas, card, count: 20);
+        AddChain(canvas, card, isEndFirst: true);
+        canvas.AddInstance(card, "D", "Container", x: 300, y: 200, width: 20, height: 20);
+        TypeLines(canvas, "D", $"Width = D.AbsoluteWidth {change}");
+        float stored = Stored("D.Width");
+        Select(canvas, "A");
+
+        foreach (float width in new[] { 62f, 70f })
+        {
+            float drawn = Drawn(canvas, "D.Width");
+            canvas.Tree.Grid.TypeAndEnter("Width", width.ToString());
+            canvas.Frame();
+
+            Stored("D.Width").ShouldBe(Change(drawn));
+            Drawn(canvas, "D.Width").ShouldBe(Change(Change(Change(drawn))));
+            Expect(canvas, ("B.X", width + 4), ("C.X", width + 28), ("F20.X", width));
+        }
+
+        canvas.Undo();
+        canvas.Undo();
+        Stored("D.Width").ShouldBe(stored);
+        Expect(canvas, ("B.X", 44f), ("C.X", 68f), ("F20.X", 40f));
     });
 
     [Fact]
-    public void WithoutSuchALine_AnEditDoesNotRebuildTheCanvas() => OnCard((canvas, card) =>
+    public void LinesThatFeedEachOther_AreEvaluatedOnce() => OnCard((canvas, card) =>
+    {
+        canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
+        canvas.AddInstance(card, "B", "Container", x: 0, y: 100, width: 40, height: 40);
+        TypeLines(canvas, "A", "Width = B.AbsoluteWidth + 1");
+        TypeLines(canvas, "B", "Width = A.AbsoluteWidth + 1");
+        float a = Drawn(canvas, "A.Width");
+        float b = Drawn(canvas, "B.Width");
+
+        canvas.Tree.Grid.TypeAndEnter("Y", "110");
+        canvas.Frame();
+
+        (Stored("A.Width"), Stored("B.Width")).ShouldBe((b + 1, a + 1));
+        (Drawn(canvas, "A.Width"), Drawn(canvas, "B.Width")).ShouldBe((b + 1, b + 2));
+    });
+
+    /// <summary>Twice the lines take about twice the evaluations, not four times.</summary>
+    [Fact]
+    public void TypedEdit_EvaluationsGrowWithTheNumberOfLines()
+    {
+        int CountFor(int lines)
+        {
+            int evaluations = 0;
+            OnCard((canvas, card) =>
+            {
+                canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
+                AddFollowers(canvas, card, lines);
+                Select(canvas, "A");
+                evaluations = LayoutReferenceScenarioTests.CountEvaluations(_ => canvas.Tree.Grid.TypeAndEnter("Width", "62"));
+                Expect(canvas, ("F1.X", 62f), ($"F{lines}.X", 62f));
+            });
+            return evaluations;
+        }
+
+        int few = CountFor(20);
+        CountFor(40).ShouldBeLessThan(few * 3);
+    }
+
+    [Theory]
+    [InlineData("A.Width")]
+    [InlineData("A.AbsoluteRight")]
+    public void TypedSize_DoesNotRebuildTheCanvas(string read) => OnCard((canvas, card) =>
     {
         canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
         canvas.AddInstance(card, "F", "Container", x: 100, y: 100, width: 10, height: 10);
-        TypeLines(canvas, "F", "X = A.Width");
+        TypeLines(canvas, "F", $"X = {read}");
         Select(canvas, "A");
         GraphicalUiElement? root = canvas.Wireframe.RootGue;
 
@@ -206,6 +287,16 @@ public class LayoutReferenceCanvasScenarioTests
         TypeLines(canvas, isEndFirst ? "B" : "C", isEndFirst ? "X = A.AbsoluteRight + 4" : "X = B.AbsoluteRight + 4");
     }
 
+    // F1, F2 and so on start where A ends.
+    private static void AddFollowers(CanvasHarness canvas, ComponentSave card, int count)
+    {
+        for (int i = 1; i <= count; i++)
+        {
+            canvas.AddInstance(card, "F" + i, "Container", x: 40, y: 250, width: 5, height: 5);
+            LayoutReferenceScenarioTests.AddLine(card, "F" + i, "X = A.AbsoluteRight");
+        }
+    }
+
     private static void TypeLines(CanvasHarness canvas, string instance, params string[] lines)
     {
         Select(canvas, instance);
@@ -224,11 +315,17 @@ public class LayoutReferenceCanvasScenarioTests
         Expect(canvas, after);
     }
 
-    private static void Expect(CanvasHarness canvas, params (string Name, float Value)[] expected)
+    private static void Expect(CanvasHarness canvas, params (string Name, float Value)[] expected) => Expect(canvas, isDrawn: true, expected);
+
+    private static void Expect(CanvasHarness canvas, bool isDrawn, params (string Name, float Value)[] expected)
     {
         string Describe(Func<string, float> read) => string.Join(", ", expected.Select(item => $"{item.Name}={read(item.Name)}"));
         string wanted = string.Join(", ", expected.Select(item => $"{item.Name}={item.Value}"));
-        $"stored {Describe(Stored)}; drawn {Describe(name => Drawn(canvas, name))}".ShouldBe($"stored {wanted}; drawn {wanted}");
+        Describe(Stored).ShouldBe(wanted, "stored");
+        if (isDrawn)
+        {
+            Describe(name => Drawn(canvas, name)).ShouldBe(wanted, "drawn");
+        }
     }
 
     private static float Stored(string name) => (float)Card.DefaultState!.GetValue(name)!;

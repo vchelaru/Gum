@@ -384,7 +384,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             .ToList();
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         return _cascade.ReactToEdit(element, state, valuesBefore, edits, _wireframeObjectManager.GetRepresentation, isFullCommit,
-            inheriting => _undoManager?.Value.IncludeDependentElements(inheriting));
+            inheriting => _undoManager?.Value.IncludeDependentElements(inheriting), areRowsApplied: true);
     }
 
     private IReadOnlyCollection<string> SettleOnCanvas(ElementSave element, StateSave state, LayoutReferences lines,
