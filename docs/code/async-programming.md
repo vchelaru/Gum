@@ -2,7 +2,7 @@
 
 ## Introduction
 
-UI events may interact with systems that are async (return `Task`). MonoGame projects have no default synchronization context, so without one your `await` continuations are not guaranteed to resume on the primary thread — touching UI state from the wrong thread can crash or render mid-update.
+UI events may interact with systems that are async (return `Task`). MonoGame and raylib projects have no default synchronization context, so code after an `await` may resume on a thread other than the primary one. Changing UI or loading a font or texture from that thread can crash the game or render mid-update.
 
 Gum ships with `Gum.Async.SingleThreadSynchronizationContext` to keep all continuations on the primary thread, and exposes a single-line opt-in.
 
