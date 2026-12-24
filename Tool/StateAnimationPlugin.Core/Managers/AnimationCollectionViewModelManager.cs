@@ -8,6 +8,7 @@ using Gum.StateAnimation.SaveClasses;
 using StateAnimationPlugin.ViewModels;
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using ToolsUtilities;
 
 namespace StateAnimationPlugin.Managers;
@@ -26,6 +27,8 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     private readonly IOutputManager _outputManager;
     private readonly IProjectManager _projectManager;
     private readonly IFileCommands _fileCommands;
+    // By element, not path: a rename moves the file.
+    private readonly ConditionalWeakTable<ElementSave, KnownFile> _knownFiles = new ConditionalWeakTable<ElementSave, KnownFile>();
 
     public AnimationCollectionViewModelManager(
         ISelectedState selectedState,
@@ -68,57 +71,154 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     /// <inheritdoc/>
     public ElementAnimationsSave? GetElementAnimationsSave(ElementSave element)
     {
-        ElementAnimationsSave? model = null;
-        var fileName = _animationFilePathService.GetAbsoluteAnimationFileNameFor(element);
+        KnownFile known = ReadFile(element);
+        return known.Contents == null ? null : Parse(known.Contents, known.IsJson);
+    }
 
-        if (fileName?.Exists() == true)
+    /// <inheritdoc/>
+    public AnimationSaveResult Save(ElementAnimationsViewModel viewModel)
+    {
+        ElementSave? currentElement = _selectedState.SelectedElement;
+        if (currentElement == null)
+        {
+            return AnimationSaveResult.Saved;
+        }
+        KnownFile known = ReadFile(currentElement);
+        if (!known.IsUnreadable && known.HasBecomeReadable)
+        {
+            return AnimationSaveResult.ReadableSinceLoad;
+        }
+        AnimationSaveResult result = Write(currentElement, viewModel.ToSave(), (path, save) => save.Save(path));
+        if (result == AnimationSaveResult.Saved)
+        {
+            // The file no longer holds a change made on disk before this.
+            known.HasChanged = false;
+        }
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public AnimationSaveResult SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true) =>
+        Write(element, save, ElementAnimationFiles.WriteOrDelete, updateElement);
+
+    // Every write goes through here, so a file that cannot be read is never written over.
+    private AnimationSaveResult Write(ElementSave element, ElementAnimationsSave save, Action<string, ElementAnimationsSave> write, bool updateElement = true)
+    {
+        KnownFile known = ReadFile(element);
+        if (known.IsUnreadable)
+        {
+            return known.IsInUse ? AnimationSaveResult.CannotOpen : AnimationSaveResult.CannotRead;
+        }
+        if (_animationFilePathService.GetAbsoluteAnimationFileNameFor(element) is { } file)
+        {
+            _fileWatchManager.IgnoreNextChangeUntil(file.FullPath);
+            try
+            {
+                write(file.FullPath, save);
+            }
+            catch (Exception exception) when (FileOperationFailure.IsAccessFailure(exception))
+            {
+                // Otherwise the watcher takes the next change, by the program that holds the file, for this save.
+                _fileWatchManager.RecordWrittenContent(file.FullPath);
+                return AnimationSaveResult.CannotOpen;
+            }
+            bool hadChanged = known.HasChanged;
+            ReadFile(element);
+            known.HasChanged = hadChanged;
+            if (updateElement)
+            {
+                UpdateAnimationFileReference(element, save);
+            }
+        }
+        return AnimationSaveResult.Saved;
+    }
+
+    /// <inheritdoc/>
+    public bool TakeDiskChange(ElementSave element)
+    {
+        KnownFile known = ReadFile(element);
+        bool hasChanged = known.HasChanged;
+        known.HasChanged = false;
+        known.HasBecomeReadable = false;
+        return hasChanged;
+    }
+
+    /// <inheritdoc/>
+    public bool IsAnimationFileUnreadable(ElementSave element) => ReadFile(element).IsUnreadable;
+
+    private KnownFile ReadFile(ElementSave element)
+    {
+        KnownFile known = _knownFiles.GetOrCreateValue(element);
+        FilePath? file = _animationFilePathService.GetAbsoluteAnimationFileNameFor(element);
+        byte[]? contents = null;
+        bool isJson = file != null && ElementAnimationsSave.IsJsonFormat(file.FullPath);
+        if (file?.Exists() == true)
         {
             try
             {
-                model = ElementAnimationsSave.Load(fileName.FullPath);
+                contents = File.ReadAllBytes(file.FullPath);
+                if (!AreSame(contents, known.Contents))
+                {
+                    Parse(contents, isJson);
+                }
             }
             catch (Exception exception)
             {
-                _outputManager.AddError(exception.ToString());
+                // The file is read again for every name check, but reported once.
+                if (!known.IsUnreadable)
+                {
+                    _outputManager.AddError($"Could not read {file.FullPath}: {exception.Message}");
+                }
+                known.IsUnreadable = true;
+                known.IsInUse = contents == null;
+                // The first contents that can be read then are a change on disk.
+                known.IsKnown = true;
+                return known;
             }
         }
 
-        return model;
+        bool isChanged = known.IsKnown && !AreSame(contents, known.Contents);
+        known.HasChanged |= isChanged;
+        known.HasBecomeReadable |= known.IsUnreadable && isChanged;
+        known.IsUnreadable = false;
+        known.IsInUse = false;
+        known.IsKnown = true;
+        known.Contents = contents;
+        known.IsJson = isJson;
+        return known;
     }
 
-    /// <inheritdoc/>
-    public void Save(ElementAnimationsViewModel viewModel)
+    private static bool AreSame(byte[]? first, byte[]? second) =>
+        first == null || second == null ? first == second : first.AsSpan().SequenceEqual(second);
+
+    private static ElementAnimationsSave Parse(byte[] contents, bool isJson) =>
+        ElementAnimationsSave.Load(new MemoryStream(contents), isJson)
+        ?? throw new InvalidDataException("The file is empty");
+
+    /// <summary>What the element's animation file held when it could last be read.</summary>
+    private sealed class KnownFile
     {
-        var currentElement = _selectedState.SelectedElement;
+        /// <summary>False before Gum first looked at the file.</summary>
+        public bool IsKnown;
 
-        if (currentElement == null)
-        {
-            return;
-        }
+        /// <summary>Null when there was no file, or none that could be read yet.</summary>
+        public byte[]? Contents;
 
-        var fileName = _animationFilePathService.GetAbsoluteAnimationFileNameFor(currentElement);
+        public bool IsJson;
 
-        if (fileName != null)
-        {
-            var save = viewModel.ToSave();
+        /// <summary>Whether the contents changed on disk and <see cref="TakeDiskChange"/> has not told so yet.</summary>
+        public bool HasChanged;
 
-            _fileWatchManager.IgnoreNextChangeUntil(fileName.FullPath);
-            save.Save(fileName.FullPath);
-            UpdateAnimationFileReference(currentElement, save);
-        }
-    }
+        /// <summary>
+        /// Whether a file that could not be read turned out to hold something else than <see cref="Contents"/>, so that a tab
+        /// loaded before does not show it. Until <see cref="TakeDiskChange"/>.
+        /// </summary>
+        public bool HasBecomeReadable;
 
-    /// <inheritdoc/>
-    public void SaveElementAnimations(ElementSave element, ElementAnimationsSave save)
-    {
-        var fileName = _animationFilePathService.GetAbsoluteAnimationFileNameFor(element);
+        public bool IsUnreadable;
 
-        if (fileName != null)
-        {
-            _fileWatchManager.IgnoreNextChangeUntil(fileName.FullPath);
-            ElementAnimationFiles.WriteOrDelete(fileName.FullPath, save);
-            UpdateAnimationFileReference(element, save);
-        }
+        /// <summary>Whether <see cref="IsUnreadable"/> is because the file could not be opened.</summary>
+        public bool IsInUse;
     }
 
     /// <inheritdoc/>
