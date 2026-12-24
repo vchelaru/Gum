@@ -39,6 +39,12 @@ Assert-Plan 'GPU projects never get a stream name that forces software rendering
 Assert-Plan 'the Cli tests do not wait for the integration tests' windows 'GumCommon/GumCommon.csproj' `
     @('test Tests/Gum.Cli.Tests `[tests-1`] *!~*', 'test Tests/Gum.Cli.Tests `[gpu-2`] *', 'test MonoGameGum.Tests `[tests-2`] *', 'test Tests/MonoGameGum.IntegrationTests `[gpu-1`] 30 *')
 
+Assert-Plan 'the CI jobs that are not test projects run or are named' windows 'GumCommon/GumCommon.csproj' `
+    @('generated Tools/build-generated-code.ps1', '*Native*Aot*Smoke*') @('NOT RUN CI job Build-Generated-Code*')
+
+Assert-Plan 'macOS names the CI jobs that only run on Windows' macos 'GumCommon/GumCommon.csproj' `
+    @('NOT RUN CI job Build-Generated-Code (only on Windows)', 'NOT RUN CI job Native-AOT-Smoke (only on Windows)') @('generated *', 'aot *')
+
 Assert-Plan 'both halves of a split project run, with their filters' windows 'MonoGameGum.Tests/BaseTestClass.cs' `
     @('test MonoGameGum.Tests *--filter "FullyQualifiedName~*', 'test MonoGameGum.Tests *--filter "FullyQualifiedName!~*') @('test Tests/Gum.Cli.Tests *')
 
