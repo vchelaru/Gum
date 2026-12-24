@@ -251,9 +251,21 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     public IReadOnlyCollection<string> ApplyRows(ElementSave element, StateSave state, GraphicalUiElement? liveRoot, bool isFullCommit = true) =>
         ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers: null, onlyOwnRows: null, liveRoot, isFullCommit, beforeInheritingChange: null);
 
-    /// <summary>Applies only <paramref name="onlyRows"/> of <paramref name="state"/>, and the rows it inherits.</summary>
-    internal void ApplyRows(ElementSave element, StateSave state, ICollection<ReferenceRow> onlyRows, GraphicalUiElement? liveRoot, bool isFullCommit) =>
-        ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers: null, onlyRows, liveRoot, isFullCommit, beforeInheritingChange: null);
+    /// <summary>Applies one row in effect on <paramref name="state"/>, as <see cref="ApplyRows(ElementSave, StateSave, GraphicalUiElement?, bool)"/> applies them all.</summary>
+    internal void ApplyRow(ElementSave element, StateSave state, ReferenceRow row, GraphicalUiElement? liveRoot, bool isFullCommit)
+    {
+        if (state == element.DefaultState && InheritedReferenceRows.IsInherited(element, row))
+        {
+            _inheritedRows.Apply(element, new[] { row }, liveRoot, isFullCommit);
+            return;
+        }
+        ElementSaveExtensions.VariableReferenceAssignmentResult result =
+            ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, state, liveRoot);
+        if (!string.IsNullOrEmpty(result.VariableName) && !ElementSaveExtensions.ValueEquality(result.OldValue, result.NewValue))
+        {
+            InheritedReferenceRows.NotifyChanged(element, result.VariableName!, result.OldValue, isFullCommit);
+        }
+    }
 
     private IReadOnlyList<ReferenceRow> GetInheritedRowsInEffect(ElementSave element, StateSave state) =>
         state == element.DefaultState ? _inheritedRows.GetRowsInEffect(element) : Array.Empty<ReferenceRow>();

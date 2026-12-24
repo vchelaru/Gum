@@ -631,12 +631,11 @@ public class ElementCommands : IElementCommands
         {
             return;
         }
+        LayoutReferences? layoutLines = rootGue == null ? null : LayoutReferences.Find(element, stateSave);
+        layoutLines?.BeforeEvaluation(rootGue!);
         ElementSaveExtensions.ApplyVariableReferences(element, stateSave, rootGue);
         rootGue?.ApplyVariableReferences(stateSave);
-        if (rootGue != null && LayoutReferences.HasAny(element, stateSave))
-        {
-            LayoutReferences.Settle(element, stateSave, () => rootGue, isFullCommit: false);
-        }
+        layoutLines?.Settle(() => rootGue, isFullCommit: false);
     }
 
     // This runs on every step of a drag, so the lines are evaluated only when one can give a new value: it reads a changed

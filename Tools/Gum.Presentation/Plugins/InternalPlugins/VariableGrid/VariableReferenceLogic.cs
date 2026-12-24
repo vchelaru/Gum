@@ -355,20 +355,20 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     public string[] SettleLayoutReferences(ElementSave element)
     {
         StateSave? state = FindShownState(element);
-        return state == null || !LayoutReferences.HasAny(element, state)
+        return state == null || LayoutReferences.Find(element, state) is not { } lines
             ? Array.Empty<string>()
-            : SettleOnCanvas(element, state, isLaidOut: false, isFullCommit: true).ToArray();
+            : SettleOnCanvas(element, lines, isLaidOut: false, isFullCommit: true).ToArray();
     }
 
     // Settles the state's lines that read the layout, then updates what reads their results. Null when nothing changed.
     private EditReaction? SettleLayoutReferences(ElementSave element, StateSave state, bool isLaidOut, bool isFullCommit)
     {
-        if (!LayoutReferences.HasAny(element, state) || !_wireframeObjectManager.IsShowing(element, state))
+        if (LayoutReferences.Find(element, state) is not { } lines || !_wireframeObjectManager.IsShowing(element, state))
         {
             return null;
         }
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
-        IReadOnlyCollection<string> changed = SettleOnCanvas(element, state, isLaidOut, isFullCommit);
+        IReadOnlyCollection<string> changed = SettleOnCanvas(element, lines, isLaidOut, isFullCommit);
         if (changed.Count == 0)
         {
             return null;
@@ -381,14 +381,14 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             inheriting => _undoManager?.Value.IncludeDependentElements(inheriting));
     }
 
-    private IReadOnlyCollection<string> SettleOnCanvas(ElementSave element, StateSave state, bool isLaidOut, bool isFullCommit)
+    private IReadOnlyCollection<string> SettleOnCanvas(ElementSave element, LayoutReferences lines, bool isLaidOut, bool isFullCommit)
     {
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
         if (!isLaidOut)
         {
             _wireframeObjectManager.RefreshAll(forceLayout: true);
         }
-        return LayoutReferences.Settle(element, state, () => _wireframeObjectManager.GetRepresentation(element), isFullCommit);
+        return lines.Settle(() => _wireframeObjectManager.GetRepresentation(element), isFullCommit);
     }
 
     // A drag has already put its values on the canvas, and its release reacts to each of them: no rebuild for those.
