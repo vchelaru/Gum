@@ -211,6 +211,7 @@ namespace StateAnimationPlugin.Managers
                 {
                     try
                     {
+                        _animationCollectionViewModelManager.NoteFileRead(elementReferencing);
                         var animationSave = ElementAnimationsSave.Load(fileName.FullPath);
 
                         var potentialAnimations = animationSave.Animations
@@ -236,6 +237,7 @@ namespace StateAnimationPlugin.Managers
                         if(didChange)
                         {
                             animationSave.Save(fileName.FullPath);
+                            _animationCollectionViewModelManager.NoteFileWritten(elementReferencing);
                         }
                     }
                     catch (Exception e)

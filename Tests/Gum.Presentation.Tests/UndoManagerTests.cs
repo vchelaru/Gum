@@ -57,6 +57,12 @@ public class UndoManagerTests : BaseTestClass
             Store[element] = FileManager.CloneSaveObject(animations);
         }
 
+        public void ReadAnimationsChangedOnDisk(ElementSave element)
+        {
+        }
+
+        public bool IsAnimationFileUnreadable(ElementSave element) => false;
+
         public void RemoveKeyframesPlaying(ElementSave element, string instanceName)
         {
         }

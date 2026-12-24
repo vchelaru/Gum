@@ -26,4 +26,22 @@ public interface IAnimationSaveRepository
     /// and restores both as an empty save.
     /// </summary>
     void SaveElementAnimations(ElementSave element, ElementAnimationsSave save);
+
+    /// <summary>
+    /// Whether the element's animation file holds something else than the tool last read or wrote. Each change is
+    /// reported once.
+    /// </summary>
+    bool TakeDiskChange(ElementSave element);
+
+    /// <summary>
+    /// For code that reads and writes the element's animation file itself: call before reading, so a change made on disk is
+    /// not taken for the tool's.
+    /// </summary>
+    void NoteFileRead(ElementSave element);
+
+    /// <summary>For code that writes the element's animation file itself: call after writing it.</summary>
+    void NoteFileWritten(ElementSave element);
+
+    /// <summary>Whether the element has an animation file that cannot be read.</summary>
+    bool IsAnimationFileUnreadable(ElementSave element);
 }

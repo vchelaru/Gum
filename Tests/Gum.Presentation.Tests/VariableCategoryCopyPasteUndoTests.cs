@@ -61,6 +61,12 @@ public class VariableCategoryCopyPasteUndoTests : BaseTestClass
         {
         }
 
+        public void ReadAnimationsChangedOnDisk(ElementSave element)
+        {
+        }
+
+        public bool IsAnimationFileUnreadable(ElementSave element) => false;
+
         public void RemoveKeyframesPlaying(ElementSave element, string instanceName)
         {
         }

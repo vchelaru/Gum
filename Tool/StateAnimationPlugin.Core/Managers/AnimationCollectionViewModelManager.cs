@@ -9,6 +9,8 @@ using StateAnimationPlugin.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using ToolsUtilities;
 
 namespace StateAnimationPlugin.Managers;
@@ -28,6 +30,8 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     private readonly IProjectManager _projectManager;
     private readonly IFileCommands _fileCommands;
     private readonly HashSet<(string File, DateTime WrittenAt)> _reportedFiles = new HashSet<(string File, DateTime WrittenAt)>();
+    // By element, not path: a rename moves the file.
+    private readonly ConditionalWeakTable<ElementSave, KnownFile> _knownFiles = new ConditionalWeakTable<ElementSave, KnownFile>();
 
     public AnimationCollectionViewModelManager(
         ISelectedState selectedState,
@@ -73,6 +77,7 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
         ElementAnimationsSave? model = null;
         var fileName = _animationFilePathService.GetAbsoluteAnimationFileNameFor(element);
 
+        NoteFileRead(element);
         if (fileName?.Exists() == true)
         {
             try
@@ -110,6 +115,9 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
 
             _fileWatchManager.IgnoreNextChangeUntil(fileName.FullPath);
             save.Save(fileName.FullPath);
+            NoteFileWritten(currentElement);
+            // The file no longer holds a change made on disk before this.
+            _knownFiles.GetOrCreateValue(currentElement).HasChanged = false;
             UpdateAnimationFileReference(currentElement, save);
         }
     }
@@ -123,8 +131,62 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
         {
             _fileWatchManager.IgnoreNextChangeUntil(fileName.FullPath);
             ElementAnimationFiles.WriteOrDelete(fileName.FullPath, save);
+            NoteFileWritten(element);
             UpdateAnimationFileReference(element, save);
         }
+    }
+
+    /// <inheritdoc/>
+    public bool TakeDiskChange(ElementSave element)
+    {
+        NoteFileRead(element);
+        KnownFile known = _knownFiles.GetOrCreateValue(element);
+        bool hasChanged = known.HasChanged;
+        known.HasChanged = false;
+        return hasChanged;
+    }
+
+    /// <inheritdoc/>
+    public void NoteFileRead(ElementSave element)
+    {
+        KnownFile known = _knownFiles.GetOrCreateValue(element);
+        string contents = GetContentsHash(element);
+        known.HasChanged |= known.ContentsHash != null && known.ContentsHash != contents;
+        known.ContentsHash = contents;
+    }
+
+    /// <inheritdoc/>
+    public void NoteFileWritten(ElementSave element) =>
+        _knownFiles.GetOrCreateValue(element).ContentsHash = GetContentsHash(element);
+
+    /// <inheritdoc/>
+    public bool IsAnimationFileUnreadable(ElementSave element) =>
+        _animationFilePathService.GetAbsoluteAnimationFileNameFor(element)?.Exists() == true && GetElementAnimationsSave(element) == null;
+
+    // Empty when there is no file.
+    private string GetContentsHash(ElementSave element)
+    {
+        FilePath? file = _animationFilePathService.GetAbsoluteAnimationFileNameFor(element);
+        if (file?.Exists() != true)
+        {
+            return "";
+        }
+        try
+        {
+            return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file.FullPath)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "unreadable";
+        }
+    }
+
+    private sealed class KnownFile
+    {
+        /// <summary>Null before the tool has read or written the file.</summary>
+        public string? ContentsHash;
+
+        public bool HasChanged;
     }
 
     /// <inheritdoc/>

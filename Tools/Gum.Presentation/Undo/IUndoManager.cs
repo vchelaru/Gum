@@ -81,10 +81,11 @@ public interface IUndoManager
     void HandleElementReloaded(ElementSave reloaded);
 
     /// <summary>
-    /// Reacts to an animation file that changed on disk and was read again. The change is not an edit, so the next step
-    /// starts from the animations as they are now.
+    /// Reacts to the animation file of <paramref name="element"/> having changed on disk, once it was read again. The change
+    /// is not an edit, so the next step starts from the animations as they are now, and undoing or redoing the element's
+    /// steps so far leaves it alone.
     /// </summary>
-    void HandleAnimationsReloaded();
+    void HandleAnimationsChangedOnDisk(ElementSave element);
 
     /// <summary>
     /// Reacts to a behavior's file having been read again, as <see cref="HandleElementReloaded"/> does for an element.

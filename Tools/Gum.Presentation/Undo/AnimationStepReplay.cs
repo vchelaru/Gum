@@ -9,8 +9,8 @@ using ToolsUtilities;
 namespace Gum.Undo;
 
 /// <summary>
-/// Undoes or redoes a step's animation changes one animation at a time, so an animation whose file changed on disk since the
-/// step stays as it is in the file. Its keyframes still follow what the step renames (a state, a category, an instance, an
+/// Undoes or redoes the animation changes of a step whose animation file changed on disk since, one animation at a time, so
+/// an animation changed on disk stays as it is in the file. Its keyframes still follow what the step renames (a state, a category, an instance, an
 /// animation), or they would name something the element no longer has.
 /// </summary>
 public class AnimationStepReplay
@@ -37,7 +37,18 @@ public class AnimationStepReplay
     }
 
     /// <summary>Whether the step changed the animations or renamed something a keyframe can name.</summary>
-    public bool CanChangeAnimations => _to.Animations != null || _states.Count > 0 || _instance != null || _animations.Count > 0;
+    public bool ChangesAnimations => _to.Animations != null || _states.Count > 0 || _instance != null || _animations.Count > 0;
+
+    /// <summary>
+    /// Whether each animation of <paramref name="current"/> can be told from the others. Not when two share a name, unless
+    /// the animations are exactly what the step left or the step changed none.
+    /// </summary>
+    public bool CanMatch(ElementAnimationsSave current) =>
+        _to.Animations == null || AreEqual(_from.Animations!, current) ||
+        new[] { _from.Animations!, _to.Animations, current }.All(save => save.Animations.DistinctBy(animation => animation.Name).Count() == save.Animations.Count);
+
+    /// <summary>Whether <paramref name="current"/> is already what the step restores, or the step changed no animations.</summary>
+    public bool IsDone(ElementAnimationsSave current) => _to.Animations == null || AreEqual(_to.Animations, current);
 
     /// <summary>The animations to save.</summary>
     /// <param name="current">The element's animations now.</param>
@@ -50,6 +61,10 @@ public class AnimationStepReplay
         // A snapshot without animations is one of a step that changed none.
         ElementAnimationsSave from = FileManager.CloneSaveObject(_from.Animations ?? current);
         ElementAnimationsSave? to = _to.Animations == null ? null : FileManager.CloneSaveObject(_to.Animations);
+        if (to != null && FileManager.AreSaveObjectsEqual(to, now))
+        {
+            return null;
+        }
         if (to != null && FileManager.AreSaveObjectsEqual(from, now))
         {
             return to;
@@ -67,7 +82,7 @@ public class AnimationStepReplay
                 if (was == null || !FileManager.AreSaveObjectsEqual(was, animation))
                 {
                     result.Add(animation);
-                    if (IsChanged(was, restored))
+                    if (IsChanged(was, restored) && IsChanged(animation, restored))
                     {
                         keptFromDisk.Add(animation.Name);
                     }
@@ -96,8 +111,11 @@ public class AnimationStepReplay
             }
             now.Animations = result;
         }
-        return FileManager.AreSaveObjectsEqual(now, FileManager.CloneSaveObject(current)) ? null : now;
+        return AreEqual(now, current) ? null : now;
     }
+
+    private static bool AreEqual(ElementAnimationsSave first, ElementAnimationsSave second) =>
+        FileManager.AreSaveObjectsEqual(FileManager.CloneSaveObject(first), FileManager.CloneSaveObject(second));
 
     private static AnimationSave? Find(ElementAnimationsSave animations, string name) =>
         animations.Animations.FirstOrDefault(animation => animation.Name == name);

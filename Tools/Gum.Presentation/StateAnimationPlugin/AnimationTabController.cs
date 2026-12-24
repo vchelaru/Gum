@@ -175,25 +175,55 @@ public class AnimationTabController
         if (AnimationTabRefreshLogic.ShouldReloadAnimationsForChangedFile(filePath, selectedElementAnimationFile) ||
             PlaysAnimationFrom(filePath))
         {
-            // Capture the selection before the rebuild replaces every animation/keyframe instance, then
-            // reapply it so the external edit doesn't deselect the user's animation + keyframe (#3410).
-            var selection = AnimationTabRefreshLogic.CaptureAnimationSelection(ViewModel);
-
-            // forceReload bypasses CreateViewModel's same-element early-out: the external edit doesn't
-            // change the selection, so without forcing it the stale view model would survive and the
-            // tab would keep showing the pre-edit animations until the element was reselected. Mirrors
-            // the after-undo repaint (#3406).
-            RefreshViewModel(forceReload: true);
-
-            if (ViewModel != null)
-            {
-                AnimationTabRefreshLogic.RestoreAnimationSelection(ViewModel, selection);
-            }
+            ReloadTab();
         }
 
         if (AnimationTabRefreshLogic.IsAnimationFile(filePath))
         {
-            _undoManager.HandleAnimationsReloaded();
+            ElementSave? owner = _projectState.GumProjectSave?.AllElements
+                .FirstOrDefault(element => _animationFilePathService.GetAbsoluteAnimationFileNameFor(element) == filePath);
+            if (owner != null)
+            {
+                ReadAnimationsChangedOnDisk(owner);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Implements <c>IAnimationUndoProvider.ReadAnimationsChangedOnDisk</c>: reloads the tab when it shows the element, and
+    /// tells undo.
+    /// </summary>
+    public void ReadAnimationsChangedOnDisk(ElementSave element)
+    {
+        if (_animationCollectionViewModelManager.TakeDiskChange(element))
+        {
+            if (ViewModel?.Element == element)
+            {
+                ReloadTab();
+            }
+            _undoManager.HandleAnimationsChangedOnDisk(element);
+        }
+    }
+
+    /// <summary>Implements <c>IAnimationUndoProvider.IsAnimationFileUnreadable</c>.</summary>
+    public bool IsAnimationFileUnreadable(ElementSave element) =>
+        _animationCollectionViewModelManager.IsAnimationFileUnreadable(element);
+
+    private void ReloadTab()
+    {
+        // Capture the selection before the rebuild replaces every animation/keyframe instance, then
+        // reapply it so the external edit doesn't deselect the user's animation + keyframe (#3410).
+        var selection = AnimationTabRefreshLogic.CaptureAnimationSelection(ViewModel);
+
+        // forceReload bypasses CreateViewModel's same-element early-out: the external edit doesn't
+        // change the selection, so without forcing it the stale view model would survive and the
+        // tab would keep showing the pre-edit animations until the element was reselected. Mirrors
+        // the after-undo repaint (#3406).
+        RefreshViewModel(forceReload: true);
+
+        if (ViewModel != null)
+        {
+            AnimationTabRefreshLogic.RestoreAnimationSelection(ViewModel, selection);
         }
     }
 
@@ -539,6 +569,10 @@ public class AnimationTabController
             }
             _recordedAnimations = ViewModel?.ToSave();
             currentlyReferencedElement = element;
+            if (element != null && _animationCollectionViewModelManager.TakeDiskChange(element))
+            {
+                _undoManager.HandleAnimationsChangedOnDisk(element);
+            }
         }
 
         if (ViewModel == null)

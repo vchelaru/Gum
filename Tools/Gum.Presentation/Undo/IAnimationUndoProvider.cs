@@ -28,6 +28,15 @@ public interface IAnimationUndoProvider
     void ApplyAnimations(ElementSave element, ElementAnimationsSave animations);
 
     /// <summary>
+    /// Reads the element's animation file again if it changed on disk and the tool has not noticed yet, and tells undo
+    /// through <see cref="IUndoManager.HandleAnimationsChangedOnDisk"/>.
+    /// </summary>
+    void ReadAnimationsChangedOnDisk(ElementSave element);
+
+    /// <summary>Whether the element has an animation file that cannot be read, which is not the same as no animations.</summary>
+    bool IsAnimationFileUnreadable(ElementSave element);
+
+    /// <summary>
     /// Removes the keyframes of <paramref name="element"/> that play an animation of the instance
     /// named <paramref name="instanceName"/>, and saves. Called by Create Component for instances that
     /// moved out of the element. The caller holds an undo lock, so the change joins that record.
