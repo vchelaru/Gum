@@ -355,7 +355,7 @@ public class MoveInputHandler : InputHandlerBase
                 float grabbedValue = axis == XOrY.X
                     ? Context.GrabbedState.ComponentPosition.X
                     : Context.GrabbedState.ComponentPosition.Y;
-                didChange = SetAxisValue(gue, axis, stateSave, axis == XOrY.X ? "X" : "Y", grabbedValue, grabbedValue);
+                didChange = SetAxisValue(gue, axis, stateSave, null, grabbedValue, grabbedValue);
             }
         }
         else
@@ -378,8 +378,8 @@ public class MoveInputHandler : InputHandlerBase
 
                 // Despite the field names, AbsoluteX/Y are the local X/Y at grab.
                 didChange |= changesX
-                    ? SetAxisValue(gue, XOrY.X, stateSave, instance.Name + ".X", grabbed.AbsoluteX, grabbed.StateX)
-                    : SetAxisValue(gue, XOrY.Y, stateSave, instance.Name + ".Y", grabbed.AbsoluteY, grabbed.StateY);
+                    ? SetAxisValue(gue, XOrY.X, stateSave, instance, grabbed.AbsoluteX, grabbed.StateX)
+                    : SetAxisValue(gue, XOrY.Y, stateSave, instance, grabbed.AbsoluteY, grabbed.StateY);
             }
         }
 
@@ -412,9 +412,11 @@ public class MoveInputHandler : InputHandlerBase
         return change != Vector2.Zero;
     }
 
-    private static bool SetAxisValue(GraphicalUiElement gue, XOrY axis, StateSave stateSave,
-        string variableName, float visualValue, float? stateValue)
+    private bool SetAxisValue(GraphicalUiElement gue, XOrY axis, StateSave stateSave,
+        InstanceSave? instance, float visualValue, float? stateValue)
     {
+        string baseVariableName = axis == XOrY.X ? "X" : "Y";
+        string variableName = instance == null ? baseVariableName : instance.Name + "." + baseVariableName;
         float currentVisualValue = axis == XOrY.X ? gue.X : gue.Y;
         if (currentVisualValue == visualValue && stateSave.GetValue(variableName) as float? == stateValue)
         {
@@ -430,6 +432,7 @@ public class MoveInputHandler : InputHandlerBase
         {
             gue.Y = visualValue;
         }
+        Context.ElementCommands.ApplyReferencesAfterChange(baseVariableName, instance);
         return true;
     }
 
