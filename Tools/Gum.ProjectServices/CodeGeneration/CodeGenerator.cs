@@ -852,7 +852,7 @@ public class CodeGenerator
     /// <c>global::Type</c> with no namespace. A bare name can bind to an inherited member of the same name
     /// (ComboBox.ListBox), and NS.Type can bind NS to a nested namespace of the generated code's namespace.
     /// </summary>
-    private static string ToQualifiedElementName(string namespaceName, string className) =>
+    internal static string ToQualifiedElementName(string namespaceName, string className) =>
         string.IsNullOrWhiteSpace(namespaceName) ? "global::" + className : "global::" + namespaceName + "." + className;
 
     /// <summary>

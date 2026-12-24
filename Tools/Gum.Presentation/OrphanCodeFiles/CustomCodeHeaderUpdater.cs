@@ -125,22 +125,20 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
                 continue;
             }
 
-            string contents;
-            bool hasByteOrderMark;
+            SourceFileText original;
             try
             {
-                contents = File.ReadAllText(file.FullPath);
-                hasByteOrderMark = HasByteOrderMark(file.FullPath);
+                original = SourceFileText.Read(file.FullPath);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 continue;
             }
 
-            string updated = _headerRewriter.Rewrite(contents, element, elementSettings, projectSettings, previousInheritanceLocation);
-            if (updated != contents)
+            string updated = _headerRewriter.Rewrite(original.Contents, element, elementSettings, projectSettings, previousInheritanceLocation);
+            if (updated != original.Contents)
             {
-                rewrites.Add(new Rewrite(element.Name, new FilePath(Path.GetFullPath(file.FullPath)), updated, hasByteOrderMark));
+                rewrites.Add(new Rewrite(element.Name, new FilePath(Path.GetFullPath(file.FullPath)), original.GetBytes(updated)));
             }
         }
         return rewrites;
@@ -163,9 +161,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         {
             foreach (Rewrite rewrite in rewrites)
             {
-                UTF8Encoding encoding = new UTF8Encoding(rewrite.HasByteOrderMark);
-                byte[] content = encoding.GetPreamble().Concat(encoding.GetBytes(rewrite.Contents)).ToArray();
-                _backupService.WriteCreatedFile(backup, rewrite.File, content, rewrite.File);
+                _backupService.WriteCreatedFile(backup, rewrite.File, rewrite.Content, rewrite.File);
             }
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
@@ -176,13 +172,5 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         return null;
     }
 
-    // A rewrite keeps the file's byte order mark, so only the header lines change.
-    private static bool HasByteOrderMark(string path)
-    {
-        byte[] start = new byte[3];
-        using FileStream stream = File.OpenRead(path);
-        return stream.Read(start, 0, 3) == 3 && start[0] == 0xEF && start[1] == 0xBB && start[2] == 0xBF;
-    }
-
-    private sealed record Rewrite(string ElementName, FilePath File, string Contents, bool HasByteOrderMark);
+    private sealed record Rewrite(string ElementName, FilePath File, byte[] Content);
 }

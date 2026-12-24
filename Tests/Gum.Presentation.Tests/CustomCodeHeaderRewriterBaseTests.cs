@@ -42,6 +42,47 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
         result.ShouldContain("partial class BigCard : global::System.IDisposable\n");
     }
 
+    // Every form Gum has written, and layouts a user may have changed; any other base is the user's.
+    [Theory]
+    [InlineData(": Tile", true)]
+    [InlineData(": MyGame.Components.Tile", true)]
+    [InlineData(": global::MyGame.Components.Tile", true)]
+    [InlineData("\n    : Tile // Tile\n    , IFoo<A, B>", true)]
+    [InlineData(": Tile where", true)]
+    [InlineData("", false)]
+    [InlineData(": BigTile", false)]
+    [InlineData(": Tiles", false)]
+    [InlineData(": Other.Tile", false)]
+    [InlineData(": IFoo<Tile>, IBar", false)]
+    [InlineData("// : Tile", false)]
+    public void RewriteRenamedBase_ReplacesOnlyTheOldBaseName(string baseList, bool replaced)
+    {
+        string contents = $"class Tile2 : Tile {{ }}\r\npartial class BigCard {baseList}\r\n{{\r\n    Tile tile;\r\n}}";
+
+        string result = CreateRewriter().RewriteRenamedBase(contents, _project.Components[1], "global::MyGame.Components.Tile", Settings(InheritanceLocation.InCustomCode));
+
+        string expectedList = replaced
+            ? new System.Text.RegularExpressions.Regex(@": \S*Tile").Replace(baseList, ": global::MyGame.Components.Cards.Card", 1)
+            : baseList;
+        result.ShouldBe(contents.Replace("BigCard " + baseList, "BigCard " + expectedList));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xEF, 0xBB, 0xBF, (byte)'a', 0xC3, 0xA9 }, "a\u00e9")]
+    [InlineData(new byte[] { (byte)'a', 0xC3, 0xA9 }, "a\u00e9")]
+    [InlineData(new byte[] { 0xFF, 0xFE, (byte)'a', 0 }, "a")]
+    [InlineData(new byte[] { (byte)'a', 0xE9 }, "a\u00e9")]
+    public void SourceFileText_WritesTheBytesItRead(byte[] bytes, string expected)
+    {
+        string path = Path.Combine(_tempDirectory, "File.cs");
+        File.WriteAllBytes(path, bytes);
+
+        SourceFileText file = SourceFileText.Read(path);
+
+        file.Contents.ShouldBe(expected);
+        file.GetBytes(file.Contents).ShouldBe(bytes);
+    }
+
     [Fact]
     public void Rewrite_InheritanceInCustomCode_ReplacesABareOldBaseWithTheQualifiedOne()
     {
@@ -86,7 +127,10 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
         result.ShouldContain(expectedHeader);
     }
 
-    private string Rewrite(string contents, InheritanceLocation inheritanceLocation, InheritanceLocation? previousInheritanceLocation = null)
+    private string Rewrite(string contents, InheritanceLocation inheritanceLocation, InheritanceLocation? previousInheritanceLocation = null) =>
+        CreateRewriter().Rewrite(contents, _project.Components[1], elementSettings: null, Settings(inheritanceLocation), previousInheritanceLocation);
+
+    private CustomCodeHeaderRewriter CreateRewriter()
     {
         ObjectFinder.Self.GumProjectSave = _project;
         Mock<INameVerifier> nameVerifier = new();
@@ -96,18 +140,17 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
         CodeGenerationNameVerifier codeGenNameVerifier = new(nameVerifier.Object);
         FixedProjectDirectoryProvider directoryProvider = new(_tempDirectory + Path.DirectorySeparatorChar);
         CodeGenerator codeGenerator = new(codeGenNameVerifier, new LocalizationService(), new CodeOutputElementSettingsManager(directoryProvider), directoryProvider);
-        CustomCodeHeaderRewriter rewriter = new(codeGenerator, new CustomCodeGenerator(codeGenerator, codeGenNameVerifier));
-        CodeOutputProjectSettings settings = new CodeOutputProjectSettings
-        {
-            CodeProjectRoot = "./",
-            RootNamespace = "MyGame",
-            AppendFolderToNamespace = true,
-            OutputLibrary = OutputLibrary.GumForms,
-            InheritanceLocation = inheritanceLocation
-        };
-
-        return rewriter.Rewrite(contents, _project.Components[1], elementSettings: null, settings, previousInheritanceLocation);
+        return new CustomCodeHeaderRewriter(codeGenerator, new CustomCodeGenerator(codeGenerator, codeGenNameVerifier));
     }
+
+    private static CodeOutputProjectSettings Settings(InheritanceLocation inheritanceLocation) => new CodeOutputProjectSettings
+    {
+        CodeProjectRoot = "./",
+        RootNamespace = "MyGame",
+        AppendFolderToNamespace = true,
+        OutputLibrary = OutputLibrary.GumForms,
+        InheritanceLocation = inheritanceLocation
+    };
 
     private static ComponentSave CreateComponent(string name, string baseType)
     {

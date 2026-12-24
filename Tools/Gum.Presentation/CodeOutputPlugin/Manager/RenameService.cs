@@ -1,8 +1,11 @@
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.Diagnostics;
 using Gum.Managers;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Gum.Services.Dialogs;
 using ToolsUtilities;
 using Gum.ToolStates;
@@ -17,6 +20,7 @@ public class RenameService
     private readonly CodeOutputElementSettingsManager _elementSettingsManager;
     private readonly IDialogService _dialogService;
     private readonly IFileCommands _fileCommands;
+    private readonly CustomCodeGenerator _customCodeGenerator;
     private readonly CustomCodeHeaderRewriter _headerRewriter;
 
     public RenameService(CodeGenerationService codeGenerationService,
@@ -33,6 +37,7 @@ public class RenameService
         _codeGenerator = codeGenerator;
         _dialogService = dialogService;
         _fileCommands = fileCommands;
+        _customCodeGenerator = customCodeGenerator;
         _headerRewriter = new CustomCodeHeaderRewriter(codeGenerator, customCodeGenerator);
     }
 
@@ -58,6 +63,9 @@ public class RenameService
             var oldCustomFileName = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, codeOutputProjectSettings, visualApi, oldName);
             var newCustomFileName = _codeGenerationFileLocationsService.GetCustomCodeFileName(element, elementSettings, codeOutputProjectSettings, visualApi);
             RegenerateAndMoveCode(element, elementSettings, codeOutputProjectSettings, oldGeneratedFileName, oldCustomFileName, newCustomFileName);
+            UpdateBaseInDerivedCustomFiles(element,
+                _customCodeGenerator.GetQualifiedClassName(element, oldName, elementSettings, codeOutputProjectSettings),
+                codeOutputProjectSettings);
         }
         catch (FileOperationException e)
         {
@@ -183,24 +191,85 @@ public class RenameService
             return;
         }
 
-        string edits = "";
-        try
-        {
-            string contents = FileManager.FromFileText(customFile.FullPath);
-            string updated = UpdateHeadersInCustomCode(contents, element, elementSettings, codeOutputProjectSettings);
-            if (updated != contents)
-            {
-                edits = DescribeHeaderEdits(contents, updated);
-                FileManager.SaveText(updated, customFile.FullPath);
-            }
-        }
-        catch (Exception e) when (FileOperationFailure.IsAccessFailure(e))
+        RewriteResult result = RewriteCustomFile(customFile,
+            contents => UpdateHeadersInCustomCode(contents, element, elementSettings, codeOutputProjectSettings));
+        if (result.Failure != null)
         {
             _dialogService.ShowMessage(
                 $"Could not update the namespace and class name in this custom code file:\n{customFile.FullPath}\n\n" +
                 "The file may be read-only, open in another program, or locked by source control. " +
-                $"Make it writable, then edit it by hand so it matches the generated code.{edits}\n\nDetails: {e.Message}",
+                $"Make it writable, then edit it by hand so it matches the generated code.{result.Edits}\n\nDetails: {result.Failure}",
                 $"Error updating code for \"{element}\"");
+        }
+    }
+
+    // Elements further down name their own base, which was not renamed.
+    private void UpdateBaseInDerivedCustomFiles(ElementSave element, string oldBaseClass, CodeOutputProjectSettings codeOutputProjectSettings)
+    {
+        List<string> failures = new List<string>();
+        foreach (ElementSave derived in ObjectFinder.Self.GetElementsInheritingFrom(element)
+            .Where(item => item.BaseType == element.Name))
+        {
+            CodeOutputElementSettings settings = _elementSettingsManager.LoadOrCreateSettingsFor(derived);
+            if (settings.GenerationBehavior == GenerationBehavior.NeverGenerate)
+            {
+                ToolLog.Write("codegen.renameBase", detail: $"{derived.Name}: skipped, never generated");
+                continue;
+            }
+
+            FilePath? customFile = _codeGenerationFileLocationsService.GetCustomCodeFileName(
+                derived, settings, codeOutputProjectSettings, _codeGenerator.GetVisualApiForElement(derived));
+            if (customFile?.Exists() != true)
+            {
+                ToolLog.Write("codegen.renameBase", detail: $"{derived.Name}: skipped, no custom code file");
+                continue;
+            }
+
+            RewriteResult result = RewriteCustomFile(customFile,
+                contents => _headerRewriter.RewriteRenamedBase(contents, derived, oldBaseClass, codeOutputProjectSettings));
+            if (result.Failure != null)
+            {
+                failures.Add($"{customFile.FullPath}{result.Edits}\n\nDetails: {result.Failure}");
+            }
+            ToolLog.Write("codegen.renameBase", detail: $"{derived.Name}: " +
+                (result.Failure != null ? $"failed, {result.Failure}"
+                : result.Edits.Length > 0 ? "updated"
+                : $"unchanged, its custom code does not name {oldBaseClass} as the base"));
+        }
+
+        if (failures.Count > 0)
+        {
+            _dialogService.ShowMessage(
+                $"Could not update the base class in the custom code of elements that inherit from \"{element.Name}\". " +
+                "A file may be read-only, open in another program, or locked by source control. " +
+                "Make it writable, then edit it by hand so it matches the generated code.\n\n" +
+                string.Join("\n\n", failures),
+                $"Error updating code for \"{element}\"");
+        }
+    }
+
+    /// <param name="Edits">The header lines that changed, or that the user has to change after a failure; empty for none.</param>
+    /// <param name="Failure">Why the file could not be read or written, or null.</param>
+    private sealed record RewriteResult(string Edits, string? Failure);
+
+    // Writes the file only when its text changes, in the encoding it already has.
+    private static RewriteResult RewriteCustomFile(FilePath customFile, Func<string, string> rewrite)
+    {
+        string edits = "";
+        try
+        {
+            SourceFileText original = SourceFileText.Read(customFile.FullPath);
+            string updated = rewrite(original.Contents);
+            if (updated != original.Contents)
+            {
+                edits = DescribeHeaderEdits(original.Contents, updated);
+                System.IO.File.WriteAllBytes(customFile.FullPath, original.GetBytes(updated));
+            }
+            return new RewriteResult(edits, null);
+        }
+        catch (Exception e) when (FileOperationFailure.IsAccessFailure(e))
+        {
+            return new RewriteResult(edits, e.Message);
         }
     }
 
@@ -231,11 +300,7 @@ public class RenameService
         return string.IsNullOrEmpty(name) ? "" : "namespace " + name;
     }
 
-    private static string ClassLine(string contents)
-    {
-        int start = CustomCodeNamespace.FindPartialClass(contents);
-        return start < 0 ? "" : contents.Substring(start).Split('\n')[0].TrimEnd();
-    }
+    private static string ClassLine(string contents) => CustomCodeClassHeader.Find(contents)?.Text ?? "";
 
     /// <summary>
     /// Sends a file to the recycle bin, translating file-access failures into a message the user

@@ -1,7 +1,7 @@
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using System;
-using System.Collections.Generic;
+using System.Linq;
 
 namespace CodeOutputPlugin.Manager;
 
@@ -49,86 +49,66 @@ public class CustomCodeHeaderRewriter
     private void RenameClassInCode(ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings,
         InheritanceLocation writtenIn, ref string contents)
     {
-        var startOfLine = CustomCodeNamespace.FindPartialClass(contents);
+        CustomCodeClassHeader? header = CustomCodeClassHeader.Find(contents);
         ////////////////Early Out/////////////////
-        if (startOfLine <= -1)
+        if (header == null)
         {
             return;
         }
         //////////////End Early Out///////////////
 
-        var endOfLine = contents.IndexOf("\n", startOfLine + 1);
-        if (endOfLine > startOfLine && contents[endOfLine - 1] == '\r')
-        {
-            endOfLine--;
-        }
+        string? baseClass = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
+        string? declaredBase = codeOutputProjectSettings.InheritanceLocation == InheritanceLocation.InCustomCode ? baseClass : null;
 
-        var oldClassHeader = contents.Substring(startOfLine, endOfLine - startOfLine);
-        List<string> oldBases = new List<string>();
-
-        if (oldClassHeader.Contains(":"))
-        {
-            var colonIndex = oldClassHeader.IndexOf(":");
-            oldBases = SplitBaseList(oldClassHeader.Substring(colonIndex + 1));
-        }
-
-        contents = contents.Remove(startOfLine, endOfLine - startOfLine);
-
-        var newHeader = _customCodeGenerator.GetClassHeader(element, codeOutputProjectSettings);
         // The custom half keeps only its own additions (interfaces) from the old list, or C# sees the base
         // class declared twice. The old list is read in the mode it was written in.
-        bool headerDeclaresBase = newHeader.Contains(":");
-        if (writtenIn == InheritanceLocation.InCustomCode)
+        if (writtenIn == InheritanceLocation.InCustomCode && header.Bases.Count > 0)
         {
             // Gum writes the base first in a custom header, so the old first entry is the old base, even when
-            // the base element changed. The additions follow the new base.
-            if (oldBases.Count > 0)
-            {
-                oldBases.RemoveAt(0);
-            }
+            // the base element changed.
+            contents = string.IsNullOrEmpty(declaredBase)
+                ? header.WithBaseRemoved(header.Bases[0])
+                : header.WithBaseReplaced(header.Bases[0], declaredBase);
         }
         else
         {
-            // The generated half declared the base; only a base added here by hand needs removing.
-            string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
-            if (!string.IsNullOrEmpty(generatedBase))
+            if (writtenIn != InheritanceLocation.InCustomCode && !string.IsNullOrEmpty(baseClass))
             {
-                oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
+                // The generated half declared the base; only a base added here by hand needs removing.
+                while (header.Bases.FirstOrDefault(item => NamesSameType(item.Name, baseClass)) is { } duplicate)
+                {
+                    contents = header.WithBaseRemoved(duplicate);
+                    header = CustomCodeClassHeader.Find(contents)!;
+                }
+            }
+            if (!string.IsNullOrEmpty(declaredBase))
+            {
+                contents = header.WithBaseAdded(declaredBase);
             }
         }
-        if (oldBases.Count > 0)
-        {
-            newHeader += (headerDeclaresBase ? ", " : " : ") + string.Join(", ", oldBases);
-        }
-        contents = contents.Insert(startOfLine, newHeader);
+
+        contents = CustomCodeClassHeader.Find(contents)!.WithNameDeclaration(
+            _customCodeGenerator.GetClassNameDeclaration(element, codeOutputProjectSettings));
     }
 
-    // Splits at top-level commas only, so a generic base such as IFoo<A, B> stays one entry.
-    private static List<string> SplitBaseList(string baseList)
+    /// <summary>
+    /// Points the custom code of <paramref name="derived"/> at its base element's current class after that element
+    /// was renamed or moved. Only the base name in the class declaration changes, and only when it names
+    /// <paramref name="oldBaseClass"/>; a base the user wrote instead is kept.
+    /// </summary>
+    /// <param name="oldBaseClass">The base's qualified class name before the rename.</param>
+    /// <returns>The updated file contents.</returns>
+    public string RewriteRenamedBase(string contents, ElementSave derived, string oldBaseClass,
+        CodeOutputProjectSettings codeOutputProjectSettings)
     {
-        List<string> bases = new List<string>();
-        int depth = 0;
-        int start = 0;
-        for (int i = 0; i < baseList.Length; i++)
-        {
-            char c = baseList[i];
-            if (c == '<')
-            {
-                depth++;
-            }
-            else if (c == '>')
-            {
-                depth--;
-            }
-            else if (c == ',' && depth == 0)
-            {
-                bases.Add(baseList.Substring(start, i - start).Trim());
-                start = i + 1;
-            }
-        }
-        bases.Add(baseList.Substring(start).Trim());
-        bases.RemoveAll(string.IsNullOrEmpty);
-        return bases;
+        CustomCodeClassHeader? header = CustomCodeClassHeader.Find(contents);
+        string? newBaseClass = _customCodeGenerator.GetBaseClass(derived, codeOutputProjectSettings);
+
+        // C# requires the base class to be first.
+        return header != null && header.Bases.Count > 0 && !string.IsNullOrEmpty(newBaseClass) &&
+            NamesSameType(header.Bases[0].Name, oldBaseClass)
+            ? header.WithBaseReplaced(header.Bases[0], newBaseClass)
+            : contents;
     }
 
     // Card, NS.Card and global::NS.Card all name the generated base global::NS.Card: an older stub may have

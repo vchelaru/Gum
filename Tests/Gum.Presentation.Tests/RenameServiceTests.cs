@@ -795,6 +795,139 @@ public class RenameServiceTests : BaseTestClass
         File.ReadAllText(path).ShouldBe(original);
     }
 
+    // Deeper names its own base, which keeps its name.
+    [Theory]
+    [InlineData(InheritanceLocation.InCustomCode)]
+    [InlineData(InheritanceLocation.InGeneratedCode)]
+    public void HandleRename_WithDerivedComponents_ChangesOnlyTheBaseInTheirCustomCode(InheritanceLocation location)
+    {
+        bool inCustom = location == InheritanceLocation.InCustomCode;
+        // Unix line endings, a byte order mark, the brace on the class line, and the old name in other places.
+        string derivedCode = "// Card and OldCards\nnamespace MyGame.Components\n{\n" +
+            "    partial class Derived" + (inCustom ? " : Card" : " :") + "/* a Card */" + (inCustom ? ", " : " ") + "ICardOwner { // Card\n" +
+            "        string Card2 = \"Card\";\t\n    }\n    interface ICardOwner { }\n}";
+        string deeperCode = CustomCodeWithoutMarker("partial class Deeper" + (inCustom ? " : Derived" : ""));
+        GivenFile("Components/Card.cs", CustomCodeWithoutMarker("partial class Card" + (inCustom ? " : global::Gum.Forms.Controls.FrameworkElement" : "")));
+        GivenFile("Components/Derived.cs", "");
+        string derivedPath = Path.Combine(_codeProjectRoot, "Components", "Derived.cs");
+        File.WriteAllText(derivedPath, derivedCode, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        GivenFile("Components/Deeper.cs", deeperCode);
+        ComponentSave card = GivenComponentInProject("Moved/Panel");
+        AddDerived(new ComponentSave { Name = "Derived", BaseType = "Moved/Panel" });
+        AddDerived(new ComponentSave { Name = "Deeper", BaseType = "Derived" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = location;
+
+        _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+
+        _dialogService.Verify(x => x.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Never);
+        File.ReadAllBytes(derivedPath).ShouldBe(new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes(
+            derivedCode.Replace("Derived : Card", "Derived : global::MyGame.Components.Moved.Panel"))).ToArray());
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Deeper.cs")).ShouldBe(deeperCode);
+    }
+
+    [Fact]
+    public void HandleRename_WithADerivedScreen_UpdatesTheBaseInItsCustomCode()
+    {
+        GivenFile("Screens/Menu.cs", CustomCodeWithMarker("MyGame.Screens", "partial class Menu : global::MyGame.Screens.BaseScreen", fileScoped: true));
+        GumProjectSave project = new GumProjectSave { FullFileName = Path.Combine(_codeProjectRoot, "Test.gumx") };
+        ObjectFinder.Self.GumProjectSave = project;
+        ScreenSave renamed = new ScreenSave { Name = "RootScreen" };
+        AddDerived(renamed);
+        AddDerived(new ScreenSave { Name = "Menu", BaseType = "RootScreen" });
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+
+        _renameService.HandleRename(renamed, oldName: "BaseScreen", settings, VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Screens", "Menu.cs")).ShouldBe(
+            CustomCodeWithMarker("MyGame.Screens", "partial class Menu : global::MyGame.Screens.RootScreen", fileScoped: true));
+    }
+
+    [Fact]
+    public void HandleRename_WhenDerivedFilesAreReadOnlyOrMissing_ReportsTheReadOnlyOnesTogether_AndUpdatesTheRest()
+    {
+        string Code(string name) => CustomCodeWithMarker("MyGame.Components", $"partial class {name} : Card", fileScoped: true);
+        string PathOf(string name) => Path.Combine(_codeProjectRoot, "Components", name + ".cs");
+        ComponentSave card = GivenComponentInProject("Panel");
+        foreach (string name in new[] { "LockedA", "LockedB", "Missing", "Free", "Manual" })
+        {
+            AddDerived(new ComponentSave { Name = name, BaseType = "Panel" },
+                name == "Manual" ? GenerationBehavior.NeverGenerate : GenerationBehavior.GenerateManually);
+            if (name != "Missing")
+            {
+                GivenFile($"Components/{name}.cs", Code(name));
+            }
+        }
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        List<string> messages = RecordMessages();
+        using CapturedToolLog log = new CapturedToolLog();
+
+        File.SetAttributes(PathOf("LockedA"), FileAttributes.ReadOnly);
+        File.SetAttributes(PathOf("LockedB"), FileAttributes.ReadOnly);
+        try
+        {
+            _renameService.HandleRename(card, oldName: "Card", settings, VisualApi.Gum);
+        }
+        finally
+        {
+            File.SetAttributes(PathOf("LockedA"), FileAttributes.Normal);
+            File.SetAttributes(PathOf("LockedB"), FileAttributes.Normal);
+        }
+
+        string message = messages.ShouldHaveSingleItem();
+        foreach (string name in new[] { "LockedA", "LockedB" })
+        {
+            message.ShouldContain(PathOf(name));
+            message.ShouldContain($"Change \"partial class {name} : Card\" to \"partial class {name} : global::MyGame.Components.Panel\".");
+            File.ReadAllText(PathOf(name)).ShouldBe(Code(name));
+        }
+        File.ReadAllText(PathOf("Free")).ShouldContain("partial class Free : global::MyGame.Components.Panel\r\n");
+        // Generation writes the missing stub, which already names the new base.
+        File.ReadAllText(PathOf("Missing")).ShouldContain("partial class Missing : global::MyGame.Components.Panel");
+        // Never generated, so its code is the user's alone.
+        File.ReadAllText(PathOf("Manual")).ShouldBe(Code("Manual"));
+        string[] lines = log.Lines("codegen.renameBase");
+        lines.Length.ShouldBe(5);
+        lines.Count(line => line.Contains("failed")).ShouldBe(2);
+        lines.ShouldContain(line => line.Contains("Free: updated"));
+        lines.ShouldContain(line => line.Contains("Manual: skipped"));
+    }
+
+    [Fact]
+    public void HandleRename_WhenTheRenamedFileHasItsBraceOnTheClassLine_KeepsEverythingElse()
+    {
+        GivenFile("Components/OldName.cs", "namespace MyGame.Components;\npartial class OldName : Old, IMine { // mine\n}");
+        ComponentSave element = GivenComponentInProject("NewName");
+        CodeOutputProjectSettings settings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+
+        _renameService.HandleRename(element, oldName: "OldName", settings, VisualApi.Gum);
+
+        File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "NewName.cs")).ShouldBe(
+            "namespace MyGame.Components;\npartial class NewName : global::Gum.Forms.Controls.FrameworkElement, IMine { // mine\n}");
+    }
+
+    private void AddDerived(ElementSave element, GenerationBehavior generationBehavior = GenerationBehavior.GenerateManually)
+    {
+        element.States.Add(new StateSave { Name = "Default", ParentContainer = element });
+        GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
+        if (element is ScreenSave screen)
+        {
+            project.Screens.Add(screen);
+        }
+        else
+        {
+            project.Components.Add((ComponentSave)element);
+        }
+        GivenFile($"{(element is ScreenSave ? "Screens" : "Components")}/{element.Name}.codsj",
+            "{\"GenerationBehavior\":" + (int)generationBehavior + "}");
+    }
+
+    private static string CustomCodeWithoutMarker(string classHeader) =>
+        CustomCodeWithMarker("MyGame.Components", classHeader, fileScoped: true).Replace("HandWrittenMarker();", "");
+
     private List<string> RecordMessages()
     {
         List<string> messages = new List<string>();

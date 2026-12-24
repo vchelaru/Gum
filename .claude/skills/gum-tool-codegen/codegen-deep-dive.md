@@ -314,6 +314,9 @@ All three funnel through the same path, `RenameService`:
    never runs.
 4. Move the element's `.codsj` alongside it, so per-element settings survive.
 5. Regenerate this element and everything that references it.
+6. In the custom file of each element directly inheriting from it, replace the base name in the class
+   declaration when it names the old class. Nothing else in the file changes, and a base the user wrote
+   is kept. Elements further down name their own base, which was not renamed.
 
 A case-only rename (`Foo` to `foo`) moves through a temporary name, because the filesystem is
 case-insensitive on Windows and macOS while git is not.

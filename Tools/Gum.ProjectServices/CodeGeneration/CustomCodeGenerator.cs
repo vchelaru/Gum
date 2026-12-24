@@ -116,29 +116,44 @@ namespace Gum.ProjectServices.CodeGeneration
 
         public string GetClassHeader(ElementSave element, CodeOutputProjectSettings projectSettings)
         {
-            var visualApi = _codeGenerator.GetVisualApiForElement(element);
-            string inheritance = string.Empty;
-            
-            
-            int resolvedSyntaxVersion = _codeGenerator.ResolveSyntaxVersion(projectSettings);
-            if(projectSettings.InheritanceLocation == InheritanceLocation.InCustomCode)
-            {
-                inheritance = GetBaseClass(element, projectSettings) ?? string.Empty;
-            }
+            string inheritance = projectSettings.InheritanceLocation == InheritanceLocation.InCustomCode
+                ? GetBaseClass(element, projectSettings) ?? string.Empty
+                : string.Empty;
 
-            var context = new CodeGenerationContext(_nameVerifier, element);
-            context.CodeOutputProjectSettings = projectSettings;
-            context.ResolvedSyntaxVersion = resolvedSyntaxVersion;
-
-            // intentionally do not include "public" or "internal" so the user can customize this as desired
-            // https://github.com/vchelaru/Gum/issues/581
-            var classHeader = $"partial class {_codeGenerator.GetClassNameForType(element, visualApi, context)}";
+            string classHeader = GetClassNameDeclaration(element, projectSettings);
             if(!string.IsNullOrEmpty(inheritance))
             {
                 classHeader += $" : {inheritance}";
             }
             return classHeader;
         }
+
+        /// <summary>The class header without its base: <c>partial class Name</c>.</summary>
+        // intentionally do not include "public" or "internal" so the user can customize this as desired
+        // https://github.com/vchelaru/Gum/issues/581
+        public string GetClassNameDeclaration(ElementSave element, CodeOutputProjectSettings projectSettings) =>
+            $"partial class {_codeGenerator.GetClassNameForType(element, _codeGenerator.GetVisualApiForElement(element), CreateContext(element, projectSettings))}";
+
+        /// <summary>
+        /// The qualified class name <paramref name="element"/> has, or had, when named <paramref name="elementName"/>
+        /// (folder included), in the form <see cref="GetBaseClass"/> writes for the elements deriving from it.
+        /// </summary>
+        public string GetQualifiedClassName(ElementSave element, string elementName,
+            CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings)
+        {
+            string? className = _codeGenerator.GetClassNameForType(elementName, element.GetType(),
+                _codeGenerator.GetVisualApiForElement(element), CreateContext(element, projectSettings), out _);
+            return CodeGenerator.ToQualifiedElementName(
+                _codeGenerator.GetElementNamespace(elementName, element.GetType(), elementSettings, projectSettings),
+                className ?? string.Empty);
+        }
+
+        private CodeGenerationContext CreateContext(ElementSave element, CodeOutputProjectSettings projectSettings) =>
+            new CodeGenerationContext(_nameVerifier, element)
+            {
+                CodeOutputProjectSettings = projectSettings,
+                ResolvedSyntaxVersion = _codeGenerator.ResolveSyntaxVersion(projectSettings)
+            };
 
         /// <summary>
         /// The base class the element's partial class declares, in whichever half

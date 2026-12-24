@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Moq" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -24,6 +25,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Tools\Gum.Cli\Gum.Cli.csproj" />
+    <!-- The tool's rename, whose result is compiled with this project's helper. -->
+    <ProjectReference Include="..\..\Tools\Gum.Presentation\Gum.Presentation.csproj" />
   </ItemGroup>
 
   <ItemGroup>
