@@ -546,7 +546,7 @@ A component can still list an exposed variable after its instance changed type, 
 
 ## Reference That Sets a Missing Variable (GUM0055)
 
-A variable reference can set a variable its object no longer has. For example, `BoxHeight = Panel.Width` on an instance whose component changed **Base Type** and lost `BoxHeight`, or `LooksState = "Wide"` after the `Looks` category was deleted. The line does nothing.
+A variable reference can set a variable its object's type does not have. For example, `BoxHeight = Panel.Width` on an instance whose component changed **Base Type** and lost the exposed variable `BoxHeight`, or `LooksState = "Wide"` after the `Looks` category was deleted.
 
 Gum reports a **GUM0055** warning in the **Errors** tab and in `gumcli check`. To resolve it, select the object and remove the line from its **Variable References**, or give the component the variable again.
 

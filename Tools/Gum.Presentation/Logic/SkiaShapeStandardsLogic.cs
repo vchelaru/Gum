@@ -6,6 +6,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
+using Gum.ProjectServices;
 using Gum.ToolStates;
 using ToolsUtilities;
 
@@ -15,23 +16,6 @@ namespace Gum.Logic;
 public class SkiaShapeStandardsLogic : ISkiaShapeStandardsLogic
 {
     private const string EmbeddedResourcePrefix = "Gum.Embedded.SkiaShapes.";
-
-    /// <summary>
-    /// The full Skia shape bundle in add order. <see cref="IsLegacyShape"/> marks the two shapes
-    /// (ColoredCircle, RoundedRectangle) that were superseded by the v3
-    /// (<see cref="GumProjectSave.GumxVersions.ShapeVariableExpansion"/>) Circle / Rectangle
-    /// variable surface and so are no longer added on V3+ projects.
-    /// </summary>
-    private static readonly (string Name, Func<StateSave> GetState, bool IsLegacyShape)[] AllStandards =
-    {
-        ("Arc", StandardElementsManager.GetArcState, false),
-        ("Canvas", StandardElementsManager.GetCanvasState, false),
-        ("ColoredCircle", StandardElementsManager.GetColoredCircleState, true),
-        ("Line", StandardElementsManager.GetLineState, false),
-        ("LottieAnimation", StandardElementsManager.GetLottieAnimationState, false),
-        ("RoundedRectangle", StandardElementsManager.GetRoundedRectangleState, true),
-        ("Svg", StandardElementsManager.GetSvgState, false),
-    };
 
     private readonly IFileCommands _fileCommands;
     private readonly IStandardElementsManagerGumTool _standardElementsManagerGumTool;
@@ -57,7 +41,7 @@ public class SkiaShapeStandardsLogic : ISkiaShapeStandardsLogic
     internal static IReadOnlyList<string> GetStandardNamesToAdd(int projectVersion)
     {
         bool isV3OrLater = projectVersion >= (int)GumProjectSave.GumxVersions.ShapeVariableExpansion;
-        return AllStandards
+        return ExtendedStandardElements.All
             .Where(standard => !isV3OrLater || !standard.IsLegacyShape)
             .Select(standard => standard.Name)
             .ToList();
@@ -68,7 +52,7 @@ public class SkiaShapeStandardsLogic : ISkiaShapeStandardsLogic
         int projectVersion = _projectState.GumProjectSave?.Version ?? 0;
         HashSet<string> namesToAdd = GetStandardNamesToAdd(projectVersion).ToHashSet();
 
-        foreach ((string name, Func<StateSave> getState, _) in AllStandards)
+        foreach ((string name, Func<StateSave> getState, _) in ExtendedStandardElements.All)
         {
             if (namesToAdd.Contains(name))
             {

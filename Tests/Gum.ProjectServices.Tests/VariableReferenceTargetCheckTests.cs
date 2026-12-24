@@ -7,8 +7,8 @@ using Shouldly;
 namespace Gum.ProjectServices.Tests;
 
 /// <summary>
-/// GUM0055: a VariableReferences line sets a variable its object does not have (#9715). Everything an object can have
-/// stays quiet.
+/// GUM0055: a VariableReferences line sets a variable its object does not have (#9715). Every name a game could
+/// still apply stays quiet.
 /// </summary>
 public class VariableReferenceTargetCheckTests : BaseTestClass
 {
@@ -73,14 +73,13 @@ public class VariableReferenceTargetCheckTests : BaseTestClass
     [Theory]
     [InlineData("P", "BoxHeight = C.Width", "BoxHeight", "Plain")]
     [InlineData("P", "LooksState = \"Wide\"", "LooksState", "Plain")]
-    [InlineData("P", "Color = R.Color", "Color", "Plain")]
     public void Reports_WhenTheInstancesTypeLacksTheVariable(string instance, string line, string variable, string type)
     {
         ErrorResult error = Check(_game, instance, line).ShouldHaveSingleItem();
 
         error.Severity.ShouldBe(ErrorSeverity.Warning);
         error.ElementName.ShouldBe("Game");
-        error.Message.ShouldBe($"\"Default\": the {instance}.VariableReferences line \"{line.Replace("\\", "")}\" sets \"{variable}\", which \"{type}\" does not have, so it does nothing.");
+        error.Message.ShouldBe($"\"Default\": the {instance}.VariableReferences line \"{line.Replace("\\", "")}\" sets \"{variable}\", which \"{type}\" does not have.");
         VariableReferenceLineDetails details = error.Details.ShouldBeOfType<VariableReferenceLineDetails>();
         (details.StateName, details.VariableListName, details.Line).ShouldBe(("Default", $"{instance}.VariableReferences", line));
     }
@@ -150,4 +149,118 @@ public class VariableReferenceTargetCheckTests : BaseTestClass
     [InlineData("BoxHeight == C.Width")]
     [InlineData("C.Width")]
     public void StaysQuiet_WhenTheLineAssignsNothing(string line) => Check(_game, "P", line).ShouldBeEmpty();
+
+    // The runtime applies these on any object, so the children of a former Container still stack and clip.
+    [Theory]
+    [InlineData("NineSlice", "ChildrenLayout = 1")]
+    [InlineData("Sprite", "ClipsChildren = true")]
+    [InlineData("Text", "ChildrenLayout = 1")]
+    [InlineData("Rectangle", "ClipsChildren = true")]
+    [InlineData("Circle", "Radius = R.Width")]
+    [InlineData("Circle", "Red = 5")]
+    [InlineData("Rectangle", "Alpha = 5")]
+    [InlineData("Rectangle", "Color = R.Color")]
+    [InlineData("Plain", "Width Units = 1")]
+    [InlineData("Plain", "IsEnabled = false")]
+    public void StaysQuiet_WhenAnyStandardTypeHasTheVariable(string type, string line)
+    {
+        AddStandard(type);
+        AddInstance("T", type);
+
+        Check(_game, "T", line).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Visible = false")]
+    [InlineData("XUnits = 1")]
+    [InlineData("ChildrenLayout = 1")]
+    public void StaysQuiet_WhenAScreenOrAComponentWithoutABaseSetsAStandardVariable(string line)
+    {
+        ComponentSave baseless = AddComponent("Baseless", "");
+
+        Check(_game, null, line).ShouldBeEmpty();
+        Check(baseless, null, line).ShouldBeEmpty();
+    }
+
+    // Every variable of every standard type, on every standard type. The one unknown name proves the lines are checked.
+    [Fact]
+    public void StaysQuiet_ForEveryStandardVariableOnEveryStandardType()
+    {
+        Dictionary<string, StateSave> states = StandardElementsManager.Self.DefaultStates
+            .Concat(ExtendedStandardElements.All.Select(type => new KeyValuePair<string, StateSave>(type.Name, type.GetState())))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+        List<string> names = states.Values.SelectMany(state => state.Variables).Select(variable => variable.Name).Distinct().ToList();
+        names.Count.ShouldBeGreaterThan(100);
+
+        foreach (string type in states.Keys.Where(type => type is not ("Component" or "Screen")))
+        {
+            AddStandard(type);
+            AddInstance("On" + type, type);
+            VariableListSave<string> list = new VariableListSave<string> { Name = $"On{type}.VariableReferences", Type = "string" };
+            list.Value.AddRange(names.Append("BoxHeight").Select(name => name + " = 1"));
+            _game.DefaultState!.VariableLists.Add(list);
+        }
+
+        List<ErrorResult> errors = _sut.GetErrorsFor(_game, Project).Where(error => error.Code == "GUM0055").ToList();
+
+        errors.Select(error => ((VariableReferenceLineDetails)error.Details!).Line).Distinct().ShouldBe(new[] { "BoxHeight = 1" });
+        errors.Count.ShouldBe(states.Count - 2);
+    }
+
+    private void AddStandard(string type)
+    {
+        if (type != "Plain" && Project.StandardElements.All(standard => standard.Name != type))
+        {
+            StandardElementSave standard = new StandardElementSave { Name = type };
+            standard.States.Add(new StateSave { Name = "Default", ParentContainer = standard });
+            Project.StandardElements.Add(standard);
+        }
+    }
+
+    // The saved values of a shader's parameters are not needed for a line to reach the shader.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Default")]
+    [InlineData("Category")]
+    [InlineData("Component")]
+    public void Checks_ShaderParameterNames_AgainstTheShaderFiles(string? shaderOn)
+    {
+        StateSaveCategory glow = new StateSaveCategory { Name = "Glow" };
+        glow.States.Add(new StateSave { Name = "On", ParentContainer = _game });
+        _game.Categories.Add(glow);
+        StateSave? state = shaderOn switch
+        {
+            "Default" => _game.DefaultState,
+            "Category" => glow.States[0],
+            "Component" => Project.Components.Single(component => component.Name == "Plain").DefaultState,
+            _ => null
+        };
+        state?.Variables.Add(new VariableSave
+        {
+            Name = shaderOn == "Component" ? "SourceShaderFile" : "P.SourceShaderFile", Type = "string", Value = "Shaders/Outline.fx", SetsValue = true
+        });
+
+        Check(_game, "P", "Outline_Thickness = 5f").Count.ShouldBe(shaderOn == null ? 1 : 0);
+        Check(_game, "P", "Box_Height = 5f").Count.ShouldBe(shaderOn == null ? 2 : 1);
+    }
+
+    [Fact]
+    public void StaysQuiet_WhenOnlyACategoryStateStoresTheShaderParameter()
+    {
+        StateSaveCategory glow = new StateSaveCategory { Name = "Glow" };
+        glow.States.Add(new StateSave { Name = "On", ParentContainer = _game });
+        glow.States[0].Variables.Add(new VariableSave { Name = "P.Outline_Thickness", Type = "float", Value = 5f, SetsValue = true, ShaderParameter = "Thickness" });
+        _game.Categories.Add(glow);
+
+        Check(_game, "P", "Outline_Thickness = 5f").ShouldBeEmpty();
+    }
+
+    // A game sets any property of the Forms control behind the object, including one no behavior lists. A deleted
+    // category still reports.
+    [Fact]
+    public void OnAFormsControl_ReportsOnlyADeletedCategory()
+    {
+        Check(_game, "C", "Placeholder = \"Name\"").ShouldBeEmpty();
+        Check(_game, "C", "GoneState = \"Wide\"").ShouldHaveSingleItem();
+    }
 }
