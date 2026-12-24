@@ -33,6 +33,8 @@ public partial class AnimationViewModel : ViewModel
     private readonly ISelectedState _selectedState;
     private readonly IWireframeObjectManager _wireframeObjectManager;
     AnimationRuntime? _cachedAnimationRuntime;
+    bool _isPreviewStale;
+    HashSet<AnimatedKeyframeViewModel> _hookedKeyframes = new HashSet<AnimatedKeyframeViewModel>();
     HashSet<string>? _animatedVariableNames;
     bool _animatesUnknownVariables;
 
@@ -69,7 +71,7 @@ public partial class AnimationViewModel : ViewModel
             if (SetWithoutNotifying(value))
             {
                 // Before the notification, which redraws a shown preview.
-                RefreshPreviewRuntime();
+                HandlePlaybackEdited();
                 NotifyPropertyChanged();
             }
         }
@@ -92,10 +94,10 @@ public partial class AnimationViewModel : ViewModel
     public event PropertyChangedEventHandler? FramePropertyChanged;
 
     /// <summary>
-    /// Raised after an edit that changes what this animation plays, including one to an animation it plays.
-    /// The keyframes that play this animation listen to it.
+    /// Raised after an edit to this animation that changes what it plays. The tab's
+    /// <see cref="ElementAnimationsViewModel"/> passes it on to the animations that play this one.
     /// </summary>
-    internal event Action? PlaybackChanged;
+    internal event Action<AnimationViewModel>? PlaybackChanged;
 
     public AnimatedKeyframeViewModel? SelectedKeyframe
     {
@@ -166,12 +168,12 @@ public partial class AnimationViewModel : ViewModel
 
         foreach(var item in this.Keyframes)
         {
-            AnimatedKeyframeViewModel keyframe = item.Clone();
-            keyframe.PropertyChanged += clone.HandleAnimatedKeyframePropertyChange;
-            clone.Keyframes.Add(keyframe);
+            clone.Keyframes.Add(item.Clone());
         }
         // After the copies are in, so making the clone is not reported as an edit.
         clone.Keyframes.CollectionChanged += clone.HandleKeyframeCollectionChanged;
+        clone._hookedKeyframes = new HashSet<AnimatedKeyframeViewModel>();
+        clone.HookKeyframes();
         clone.RefreshTransitionTargets();
 
         return clone;
@@ -292,10 +294,6 @@ public partial class AnimationViewModel : ViewModel
         return false;
     }
 
-    /// <summary>True when <paramref name="animation"/> is this animation or one it plays, at any depth.</summary>
-    public bool IsOrPlays(AnimationViewModel animation) => animation == this ||
-        Keyframes.Any(keyframe => keyframe.SubAnimationViewModel?.IsOrPlays(animation) == true);
-
     public AnimationSave ToSave()
     {
         AnimationSave toReturn = new AnimationSave();
@@ -323,25 +321,31 @@ public partial class AnimationViewModel : ViewModel
 
     private void HandleKeyframeCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        if(e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && !mIsInMiddleOfSort && e.NewItems != null)
-        {
-            foreach(var newAdd in e.NewItems)
-            {
-                var asAnimatedState = newAdd as AnimatedKeyframeViewModel;
-                if(asAnimatedState != null)
-                {
-                    asAnimatedState.PropertyChanged += HandleAnimatedKeyframePropertyChange;
-                }
-            }
-        }
-
         // A sort moves keyframes one remove and insert at a time; SortList reports once at the end.
         if (mIsInMiddleOfSort)
         {
             return;
         }
 
+        HookKeyframes();
         NotifyKeyframesChanged();
+    }
+
+    // Compares against the list rather than reading the change, since a clear does not say what it removed.
+    private void HookKeyframes()
+    {
+        foreach (AnimatedKeyframeViewModel removed in _hookedKeyframes.Except(Keyframes).ToList())
+        {
+            removed.PropertyChanged -= HandleAnimatedKeyframePropertyChange;
+            _hookedKeyframes.Remove(removed);
+        }
+        foreach (AnimatedKeyframeViewModel keyframe in Keyframes)
+        {
+            if (_hookedKeyframes.Add(keyframe))
+            {
+                keyframe.PropertyChanged += HandleAnimatedKeyframePropertyChange;
+            }
+        }
     }
 
     /// <summary>
@@ -362,17 +366,28 @@ public partial class AnimationViewModel : ViewModel
         NotifyPropertyChanged(nameof(HasBrokenKeyframe));
         NotifyPropertyChanged(nameof(CategoryColorName));
 
-        RefreshPreviewRuntime();
+        HandlePlaybackEdited();
     }
 
-    // Rebuilds what the preview plays. Any edit that changes playback must call this.
-    private void RefreshPreviewRuntime()
+    // Any edit that changes playback must call this. The preview is rebuilt when it is next shown.
+    private void HandlePlaybackEdited()
     {
-        if (_selectedState.SelectedElement != null)
+        _isPreviewStale = true;
+        PlaybackChanged?.Invoke(this);
+    }
+
+    /// <summary>Follows an edit to one or more of the animations this one plays, in <paramref name="edited"/>.</summary>
+    internal void HandlePlayedAnimationsEdited(IReadOnlySet<AnimationViewModel> edited)
+    {
+        _isPreviewStale = true;
+        foreach (AnimatedKeyframeViewModel keyframe in Keyframes)
         {
-            RefreshCumulativeStates(_selectedState.SelectedElement);
+            if (keyframe.SubAnimationViewModel is { } played && edited.Contains(played))
+            {
+                keyframe.NotifyPlayedAnimationEdited();
+            }
         }
-        PlaybackChanged?.Invoke();
+        NotifyPropertyChanged(nameof(Length));
     }
 
     /// <summary>
@@ -417,7 +432,7 @@ public partial class AnimationViewModel : ViewModel
 
                 NotifyPropertyChanged(nameof(Length));
 
-                RefreshPreviewRuntime();
+                HandlePlaybackEdited();
                 break;
             case nameof(AnimatedKeyframeViewModel.StateName):
                 RefreshTransitionTargets();
@@ -427,22 +442,22 @@ public partial class AnimationViewModel : ViewModel
                     // rather than on the next reload.
                     RefreshErrors(_selectedState.SelectedElement);
                 }
-                RefreshPreviewRuntime();
+                HandlePlaybackEdited();
                 break;
             case nameof(AnimatedKeyframeViewModel.InterpolationType):
             case nameof(AnimatedKeyframeViewModel.Easing):
-                RefreshPreviewRuntime();
+                HandlePlaybackEdited();
                 break;
             case nameof(AnimatedKeyframeViewModel.AnimationName):
                 // An edit (an instance rename follows into the reference), so it reaches
                 // FramePropertyChanged below and is saved; it used to be saved only through the
                 // HasBrokenKeyframe notification it also raised.
-                RefreshPreviewRuntime();
+                HandlePlaybackEdited();
                 break;
             case nameof(AnimatedKeyframeViewModel.SubAnimationViewModel):
-                // The played animation's own edit is what gets saved, so this is not reported as one.
+                // The name is what gets saved, so linking it to an animation is not reported as an edit.
                 NotifyPropertyChanged(nameof(Length));
-                RefreshPreviewRuntime();
+                HandlePlaybackEdited();
                 return;
             case nameof(AnimatedKeyframeViewModel.HasValidState):
             case nameof(AnimatedKeyframeViewModel.IsMissingReference):
@@ -519,6 +534,7 @@ public partial class AnimationViewModel : ViewModel
     /// </summary>
     public void RefreshCumulativeStates(ElementSave element, bool useDefaultAsStarting = true)
     {
+        _isPreviewStale = false;
         _cachedAnimationRuntime = this.ToAnimationRuntime();
 
         _cachedAnimationRuntime.RefreshCumulativeStates(element, useDefaultAsStarting);
@@ -565,6 +581,11 @@ public partial class AnimationViewModel : ViewModel
 
     public void SetStateAtTime(double animationTime, ElementSave element, bool defaultIfNull)
     {
+        if (_isPreviewStale)
+        {
+            RefreshCumulativeStates(element);
+        }
+
         var stateToSet = _cachedAnimationRuntime?.GetStateToSet(animationTime, element, _wireframeObjectManager.RootGue, defaultIfNull);
 
         if(stateToSet != null)

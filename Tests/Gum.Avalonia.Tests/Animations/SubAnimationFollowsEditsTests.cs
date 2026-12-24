@@ -70,9 +70,7 @@ public class SubAnimationFollowsEditsTests
         PreviewX(editor, walk, 2).ShouldBe(200f);
         walk.Length.ShouldBe(2f);
 
-        SelectKeyframe(editor, blink, added);
-        editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
-        editor.Press(Key.Delete, PhysicalKey.Delete);
+        DeleteKeyframe(editor, blink, added);
 
         PreviewX(editor, walk, 1).ShouldBe(100f);
         walk.Length.ShouldBe(1f);
@@ -247,6 +245,165 @@ public class SubAnimationFollowsEditsTests
     }
 
     [AvaloniaFact]
+    public void DeletingTheKeyframe_ThenPlayingTheOtherWayAround_Works()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        (_, AnimationViewModel blink, AnimationViewModel walk) = WalkPlaysBlink(editor);
+        DeleteKeyframe(editor, walk, walk.Keyframes[0]);
+        SelectKeyframe(editor, blink, blink.Keyframes[1]);
+
+        AddOwnSubAnimation(editor, "Walk");
+        editor.Click(editor.RowFor(editor.AnimationList, walk));
+        editor.AddStateKeyframe($"{Category}/A");
+        editor.AddStateKeyframe($"{Category}/C");
+
+        blink.HasBrokenKeyframe.ShouldBeFalse();
+        blink.Length.ShouldBe(3f);
+        PreviewX(editor, blink, 3).ShouldBe(200f);
+    }
+
+    [AvaloniaFact]
+    public void ALoopingPaste_ThenAddingAnAnimation_LeavesTheOtherKeyframesPlaying()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        (_, AnimationViewModel blink, AnimationViewModel walk) = WalkPlaysBlink(editor);
+        AnimationViewModel run = editor.AddAnimation("Run");
+        AddOwnSubAnimation(editor, "Walk");
+        editor.ViewModel.CopySelectedKeyframe();
+        editor.Click(editor.RowFor(editor.AnimationList, blink));
+        AnimatedKeyframeViewModel pasted = editor.ViewModel.PasteKeyframe().ShouldNotBeNull();
+        pasted.IsMissingReference.ShouldBeTrue();
+
+        editor.AddAnimation("Other");
+
+        pasted.IsMissingReference.ShouldBeTrue();
+        walk.HasBrokenKeyframe.ShouldBeFalse();
+        run.HasBrokenKeyframe.ShouldBeFalse();
+        PreviewX(editor, walk, 1).ShouldBe(100f);
+        PreviewX(editor, run, 1).ShouldBe(100f);
+
+        // Nothing loops any more once Walk stops playing Blink.
+        DeleteKeyframe(editor, walk, walk.Keyframes[0]);
+        pasted.IsMissingReference.ShouldBeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALoopingPaste_OfAKeyframeCopiedBeforeAReload_IsFlagged(bool undo)
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        (ComponentSave button, _, AnimationViewModel walk) = WalkPlaysBlink(editor);
+        ComponentSave other = editor.AddComponent("Other", Category, "A");
+        editor.StartScenario();
+        SelectKeyframe(editor, walk, walk.Keyframes[0]);
+        if (undo)
+        {
+            walk.ToggleLoop();
+            editor.ViewModel.CopySelectedKeyframe();
+            editor.Undo();
+        }
+        else
+        {
+            editor.ViewModel.CopySelectedKeyframe();
+            editor.Select(other);
+            editor.Select(button);
+        }
+        Named(editor, "Walk").ShouldNotBeSameAs(walk);
+        editor.Click(editor.RowFor(editor.AnimationList, Named(editor, "Blink")));
+
+        editor.ViewModel.PasteKeyframe().ShouldNotBeNull().IsMissingReference.ShouldBeTrue();
+
+        editor.Click(editor.RowFor(editor.AnimationList, Named(editor, "Walk")));
+        editor.ViewModel.PasteKeyframe().ShouldNotBeNull().SubAnimationViewModel.ShouldBeSameAs(Named(editor, "Blink"));
+    }
+
+    [AvaloniaFact]
+    public void RenamingAnAnimation_InALoopWrittenIntoTheSidecar_KeepsTheLengthsAReloadShows()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        ComponentSave button = editor.AddComponent("Button", Category, "A", "B");
+        ComponentSave other = editor.AddComponent("Other", Category, "A");
+        editor.Select(button);
+        editor.AddAnimation("One");
+        editor.AddAnimation("Two");
+        editor.AddAnimation("Three");
+        string path = editor.AnimationFilePath(button);
+        ElementAnimationsSave onDisk = ElementAnimationsSave.Load(path);
+        onDisk.Animations[0].Animations.Add(new AnimationReferenceSave { Name = "Two", Time = 1.5f });
+        onDisk.Animations[1].Animations.Add(new AnimationReferenceSave { Name = "Three", Time = 1.5f });
+        onDisk.Animations[2].Animations.Add(new AnimationReferenceSave { Name = "One", Time = 1.5f });
+        onDisk.Save(path);
+        editor.Select(other);
+        editor.Select(button);
+        editor.ViewModel.Animations.Select(animation => animation.Length).ShouldBe(new[] { 4.5f, 4.5f, 4.5f });
+
+        editor.Click(editor.RowFor(editor.AnimationList, Named(editor, "Two")));
+        editor.Dialogs.AnswerNextUserString("Deux");
+        editor.ViewModel.AnimationRightClickItems.Single(item => item.Text == "Rename Animation").Action!();
+        editor.Layout();
+
+        editor.ViewModel.Animations.Select(animation => animation.Length).ShouldBe(new[] { 4.5f, 4.5f, 4.5f });
+        editor.ViewModel.Animations.ShouldAllBe(animation => !animation.HasBrokenKeyframe);
+    }
+
+    [AvaloniaFact]
+    public void DeletedKeyframesAndAnimations_NoLongerListen()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        (_, AnimationViewModel blink, AnimationViewModel walk) = WalkPlaysBlink(editor);
+        SelectKeyframe(editor, walk, walk.Keyframes[0]);
+        editor.ViewModel.CopySelectedKeyframe();
+        int listenersBefore = blink.GetPropertyChangeCount();
+        int staleNotices = 0;
+        AnimatedKeyframeViewModel deleted = null!;
+        for (int i = 0; i < 10; i++)
+        {
+            deleted = editor.ViewModel.PasteKeyframe().ShouldNotBeNull();
+            walk.Keyframes.Remove(deleted);
+            deleted.PropertyChanged += (_, _) => staleNotices++;
+        }
+
+        blink.GetPropertyChangeCount().ShouldBe(listenersBefore);
+        walk.Keyframes.Clear();
+
+        MoveLastKeyframe(editor, blink, "0.5");
+
+        staleNotices.ShouldBe(0);
+
+        // An edit to what is no longer in the tab is not an edit of the tab.
+        int changes = 0;
+        editor.ViewModel.AnyChange += (_, _) => changes++;
+        deleted.Time = 7;
+        changes.ShouldBe(0);
+        editor.ViewModel.Animations.Remove(blink);
+        changes = 0;
+        blink.ToggleLoop();
+        changes.ShouldBe(0);
+    }
+
+    [AvaloniaFact]
+    public void AnEditIsPassedUpOnce_HoweverManyWaysItIsPlayed()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        (_, AnimationViewModel blink, _) = WalkPlaysBlink(editor);
+        string played = "Walk";
+        foreach (string name in new[] { "Second", "Third", "Fourth" })
+        {
+            editor.AddAnimation(name);
+            AddOwnSubAnimation(editor, played);
+            AddOwnSubAnimation(editor, played);
+            played = name;
+        }
+        int refreshes = 0;
+        editor.ViewModel.Animations.Last().PropertyChanged += (_, args) => refreshes += args.PropertyName == nameof(AnimationViewModel.Length) ? 1 : 0;
+
+        blink.Keyframes[1].Time = 0.5f;
+
+        refreshes.ShouldBe(1);
+    }
+
+    [AvaloniaFact]
     public void TogglingLoopWhilePlaying_KeepsPlayingFromTheSameTime()
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
@@ -328,6 +485,13 @@ public class SubAnimationFollowsEditsTests
     {
         editor.Click(editor.RowFor(editor.AnimationList, animation));
         editor.Click(editor.RowFor(editor.KeyframeList, keyframe));
+    }
+
+    private static void DeleteKeyframe(AnimationEditorHarness editor, AnimationViewModel animation, AnimatedKeyframeViewModel keyframe)
+    {
+        SelectKeyframe(editor, animation, keyframe);
+        editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        editor.Press(Key.Delete, PhysicalKey.Delete);
     }
 
     private static void MoveLastKeyframe(AnimationEditorHarness editor, AnimationViewModel animation, string time)

@@ -74,8 +74,7 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
 
     /// <summary>
     /// The animation this keyframe plays, or null. For an animation of the same element this is the one
-    /// in the tab's list, so an edit to it reaches every keyframe that plays it. A change notification
-    /// means it was replaced or that something it plays was edited; the reference itself is saved
+    /// in the tab's list, so an edit to it reaches every keyframe that plays it. The reference is saved
     /// through <see cref="AnimationName"/>.
     /// </summary>
     public AnimationViewModel? SubAnimationViewModel
@@ -83,25 +82,16 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         get { return mSubAnimationViewModel; }
         set
         {
-            if (mSubAnimationViewModel == value)
+            if (mSubAnimationViewModel != value)
             {
-                return;
+                mSubAnimationViewModel = value;
+                NotifyPropertyChanged();
             }
-            if (mSubAnimationViewModel != null)
-            {
-                mSubAnimationViewModel.PlaybackChanged -= HandleSubAnimationPlaybackChanged;
-            }
-            mSubAnimationViewModel = value;
-            if (mSubAnimationViewModel != null)
-            {
-                mSubAnimationViewModel.PlaybackChanged += HandleSubAnimationPlaybackChanged;
-            }
-            NotifyPropertyChanged();
         }
     }
 
-    private void HandleSubAnimationPlaybackChanged() => NotifyPropertyChanged(nameof(SubAnimationViewModel));
-
+    /// <summary>Tells the view that the played animation was edited, so its length may differ.</summary>
+    internal void NotifyPlayedAnimationEdited() => NotifyPropertyChanged(nameof(Length));
 
     public float Time
     {

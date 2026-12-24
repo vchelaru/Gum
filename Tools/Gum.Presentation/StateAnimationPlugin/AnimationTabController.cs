@@ -185,10 +185,15 @@ public class AnimationTabController
     /// </summary>
     private bool PlaysAnimationFrom(FilePath animationFile)
     {
+        HashSet<AnimationViewModel> visited = new HashSet<AnimationViewModel>();
         return ViewModel?.Element is { } element && ViewModel.Animations.Any(animation => Plays(animation, element));
 
         bool Plays(AnimationViewModel animation, ElementSave owner)
         {
+            if (!visited.Add(animation))
+            {
+                return false;
+            }
             foreach (AnimatedKeyframeViewModel keyframe in animation.Keyframes)
             {
                 ElementSave? playedOwner = owner;
@@ -604,8 +609,9 @@ public class AnimationTabController
             }
 
             // The end of a looping animation shows its start, so a shown preview can change.
-            if (variableName == nameof(AnimationViewModel.Loops) && ViewModel?.SelectedAnimation?.IsOrPlays((AnimationViewModel)sender) == true &&
-                _selectedState.CustomCurrentStateSave != null)
+            if (variableName == nameof(AnimationViewModel.Loops) && _selectedState.CustomCurrentStateSave != null &&
+                ViewModel?.SelectedAnimation is { } shown &&
+                (sender == shown || ViewModel.GetAnimationsPlaying((AnimationViewModel)sender).Contains(shown)))
             {
                 SetWireframeStateFromDisplayedAnimTime();
             }
