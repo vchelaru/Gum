@@ -126,7 +126,7 @@ public class QuickClickCanvasScenarioTests
     {
         world.QuickClick(205);
         // The harness's own wheel draws a frame first.
-        world.Window.MouseWheel(world.Canvas.WindowPointOf(205, 70), new Vector(0, -8), modifiers);
+        world.Window.MouseWheel(world.Canvas.WindowPointOf(500, 300), new Vector(0, -8), modifiers);
         world.Canvas.Canvas.Core.FinishZoomAnimation();
         world.Canvas.Frame();
 
@@ -242,6 +242,8 @@ public class QuickClickCanvasScenarioTests
             InstanceSave second = canvas.AddInstance(card, "Second", "Container", x: 200, y: 40, width: 60, height: 60);
             canvas.Tree.Click(canvas.Tree.NodeFor(first));
             canvas.Frame();
+            // Only the frames a scenario asks for, not the canvas's own timer.
+            canvas.Canvas.DesiredFramesPerSecond = .01f;
             scenario(new World(canvas, card, first, second));
         });
     }
