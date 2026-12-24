@@ -298,8 +298,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         object? selectedData = _selection.Count > 0 ? _selection.SelectedRows[0].DataObject : null;
         bool hadSelection = _selection.Count > 0;
 
-        UnsubscribeFromContentPanel();
-        _contentPanel = Visual.GetGraphicalUiElementByName(ContentPanelInstanceName);
+        FindContentPanel();
         _authoredPages.Clear();
         if (_contentPanel != null)
         {
@@ -334,10 +333,6 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             }
         }
 
-        if (_contentPanel != null)
-        {
-            _contentPanel.Children.CollectionChanged += HandleContentPanelCollectionChanged;
-        }
         // Tabs added in code above may take pages the Visual authored.
         PairPagesFromContentPanel();
 
@@ -359,6 +354,29 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         }
         PushSelectionIfChanged();
         UpdatePageAreaState();
+    }
+
+    internal override void RefreshNamedChildren()
+    {
+        base.RefreshNamedChildren();
+        GraphicalUiElement? previous = _contentPanel;
+        FindContentPanel();
+        if (IsRefreshingAfterReload && _contentPanel != previous)
+        {
+            PairPagesFromContentPanel();
+        }
+    }
+
+    private void FindContentPanel()
+    {
+        UnsubscribeFromContentPanel();
+        GraphicalUiElement? previous = _contentPanel;
+        _contentPanel = FindNamedChild(ContentPanelInstanceName, _contentPanel);
+        MoveContent(previous, _contentPanel);
+        if (_contentPanel != null)
+        {
+            _contentPanel.Children.CollectionChanged += HandleContentPanelCollectionChanged;
+        }
     }
 
     private void UpdatePageAreaState()

@@ -219,13 +219,13 @@ public class ComboBox :
             Justification = ItemsControl.PreservedNotCalledJustification)]
         set
         {
+            EnsureListBox();
 #if FULL_DIAGNOSTICS
             if (listBox == null)
             {
                 throw new Exception("Visual must be set before assigning the ListBoxItemType");
             }
 #endif
-            EnsureListBox();
             listBox.ListBoxItemGumType = value;
         }
     }
@@ -243,13 +243,13 @@ public class ComboBox :
             Justification = ItemsControl.PreservedNotCalledJustification)]
         set
         {
+            EnsureListBox();
 #if FULL_DIAGNOSTICS
             if (listBox == null)
             {
                 throw new Exception("Visual must be set before assigning the ListBoxItemType");
             }
 #endif
-            EnsureListBox();
             listBox.ListBoxItemFormsType = value;
         }
     }
@@ -454,9 +454,6 @@ public class ComboBox :
 
     // Builds the drop-down from the lazy template the first time it is needed. Does nothing when the
     // ListBox already exists (a ListBoxInstance child, an assigned ListBox, or an earlier build).
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Only forwards a DisplayMemberPath the caller already set, and that " +
-            "setter carries the RequiresUnreferencedCode warning at the caller.")]
     private void EnsureListBox()
     {
         if (listBox != null || _lazyDropDownTemplate == null)
@@ -480,25 +477,63 @@ public class ComboBox :
         Visual.RaiseChildrenEventsOutsideOfBounds = true;
 
         built.IsVisible = false;
+        HandPendingItemsTo(built);
+
+        listBox = built;
+        SubscribeToListBox();
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Only forwards a DisplayMemberPath the caller already set, and that " +
+            "setter carries the RequiresUnreferencedCode warning at the caller.")]
+    private void HandPendingItemsTo(ListBox target)
+    {
+        if (_removedListBox != null)
+        {
+            target.TakeRowTemplatesFrom(_removedListBox);
+            _removedListBox = null;
+        }
         if (!string.IsNullOrEmpty(_displayMemberPath))
         {
-            built.DisplayMemberPath = _displayMemberPath;
+            target.DisplayMemberPath = _displayMemberPath;
         }
         IList items = PendingItems;
         int selectedIndex = _pendingSelectedIndex;
         SetPendingItems(null);
         _pendingSelectedIndex = -1;
         _pendingSelectedObject = null;
-        built.Items = items;
-        built.SelectedIndex = selectedIndex;
+        target.Items = items;
+        target.SelectedIndex = selectedIndex;
         if (_deferredSelectedIndex >= 0)
         {
-            built.SetSelectedIndex(_deferredSelectedIndex, deferIfPastEnd: true);
+            target.SetSelectedIndex(_deferredSelectedIndex, deferIfPastEnd: true);
             _deferredSelectedIndex = -1;
         }
+    }
 
-        listBox = built;
-        SubscribeToListBox();
+    // The list box a hot reload removed, until the one that replaces it takes its row templates.
+    private ListBox? _removedListBox;
+
+    // Takes the items and selection back from a list box a hot reload removed from the Visual.
+    private void TakeItemsFromListBox()
+    {
+        if (listBox.IsVisible)
+        {
+            HideListBox();
+        }
+        UnsubscribeFromListBox();
+
+        IList items = listBox.Items;
+        int selectedIndex = listBox.SelectedIndex;
+        object? selectedObject = listBox.SelectedObject;
+        // The removed list box stops listening to the collection and lets go of its rows.
+        listBox.Items = new System.Collections.ObjectModel.ObservableCollection<object>();
+        _removedListBox = listBox;
+        listBox = null!;
+
+        SetPendingItems(items);
+        _pendingSelectedIndex = selectedIndex;
+        _pendingSelectedObject = selectedObject;
     }
 
     /// <summary>
@@ -650,6 +685,8 @@ public class ComboBox :
     /// <inheritdoc/>
     protected override void ReactToVisualRemoved()
     {
+        _removedListBox = null;
+
         // The popup lives outside this Visual; close it while the old Visual is still available (#6684).
         if (listBox != null && listBox.IsVisible)
         {
@@ -686,7 +723,22 @@ public class ComboBox :
 
     protected override void RefreshInternalVisualReferences()
     {
+        RefreshNamedChildren();
+        Text = null;
+    }
+
+    // The visual of the ListBoxInstance child in use, or null when the list box is not a child of the Visual.
+    private InteractiveGue? _listBoxInstance;
+
+    internal override void RefreshNamedChildren()
+    {
+        bool isReload = IsRefreshingAfterReload;
         var listBoxInstance = Visual.GetGraphicalUiElementByName("ListBoxInstance") as InteractiveGue;
+        if (isReload && listBoxInstance == null && Visual.ElementSave == null)
+        {
+            // Taken out of the tree below, which is where a code-built Visual finds its children.
+            listBoxInstance = _listBoxInstance;
+        }
         VisualTemplate? lazyDropDownTemplate = null;
 #if !FRB
         lazyDropDownTemplate = listBoxInstance == null ? FromFileDropDownTemplate : null;
@@ -695,17 +747,28 @@ public class ComboBox :
         {
             throw new Exception("Gum object must have an object called \"ListBoxInstance\"");
         }
-        textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance")
+        GraphicalUiElement foundText = base.Visual.GetGraphicalUiElementByName("TextInstance")
             ?? throw new Exception("Gum object must have an object called \"TextInstance\"");
 
-        coreTextObject = textComponent.RenderableComponent as global::RenderingLibrary.Graphics.IText
+        coreTextObject = foundText.RenderableComponent as global::RenderingLibrary.Graphics.IText
             ?? throw new Exception("The combo box's \"TextInstance\" must be a text object");
+        textComponent = foundText;
+
+        if (isReload && listBoxInstance == _listBoxInstance)
+        {
+            return;
+        }
+        // A list box assigned in code (its visual is not the instance) stays whatever happens to the instance.
+        if (isReload && listBox != null && _listBoxInstance != null && listBox.Visual == _listBoxInstance)
+        {
+            TakeItemsFromListBox();
+        }
+        _listBoxInstance = listBoxInstance;
 
         if (listBoxInstance == null)
         {
             // A from-file ComboBox with no ListBoxInstance child: the drop-down is built on the first open.
             _lazyDropDownTemplate = lazyDropDownTemplate;
-            Text = null;
             return;
         }
 
@@ -713,6 +776,12 @@ public class ComboBox :
 
         Visual.Children.Remove(listBoxInstance);
         listBoxInstance.RemoveFromManagers();
+
+        if (isReload && listBox != null)
+        {
+            // Assigned in code, or already built from the project's ListBox: keep it.
+            return;
+        }
 
         if (listBoxInstance.FormsControlAsObject == null)
         {
@@ -737,7 +806,12 @@ public class ComboBox :
         }
 
         listBox.IsVisible = false;
-        Text = null;
+
+        if (isReload)
+        {
+            HandPendingItemsTo(listBox);
+            SubscribeToListBox();
+        }
     }
 
     #endregion

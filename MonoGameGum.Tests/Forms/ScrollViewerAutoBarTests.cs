@@ -211,6 +211,103 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         bar.Visible.ShouldBeTrue("the content no longer fits without the bar");
     }
 
+    // #9739: a hot reload can replace the panel and the bar the viewer decides from.
+    [Theory]
+    [InlineData(typeof(ScrollViewer))]
+    [InlineData(typeof(ListBox))]
+    public void VerticalScrollBar_ShouldHide_WhenWrappedRowsFitWithoutIt_AfterAReloadReplacedPanelAndBar(Type controlType)
+    {
+        ScrollViewer control = (ScrollViewer)Activator.CreateInstance(controlType)!;
+        GraphicalUiElement clip = control.ClipContainer;
+        ContainerRuntime boxes = CreateWrappingBoxes(clip.AbsoluteWidth / 2, 10);
+        if (control is ListBox listBox)
+        {
+            listBox.Items.Add(boxes);
+        }
+        else
+        {
+            control.AddChild(boxes);
+        }
+        GraphicalUiElement oldPanel = control.InnerPanel;
+        GraphicalUiElement oldBar = control.VerticalScrollBar!.Visual;
+        ContainerRuntime newPanel = CopyContainer(oldPanel);
+        ScrollBarVisual newBar = new();
+        Replace(oldPanel, newPanel);
+        Replace(oldBar, newBar);
+
+        control.RefreshNamedChildrenAfterReload();
+
+        control.InnerPanel.ShouldBe(newPanel);
+        control.VerticalScrollBar!.Visual.ShouldBe(newBar);
+        boxes.Parent.ShouldBe(newPanel);
+        int fits = 2 * (int)(clip.AbsoluteHeight / 10);
+        SetBoxCount(boxes, fits + 1);
+        newBar.Visible.ShouldBeTrue();
+        SetBoxCount(boxes, fits);
+        newBar.Visible.ShouldBeFalse();
+        SetBoxCount(boxes, fits + 1);
+        newBar.Visible.ShouldBeTrue("the content no longer fits without the bar");
+    }
+
+    // #9739: the viewer must also hear layout resuming on a panel and a clip that a hot reload put there.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VerticalScrollBar_ShouldHide_WhenAReplacedPanelOrClipWasSuspendedForAnEditOfTheSameSize(bool isPanelSuspended)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        GraphicalUiElement oldPanel = viewer.InnerPanel;
+        GraphicalUiElement oldClip = viewer.ClipContainer;
+        ContainerRuntime newPanel = CopyContainer(oldPanel);
+        ContainerRuntime newClip = CopyContainer(oldClip);
+        Replace(oldPanel, newPanel);
+        newPanel.Parent = newClip;
+        Replace(oldClip, newClip);
+        viewer.RefreshNamedChildrenAfterReload();
+        viewer.InnerPanel.ShouldBe(newPanel);
+        viewer.ClipContainer.ShouldBe(newClip);
+
+        float halfWidth = newClip.AbsoluteWidth / 2;
+        ContainerRuntime boxes = CreateWrappingBoxes(halfWidth + 10, 10);
+        viewer.AddChild(boxes);
+        SetBoxCount(boxes, (int)(newClip.AbsoluteHeight / 10) + 1);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        GraphicalUiElement suspended = isPanelSuspended ? newPanel : newClip;
+        suspended.SuspendLayout();
+        foreach (GraphicalUiElement box in boxes.Children)
+        {
+            box.Width = halfWidth;
+        }
+        suspended.ResumeLayout();
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    private static ContainerRuntime CopyContainer(GraphicalUiElement original) => new()
+    {
+        X = original.X,
+        XUnits = original.XUnits,
+        XOrigin = original.XOrigin,
+        Y = original.Y,
+        YUnits = original.YUnits,
+        YOrigin = original.YOrigin,
+        Width = original.Width,
+        WidthUnits = original.WidthUnits,
+        Height = original.Height,
+        HeightUnits = original.HeightUnits,
+        ChildrenLayout = original.ChildrenLayout,
+    };
+
+    private static void Replace(GraphicalUiElement old, GraphicalUiElement replacement)
+    {
+        GraphicalUiElement parent = (GraphicalUiElement)old.Parent!;
+        int index = parent.Children.IndexOf(old);
+        replacement.Name = old.Name;
+        parent.Children.RemoveAt(index);
+        parent.Children.Insert(index, replacement);
+    }
+
     [Fact]
     public void HorizontalScrollBar_ShouldHide_WhenWrappedColumnsFitWithoutIt()
     {

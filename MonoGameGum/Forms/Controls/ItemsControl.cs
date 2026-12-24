@@ -269,6 +269,9 @@ public class ItemsControl : ScrollViewer
     {
         base.ReactToVisualChanged();
 
+        // RefreshNamedChildren subscribed; until the rows are in place their changes are not item changes.
+        UnhookInnerPanelChildren();
+
         // The row bookkeeping describes the previous Visual's panel (if any).
         HandleCollectionReset();
 
@@ -300,6 +303,65 @@ public class ItemsControl : ScrollViewer
             {
                 AddItemsToInnerPanel(codeAddedItems);
             }
+        }
+    }
+
+    internal override void RefreshNamedChildren()
+    {
+        // Unsubscribed while the rows move to a panel a hot reload replaced, so they stay the same items.
+        UnhookInnerPanelChildren();
+        GraphicalUiElement? previousPanel = InnerPanel;
+        base.RefreshNamedChildren();
+        if (InnerPanel != null)
+        {
+            InnerPanel.Children.CollectionChanged += HandleInnerPanelCollectionChanged;
+        }
+
+        if (IsRefreshingAfterReload && InnerPanel != null && InnerPanel != previousPanel)
+        {
+            // Items added while the Visual never had a panel have no rows yet.
+            List<object>? itemsWithoutRows = previousPanel == null && items.Count > 0 ? items.Cast<object>().ToList() : null;
+            TakeAuthoredRowsOfReplacedPanel();
+            if (itemsWithoutRows != null)
+            {
+                AddItemsToInnerPanel(itemsWithoutRows);
+            }
+        }
+    }
+
+    // The reload already put the rows the Visual authored in the new panel, which the control did not see.
+    private void TakeAuthoredRowsOfReplacedPanel()
+    {
+        List<(GraphicalUiElement Visual, FrameworkElement Row)> authoredRows = new();
+        foreach (GraphicalUiElement child in InnerPanel.Children)
+        {
+            if (child.ElementGueContainingThis == Visual &&
+                (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && IsAuthoredRow(control))
+            {
+                authoredRows.Add((child, control));
+            }
+        }
+
+        if (_isItemsAssigned)
+        {
+            _detachedAuthoredRows.Clear();
+            InnerPanel.Children.CollectionChanged -= HandleInnerPanelCollectionChanged;
+            DetachAuthoredRows(authoredRows);
+            InnerPanel.Children.CollectionChanged += HandleInnerPanelCollectionChanged;
+            return;
+        }
+
+        foreach ((GraphicalUiElement visual, FrameworkElement row) in authoredRows)
+        {
+            HandleCollectionNewItemCreated(row, InnerPanel.Children.IndexOf(visual));
+        }
+    }
+
+    private void UnhookInnerPanelChildren()
+    {
+        if (InnerPanel != null)
+        {
+            InnerPanel.Children.CollectionChanged -= HandleInnerPanelCollectionChanged;
         }
     }
 
@@ -552,11 +614,7 @@ public class ItemsControl : ScrollViewer
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
-
-        if (InnerPanel != null)
-        {
-            InnerPanel.Children.CollectionChanged -= HandleInnerPanelCollectionChanged;
-        }
+        UnhookInnerPanelChildren();
 
         RestoreDetachedAuthoredRows();
         DropVisualAuthoredItems();

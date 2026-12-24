@@ -101,11 +101,6 @@ public class Expander : FrameworkElement
     {
         RefreshInternalVisualReferences();
 
-        if (headerContainer is InteractiveGue interactiveHeader)
-        {
-            interactiveHeader.Click += HandleHeaderClick;
-        }
-
         base.ReactToVisualChanged();
 
         UpdateState();
@@ -115,7 +110,11 @@ public class Expander : FrameworkElement
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
+        UnhookHeader();
+    }
 
+    private void UnhookHeader()
+    {
         if (headerContainer is InteractiveGue interactiveHeader)
         {
             interactiveHeader.Click -= HandleHeaderClick;
@@ -126,10 +125,23 @@ public class Expander : FrameworkElement
     {
         // The new visual's text is authoritative; text set on the previous visual does not carry over.
         _codeText.Clear();
+        RefreshNamedChildren();
+    }
 
+    internal override void RefreshNamedChildren()
+    {
+        UnhookHeader();
         headerContainer = Visual.GetGraphicalUiElementByName("HeaderContainer");
-        contentContainer = Visual.GetGraphicalUiElementByName("ContentContainer");
-        textComponent = Visual.GetGraphicalUiElementByName("TextInstance");
+        if (headerContainer is InteractiveGue interactiveHeader)
+        {
+            interactiveHeader.Click += HandleHeaderClick;
+        }
+
+        GraphicalUiElement? previousContent = contentContainer;
+        contentContainer = FindNamedChild("ContentContainer", contentContainer);
+        MoveContent(previousContent, contentContainer);
+
+        _codeText.MoveTo(ref textComponent, Visual.GetGraphicalUiElementByName("TextInstance"));
     }
 
     #endregion

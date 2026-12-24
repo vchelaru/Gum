@@ -371,6 +371,20 @@ public class ListBox : ItemsControl, IInputReceiver
         }
     }
 
+    /// <summary>Takes over how rows are made, for a list box that replaces <paramref name="other"/> in a hot reload.</summary>
+    internal void TakeRowTemplatesFrom(ListBox other)
+    {
+        VisualTemplate = other.VisualTemplate ?? VisualTemplate;
+        FrameworkElementTemplate = other.FrameworkElementTemplate ?? FrameworkElementTemplate;
+#pragma warning disable CS0618 // The obsolete type is still honored.
+        ItemGumType = other.ItemGumType ?? ItemGumType;
+#pragma warning restore CS0618
+        if (other.isItemTypeSetExplicitly)
+        {
+            ItemFormsType = other.ItemFormsType;
+        }
+    }
+
     public object? SelectedObject
     {
         get

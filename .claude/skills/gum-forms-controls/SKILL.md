@@ -32,16 +32,16 @@ Every `FrameworkElement` has a `Visual` property of type `InteractiveGue` (which
 
 ## ReactToVisualChanged
 
-When `Visual` is assigned, `ReactToVisualChanged()` fires. Subclasses override this to grab references to named children:
+When `Visual` is assigned, `ReactToVisualChanged()` fires. Built-in controls look up named children in `RefreshNamedChildren` (internal), which `ReactToVisualChanged` calls:
 
 ```csharp
-protected override void ReactToVisualChanged()
-{
-    textComponent = Visual.GetGraphicalUiElementByName("TextInstance");
-    coreTextObject = textComponent?.RenderableComponent as IText;
-    base.ReactToVisualChanged();
-}
+internal override void RefreshNamedChildren() =>
+    _codeText.MoveTo(ref textComponent, FindNamedChild("TextInstance", textComponent));
 ```
+
+**A new cached child is looked up and subscribed in `RefreshNamedChildren`, never directly in `ReactToVisualChanged`.** Hot reload runs it again on the same Visual, through `RefreshNamedChildrenAfterReload`, when children were added, removed or replaced. So it unsubscribes from the old child first, keeps what the control holds, and throws for a missing required child before changing anything. `IsRefreshingAfterReload` is true only during that call. Do not derive it from the Visual being set: a generated class runs its first `ReactToVisualChanged` after the `Visual` setter finished. A child whose absence makes a public member throw, and the panel that holds a control's content, are looked up with `FindNamedChild`, which keeps the removed one in use; `MoveContent` then moves the content to the panel that comes back. Any other child is let go, as after a restart. `NamedChildrenCoverageTests` checks all of this by reflection.
+
+Subclasses may override `RefreshInternalVisualReferences` without calling base, so setup a control cannot do without (scroll bars, a MenuItem's sub-items) is also called from `ReactToVisualChanged`.
 
 Named child lookup is the standard pattern — controls depend on specific child names being present in the visual. Properties like `Button.Text` silently no-op (or throw in `FULL_DIAGNOSTICS` mode) if the expected child is absent.
 
@@ -112,7 +112,7 @@ FrameworkElement
 
 **A control's constructor body runs after `ReactToVisualChanged`, so it must not overwrite a value a subclass set there.** The `Visual` is assigned in `FrameworkElement`'s constructor, and generated `partial class X : Slider` code runs `CustomInitialize` from `ReactToVisualChanged`. A derived constructor that assigns a default (`Slider.Initialize`, `ScrollBar`'s orientation, `RadioButton.GroupName`) guards it with a "was it set" flag (`IsMaximumSet`, `IsLargeChangeSet`, `hasAssignedOrientation`) or relies on the field's own default. Do not re-assign a property to the value its field already holds.
 
-**`ReactToVisualChanged` can fire before child references exist.** If `Visual` is reassigned at runtime, all `GetGraphicalUiElementByName` lookups re-run. Code that caches Visual children must refresh inside `ReactToVisualChanged`, not in the constructor.
+**`ReactToVisualChanged` can fire before child references exist.** If `Visual` is reassigned at runtime, all `GetGraphicalUiElementByName` lookups re-run. Code that caches Visual children must refresh inside `ReactToVisualChanged` (`RefreshNamedChildren` for a built-in control), not in the constructor.
 
 **`ParentFrameworkElement` walks the Visual parent chain**, skipping non-Forms Gue nodes, until it finds a Gue whose `FormsControlAsObject` is a `FrameworkElement`. It does not just return the direct parent.
 
