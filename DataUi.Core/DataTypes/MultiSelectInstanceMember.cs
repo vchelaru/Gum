@@ -4,6 +4,12 @@ using System.Linq;
 
 namespace WpfDataUi.DataTypes;
 
+/// <summary>
+/// Set as the value of a <see cref="MultiSelectInstanceMember"/> to change part of each wrapped member's value, such as
+/// one corner of a corner radius: every member gets <paramref name="Apply"/> of its own current value.
+/// </summary>
+public sealed record MemberValueEdit(Func<object?, object?> Apply);
+
 public class MultiSelectInstanceMember : InstanceMember
 {
     #region Events
@@ -97,7 +103,8 @@ public class MultiSelectInstanceMember : InstanceMember
     }
 
     private void HandleCustomSetEvent(object? owner, SetPropertyArgs value) =>
-        SetEachMember(value, member => member.SetValue(value.Value, value.CommitType));
+        SetEachMember(value, member => member.SetValue(
+            value.Value is MemberValueEdit edit ? edit.Apply(member.Value) : value.Value, value.CommitType));
 
     /// <summary>Changes every wrapped member as one edit, between <see cref="BeforeMultiSet"/> and <see cref="AfterMultiSet"/>.</summary>
     private void SetEachMember(SetPropertyArgs args, Action<InstanceMember> set)

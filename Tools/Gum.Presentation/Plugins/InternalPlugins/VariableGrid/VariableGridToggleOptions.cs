@@ -251,6 +251,9 @@ public abstract class UniformWithOverridesDisplayLogic
         float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsed)
             ? Math.Max(parsed, 0f)
             : null;
+
+    /// <summary>The shared field's text as a value; text that is not a number keeps <paramref name="current"/>.</summary>
+    public virtual float? ParseUniform(string? text, float? current) => ParseFloat(text) ?? current;
 }
 
 /// <summary>
@@ -290,15 +293,17 @@ public class NineSliceSidesDisplayLogic : UniformWithOverridesDisplayLogic
         _isUniformNullable = isUniformNullable;
     }
 
+    /// <inheritdoc/>
+    public override float? ParseUniform(string? text, float? current) =>
+        _isUniformNullable && string.IsNullOrWhiteSpace(text) ? null : base.ParseUniform(text, current);
+
     /// <summary>
     /// The composite for the fields: linked uses only the shared value; unlinked adds each side, in the order
     /// left, top, right, bottom (empty sides inherit). An unparseable shared field keeps <paramref name="current"/>'s.
     /// </summary>
     public NineSliceSidesComposite Compose(bool isLinked, string? uniformText, string?[] sideTexts, NineSliceSidesComposite current)
     {
-        float? uniform = _isUniformNullable && string.IsNullOrWhiteSpace(uniformText)
-            ? null
-            : ParseFloat(uniformText) ?? current.Uniform;
+        float? uniform = ParseUniform(uniformText, current.Uniform);
 
         return isLinked
             ? new NineSliceSidesComposite(uniform, null, null, null, null)

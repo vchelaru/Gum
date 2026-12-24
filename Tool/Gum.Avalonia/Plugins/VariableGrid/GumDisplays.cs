@@ -751,6 +751,9 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
     /// <summary>Composes the fields' text into the composite value.</summary>
     protected abstract object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform);
 
+    /// <summary>The composite value holding the uniform value and the four overrides; the reverse of <see cref="TryReadComposite"/>.</summary>
+    protected abstract object CreateComposite(float? uniform, float?[] overrides);
+
     /// <inheritdoc/>
     public override ApplyValueResult TrySetValueOnUi(object? valueOnInstance)
     {
@@ -796,26 +799,68 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         bool wasLinked = _isLinked;
         SetLinkedState(!wasLinked);
 
-        if (wasLinked)
+        if (!wasLinked)
         {
-            // Seeding keeps the visual radius until a corner is edited.
-            foreach (TextBox corner in _cornerTextBoxes)
-            {
-                corner.Text = _uniformTextBox.Text;
-            }
+            // Each object keeps its own uniform value.
+            CommitEdit((uniform, _) => (uniform, new float?[4]), SetPropertyCommitType.Full);
+            return;
+        }
 
-            if (string.IsNullOrEmpty(_uniformTextBox.Text))
-            {
-                // A blank uniform seeds blank fields, which reads back as linked once committed, so stay
-                // unlinked without committing until a field is typed.
-                return;
-            }
+        // Seeding keeps the visual radius until a corner is edited.
+        foreach (TextBox corner in _cornerTextBoxes)
+        {
+            corner.Text = _uniformTextBox.Text;
+        }
+
+        if (string.IsNullOrEmpty(_uniformTextBox.Text))
+        {
+            // A blank uniform seeds blank fields, which reads back as linked once committed, so stay
+            // unlinked without committing until a field is typed.
+            return;
         }
 
         Commit(SetPropertyCommitType.Full);
     }
 
-    /// <summary>Commits the fields, as Enter or focus loss does.</summary>
+    /// <summary>Commits one field, as Enter or focus loss does; every selected object keeps its other values.</summary>
+    private void CommitField(TextBox field, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
+    {
+        int corner = Array.IndexOf(_cornerTextBoxes, field);
+        CommitEdit((uniform, overrides) =>
+        {
+            if (corner < 0)
+            {
+                return (_logic.ParseUniform(field.Text, uniform), overrides);
+            }
+            overrides[corner] = _logic.ParseFloat(field.Text);
+            return (uniform, overrides);
+        }, commitType);
+    }
+
+    private void CommitEdit(Func<float?, float?[], (float? Uniform, float?[] Overrides)> edit, SetPropertyCommitType commitType)
+    {
+        if (_isSyncing || InstanceMember == null)
+        {
+            return;
+        }
+
+        object? value = InstanceMember is MultiSelectInstanceMember
+            ? new MemberValueEdit(Apply)
+            : Apply(InstanceMember.Value);
+        this.TrySetValueOnInstance(value, commitType);
+
+        object? Apply(object? current)
+        {
+            if (!TryReadComposite(current, out float? uniform, out float?[] overrides, out _))
+            {
+                return current;
+            }
+            (uniform, overrides) = edit(uniform, overrides);
+            return CreateComposite(uniform, overrides);
+        }
+    }
+
+    /// <summary>Commits all the fields together.</summary>
     internal void Commit(SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (_isSyncing)
@@ -836,11 +881,11 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         {
             if (e.Key == Key.Enter)
             {
-                Commit();
+                CommitField(field);
                 e.Handled = true;
             }
         }, RoutingStrategies.Tunnel);
-        field.EditCommitRequested += (_, _) => Commit();
+        field.EditCommitRequested += (_, _) => CommitField(field);
         return field;
     }
 
@@ -921,7 +966,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             {
                 if (_hasScrubbed)
                 {
-                    Commit(SetPropertyCommitType.Full);
+                    CommitField(target);
                 }
                 _draggingTextBox = null;
                 _dragLastPosition = null;
@@ -935,7 +980,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         // back once the commit round-trips through Decompose's clamp.
         double rounded = _scrubLogic.ApplyDelta(difference, changeMultiplier: _scrubMultiplier, rounding: _scrubRounding, min: 0m, max: null);
         _draggingTextBox!.Text = _logic.FormatFloat((float)rounded);
-        Commit(SetPropertyCommitType.Intermediate);
+        CommitField(_draggingTextBox, SetPropertyCommitType.Intermediate);
     }
 }
 
@@ -981,6 +1026,10 @@ public class CornerRadiusDisplay : LinkedOverridesDisplay
     protected override object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform) =>
         Logic.Compose(isLinked, uniformText, overrideTexts[0], overrideTexts[1], overrideTexts[2], overrideTexts[3],
             new CornerRadiusComposite(currentUniform ?? 0, null, null, null, null));
+
+    /// <inheritdoc/>
+    protected override object CreateComposite(float? uniform, float?[] overrides) =>
+        new CornerRadiusComposite(uniform ?? 0, overrides[0], overrides[1], overrides[2], overrides[3]);
 }
 
 /// <summary>
@@ -1021,6 +1070,10 @@ public abstract class NineSliceSidesDisplay : LinkedOverridesDisplay
     /// <inheritdoc/>
     protected override object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform) =>
         _sidesLogic.Compose(isLinked, uniformText, overrideTexts, new NineSliceSidesComposite(currentUniform, null, null, null, null));
+
+    /// <inheritdoc/>
+    protected override object CreateComposite(float? uniform, float?[] overrides) =>
+        new NineSliceSidesComposite(uniform, overrides[0], overrides[1], overrides[2], overrides[3]);
 }
 
 /// <summary>
