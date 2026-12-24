@@ -88,6 +88,29 @@ public class ElementAnimationsSave
     }
 
     /// <summary>
+    /// Reads an <see cref="ElementAnimationsSave"/> from the contents of an animation file whose format is
+    /// already known, and leaves <paramref name="stream"/> open. To read from a path, use <see cref="Load(string)"/>.
+    /// </summary>
+    /// <returns>The animations, or null for an XML file whose root element is marked as nil.</returns>
+#if NET5_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (Gum.StateAnimation.SaveClasses.*, preserve=\"all\").")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+#endif
+    public static ElementAnimationsSave? Load(Stream stream, bool isJsonFormat)
+    {
+        if (isJsonFormat)
+        {
+            // The JSON parser rejects a byte order mark; the reader consumes it.
+            using StreamReader reader = new StreamReader(
+                stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+            return GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd());
+        }
+        return FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream);
+    }
+
+    /// <summary>
     /// True when <paramref name="fileName"/> is a <c>.ganj</c>. The single source of truth for
     /// which serializer an animation file uses.
     /// </summary>

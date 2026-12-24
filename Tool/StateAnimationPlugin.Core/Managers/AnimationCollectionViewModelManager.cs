@@ -1,6 +1,5 @@
 using Gum.Commands;
 using Gum.DataTypes;
-using Gum.DataTypes.Serialization.Json;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.ProjectServices.Editing;
@@ -192,15 +191,9 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     private static bool AreSame(byte[]? first, byte[]? second) =>
         first == null || second == null ? first == second : first.AsSpan().SequenceEqual(second);
 
-    private static ElementAnimationsSave Parse(byte[] contents, bool isJson)
-    {
-        using MemoryStream stream = new MemoryStream(contents);
-        using StreamReader reader = new StreamReader(stream);
-        ElementAnimationsSave? save = isJson
-            ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd())
-            : FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream);
-        return save ?? throw new InvalidDataException("The file is empty");
-    }
+    private static ElementAnimationsSave Parse(byte[] contents, bool isJson) =>
+        ElementAnimationsSave.Load(new MemoryStream(contents), isJson)
+        ?? throw new InvalidDataException("The file is empty");
 
     /// <summary>What the element's animation file held when it could last be read.</summary>
     private sealed class KnownFile
