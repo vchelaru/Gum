@@ -594,11 +594,13 @@ public class ScrollViewer :
         {
             innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
             innerPanel.PositionChanged += HandleInnerPanelPositionChanged;
+            innerPanel.LayoutResumed += HandleContentLayoutResumed;
             _contentWatch = innerPanel.WatchContent(SettleAutoBars);
         }
         if (clipContainer != null)
         {
             clipContainer.SizeChanged += HandleClipContainerSizeChanged;
+            clipContainer.LayoutResumed += HandleContentLayoutResumed;
         }
 
         Visual.MouseWheelScroll += HandleMouseWheelScroll;
@@ -642,6 +644,7 @@ public class ScrollViewer :
             {
                 innerPanel.SizeChanged -= HandleInnerPanelSizeChanged;
                 innerPanel.PositionChanged -= HandleInnerPanelPositionChanged;
+                innerPanel.LayoutResumed -= HandleContentLayoutResumed;
                 innerPanel.StopWatchingContent();
                 _contentWatch = null;
                 _settledAutoBarInputs = null;
@@ -649,6 +652,7 @@ public class ScrollViewer :
             if (clipContainer != null)
             {
                 clipContainer.SizeChanged -= HandleClipContainerSizeChanged;
+                clipContainer.LayoutResumed -= HandleContentLayoutResumed;
                 _clipWithoutAutoBars = null;
             }
 
@@ -918,6 +922,8 @@ public class ScrollViewer :
         RequestSettleAutoBars();
         ApplyPendingScrollIntoView();
     }
+
+    private void HandleContentLayoutResumed(object? sender, EventArgs e) => RequestSettleAutoBars();
 
     // Reparenting under a visible parent lays the viewer out without resuming anything.
     private void HandleVisualParentChanged(object? sender, GraphicalUiElement.ParentChangedEventArgs e) =>
@@ -1820,6 +1826,7 @@ public class ScrollViewer :
     // the Visual is removed.
     private bool CanSettleAutoBars() =>
         _contentWatch != null && !GraphicalUiElement.IsAllLayoutSuspended && innerPanel is { IsLayoutSuspended: false } panel &&
+        clipContainer?.IsLayoutSuspended != true &&
         !Visual.IsLayoutSuspended && !panel.IsHiddenWithinRenderTarget();
 
     private void RequestSettleAutoBars()
