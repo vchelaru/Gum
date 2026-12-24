@@ -23,6 +23,9 @@ Git ref to diff against. Default: the PR's base branch on origin.
 .PARAMETER Files
 With -ListOnly: treat these repo-relative files as the changed set.
 
+.PARAMETER All
+Run everything on this OS's list at the current commit, whatever changed. Needs no PR.
+
 .PARAMETER ListOnly
 Print the plan without building or testing. Needs neither a clean tree nor a PR.
 
@@ -43,6 +46,7 @@ cd <the PR's checkout>; pwsh <another checkout>/Tools/manual-ci.ps1 -PullRequest
 param(
     [string]$Base,
     [string[]]$Files,
+    [switch]$All,
     [switch]$ListOnly,
     [ValidateSet('windows', 'macos')][string]$ListOs,
     [int]$PullRequest
@@ -67,6 +71,8 @@ $pr = $null
 if (-not $ListOnly) {
     $dirty = @(Get-Dirty)
     if ($dirty.Count -gt 0) { Write-Host "Refused: the working tree has changes that are not in the commit.`n$($dirty -join "`n")"; exit 1 }
+}
+if (-not $ListOnly -and -not $All) {
     $pr = gh pr view @(if ($PullRequest) { $PullRequest }) --json number,url,headRefOid,baseRefName,state 2>$null | ConvertFrom-Json
     if (-not $pr -or $pr.state -ne 'OPEN') { Write-Host 'Refused: no open PR for this branch or number.'; exit 1 }
     if ($pr.headRefOid -ne $sha) { Write-Host "Refused: this is $sha, but the PR's head is $($pr.headRefOid). Push or pull first."; exit 1 }
@@ -153,7 +159,7 @@ function Get-OwnProjects([string]$file) {
 $noProject = [System.Collections.Generic.List[string]]::new()
 $pending = [System.Collections.Generic.Queue[string]]::new()
 $everythingBecause = @($changed | Where-Object { Test-ReachesEverything $_ })
-if ($everythingBecause.Count -gt 0) { foreach ($project in $projects) { $pending.Enqueue($project) } }
+if ($All -or $everythingBecause.Count -gt 0) { foreach ($project in $projects) { $pending.Enqueue($project) } }
 foreach ($file in $changed | Where-Object { $everythingBecause -notcontains $_ }) {
     $own = @(Get-OwnProjects $file)
     if ($own.Count -eq 0) { $noProject.Add($file) }
@@ -385,6 +391,6 @@ Set-Content (Join-Path $work 'comment.md') $comment
 
 $buildSeconds = ($allSteps | Where-Object { $testSteps -notcontains $_ } | Measure-Object Seconds -Sum).Sum
 Write-Host "`nBuilds took $buildSeconds s of $([int]$total.Elapsed.TotalSeconds) s. Logs: $results"
-Write-Host "To post the comment below: gh pr comment $($pr.number) --body-file TestResults/manual-ci/comment.md`n"
+Write-Host $(if ($pr) { "To post the comment below: gh pr comment $($pr.number) --body-file TestResults/manual-ci/comment.md`n" } else { "Not for a PR: this ran everything at $sha.`n" })
 Write-Host $comment
 if (-not $ok) { exit 1 }
