@@ -26,7 +26,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: 5, grabStartSizeAxis: 25, trueSizeOffsetSinceGrabAxis: 0,
             sizeMultiplier: 0, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 25,
+            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 25, sizeFromStoredValueAxis: 25,
             out float differenceToGridPosition, out float differenceToGridSize);
 
         differenceToGridPosition.ShouldBe(0);
@@ -43,7 +43,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: 5, grabStartSizeAxis: 25, trueSizeOffsetSinceGrabAxis: 0,
             sizeMultiplier: 1, originRatio: 0,
             positionIsPixelBased: positionIsPixelBased, sizeIsPixelBased: sizeIsPixelBased,
-            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 25,
+            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 25, sizeFromStoredValueAxis: 25,
             out float differenceToGridPosition, out float differenceToGridSize);
 
         differenceToGridPosition.ShouldBe(0);
@@ -60,7 +60,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: 5, grabStartSizeAxis: 25, trueSizeOffsetSinceGrabAxis: 0,
             sizeMultiplier: 1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 25,
+            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 25, sizeFromStoredValueAxis: 25,
             out float differenceToGridPosition, out float differenceToGridSize);
 
         differenceToGridPosition.ShouldBe(0); // Left (anchor) never moves
@@ -77,7 +77,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: 15, grabStartSizeAxis: 25, trueSizeOffsetSinceGrabAxis: 0,
             sizeMultiplier: -1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: 15, livePositionAxis: 15, liveSizeAxis: 25,
+            liveAbsoluteMin: 15, livePositionAxis: 15, liveSizeAxis: 25, sizeFromStoredValueAxis: 25,
             out float differenceToGridPosition, out float differenceToGridSize);
 
         differenceToGridPosition.ShouldBe(1); // X: 15 -> 16
@@ -95,7 +95,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: 15, grabStartSizeAxis: 20, trueSizeOffsetSinceGrabAxis: 0,
             sizeMultiplier: -1, originRatio: 0.5f,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: 5, livePositionAxis: 15, liveSizeAxis: 20,
+            liveAbsoluteMin: 5, livePositionAxis: 15, liveSizeAxis: 20, sizeFromStoredValueAxis: 20,
             out float differenceToGridPosition, out float differenceToGridSize);
 
         differenceToGridPosition.ShouldBe(-2.5f); // Center: 15 -> 12.5
@@ -120,7 +120,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: grabStartY, grabStartSizeAxis: grabStartHeight, trueSizeOffsetSinceGrabAxis: -3,
             sizeMultiplier: -1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: grabStartY, livePositionAxis: grabStartY, liveSizeAxis: grabStartHeight,
+            liveAbsoluteMin: grabStartY, livePositionAxis: grabStartY, liveSizeAxis: grabStartHeight, sizeFromStoredValueAxis: grabStartHeight,
             out float diffPosition1, out float diffSize1);
 
         float liveY2 = grabStartY + diffPosition1;
@@ -133,7 +133,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: grabStartY, grabStartSizeAxis: grabStartHeight, trueSizeOffsetSinceGrabAxis: -5,
             sizeMultiplier: -1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: liveY2, livePositionAxis: liveY2, liveSizeAxis: liveHeight2,
+            liveAbsoluteMin: liveY2, livePositionAxis: liveY2, liveSizeAxis: liveHeight2, sizeFromStoredValueAxis: liveHeight2,
             out float diffPosition2, out float diffSize2);
 
         diffPosition2.ShouldBe(0); // Already stable - no further jitter
@@ -154,7 +154,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: grabStartX, grabStartSizeAxis: grabStartWidth, trueSizeOffsetSinceGrabAxis: 3,
             sizeMultiplier: 1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: grabStartX, livePositionAxis: grabStartX, liveSizeAxis: grabStartWidth,
+            liveAbsoluteMin: grabStartX, livePositionAxis: grabStartX, liveSizeAxis: grabStartWidth, sizeFromStoredValueAxis: grabStartWidth,
             out float diffPosition1, out float diffSize1);
 
         diffPosition1.ShouldBe(0); // Left (anchor) never moves
@@ -166,7 +166,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: grabStartX, grabStartSizeAxis: grabStartWidth, trueSizeOffsetSinceGrabAxis: 5,
             sizeMultiplier: 1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: liveX2, livePositionAxis: liveX2, liveSizeAxis: liveWidth2,
+            liveAbsoluteMin: liveX2, livePositionAxis: liveX2, liveSizeAxis: liveWidth2, sizeFromStoredValueAxis: liveWidth2,
             out float diffPosition2, out float diffSize2);
 
         diffPosition2.ShouldBe(0); // Still never moves
@@ -184,7 +184,7 @@ public class ResizeInputHandlerGridSnapTests
             grabStartPositionAxis: 5, grabStartSizeAxis: 20, trueSizeOffsetSinceGrabAxis: -30,
             sizeMultiplier: 1, originRatio: 0,
             positionIsPixelBased: true, sizeIsPixelBased: true,
-            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 20,
+            liveAbsoluteMin: 5, livePositionAxis: 5, liveSizeAxis: 20, sizeFromStoredValueAxis: 20,
             out float differenceToGridPosition, out float differenceToGridSize);
 
         differenceToGridPosition.ShouldBe(-5); // X: 5 -> 0

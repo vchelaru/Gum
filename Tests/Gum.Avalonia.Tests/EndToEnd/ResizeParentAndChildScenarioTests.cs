@@ -144,6 +144,46 @@ public class ResizeParentAndChildScenarioTests
         });
     }
 
+    // The child's share changes the parent's content on every step, and the parent takes it back out of its padding.
+    [Fact]
+    public void AContentSizedParent_WithItsChildSelected_SnapsItsEdgesToTheGrid()
+    {
+        OnCanvas((canvas, card) =>
+        {
+            Parent(canvas, card, "parents sized by their children");
+            Select(canvas, card, "Panel", "Kid");
+
+            // Panel is 140 by 80 at 40, 40: its far corner goes from 180, 120 to 210, 145, next to 208, 144.
+            DragOnGrid(canvas, canvas.WindowPointOf(186, 126), new Vector(30, 25));
+
+            float[][] after = Boxes(canvas, card);
+            after[0].ShouldBe(new[] { 40f, 40f, 168f, 104f }, tolerance: .02);
+            after[1].Take(2).ShouldBe(new[] { 120f, 60f }, tolerance: .02);
+        });
+    }
+
+    [Fact]
+    public void AContentSizedElement_ResizedItself_ChangesItsPaddingByTheSnappedDrag()
+    {
+        OnCanvas((canvas, card) =>
+        {
+            StateSave state = card.GetDefaultStateOrThrow();
+            state.SetValue("Width", 20f, "float");
+            state.SetValue("Height", 18f, "float");
+            state.SetValue("WidthUnits", DimensionUnitType.RelativeToChildren, nameof(DimensionUnitType));
+            state.SetValue("HeightUnits", DimensionUnitType.RelativeToChildren, nameof(DimensionUnitType));
+            Refresh(canvas);
+            canvas.Tree.Click(canvas.Tree.NodeFor(card));
+            canvas.Frame();
+
+            // Panel ends at 240, 190, so the far corner goes from 260, 208 to 290, 233, next to 288, 240.
+            DragOnGrid(canvas, canvas.WindowPointOf(266, 214), new Vector(30, 25));
+
+            Saved(canvas, card, "Width").ShouldBe(48);
+            Saved(canvas, card, "Height").ShouldBe(50);
+        });
+    }
+
     // The stack places the child along Y, so only X is written.
     [Fact]
     public void InAParentThatStacksItsChildren_TheStackKeepsPlacingTheChild()
@@ -364,6 +404,22 @@ public class ResizeParentAndChildScenarioTests
         canvas.Tree.TreeManager.RefreshUi();
         canvas.Wireframe.RefreshAll(forceLayout: true);
         canvas.Frame();
+    }
+
+    private static void DragOnGrid(CanvasHarness canvas, Point from, Vector by)
+    {
+        (bool snap, int gridSize) = (canvas.Editor.SnapToGrid, canvas.Editor.GridSize);
+        try
+        {
+            canvas.Editor.SnapToGrid = true;
+            canvas.Editor.GridSize = 16;
+            canvas.Drag(from, from + by, steps: 4);
+        }
+        finally
+        {
+            canvas.Editor.SnapToGrid = snap;
+            canvas.Editor.GridSize = gridSize;
+        }
     }
 
     // Left, top, width and height on the canvas.
