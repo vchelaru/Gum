@@ -16,9 +16,12 @@ namespace Gum.Tests.Shared;
 /// <param name="Stored">The category state the owner of Box stores.</param>
 /// <param name="Exposed">What the screen sets for it through a variable the component of Row1 exposes.</param>
 /// <param name="Other">Another Forms property the owner of Box sets.</param>
+/// <param name="RowState">The category state a state of Row1's component stores, which the screen puts Row1 in.</param>
+/// <param name="IsSelected">Whether a state of the screen, and not its Default, sets <paramref name="Exposed"/> and picks <paramref name="RowState"/>.</param>
+/// <param name="PickedByRow">What a state sets for the property that the Default of Row1's component picks.</param>
 public sealed record StoredCategoryStateCase(string Control, string Category, string Property, string Expected,
     object? Base = null, object? Instance = null, string? Stored = null, bool IsNested = false, object? Exposed = null,
-    (string Name, object Value)? Other = null)
+    (string Name, object Value)? Other = null, string? RowState = null, bool IsSelected = false, object? PickedByRow = null)
 {
     public static readonly StoredCategoryStateCase[] All =
     {
@@ -39,28 +42,58 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         new("CheckBox", "CheckBoxCategory", "IsEnabled", "DisabledOn", IsNested: true, Exposed: false, Other: ("IsChecked", true)),
         // Nothing sets the property, and the owner of the text box picked a state only a setter would replace.
         new("TextBox", "LineModeCategory", "TextWrapping", "Multi", Stored: "Multi", IsNested: true),
+        // A state of the row is applied after the property the row sets.
+        new("TextBox", "LineModeCategory", "TextWrapping", "Single", Instance: "Wrap", IsNested: true, RowState: "Single"),
+        new("TextBox", "LineModeCategory", "AcceptsReturn", "Single", Instance: true, IsNested: true, RowState: "Single"),
+        new("ScrollBar", "OrientationCategory", "Orientation", "Vertical", Instance: "Horizontal", IsNested: true, RowState: "Vertical"),
+        new("ScrollViewer", "ScrollBarVisibility", "VerticalScrollBarVisibility", "NoScrollBar", IsNested: true, Exposed: "Hidden",
+            Other: ("HorizontalScrollBarVisibility", "Visible"), RowState: "NoScrollBar", IsSelected: true),
+        // The Disabled state the exposed value gives does not exist, so the row's state stays.
+        new("ScrollViewer", "ScrollViewerCategory", "IsEnabled", "Focused", Instance: true, IsNested: true, Exposed: false, RowState: "Focused"),
+        // The row's Default and a state it picks disagree: the Default's own value wins.
+        new("Button", "ButtonCategory", "IsEnabled", "Disabled", Instance: false, Stored: "Disabled", IsNested: true, PickedByRow: true),
     };
 
     public static IEnumerable<object[]> Indexes() => Enumerable.Range(0, All.Length).Select(index => new object[] { index });
 
-    /// <summary>Adds the screen to <paramref name="project"/>, and sets <see cref="Base"/> on <paramref name="control"/>.</summary>
-    public ScreenSave AddTo(GumProjectSave project, ComponentSave control)
+    /// <summary>
+    /// Adds the screen to <paramref name="project"/>, and sets <see cref="Base"/> on <paramref name="control"/>.
+    /// <paramref name="nameSuffix"/> tells the cases of one project apart.
+    /// </summary>
+    public ScreenSave AddTo(GumProjectSave project, ComponentSave control, string nameSuffix = "")
     {
         Set(control, Property, Base);
-        ScreenSave screen = new ScreenSave { Name = "StoredStateScreen" };
+        ScreenSave screen = new ScreenSave { Name = "StoredStateScreen" + nameSuffix };
         screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
         project.Screens.Add(screen);
 
         ElementSave owner = screen;
         if (IsNested)
         {
-            ComponentSave row = new ComponentSave { Name = "StoredStateRow", BaseType = "Container" };
+            ComponentSave row = new ComponentSave { Name = "StoredStateRow" + nameSuffix, BaseType = "Container" };
             row.States.Add(new StateSave { Name = "Default", ParentContainer = row });
             project.Components.Add(row);
             screen.Instances.Add(new InstanceSave { Name = "Row1", BaseType = row.Name, ParentContainer = screen });
             owner = row;
         }
         owner.Instances.Add(new InstanceSave { Name = "Box", BaseType = control.Name, ParentContainer = owner });
+        StateSave shown = screen.DefaultState!;
+        if (IsSelected)
+        {
+            shown = AddState(screen, "ScreenCategory");
+        }
+        if (RowState != null)
+        {
+            StateSave rowState = AddState(owner, "RowCategory");
+            rowState.Variables.Add(new VariableSave { Name = $"Box.{Category}State", Type = Category, Value = RowState, SetsValue = true });
+            shown.Variables.Add(new VariableSave { Name = "Row1.RowCategoryState", Type = "RowCategory", Value = rowState.Name, SetsValue = true });
+        }
+        if (PickedByRow != null)
+        {
+            StateSave rowState = AddState(owner, "RowCategory");
+            rowState.Variables.Add(new VariableSave { Name = $"Box.{Property}", Type = TypeOf(Property, PickedByRow), Value = PickedByRow, SetsValue = true });
+            owner.DefaultState!.Variables.Add(new VariableSave { Name = "RowCategoryState", Type = "RowCategory", Value = rowState.Name, SetsValue = true });
+        }
         Set(owner, $"Box.{Property}", Instance);
         Set(owner, $"Box.{Category}State", Stored);
         if (Other is { } other)
@@ -69,10 +102,28 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         }
         if (Exposed != null)
         {
-            owner.DefaultState!.Variables.Add(new VariableSave { Name = $"Box.{Property}", Type = TypeOf(Property, Exposed), ExposedAsName = "BoxValue" });
-            screen.DefaultState!.Variables.Add(new VariableSave { Name = "Row1.BoxValue", Type = TypeOf(Property, Exposed), Value = Exposed, SetsValue = true });
+            VariableSave? exposure = owner.DefaultState!.Variables.FirstOrDefault(item => item.Name == $"Box.{Property}");
+            if (exposure == null)
+            {
+                exposure = new VariableSave { Name = $"Box.{Property}", Type = TypeOf(Property, Exposed) };
+                owner.DefaultState.Variables.Add(exposure);
+            }
+            exposure.ExposedAsName = "BoxValue";
+            shown.Variables.Add(new VariableSave { Name = "Row1.BoxValue", Type = TypeOf(Property, Exposed), Value = Exposed, SetsValue = true });
         }
         return screen;
+    }
+
+    /// <summary>The state of <paramref name="screen"/> to show.</summary>
+    public StateSave GetShownState(ScreenSave screen) => IsSelected ? screen.Categories.Single().States.Single() : screen.DefaultState!;
+
+    private static StateSave AddState(ElementSave element, string categoryName)
+    {
+        StateSave state = new StateSave { Name = "Picked", ParentContainer = element };
+        StateSaveCategory category = new StateSaveCategory { Name = categoryName };
+        category.States.Add(state);
+        element.Categories.Add(category);
+        return state;
     }
 
     private static void Set(ElementSave element, string name, object? value)

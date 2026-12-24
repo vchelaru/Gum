@@ -48,7 +48,7 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
         string controlName = stateCase.Control == "Button" ? "Controls/ButtonStandard" : "Controls/" + stateCase.Control;
         ScreenSave screen = stateCase.AddTo(_project, _project.Components.Single(item => item.Name == controlName));
 
-        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, screen.DefaultState!);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, stateCase.GetShownState(screen));
 
         GraphicalUiElement owner = stateCase.IsNested ? root.GetGraphicalUiElementByName("Row1")! : root;
         owner.GetGraphicalUiElementByName("Box")!.GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());

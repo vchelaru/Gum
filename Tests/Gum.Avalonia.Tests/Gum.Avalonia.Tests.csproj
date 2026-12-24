@@ -42,6 +42,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Compile Include="..\Gum.Presentation.Tests\CapturedToolLog.cs" Link="Harness/CapturedToolLog.cs" />
+    <Compile Include="..\Gum.Presentation.Tests\StateSelectionCanvasHarness.cs" Link="Harness/StateSelectionCanvasHarness.cs" />
+    <Compile Include="..\Gum.Presentation.Tests\StoredCategoryStateCase.cs" Link="Harness/StoredCategoryStateCase.cs" />
     <!-- The real gumcli resave, as source: Gum.Cli itself cannot be referenced here (it brings MonoGameGum in beside KNI). -->
     <Compile Include="..\..\Tools\Gum.Cli\Commands\ProjectArgument.cs" Link="Harness/GumCli/ProjectArgument.cs" />
     <Compile Include="..\..\Tools\Gum.Cli\Commands\ResaveCommand.cs" Link="Harness/GumCli/ResaveCommand.cs" />

@@ -120,6 +120,10 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
             ScreenSave screen = stateCase.AddTo(project, control);
 
             GraphicalUiElement visual = screen.ToGraphicalUiElement();
+            if (stateCase.IsSelected)
+            {
+                visual.ApplyState(stateCase.GetShownState(screen));
+            }
 
             GraphicalUiElement owner = stateCase.IsNested ? visual.GetGraphicalUiElementByName("Row1")! : visual;
             owner.GetGraphicalUiElementByName("Box")!.GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
