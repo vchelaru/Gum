@@ -96,7 +96,7 @@ public class Button : ButtonBase
 
     // The text component is optional.
     internal override void RefreshNamedChildren() =>
-        _codeText.MoveTo(ref textComponent, base.Visual.GetGraphicalUiElementByName("TextInstance"));
+        _codeText.MoveTo(ref textComponent, FindNamedChild("TextInstance", textComponent));
 
 
     #endregion

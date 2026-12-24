@@ -108,7 +108,7 @@ public class Label :
         }
         else
         {
-            found = base.Visual?.GetGraphicalUiElementByName("TextInstance");
+            found = FindNamedChild("TextInstance", textComponent);
         }
         _codeText.MoveTo(ref textComponent, found);
 

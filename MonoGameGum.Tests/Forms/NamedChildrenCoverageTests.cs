@@ -14,7 +14,7 @@ namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// Every built-in control that keeps a reference to a child of its Visual must move it to the child a hot reload
-/// puts there, by overriding <c>RefreshNamedChildren</c> (#9739). The controls and their fields are found by
+/// puts there, by overriding <c>RefreshNamedChildren</c>, and keep working while a child is gone (#9739). The controls and their fields are found by
 /// reflection, so a new control or a new field is checked without being listed here.
 /// </summary>
 public class NamedChildrenCoverageTests : BaseTestClass
@@ -40,7 +40,7 @@ public class NamedChildrenCoverageTests : BaseTestClass
 
                 try
                 {
-                    control.RefreshNamedChildren();
+                    control.RefreshNamedChildrenAfterReload();
                 }
                 catch (Exception exception)
                 {
@@ -70,6 +70,238 @@ public class NamedChildrenCoverageTests : BaseTestClass
         {
             checkedTypes.ShouldContain(expected);
         }
+    }
+
+    /// <summary>
+    /// A save halfway through an edit can take any child away while the game runs, so no public property or method may
+    /// throw then unless it also throws with every child there.
+    /// </summary>
+    [Fact]
+    public void PublicMembers_EveryControlAfterAReloadRemovedAChild_ThrowNothingNew()
+    {
+        List<string> failures = new List<string>();
+        int removals = 0;
+        foreach (Type type in typeof(FrameworkElement).Assembly.GetTypes()
+            .Where(type => typeof(FrameworkElement).IsAssignableFrom(type) && !type.IsAbstract && !type.ContainsGenericParameters)
+            .OrderBy(type => type.FullName, StringComparer.Ordinal))
+        {
+            FrameworkElement complete = Create(type);
+            if (complete.Visual == null)
+            {
+                continue;
+            }
+            List<string> names = complete.Visual.Descendants().OfType<GraphicalUiElement>()
+                .Select(child => child.Name).Where(name => !string.IsNullOrEmpty(name)).Distinct().ToList()!;
+            HashSet<string> throwingAnyway = UsePublicMembers(complete).Select(failure => failure.Member).ToHashSet();
+
+            foreach (string name in names)
+            {
+                FrameworkElement control = Create(type);
+                foreach (GraphicalUiElement child in control.Visual!.Descendants().OfType<GraphicalUiElement>()
+                    .Where(child => child.Name == name).ToList())
+                {
+                    child.Parent = null;
+                }
+                try
+                {
+                    control.RefreshNamedChildrenAfterReload();
+                }
+                catch (Exception)
+                {
+                    // A control that needs the child keeps the one it had; the reload reports it.
+                }
+                removals++;
+
+                failures.AddRange(UsePublicMembers(control)
+                    .Where(failure => !throwingAnyway.Contains(failure.Member))
+                    .Select(failure => $"{type.Name} without {name}: {failure.Member} threw {failure.Exception.GetType().Name} {failure.Exception.Message}"));
+            }
+        }
+
+        failures.ShouldBeEmpty();
+        removals.ShouldBeGreaterThan(50);
+    }
+
+    /// <summary>
+    /// A child removed for good leaves the control as a restart would show it: the same as one whose Visual never had
+    /// the child, and with no input handler left on it.
+    /// </summary>
+    [Fact]
+    public void Control_AfterAReloadRemovedAChild_IsLikeOneBuiltWithoutIt()
+    {
+        List<string> differences = new List<string>();
+        int compared = 0;
+        foreach (Type type in typeof(FrameworkElement).Assembly.GetTypes()
+            .Where(type => typeof(FrameworkElement).IsAssignableFrom(type) && !type.IsAbstract && !type.ContainsGenericParameters)
+            .OrderBy(type => type.FullName, StringComparer.Ordinal))
+        {
+            FrameworkElement complete = Create(type);
+            if (complete.Visual == null)
+            {
+                continue;
+            }
+            foreach (string name in complete.Visual.Descendants().OfType<GraphicalUiElement>()
+                .Select(child => child.Name).OfType<string>().Where(name => name.Length > 0).Distinct().ToList())
+            {
+                FrameworkElement restarted = Create(type);
+                InteractiveGue visual = restarted.Visual!;
+                restarted.Visual = null;
+                RemoveChildren(visual, name);
+                try
+                {
+                    restarted.Visual = visual;
+                }
+                catch (Exception)
+                {
+                    // It cannot start without this child, so the reload keeps the one it had.
+                    continue;
+                }
+
+                FrameworkElement reloaded = Create(type);
+                InteractiveGue reloadedVisual = reloaded.Visual!;
+                reloaded.Visual = null;
+                reloaded.Visual = reloadedVisual;
+                List<GraphicalUiElement> removed = RemoveChildren(reloadedVisual, name);
+                reloaded.RefreshNamedChildrenAfterReload();
+                compared++;
+
+                foreach (ScrollBar scrollBar in new[] { restarted, reloaded }.OfType<ScrollBar>())
+                {
+                    // Set by the owner. A running bar keeps what it has, where a new one starts from defaults.
+                    scrollBar.ViewportSize = 20;
+                    scrollBar.LargeChange = 20;
+                    scrollBar.SmallChange = 5;
+                }
+
+                Dictionary<string, string> expected = Describe(restarted);
+                differences.AddRange(Describe(reloaded)
+                    .Where(entry => expected.TryGetValue(entry.Key, out string? value) && value != entry.Value)
+                    .Select(entry => $"{type.Name} without {name}: {entry.Key} is {entry.Value}, after a restart {expected[entry.Key]}"));
+                differences.AddRange(removed.Where(child => HandlersOf(child, reloaded).Any())
+                    .Select(child => $"{type.Name} without {name}: still handles {string.Join(", ", HandlersOf(child, reloaded))} of the removed child"));
+            }
+        }
+
+        differences.ShouldBeEmpty();
+        compared.ShouldBeGreaterThan(50);
+    }
+
+    private static List<GraphicalUiElement> RemoveChildren(InteractiveGue visual, string name)
+    {
+        List<GraphicalUiElement> removed = visual.Descendants().OfType<GraphicalUiElement>().Where(child => child.Name == name).ToList();
+        foreach (GraphicalUiElement child in removed)
+        {
+            child.Parent = null;
+        }
+        return removed;
+    }
+
+    // Members that throw are left out: PublicMembers_... covers those.
+    private static Dictionary<string, string> Describe(FrameworkElement control)
+    {
+        Dictionary<string, string> description = new Dictionary<string, string>();
+        foreach (PropertyInfo property in control.GetType().GetProperties()
+            .Where(property => property.GetIndexParameters().Length == 0
+                && (property.PropertyType.IsPrimitive || property.PropertyType.IsEnum || property.PropertyType == typeof(string))))
+        {
+            try
+            {
+                description[property.Name] = property.GetValue(control)?.ToString() ?? "null";
+            }
+            catch (TargetInvocationException)
+            {
+            }
+        }
+        int index = 0;
+        foreach (GraphicalUiElement child in control.Visual!.Descendants().OfType<GraphicalUiElement>())
+        {
+            description[$"child {index++}"] = child.AbsoluteVisible
+                ? $"{child.Name} {child.AbsoluteX},{child.AbsoluteY} {child.AbsoluteWidth}x{child.AbsoluteHeight}"
+                : $"{child.Name} hidden";
+        }
+        description["child count"] = index.ToString();
+        return description;
+    }
+
+    private static IEnumerable<string> HandlersOf(GraphicalUiElement visual, object subscriber)
+    {
+        for (Type? type = visual.GetType(); type != null; type = type.BaseType)
+        {
+            foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (typeof(Delegate).IsAssignableFrom(field.FieldType) && field.GetValue(visual) is Delegate handlers
+                    && handlers.GetInvocationList().Any(handler => handler.Target == subscriber))
+                {
+                    yield return field.Name;
+                }
+            }
+        }
+    }
+
+    private static List<(string Member, Exception Exception)> UsePublicMembers(FrameworkElement control)
+    {
+        List<(string, Exception)> failures = new List<(string, Exception)>();
+        void Use(string member, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception)
+            {
+                failures.Add((member, (exception as TargetInvocationException)?.InnerException ?? exception));
+            }
+        }
+
+        if (control is ItemsControl itemsControl)
+        {
+            Use("Items.Add", () => { itemsControl.Items.Add("one"); itemsControl.Items.Add("two"); });
+            Use("Items.RemoveAt", () => itemsControl.Items.RemoveAt(0));
+        }
+        // Instance members only: setting a static one, such as ListBox.ToggleSelectionModifierKey, would change later tests.
+        foreach (PropertyInfo property in control.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(property => property.GetIndexParameters().Length == 0 && property.Name != nameof(FrameworkElement.Visual))
+            .OrderBy(property => property.Name, StringComparer.Ordinal))
+        {
+            Use("get " + property.Name, () => property.GetValue(control));
+            if (property.SetMethod?.IsPublic == true)
+            {
+                foreach (object value in SampleValues(property.PropertyType))
+                {
+                    Use("set " + property.Name, () => property.SetValue(control, value));
+                }
+            }
+        }
+        foreach (MethodInfo method in control.GetType().GetMethods()
+            .Where(method => !method.IsSpecialName && !method.IsStatic && !method.ContainsGenericParameters
+                && method.DeclaringType != typeof(object))
+            .OrderBy(method => method.ToString(), StringComparer.Ordinal))
+        {
+            object?[] arguments = method.GetParameters()
+                .Select(parameter => SampleValues(parameter.ParameterType).FirstOrDefault() ?? (parameter.HasDefaultValue ? parameter.DefaultValue : null))
+                .ToArray();
+            if (method.GetParameters().Where((parameter, index) => arguments[index] == null && !parameter.HasDefaultValue).Any())
+            {
+                continue;
+            }
+            Use("call " + method, () => method.Invoke(control, arguments));
+        }
+        return failures;
+    }
+
+    private static object[] SampleValues(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        return type == typeof(string) || type == typeof(object) ? new object[] { "x" }
+            : type == typeof(bool) ? new object[] { true, false }
+            : type == typeof(int) ? new object[] { 1, 0 }
+            : type == typeof(float) ? new object[] { 3f, 1f }
+            : type == typeof(double) ? new object[] { 30.0, 5.0 }
+            : type == typeof(IList) ? new object[] { new List<object> { "a", "b" } }
+            : type == typeof(IEnumerable<string>) ? new object[] { new[] { "page" } }
+            : type == typeof(FrameworkElement) ? new object[] { new Button() }
+            : type.IsEnum ? Enum.GetValues(type).Cast<object>().ToArray()
+            : Array.Empty<object>();
     }
 
     private static FrameworkElement Create(Type type) => (FrameworkElement)New(type);

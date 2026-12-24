@@ -2,6 +2,7 @@ using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -56,7 +57,9 @@ public class HotReloadNamedChildTests : BaseTestClass
         ComponentSave list = PreviewAccuracyWorld.NewComponent("Controls/List");
         list.Behaviors.Add(new ElementBehaviorReference { BehaviorName = StandardFormsBehaviorNames.ListBoxBehaviorName });
         PreviewAccuracyWorld.AddInstance(list, "InnerPanelInstance", "Container");
-        project.Components.AddRange(new[] { other, panel, row, bar, list });
+        ComponentSave otherBar = PreviewAccuracyWorld.NewComponent("Controls/OtherBar");
+        otherBar.Behaviors.Add(new ElementBehaviorReference { BehaviorName = StandardFormsBehaviorNames.ScrollBarBehaviorName });
+        project.Components.AddRange(new[] { other, panel, row, bar, otherBar, list });
 
         ComponentSave tested = PreviewAccuracyWorld.NewComponent("Controls/Tested");
         tested.Behaviors.Add(new ElementBehaviorReference { BehaviorName = behavior });
@@ -202,6 +205,70 @@ public class HotReloadNamedChildTests : BaseTestClass
         HotReloadFormsProjects.Reload(screen, Project(behavior, "TextInstance:Text"));
 
         ShownText(visual).ShouldBe("Play");
+    }
+
+    private sealed class TitleViewModel : Gum.Mvvm.ViewModel
+    {
+        public string? Title
+        {
+            get => Get<string?>();
+            set => Set(value);
+        }
+    }
+
+    // A save halfway through an edit must not make the game's own code throw.
+    [Theory]
+    [InlineData(StandardFormsBehaviorNames.ButtonBehaviorName, false)]
+    [InlineData(StandardFormsBehaviorNames.ButtonBehaviorName, true)]
+    [InlineData(StandardFormsBehaviorNames.LabelBehaviorName, false)]
+    [InlineData(StandardFormsBehaviorNames.LabelBehaviorName, true)]
+    [InlineData(StandardFormsBehaviorNames.CheckBoxBehaviorName, false)]
+    [InlineData(StandardFormsBehaviorNames.CheckBoxBehaviorName, true)]
+    [InlineData(StandardFormsBehaviorNames.MenuItemBehaviorName, false)]
+    [InlineData(StandardFormsBehaviorNames.MenuItemBehaviorName, true)]
+    public void TextSetWhileAReloadHasRemovedTextInstance_IsShownOnceItIsBack(string behavior, bool isBound)
+    {
+        (GraphicalUiElement screen, GraphicalUiElement visual, FrameworkElement control) = Show<FrameworkElement>(behavior, "TextInstance:Text");
+        PropertyInfo property = control.GetType().GetProperty(control is MenuItem ? "Header" : "Text")!;
+        TitleViewModel viewModel = new TitleViewModel { Title = "Play" };
+        if (isBound)
+        {
+            control.BindingContext = viewModel;
+            control.SetBinding(property.Name, nameof(TitleViewModel.Title));
+        }
+        else
+        {
+            property.SetValue(control, "Play");
+        }
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        property.GetValue(control).ShouldBe("Play");
+        if (isBound)
+        {
+            viewModel.Title = "Stop";
+        }
+        else
+        {
+            property.SetValue(control, "Stop");
+        }
+        property.GetValue(control).ShouldBe("Stop");
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "TextInstance:Text"));
+
+        ShownText(visual).ShouldBe("Stop");
+    }
+
+    [Fact]
+    public void DialogBox_ShownWhileAReloadHasRemovedTextInstance_ShowsItsPageOnceItIsBack()
+    {
+        string behavior = StandardFormsBehaviorNames.DialogBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, Gum.Forms.Controls.Games.DialogBox dialogBox) =
+            Show<Gum.Forms.Controls.Games.DialogBox>(behavior, "TextInstance:Text");
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        dialogBox.Show(new[] { "Hello" });
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "TextInstance:Text"));
+
+        ShownText(visual).ShouldBe("Hello");
     }
 
     [Fact]
@@ -415,6 +482,147 @@ public class HotReloadNamedChildTests : BaseTestClass
         HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children.ShouldBe(new[] { listBox.ListBoxItems[0].Visual });
     }
 
+    [Fact]
+    public void ListBox_ItemsChangedWhileAReloadHasRemovedTheInnerPanel_HaveTheirRowsOnceItIsBack()
+    {
+        string behavior = StandardFormsBehaviorNames.ListBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ListBox listBox) = Show<ListBox>(behavior, "InnerPanelInstance:Container");
+        listBox.Items.Add("one");
+        listBox.Items.Add("two");
+        listBox.SelectedIndex = 1;
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        listBox.Items.Add("three");
+        listBox.Items.RemoveAt(0);
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+
+        listBox.ListBoxItems.Select(row => row.DataObject).ShouldBe(new object[] { "two", "three" });
+        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children
+            .ShouldBe(listBox.ListBoxItems.Select(row => (GraphicalUiElement)row.Visual));
+        listBox.SelectedObject.ShouldBe("two");
+    }
+
+    [Fact]
+    public void ScrollViewer_InnerPanelRemovedThenAddedBack_ShowsAddedChildrenOnTheVisualThenInThePanel()
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) =
+            Show<ScrollViewer>(behavior, "InnerPanelInstance:Container");
+        Button kept = new Button();
+        Button removed = new Button();
+        scrollViewer.AddChild(kept);
+        scrollViewer.AddChild(removed);
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior));
+        Button added = new Button();
+        scrollViewer.AddChild(added);
+        scrollViewer.RemoveChild(removed);
+
+        added.Visual.Parent.ShouldBe(visual);
+        removed.Visual.Parent.ShouldBeNull();
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "InnerPanelInstance:Container"));
+
+        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children.ShouldBe(new GraphicalUiElement[] { kept.Visual, added.Visual });
+    }
+
+    [Fact]
+    public void ScrollViewer_StickyHeader_SurvivesAMissingPanelAndScrollsWithTheContentWithoutAnOverlay()
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        string panel = "InnerPanelInstance:Container";
+        string overlay = "StickyHeaderOverlayInstance:Container";
+        (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) = Show<ScrollViewer>(behavior, panel, overlay);
+        Button header = new Button();
+        scrollViewer.AddChild(header);
+        scrollViewer.RegisterStickyHeader(header);
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, overlay));
+        Button headerAddedMeanwhile = new Button();
+        scrollViewer.AddChild(headerAddedMeanwhile);
+        Should.NotThrow(() => scrollViewer.RegisterStickyHeader(headerAddedMeanwhile));
+        HotReloadFormsProjects.Reload(screen, Project(behavior, panel, overlay));
+
+        header.Visual.Parent.ShouldBe(HotReloadFormsProjects.Child(visual, "StickyHeaderOverlayInstance"));
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, panel));
+
+        HotReloadFormsProjects.Child(visual, "InnerPanelInstance").Children
+            .ShouldBe(new GraphicalUiElement[] { header.Visual, headerAddedMeanwhile.Visual });
+    }
+
+    [Fact]
+    public void ScrollViewer_BarPanelAndClipReplaced_AutoBarStillFollowsTheContent()
+    {
+        string behavior = StandardFormsBehaviorNames.ScrollViewerBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, ScrollViewer scrollViewer) = Show<ScrollViewer>(
+            behavior, "ClipContainerInstance:Container", "InnerPanelInstance:Container@ClipContainerInstance", "VerticalScrollBarInstance:Controls/Bar");
+        InteractiveGue oldPanel = (InteractiveGue)scrollViewer.InnerPanel;
+        GraphicalUiElement oldBar = HotReloadFormsProjects.Child(visual, "VerticalScrollBarInstance");
+        Gum.GueDeriving.ContainerRuntime content = new Gum.GueDeriving.ContainerRuntime();
+        scrollViewer.AddChild(content);
+
+        HotReloadFormsProjects.Reload(screen, Project(
+            behavior, "ClipContainerInstance:Controls/OtherPanel", "InnerPanelInstance:Controls/OtherPanel@ClipContainerInstance", "VerticalScrollBarInstance:Controls/OtherBar"));
+
+        InteractiveGue panel = (InteractiveGue)scrollViewer.InnerPanel;
+        panel.ShouldNotBe(oldPanel);
+        ScrollBar bar = HotReloadFormsProjects.Control<ScrollBar>(HotReloadFormsProjects.Child(visual, "VerticalScrollBarInstance"));
+        bar.Visual.ShouldNotBe(oldBar);
+        content.Parent.ShouldBe(panel);
+        panel.HeightUnits = DimensionUnitType.RelativeToChildren;
+        panel.Height = 0;
+
+        content.Height = 1000;
+        (bar.IsVisible, scrollViewer.VerticalScrollBarMaximum > 0).ShouldBe((true, true));
+        content.Height = 5;
+        (bar.IsVisible, scrollViewer.VerticalScrollBarMaximum).ShouldBe((false, 0));
+
+        Subscriptions(oldPanel, scrollViewer).ShouldBe(0);
+        Subscriptions(oldBar, scrollViewer).ShouldBe(0);
+    }
+
+    // What a reload took away for good must not pile up over an editing session.
+    [Theory]
+    [InlineData(StandardFormsBehaviorNames.ButtonBehaviorName, "TextInstance:Text", "")]
+    [InlineData(StandardFormsBehaviorNames.CheckBoxBehaviorName, "TextInstance:Text", "")]
+    [InlineData(StandardFormsBehaviorNames.MenuItemBehaviorName, "TextInstance:Text", "")]
+    [InlineData(StandardFormsBehaviorNames.ExpanderBehaviorName, "ContentContainer:Container", "")]
+    [InlineData(StandardFormsBehaviorNames.ScrollViewerBehaviorName, "InnerPanelInstance:Container", "")]
+    [InlineData(StandardFormsBehaviorNames.ScrollViewerBehaviorName, "VerticalScrollBarInstance:Controls/Bar", "InnerPanelInstance:Container")]
+    [InlineData(StandardFormsBehaviorNames.ComboBoxBehaviorName, "ListBoxInstance:Controls/List", "TextInstance:Text")]
+    [InlineData(StandardFormsBehaviorNames.TextBoxBehaviorName, "PlaceholderTextInstance:Text", "TextInstance:Text CaretInstance:Container")]
+    public void ChildRemovedAndAddedBackManyTimes_AtMostOneRemovedChildStaysAlive(string behavior, string child, string others)
+    {
+        string[] without = others.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        (GraphicalUiElement screen, GraphicalUiElement visual, FrameworkElement control) =
+            Show<FrameworkElement>(behavior, without.Append(child).ToArray());
+
+        List<WeakReference> removed = new List<WeakReference>();
+        for (int i = 0; i < 5; i++)
+        {
+            removed.Add(CurrentChild(visual, control, child.Split(':')[0]));
+            HotReloadFormsProjects.Reload(screen, Project(behavior, without));
+            if (i < 4)
+            {
+                HotReloadFormsProjects.Reload(screen, Project(behavior, without.Append(child).ToArray()));
+            }
+        }
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        removed.Count(reference => reference.IsAlive).ShouldBeLessThanOrEqualTo(1);
+        GC.KeepAlive(control);
+    }
+
+    // Not inlined, so the test method holds no reference to the child itself.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference CurrentChild(GraphicalUiElement visual, FrameworkElement control, string name) =>
+        new WeakReference(control is ComboBox comboBox && name == "ListBoxInstance"
+            ? comboBox.ListBox.Visual
+            : HotReloadFormsProjects.Child(visual, name));
+
     [Theory]
     [InlineData(StandardFormsBehaviorNames.WindowBehaviorName, "InnerPanelInstance")]
     [InlineData(StandardFormsBehaviorNames.ExpanderBehaviorName, "ContentContainer")]
@@ -484,6 +692,60 @@ public class HotReloadNamedChildTests : BaseTestClass
         comboBox.SelectedIndex = 0;
         selectionChanges.ShouldBe(1);
         ShownText(visual).ShouldBe("one");
+    }
+
+#pragma warning disable CS0618 // The obsolete row types are still honored.
+    [Theory]
+    [InlineData(nameof(ComboBox.VisualTemplate))]
+    [InlineData(nameof(ComboBox.FrameworkElementTemplate))]
+    [InlineData(nameof(ComboBox.ListBoxItemGumType))]
+    [InlineData(nameof(ComboBox.ListBoxItemFormsType))]
+    public void ComboBox_ListBoxReplaced_KeepsHowRowsAreMade(string propertyName)
+    {
+        string behavior = StandardFormsBehaviorNames.ComboBoxBehaviorName;
+        (GraphicalUiElement screen, _, ComboBox comboBox) = Show<ComboBox>(
+            behavior, "TextInstance:Text", "ListBoxInstance:Controls/List");
+        PropertyInfo property = typeof(ComboBox).GetProperty(propertyName)!;
+        object value = propertyName switch
+        {
+            nameof(ComboBox.VisualTemplate) => new VisualTemplate(() => new TemplateRowVisual()),
+            nameof(ComboBox.FrameworkElementTemplate) => new FrameworkElementTemplate(() => new TemplateRow()),
+            nameof(ComboBox.ListBoxItemGumType) => typeof(TemplateRowVisual),
+            _ => typeof(TemplateRow)
+        };
+        property.SetValue(comboBox, value);
+        comboBox.Items.Add("one");
+        ListBox oldListBox = comboBox.ListBox;
+
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "TextInstance:Text"));
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "TextInstance:Text", "ListBoxInstance:Controls/List"));
+        comboBox.Items.Add("two");
+
+        comboBox.ListBox.ShouldNotBe(oldListBox);
+        property.GetValue(comboBox).ShouldBe(value);
+        comboBox.ListBox.ListBoxItems.Count.ShouldBe(2);
+        if (propertyName is nameof(ComboBox.VisualTemplate))
+        {
+            comboBox.ListBox.ListBoxItems.ShouldAllBe(row => row.Visual is TemplateRowVisual);
+        }
+        if (propertyName is nameof(ComboBox.FrameworkElementTemplate))
+        {
+            comboBox.ListBox.ListBoxItems.ShouldAllBe(row => row is TemplateRow);
+        }
+    }
+#pragma warning restore CS0618
+
+    public sealed class TemplateRowVisual : Gum.Forms.DefaultVisuals.V3.ListBoxItemVisual
+    {
+        public TemplateRowVisual(bool fullInstantiation = true, bool tryCreateFormsObject = false)
+            : base(fullInstantiation, tryCreateFormsObject) { }
+    }
+
+    public sealed class TemplateRow : ListBoxItem
+    {
+        public TemplateRow() { }
+
+        public TemplateRow(InteractiveGue visual) : base(visual) { }
     }
 
     // ---- What must not change ----

@@ -480,6 +480,8 @@ public class ScrollViewer :
     protected override void ReactToVisualChanged()
     {
         RefreshInternalVisualReferences();
+        // Again here, for a subclass that overrides RefreshInternalVisualReferences without calling base.
+        RefreshScrollBars();
 
         Visual.MouseWheelScroll += HandleMouseWheelScroll;
         Visual.RollOverBubbling += HandleRollOver;
@@ -504,29 +506,62 @@ public class ScrollViewer :
 
     protected override void RefreshInternalVisualReferences() => RefreshNamedChildren();
 
-    // The panel and overlay the content was last in, kept while a hot reload leaves the Visual without one.
-    GraphicalUiElement? _contentPanelOwner;
-    GraphicalUiElement? _contentOverlayOwner;
+    // The panel the content was last in. A hot reload can leave the Visual without one: children added then go to the
+    // Visual, as after a restart, and all of it moves to the panel a later reload brings back.
+    GraphicalUiElement? _lastInnerPanel;
+    List<GraphicalUiElement>? _childrenAddedWithoutPanel;
+
+    GraphicalUiElement? ContentPanel => innerPanel ?? _lastInnerPanel;
+
+    private protected bool IsInnerPanelRemovedByReload => innerPanel == null && _lastInnerPanel != null;
 
     internal override void RefreshNamedChildren()
     {
         UnhookInnerPanel();
         innerPanel = Visual.GetGraphicalUiElementByName("InnerPanelInstance");
-        MoveContent(_contentPanelOwner, innerPanel);
-        _contentPanelOwner = innerPanel ?? _contentPanelOwner;
+        MoveContent(_lastInnerPanel, innerPanel);
+        _lastInnerPanel = innerPanel ?? _lastInnerPanel;
         if (innerPanel != null)
         {
+            MoveChildrenAddedWithoutPanel(innerPanel);
             innerPanel.SizeChanged += HandleInnerPanelSizeChanged;
             innerPanel.PositionChanged += HandleInnerPanelPositionChanged;
+            _contentWatch = innerPanel.WatchContent(SettleAutoBars);
         }
 
+        UnhookClipContainer();
         clipContainer = Visual.GetGraphicalUiElementByName("ClipContainerInstance");
+        if (clipContainer != null)
+        {
+            clipContainer.SizeChanged += HandleClipContainerSizeChanged;
+        }
 
+        GraphicalUiElement? previousOverlay = _stickyHeaderOverlay;
         _stickyHeaderOverlay = Visual.GetGraphicalUiElementByName(StickyHeaderOverlayInstanceName);
-        MoveContent(_contentOverlayOwner, _stickyHeaderOverlay);
-        _contentOverlayOwner = _stickyHeaderOverlay ?? _contentOverlayOwner;
+        MoveContent(previousOverlay, _stickyHeaderOverlay);
+        if (previousOverlay != null && _stickyHeaderOverlay == null)
+        {
+            // Nothing pins without an overlay, so the headers scroll with the rest of the content.
+            ClearStickyHeaders();
+        }
 
         RefreshScrollBars();
+    }
+
+    private void MoveChildrenAddedWithoutPanel(GraphicalUiElement panel)
+    {
+        if (_childrenAddedWithoutPanel == null)
+        {
+            return;
+        }
+        foreach (GraphicalUiElement child in _childrenAddedWithoutPanel)
+        {
+            if (child.Parent == Visual)
+            {
+                child.Parent = panel;
+            }
+        }
+        _childrenAddedWithoutPanel = null;
     }
 
     private void UnhookInnerPanel()
@@ -535,6 +570,18 @@ public class ScrollViewer :
         {
             innerPanel.SizeChanged -= HandleInnerPanelSizeChanged;
             innerPanel.PositionChanged -= HandleInnerPanelPositionChanged;
+            innerPanel.StopWatchingContent();
+            _contentWatch = null;
+            _settledAutoBarInputs = null;
+        }
+    }
+
+    private void UnhookClipContainer()
+    {
+        if (clipContainer != null)
+        {
+            clipContainer.SizeChanged -= HandleClipContainerSizeChanged;
+            _clipWithoutAutoBars = null;
         }
     }
 
@@ -549,22 +596,44 @@ public class ScrollViewer :
         RefreshScrollBar(ref horizontalScrollBar, HorizontalScrollBarInstanceName, isHorizontal: true,
             HandleHorizontalScrollBarValueChanged, HandleHorizontalScrollBarThumbSizeChanged);
 
-        if (!IsVisualHookedUp)
+        if (!IsRefreshingAfterReload)
         {
             return;
         }
 
+        if (innerPanel == null)
+        {
+            ShowNothingToScroll();
+            return;
+        }
+
         // Without its bar the content could never be scrolled back.
-        if (hadVerticalBar && verticalScrollBar == null && innerPanel != null)
+        if (hadVerticalBar && verticalScrollBar == null)
         {
             innerPanel.Y = 0;
         }
-        if (hadHorizontalBar && horizontalScrollBar == null && innerPanel != null)
+        if (hadHorizontalBar && horizontalScrollBar == null)
         {
             innerPanel.X = 0;
         }
         UpdateVerticalScrollBarValues();
         UpdateHorizontalScrollBarValues();
+    }
+
+    // A hot reload took the inner panel away.
+    private void ShowNothingToScroll()
+    {
+        if (verticalScrollBar != null)
+        {
+            verticalScrollBar.Maximum = verticalScrollBar.Minimum;
+            verticalScrollBar.IsVisible = verticalScrollBarVisibility == ScrollBarVisibility.Visible;
+        }
+        if (horizontalScrollBar != null)
+        {
+            horizontalScrollBar.Maximum = horizontalScrollBar.Minimum;
+            horizontalScrollBar.IsVisible = horizontalScrollBarVisibility == ScrollBarVisibility.Visible;
+        }
+        SetScrollBarState();
     }
 
     private void RefreshScrollBar(ref ScrollBar? bar, string instanceName, bool isHorizontal,
@@ -649,6 +718,7 @@ public class ScrollViewer :
             Visual.SizeChanged -= HandleVisualSizeChanged;
 
             UnhookInnerPanel();
+            UnhookClipContainer();
             UnhookScrollBar(verticalScrollBar, HandleVerticalScrollBarValueChanged, HandleVerticalScrollBarThumbSizeChanged);
             UnhookScrollBar(horizontalScrollBar, HandleHorizontalScrollBarValueChanged, HandleHorizontalScrollBarThumbSizeChanged);
         }
@@ -657,8 +727,8 @@ public class ScrollViewer :
         // again only if it has bars of its own.
         verticalScrollBar = null;
         horizontalScrollBar = null;
-        _contentPanelOwner = null;
-        _contentOverlayOwner = null;
+        _lastInnerPanel = null;
+        _childrenAddedWithoutPanel = null;
 
         base.ReactToVisualRemoved();
     }
@@ -703,6 +773,15 @@ public class ScrollViewer :
         else
         {
             base.AddChild(child);
+            RememberAddedWithoutPanel(child.Visual);
+        }
+    }
+
+    private void RememberAddedWithoutPanel(GraphicalUiElement child)
+    {
+        if (IsInnerPanelRemovedByReload)
+        {
+            (_childrenAddedWithoutPanel ??= new List<GraphicalUiElement>()).Add(child);
         }
     }
 
@@ -733,9 +812,9 @@ public class ScrollViewer :
 
     public override void RemoveChild(FrameworkElement child)
     {
-        if (InnerPanel != null)
+        if (InnerPanel != null || (IsInnerPanelRemovedByReload && child.Visual?.Parent != Visual))
         {
-            RemoveChildVisual(child.Visual);
+            RemoveChildVisual(child.Visual!);
         }
         else
         {
@@ -752,14 +831,15 @@ public class ScrollViewer :
         else
         {
             base.AddChild(child);
+            RememberAddedWithoutPanel(child);
         }
     }
 
     public override void RemoveChild(GraphicalUiElement child)
     {
-        if (InnerPanel != null)
+        if (InnerPanel != null || (IsInnerPanelRemovedByReload && child?.Parent != Visual))
         {
-            RemoveChildVisual(child);
+            RemoveChildVisual(child!);
         }
         else
         {
@@ -791,7 +871,7 @@ public class ScrollViewer :
                 }
             }
         }
-        this.InnerPanel.Children.Remove(child);
+        ContentPanel!.Children.Remove(child);
         RecomputeStickyHeaders();
     }
 
@@ -1200,7 +1280,7 @@ public class ScrollViewer :
         {
             throw new ArgumentNullException(nameof(header));
         }
-        if (_stickyHeaderOverlay == null)
+        if (_stickyHeaderOverlay == null || IsInnerPanelRemovedByReload)
         {
             return;
         }
@@ -1336,7 +1416,7 @@ public class ScrollViewer :
         marker.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
         marker.Height = 0;
         marker.HasEvents = false;
-        InnerPanel.Children.Add(marker);
+        ContentPanel!.Children.Add(marker);
 
         _stickyHeaders.Add(new StickyHeaderEntry(marker)
         {
@@ -1348,28 +1428,29 @@ public class ScrollViewer :
 
     private void RestoreEntry(StickyHeaderEntry entry)
     {
+        GraphicalUiElement panel = ContentPanel!;
         if (entry.IsTerminator)
         {
             // Terminator: just remove the marker from the stack. There's no
             // header to restore.
-            InnerPanel.Children.Remove(entry.Placeholder);
+            panel.Children.Remove(entry.Placeholder);
             return;
         }
 
         entry.Header!.SizeChanged -= entry.HeaderSizeChangedHandler;
 
         // Put the header back where its placeholder is, then drop the placeholder.
-        int placeholderIndex = InnerPanel.Children.IndexOf(entry.Placeholder);
+        int placeholderIndex = panel.Children.IndexOf(entry.Placeholder);
         if (placeholderIndex >= 0)
         {
-            InnerPanel.Children.RemoveAt(placeholderIndex);
-            entry.Header.Parent = innerPanel;
+            panel.Children.RemoveAt(placeholderIndex);
+            entry.Header.Parent = panel;
             // Parent assignment appended; move it to the placeholder's slot.
-            int newIndex = InnerPanel.Children.IndexOf(entry.Header);
+            int newIndex = panel.Children.IndexOf(entry.Header);
             if (newIndex >= 0 && newIndex != placeholderIndex)
             {
-                InnerPanel.Children.RemoveAt(newIndex);
-                InnerPanel.Children.Insert(placeholderIndex, entry.Header);
+                panel.Children.RemoveAt(newIndex);
+                panel.Children.Insert(placeholderIndex, entry.Header);
             }
         }
     }
@@ -1388,7 +1469,7 @@ public class ScrollViewer :
         for (int i = _stickyHeaders.Count - 1; i >= 0; i--)
         {
             StickyHeaderEntry entry = _stickyHeaders[i];
-            if (entry.Placeholder.Parent != innerPanel)
+            if (entry.Placeholder.Parent != ContentPanel)
             {
                 if (!entry.IsTerminator)
                 {

@@ -317,11 +317,19 @@ public class ItemsControl : ScrollViewer
             InnerPanel.Children.CollectionChanged += HandleInnerPanelCollectionChanged;
         }
 
-        if (IsVisualHookedUp && InnerPanel != null && InnerPanel != previousPanel)
+        if (IsRefreshingAfterReload && InnerPanel != null && InnerPanel != previousPanel)
         {
             TakeAuthoredRowsOfReplacedPanel();
+            if (_haveItemsChangedWithoutPanel)
+            {
+                _haveItemsChangedWithoutPanel = false;
+                RebuildRowsForTemplateChange();
+            }
         }
     }
+
+    // Set while a hot reload leaves the Visual without an inner panel, when changed items have nowhere to put rows.
+    private bool _haveItemsChangedWithoutPanel;
 
     // The reload already put the rows the Visual authored in the new panel, which the control did not see.
     private void TakeAuthoredRowsOfReplacedPanel()
@@ -978,6 +986,8 @@ public class ItemsControl : ScrollViewer
 
     protected virtual void HandleItemsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        _haveItemsChangedWithoutPanel |= IsInnerPanelRemovedByReload;
+
         switch (e.Action)
         {
             case NotifyCollectionChangedAction.Add when e.NewItems != null:

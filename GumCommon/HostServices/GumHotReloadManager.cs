@@ -2080,7 +2080,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         try
         {
-            control.RefreshNamedChildren();
+            control.RefreshNamedChildrenAfterReload();
             context.Memory.SetControlStale(element, false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)

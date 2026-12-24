@@ -363,7 +363,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         base.RefreshNamedChildren();
         GraphicalUiElement? previous = _contentPanel;
         FindContentPanel();
-        if (IsVisualHookedUp && _contentPanel != previous)
+        if (IsRefreshingAfterReload && _contentPanel != previous)
         {
             PairPagesFromContentPanel();
         }

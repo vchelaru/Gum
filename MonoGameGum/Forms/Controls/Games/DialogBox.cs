@@ -187,14 +187,14 @@ public class DialogBox : FrameworkElement, IInputReceiver
     {
         GraphicalUiElement? previousText = textComponent;
         int? lettersShown = coreTextObject?.MaxLettersToShow;
-        textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance");
+        textComponent = FindNamedChild("TextInstance", textComponent);
         coreTextObject = textComponent?.RenderableComponent as IFormsText;
 
         GraphicalUiElement? previousIndicator = continueIndicatorInstance;
         // it's okay if this is null
         continueIndicatorInstance = base.Visual.GetGraphicalUiElementByName("ContinueIndicatorInstance");
 
-        if (!IsVisualHookedUp)
+        if (!IsRefreshingAfterReload)
         {
             return;
         }

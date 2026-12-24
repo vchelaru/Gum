@@ -36,10 +36,12 @@ When `Visual` is assigned, `ReactToVisualChanged()` fires. Built-in controls loo
 
 ```csharp
 internal override void RefreshNamedChildren() =>
-    _codeText.MoveTo(ref textComponent, Visual.GetGraphicalUiElementByName("TextInstance"));
+    _codeText.MoveTo(ref textComponent, FindNamedChild("TextInstance", textComponent));
 ```
 
-**A new cached child is looked up and subscribed in `RefreshNamedChildren`, never directly in `ReactToVisualChanged`.** Hot reload calls it again on the same Visual when children were added, removed or replaced (`IsVisualHookedUp` is true then), so it unsubscribes from the old child first, keeps what the control holds, and throws for a missing required child before changing anything. `NamedChildrenCoverageTests` finds the fields by reflection and fails when one goes stale.
+**A new cached child is looked up and subscribed in `RefreshNamedChildren`, never directly in `ReactToVisualChanged`.** Hot reload runs it again on the same Visual, through `RefreshNamedChildrenAfterReload`, when children were added, removed or replaced. So it unsubscribes from the old child first, keeps what the control holds, and throws for a missing required child before changing anything. `IsRefreshingAfterReload` is true only during that call. Do not derive it from the Visual being set: a generated class runs its first `ReactToVisualChanged` after the `Visual` setter finished. A child whose absence makes a public member throw is looked up with `FindNamedChild`, which keeps the removed one in use; any other child is let go, as after a restart. `NamedChildrenCoverageTests` checks all of this by reflection.
+
+Subclasses may override `RefreshInternalVisualReferences` without calling base, so setup a control cannot do without (scroll bars, a MenuItem's sub-items) is also called from `ReactToVisualChanged`.
 
 Named child lookup is the standard pattern — controls depend on specific child names being present in the visual. Properties like `Button.Text` silently no-op (or throw in `FULL_DIAGNOSTICS` mode) if the expected child is absent.
 

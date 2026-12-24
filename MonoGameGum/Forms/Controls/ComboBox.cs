@@ -219,13 +219,13 @@ public class ComboBox :
             Justification = ItemsControl.PreservedNotCalledJustification)]
         set
         {
+            EnsureListBox();
 #if FULL_DIAGNOSTICS
             if (listBox == null)
             {
                 throw new Exception("Visual must be set before assigning the ListBoxItemType");
             }
 #endif
-            EnsureListBox();
             listBox.ListBoxItemGumType = value;
         }
     }
@@ -243,13 +243,13 @@ public class ComboBox :
             Justification = ItemsControl.PreservedNotCalledJustification)]
         set
         {
+            EnsureListBox();
 #if FULL_DIAGNOSTICS
             if (listBox == null)
             {
                 throw new Exception("Visual must be set before assigning the ListBoxItemType");
             }
 #endif
-            EnsureListBox();
             listBox.ListBoxItemFormsType = value;
         }
     }
@@ -488,6 +488,11 @@ public class ComboBox :
             "setter carries the RequiresUnreferencedCode warning at the caller.")]
     private void HandPendingItemsTo(ListBox target)
     {
+        if (_removedListBox != null)
+        {
+            target.TakeRowTemplatesFrom(_removedListBox);
+            _removedListBox = null;
+        }
         if (!string.IsNullOrEmpty(_displayMemberPath))
         {
             target.DisplayMemberPath = _displayMemberPath;
@@ -506,6 +511,9 @@ public class ComboBox :
         }
     }
 
+    // The list box a hot reload removed, until the one that replaces it takes its row templates.
+    private ListBox? _removedListBox;
+
     // Takes the items and selection back from a list box a hot reload removed from the Visual.
     private void TakeItemsFromListBox()
     {
@@ -520,6 +528,7 @@ public class ComboBox :
         object? selectedObject = listBox.SelectedObject;
         // The removed list box stops listening to the collection and lets go of its rows.
         listBox.Items = new System.Collections.ObjectModel.ObservableCollection<object>();
+        _removedListBox = listBox;
         listBox = null!;
 
         SetPendingItems(items);
@@ -676,6 +685,8 @@ public class ComboBox :
     /// <inheritdoc/>
     protected override void ReactToVisualRemoved()
     {
+        _removedListBox = null;
+
         // The popup lives outside this Visual; close it while the old Visual is still available (#6684).
         if (listBox != null && listBox.IsVisible)
         {
@@ -721,7 +732,7 @@ public class ComboBox :
 
     internal override void RefreshNamedChildren()
     {
-        bool isReload = IsVisualHookedUp;
+        bool isReload = IsRefreshingAfterReload;
         var listBoxInstance = Visual.GetGraphicalUiElementByName("ListBoxInstance") as InteractiveGue;
         if (isReload && listBoxInstance == null && Visual.ElementSave == null)
         {

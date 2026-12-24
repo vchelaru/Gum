@@ -188,7 +188,7 @@ public class ScrollBar : ThumbRangeBase
             ApplyIsEnabledToButtons();
         }
 
-        if (IsVisualHookedUp)
+        if (IsRefreshingAfterReload)
         {
             UpdateThumbSize();
             UpdateThumbPositionAccordingToValue();

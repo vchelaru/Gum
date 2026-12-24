@@ -232,6 +232,44 @@ public class GeneratedFormsConstructorTests : GeneratedFormsConstructionHarness
         ((ICollection)Get(visual, "Children")!).Count.ShouldBe(3);
     }
 
+    // A generated class sets itself up after its Visual was assigned, once its children exist, so its rows are new to it.
+    // The ComboBox's list is the same ListBox component.
+    [Theory]
+    [InlineData("ListBox", ObjectInstantiationType.FullyInCode)]
+    [InlineData("ListBox", ObjectInstantiationType.FindByName)]
+    [InlineData("ComboBox", ObjectInstantiationType.FullyInCode)]
+    [InlineData("ComboBox", ObjectInstantiationType.FindByName)]
+    public void Constructor_AuthoredRows_AreTheControlsItemsAndCodeCanAddMore(string typeName, ObjectInstantiationType instantiationType)
+    {
+        Assembly generated = GenerateAndCompile(OutputLibrary.GumForms, instantiationType, editProject: AddAuthoredListBoxRows);
+        LoadProjectForFindByName();
+
+        object control = Construct(generated, typeName);
+        object listBox = typeName == "ComboBox" ? Get(control, "ListBox")! : control;
+
+        ((ICollection)Get(listBox, "ListBoxItems")!).Count.ShouldBe(2);
+        IList items = (IList)Get(control, "Items")!;
+        items.Count.ShouldBe(2);
+        items.Add("code");
+        ((ICollection)Get(listBox, "ListBoxItems")!).Count.ShouldBe(3);
+    }
+
+    private static void AddAuthoredListBoxRows(GumProjectSave project)
+    {
+        ComponentSave listBox = project.Components.Single(item => item.Name == "Controls/ListBox");
+        foreach (string name in new[] { "RowA", "RowB" })
+        {
+            listBox.Instances.Add(new InstanceSave { Name = name, BaseType = "Controls/ListBoxItem", ParentContainer = listBox });
+            listBox.DefaultState!.Variables.Add(new VariableSave
+            {
+                Name = name + ".Parent",
+                Type = "string",
+                Value = "InnerPanelInstance",
+                SetsValue = true
+            });
+        }
+    }
+
     // #6730: an instance of a MenuItemSubmenuPopupBehavior component is a ScrollViewer-backed Forms control.
     [Fact]
     public void Constructor_GumFormsSubmenuPopupInstance_IsScrollViewer()

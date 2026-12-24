@@ -177,7 +177,7 @@ public class ToggleButton : ButtonBase
     // text component is optional — visuals without a "TextInstance" child are
     // still valid (icon-only toggles, for example).
     internal override void RefreshNamedChildren() =>
-        _codeText.MoveTo(ref textComponent, base.Visual?.GetGraphicalUiElementByName("TextInstance"));
+        _codeText.MoveTo(ref textComponent, FindNamedChild("TextInstance", textComponent));
 
 #if FULL_DIAGNOSTICS
     private void ReportMissingTextInstance()

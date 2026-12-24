@@ -273,6 +273,8 @@ public class MenuItem : ItemsControl
         Visual.RollOver += this.HandleRollOver;
 #endif
         RefreshInternalVisualReferences();
+        // Again here, for a subclass that overrides RefreshInternalVisualReferences without calling base.
+        UpdateMenuItems();
 
         // Just in case it needs to set the state to "enabled"
         UpdateState();
@@ -435,7 +437,7 @@ public class MenuItem : ItemsControl
     {
         // optional
         GraphicalUiElement? previousText = text;
-        _codeText.MoveTo(ref text, Visual.GetGraphicalUiElementByName("TextInstance"));
+        _codeText.MoveTo(ref text, FindNamedChild("TextInstance", text));
         coreText = text?.RenderableComponent as global::RenderingLibrary.Graphics.IText;
         SubmenuIndicatorInstance = Visual.GetGraphicalUiElementByName("SubmenuIndicatorInstance");
 
@@ -448,7 +450,7 @@ public class MenuItem : ItemsControl
         RefreshSubmenuIndicatorVisibility();
         RefreshScrollBars();
 
-        if (IsVisualHookedUp && text != previousText && _hasShownObject)
+        if (IsRefreshingAfterReload && text != previousText && _hasShownObject)
         {
             UpdateToObject(_shownObject);
             // A header set in code wins over the item's text.

@@ -138,7 +138,7 @@ public class Expander : FrameworkElement
         }
 
         GraphicalUiElement? previousContent = contentContainer;
-        contentContainer = Visual.GetGraphicalUiElementByName("ContentContainer");
+        contentContainer = FindNamedChild("ContentContainer", contentContainer);
         MoveContent(previousContent, contentContainer);
 
         _codeText.MoveTo(ref textComponent, Visual.GetGraphicalUiElementByName("TextInstance"));

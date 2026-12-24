@@ -159,7 +159,7 @@ public class ListBoxItem :
         coreText = text?.RenderableComponent as
             global::RenderingLibrary.Graphics.IText;
 
-        if (IsVisualHookedUp && text != previous && _hasShownObject)
+        if (IsRefreshingAfterReload && text != previous && _hasShownObject)
         {
             UpdateToObject(_shownObject);
         }
