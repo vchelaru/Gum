@@ -1,6 +1,8 @@
 using Gum.ProjectServices.Editing;
 using System;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Expressions;
 using Gum.Managers;
 using Gum.ProjectServices;
@@ -53,6 +55,26 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
         GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, stateCase.GetShownState(screen));
 
         stateCase.GetBox(root).GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
+    }
+
+    [Theory]
+    // A text box that does not wrap shows Multi as MultiNoWrap, as in a game.
+    [InlineData("TextBox", "LineModeCategory", "(N1) > 10 && (N1) < 99 ? \"Multi\" : \"Single\"", "MultiNoWrap")]
+    [InlineData("TextBox", "LineModeCategory", "N1 * N1 > 100 ? \"Multi\" : \"Single\"", "MultiNoWrap")]
+    [InlineData("ScrollBar", "OrientationCategory", "(N1) > 10 && (N1) < 99 ? \"Horizontal\" : \"Vertical\"", "Horizontal")]
+    [InlineData("ScrollBar", "OrientationCategory", "N1 * N1 > 100 ? \"Horizontal\" : \"Vertical\"", "Horizontal")]
+    public void Canvas_LineReadsANameTwice_ShowsTheStateItPicks(string control, string category, string right, string expected)
+    {
+        BehaviorSave behavior = _project.Behaviors.Single(item => item.Name == control + "Behavior");
+        behavior.FormsProperties.Add(new VariableSave { Name = "N1", Type = "float", Value = 1f, SetsValue = true });
+        behavior.ToolOnlyVariableReferences.RemoveAll(line => line.StartsWith(category + "State"));
+        behavior.ToolOnlyVariableReferences.Add($"{category}State = {right}");
+        StoredCategoryStateCase stateCase = new StoredCategoryStateCase(control, category, "N1", expected, Instance: 20f);
+        ScreenSave screen = stateCase.AddTo(_project, _project.Components.Single(item => item.Name == "Controls/" + control));
+
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, screen.DefaultState!);
+
+        stateCase.GetBox(root).GetAppliedState(category).ShouldBe(expected);
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public interface IAnimationSaveRepository
 {
     /// <summary>
     /// Loads the persisted <see cref="ElementAnimationsSave"/> for the given element, or null when
-    /// there is no animation file (or it fails to deserialize).
+    /// there is no animation file. For a file that cannot be read, what it held when it last could, or null.
     /// </summary>
     ElementAnimationsSave? GetElementAnimationsSave(ElementSave element);
 
@@ -25,5 +25,32 @@ public interface IAnimationSaveRepository
     /// no animations deletes the file instead: undo captures "no file" and "no animations" alike,
     /// and restores both as an empty save.
     /// </summary>
-    void SaveElementAnimations(ElementSave element, ElementAnimationsSave save);
+    /// <param name="element">The element whose animations are saved.</param>
+    /// <param name="save">The animations.</param>
+    /// <param name="updateElement">False to leave the element's own file, which lists its animation file, as it is.</param>
+    AnimationSaveResult SaveElementAnimations(ElementSave element, ElementAnimationsSave save, bool updateElement = true);
+
+    /// <summary>
+    /// Whether the element's animation file holds something else than the tool last read or wrote. Each change is
+    /// reported once.
+    /// </summary>
+    bool TakeDiskChange(ElementSave element);
+
+    /// <summary>Whether the element has an animation file that cannot be read.</summary>
+    bool IsAnimationFileUnreadable(ElementSave element);
+}
+
+/// <summary>Whether an animation file was written. Nothing was, for any result but <see cref="Saved"/>.</summary>
+public enum AnimationSaveResult
+{
+    Saved,
+
+    /// <summary>The file holds something that cannot be read, which is never written over.</summary>
+    CannotRead,
+
+    /// <summary>The file cannot be opened for reading or for writing, as when another program holds it.</summary>
+    CannotOpen,
+
+    /// <summary>The file could not be read when the tab loaded it and can be now, so the tab does not show what it holds.</summary>
+    ReadableSinceLoad,
 }

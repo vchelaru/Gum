@@ -28,14 +28,12 @@ public static class AnimationTabRefreshLogic
     public static bool ShouldReloadAnimationsForChangedFile(FilePath changedFile,
         FilePath? selectedElementAnimationFile)
     {
-        if (changedFile.Extension != ElementAnimationsSave.FileExtension &&
-            changedFile.Extension != ElementAnimationsSave.JsonFileExtension)
-        {
-            return false;
-        }
-
-        return selectedElementAnimationFile != null && changedFile == selectedElementAnimationFile;
+        return IsAnimationFile(changedFile) && selectedElementAnimationFile != null && changedFile == selectedElementAnimationFile;
     }
+
+    /// <summary>Whether <paramref name="file"/> is an animation sidecar (<c>.ganx</c> or <c>.ganj</c>).</summary>
+    public static bool IsAnimationFile(FilePath file) =>
+        file.Extension == ElementAnimationsSave.FileExtension || file.Extension == ElementAnimationsSave.JsonFileExtension;
 
     /// <summary>
     /// Applies a state rename to <paramref name="viewModel"/>'s keyframe references and then

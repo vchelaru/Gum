@@ -26,7 +26,8 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
     {
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
         CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
-        PreparedProjectFixture.KeepOnly(projectPath, "Controls/Slider", "Controls/CheckBox", "Controls/TextBox", "Controls/StackPanel");
+        PreparedProjectFixture.KeepOnly(projectPath, "Controls/Slider", "Controls/CheckBox", "Controls/TextBox", "Controls/StackPanel",
+            "Controls/ProgressBar", "Controls/ListBox");
         CliTestHelper setup = Edit(projectPath, """
             { "version": 1, "operations": [
               { "op": "addScreen", "name": "Settings" },

@@ -15,8 +15,7 @@ public interface IRenameManager
     void HandleRename(InstanceSave instanceSave, string oldName, ElementAnimationsViewModel viewModel);
     void HandleRename(StateSave stateSave, string oldName, ElementAnimationsViewModel viewModel);
     void HandleRename(StateSaveCategory category, string oldName, ElementAnimationsViewModel viewModel);
-    void HandleRename(AnimationViewModel animationViewModel, string oldAnimationName,
-        IEnumerable<AnimationViewModel> animations, ElementSave element);
+    void HandleRename(AnimationViewModel animationViewModel, string oldAnimationName, IEnumerable<AnimationViewModel> animations);
 
     /// <summary>
     /// Rewrites the keyframes of every other element that plays <paramref name="element"/>'s animation

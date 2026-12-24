@@ -178,6 +178,45 @@ public class AnimationCollectionViewModelManagerTests : BaseTestClass
     }
 
     [Fact]
+    public void SaveElementAnimations_leaves_a_file_that_was_never_readable_alone_until_it_is_deleted()
+    {
+        ComponentSave element = new ComponentSave { Name = "Foo" };
+        string path = Path.Combine(_tempDirectory, "FooAnimations.ganx");
+        File.WriteAllText(path, "broken");
+        _animationFilePathService
+            .Setup(x => x.GetAbsoluteAnimationFileNameFor(It.IsAny<ElementSave>()))
+            .Returns(new FilePath(path));
+        ElementAnimationsSave save = new ElementAnimationsSave { Animations = { new AnimationSave { Name = "Run" } } };
+
+        _manager.SaveElementAnimations(element, save).ShouldBe(AnimationSaveResult.CannotRead);
+        _manager.SaveElementAnimations(element, new ElementAnimationsSave()).ShouldBe(AnimationSaveResult.CannotRead, "no animations would delete the file");
+        File.ReadAllText(path).ShouldBe("broken");
+        _manager.GetElementAnimationsSave(element).ShouldBeNull();
+
+        File.Delete(path);
+        _manager.SaveElementAnimations(element, save).ShouldBe(AnimationSaveResult.Saved);
+        _manager.GetElementAnimationsSave(element).ShouldNotBeNull().Animations.Single().Name.ShouldBe("Run");
+    }
+
+    [Fact]
+    public void SaveElementAnimations_says_so_when_the_file_cannot_be_written_and_lets_the_watcher_report_the_next_change()
+    {
+        ComponentSave element = new ComponentSave { Name = "Foo" };
+        // A file in place of the folder fails the write on every system.
+        string folder = Path.Combine(_tempDirectory, "Components");
+        File.WriteAllText(folder, "");
+        string path = Path.Combine(folder, "FooAnimations.ganx");
+        _animationFilePathService
+            .Setup(x => x.GetAbsoluteAnimationFileNameFor(It.IsAny<ElementSave>()))
+            .Returns(new FilePath(path));
+        ElementAnimationsSave save = new ElementAnimationsSave { Animations = { new AnimationSave { Name = "Run" } } };
+
+        _manager.SaveElementAnimations(element, save).ShouldBe(AnimationSaveResult.CannotOpen);
+
+        _fileWatchManager.Verify(x => x.RecordWrittenContent(new FilePath(path)), Times.Once);
+    }
+
+    [Fact]
     public void GetElementAnimationsSave_returns_null_when_path_is_null()
     {
         ComponentSave element = new ComponentSave { Name = "Foo" };
