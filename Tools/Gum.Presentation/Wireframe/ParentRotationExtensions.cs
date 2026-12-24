@@ -1,10 +1,11 @@
 using System.Numerics;
+using Gum.Converters;
 using RenderingLibrary;
 using ToolsUtilitiesStandard.Helpers;
 
 namespace Gum.Wireframe;
 
-/// <summary>Converts movements between the canvas and the rotated parent an object's X and Y are measured in.</summary>
+/// <summary>Converts movements between the canvas and the rotated or flipped parent an object's X and Y are measured in.</summary>
 public static class ParentRotationExtensions
 {
     /// <summary>
@@ -13,6 +14,22 @@ public static class ParentRotationExtensions
     /// </summary>
     public static Matrix3x2 GetCanvasToParentRotation(this GraphicalUiElement? visual) =>
         Matrix3x2.CreateRotation(MathHelper.ToRadians(visual?.Parent?.GetAbsoluteRotation() ?? 0));
+
+    /// <summary>
+    /// 1 on each axis where a larger X or Y moves <paramref name="visual"/> right or down in its parent, and -1 where it
+    /// moves it left or up: X in a flipped parent, and Y measured up from the center.
+    /// </summary>
+    public static Vector2 GetPositionDirection(this GraphicalUiElement visual) =>
+        new Vector2(visual.GetXDirection(), visual.YUnits.GetYDirection());
+
+    /// <summary>The X part of <see cref="GetPositionDirection"/>.</summary>
+    public static float GetXDirection(this GraphicalUiElement? visual) => visual?.Parent?.GetAbsoluteFlipHorizontal() == true ? -1 : 1;
+
+    /// <summary>The Y part of <see cref="GetPositionDirection"/>.</summary>
+    public static float GetYDirection(this GeneralUnitType yUnits) =>
+#pragma warning disable CS0618 // PixelsFromMiddleInverted is obsolete but still loads from older projects
+        yUnits == GeneralUnitType.PixelsFromMiddleInverted ? -1 : 1;
+#pragma warning restore CS0618
 
     /// <summary>The opposite of <see cref="GetCanvasToParentRotation"/>.</summary>
     public static Matrix3x2 GetParentToCanvasRotation(this GraphicalUiElement? visual) =>

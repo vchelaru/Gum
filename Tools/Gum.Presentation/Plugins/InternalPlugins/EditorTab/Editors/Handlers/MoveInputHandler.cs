@@ -519,7 +519,8 @@ public class MoveInputHandler : InputHandlerBase
     /// to, since that's what the caller applies via <c>ModifyVariable</c>. Axes using non-pixel
     /// units are left untouched (0 difference) - grid snap only applies to pixel-based positioning.
     /// The grid is on the canvas and X/Y are along the parent's axes, so inside a rotated parent the
-    /// positions are turned to the canvas and the difference is turned back.
+    /// positions are turned to the canvas and the difference is turned back. Offsets and differences are positive to the
+    /// right and down even where a larger X or Y moves the object the other way, as <c>ModifyVariable</c> takes them.
     /// </summary>
     internal static void GetDifferenceToGrid(GraphicalUiElement gue, float gridSize,
         Vector2 grabStartLocal, Vector2 trueOffsetSinceGrab,
@@ -531,12 +532,13 @@ public class MoveInputHandler : InputHandlerBase
         bool isXPixelBased = gue.XUnits.GetIsPixelBased();
         bool isYPixelBased = gue.YUnits.GetIsPixelBased();
         Matrix3x2 toCanvas = gue.GetParentToCanvasRotation();
+        Vector2 direction = gue.GetPositionDirection();
 
         // The parent's own absolute offset doesn't change during this drag (only this object
         // moves), so live AbsoluteX/Y minus live X/Y always yields the current parent offset -
         // valid at any point in the drag, not just at grab time.
-        Vector2 livePosition = Vector2.TransformNormal(new Vector2(gue.X, gue.Y), toCanvas);
-        Vector2 truePosition = Vector2.TransformNormal(grabStartLocal + trueOffsetSinceGrab, toCanvas);
+        Vector2 livePosition = Vector2.TransformNormal(new Vector2(gue.X, gue.Y) * direction, toCanvas);
+        Vector2 truePosition = Vector2.TransformNormal(grabStartLocal * direction + trueOffsetSinceGrab, toCanvas);
         float parentOffsetX = gue.AbsoluteX - livePosition.X;
         float parentOffsetY = gue.AbsoluteY - livePosition.Y;
 

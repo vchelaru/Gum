@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gum.Commands;
+using Gum.Converters;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Input;
@@ -129,6 +131,61 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
         }
     }
 
+    /// <summary>
+    /// A larger Y moves an object up with the inverted center unit, and a larger X moves it left in a flipped parent
+    /// (#9737). An object in the same place measured from the top left of an unflipped parent is dragged the same way.
+    /// </summary>
+    [Theory]
+    [InlineData(PositionUnitType.PixelsFromLeft, PositionUnitType.PixelsFromBaseline)]
+    [InlineData(PositionUnitType.PixelsFromCenterX, PositionUnitType.PixelsFromCenterY)]
+    [InlineData(PositionUnitType.PixelsFromRight, PositionUnitType.PixelsFromBottom)]
+    [InlineData(PositionUnitType.PixelsFromCenterX, PositionUnitType.PixelsFromCenterYInverted)]
+    public void EveryPositionUnit_LandsWhereAnObjectFromTheTopLeftDoes(PositionUnitType xUnits, PositionUnitType yUnits)
+    {
+        foreach (bool isParentFlipped in new[] { false, true })
+        {
+            foreach ((bool snapToGrid, float zoom, float rotation) in new[] { (true, 1f, 0f), (true, 2, 0), (true, 1, 90), (false, 1, 0) })
+            {
+                // Between them these move every edge.
+                foreach (ResizeSide side in new[] { ResizeSide.TopLeft, ResizeSide.BottomRight })
+                {
+                    foreach ((HorizontalAlignment xOrigin, VerticalAlignment yOrigin, float ratio) in new[]
+                    {
+                        (HorizontalAlignment.Left, VerticalAlignment.Top, 0f),
+                        (HorizontalAlignment.Center, VerticalAlignment.Center, .5f),
+                        (HorizontalAlignment.Right, VerticalAlignment.Bottom, 1),
+                    })
+                    {
+                        string context = $"flipped {isParentFlipped}, snap {snapToGrid}, zoom {zoom}, rotation {rotation}, {side}, {xOrigin}";
+                        _camera.Zoom = zoom;
+                        Clear();
+                        (_root.FlipHorizontal, _root.Rotation) = (isParentFlipped, 0);
+                        // Fractions, so no edge is halfway between two grid lines.
+                        Add("Box", DimensionUnitType.Absolute, 13.3f, 11.2f, 160, 96, contentWidth: 0, contentHeight: 0, xOrigin, yOrigin);
+                        SetPositionUnits("Box", xUnits, yUnits);
+                        (float left, float top) = (_visuals[0].AbsoluteLeft, _visuals[0].AbsoluteTop);
+                        _root.Rotation = rotation;
+                        float[][] actual = DragAndGetBoxes(side, snapToGrid);
+                        (_visuals[0].X, _visuals[0].Y).ShouldBe((Stored("Box.X"), Stored("Box.Y")), context);
+
+                        Clear();
+                        _root.FlipHorizontal = false;
+                        // A flipped parent measures from the object's other side.
+                        (float xRatio, HorizontalAlignment expectedXOrigin) = isParentFlipped ? (1 - ratio, xOrigin.Flip()) : (ratio, xOrigin);
+                        Add("Box", DimensionUnitType.Absolute, left + xRatio * 160, top + ratio * 96, 160, 96,
+                            contentWidth: 0, contentHeight: 0, expectedXOrigin, yOrigin);
+                        float[][] expected = DragAndGetBoxes(side, snapToGrid);
+
+                        for (int step = 0; step < Steps.Length; step++)
+                        {
+                            actual[step].ShouldBe(expected[step], tolerance: .01, $"{context}, step {step}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(1)]
@@ -237,11 +294,20 @@ public class ResizeInputHandlerGridSnapUnitsTests : BaseTestClass
         _wireframe.Setup(wireframe => wireframe.GetRepresentation(instance, It.IsAny<List<ElementWithState>?>())).Returns(visual);
     }
 
+    private void SetPositionUnits(string name, PositionUnitType xUnits, PositionUnitType yUnits)
+    {
+        _state.SetValue($"{name}.XUnits", xUnits, nameof(PositionUnitType));
+        _state.SetValue($"{name}.YUnits", yUnits, nameof(PositionUnitType));
+        GraphicalUiElement visual = _visuals.Single(visual => visual.Name == name);
+        visual.XUnits = UnitConverter.ConvertToGeneralUnit(xUnits);
+        visual.YUnits = UnitConverter.ConvertToGeneralUnit(yUnits);
+    }
+
     /// <summary>Left, top, width and height after each of <see cref="Steps"/>.</summary>
-    private float[][] DragAndGetBoxes(ResizeSide side)
+    private float[][] DragAndGetBoxes(ResizeSide side, bool snapToGrid = true)
     {
         List<float[]> boxes = new List<float[]>();
-        Drag(snapToGrid: true, side, Steps, () => boxes.Add(new[]
+        Drag(snapToGrid, side, Steps, () => boxes.Add(new[]
         {
             _visuals[0].AbsoluteLeft, _visuals[0].AbsoluteTop, _visuals[0].AbsoluteWidth, _visuals[0].AbsoluteHeight
         }));

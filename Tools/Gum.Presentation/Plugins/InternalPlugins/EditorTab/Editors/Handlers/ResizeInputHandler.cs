@@ -278,20 +278,22 @@ public class ResizeInputHandler : InputHandlerBase
         float xOriginRatio = GetRatioXOverInSelection(gue, GetCurrentXOrigin(instanceSave));
         float yOriginRatio = GetRatioYDownInSelection(gue, GetCurrentYOrigin(instanceSave));
 
+        Vector2 direction = gue.GetPositionDirection();
+
         object key = instanceSave ?? (object)selectedElement;
         _sizeAddedBySnap.TryGetValue(key, out Vector2 addedBySnap);
 
         GetDifferenceToGridForResizeAxis(gridSize,
-            grabStartPosition.X, grabStartSize.X, trueSizeOffset.X, widthMultiplier, xOriginRatio,
+            grabStartPosition.X * direction.X, grabStartSize.X, trueSizeOffset.X, widthMultiplier, xOriginRatio,
             gue.XUnits.GetIsPixelBased(), gue.WidthUnits.GetIsPixelBased(),
-            gue.AbsoluteLeft, gue.X, gue.AbsoluteWidth,
+            gue.AbsoluteLeft, gue.X * direction.X, gue.AbsoluteWidth,
             GetSizeFromStoredValue(gue.WidthUnits, gue.Width, grabStartSize.X + trueSizeOffset.X, addedBySnap.X),
             out float differenceToGridX, out float differenceToGridWidth);
 
         GetDifferenceToGridForResizeAxis(gridSize,
-            grabStartPosition.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio,
+            grabStartPosition.Y * direction.Y, grabStartSize.Y, trueSizeOffset.Y, heightMultiplier, yOriginRatio,
             gue.YUnits.GetIsPixelBased(), gue.HeightUnits.GetIsPixelBased(),
-            gue.AbsoluteTop, gue.Y, gue.AbsoluteHeight,
+            gue.AbsoluteTop, gue.Y * direction.Y, gue.AbsoluteHeight,
             GetSizeFromStoredValue(gue.HeightUnits, gue.Height, grabStartSize.Y + trueSizeOffset.Y, addedBySnap.Y),
             out float differenceToGridY, out float differenceToGridHeight);
 
@@ -365,7 +367,8 @@ public class ResizeInputHandler : InputHandlerBase
     /// alone) comes out correct too. Axes where either the position or size units aren't pixel-based
     /// are left untouched. <paramref name="liveSizeAxis"/> is the size on the canvas, and
     /// <paramref name="sizeFromStoredValueAxis"/> the size the stored value stands for
-    /// (<see cref="GetSizeFromStoredValue"/>), which the size difference is measured from.
+    /// (<see cref="GetSizeFromStoredValue"/>), which the size difference is measured from. Positions, and the position
+    /// difference, are positive to the right and down (<see cref="ParentRotationExtensions.GetPositionDirection"/>).
     /// </summary>
     internal static void GetDifferenceToGridForResizeAxis(float gridSize,
         float grabStartPositionAxis, float grabStartSizeAxis, float trueSizeOffsetSinceGrabAxis,
@@ -1062,7 +1065,7 @@ public class ResizeInputHandler : InputHandlerBase
         }
     }
 
-    private float GetXMultiplierForLeft(InstanceSave? instanceSave, IPositionedSizedObject ipso)
+    private float GetXMultiplierForLeft(InstanceSave? instanceSave, GraphicalUiElement ipso)
     {
         object? xOriginAsObject = Context.ElementCommands.GetCurrentValueForVariable("XOrigin", instanceSave);
         if (xOriginAsObject != null)
@@ -1098,7 +1101,7 @@ public class ResizeInputHandler : InputHandlerBase
         return 0;
     }
 
-    private float GetXMultiplierForRight(InstanceSave? instanceSave, IPositionedSizedObject ipso)
+    private float GetXMultiplierForRight(InstanceSave? instanceSave, GraphicalUiElement ipso)
     {
         object? xOriginAsObject = Context.ElementCommands.GetCurrentValueForVariable("XOrigin", instanceSave);
         if (xOriginAsObject != null)
@@ -1110,8 +1113,14 @@ public class ResizeInputHandler : InputHandlerBase
         return 0;
     }
 
-    private static float GetRatioXOverInSelection(IPositionedSizedObject ipso, HorizontalAlignment horizontalAlignment)
+    private static float GetRatioXOverInSelection(GraphicalUiElement gue, HorizontalAlignment horizontalAlignment)
     {
+        // The layout measures from the opposite edge in a flipped parent.
+        if (gue.GetXDirection() < 0)
+        {
+            horizontalAlignment = horizontalAlignment.Flip();
+        }
+
         if (horizontalAlignment == HorizontalAlignment.Left)
         {
             return 0;
