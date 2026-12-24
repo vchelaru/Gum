@@ -1216,6 +1216,10 @@ public partial class GraphicalUiElement
     /// </summary>
     public List<AnimationRuntime>? Animations { get; set; }
 
+    // The animations the project gave this visual, so a reload that no longer has them can take them away. Kept
+    // here because code can put the same AnimationRuntime on another visual.
+    internal List<AnimationRuntime>? AnimationsFromProject { get; set; }
+
     /// <summary>
     /// Gets the AnimationController that manages animation playback for this element.
     /// Use this to control animations (play, pause, stop), check playback state, and subscribe to animation events.

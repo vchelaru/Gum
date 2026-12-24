@@ -15,9 +15,6 @@ public class AnimationRuntime
     public string? Name { get; set; }
     public bool Loops { get; set; }
 
-    // Whether the visual got this animation from the project, so a reload that no longer has it can take it away.
-    internal bool IsFromProject { get; set; }
-
     private KeyframeTracks? _tracks;
 
     // How many keyframes the tracks hold, for tests: it must not grow while the animation plays (#9638).

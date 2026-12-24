@@ -5,12 +5,14 @@ using Gum.DataTypes.Behaviors;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.StateAnimation.SaveClasses;
 using Gum.Wireframe;
 using GumRuntime;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Xunit;
@@ -110,16 +112,18 @@ public class HotReloadBaseTypeChangeTests : BaseTestClass
     }
 
     [Fact]
+    public void BaseTypeChanged_ToAStandardThatIgnoresTheCursor_KeepsReactingToIt()
+    {
+        (GraphicalUiElement kept, GraphicalUiElement rebuilt, string message) = ReloadWidget(Baseline(), "Text");
+
+        ((InteractiveGue)rebuilt).HasEvents.ShouldBeFalse();
+        ((InteractiveGue)kept).HasEvents.ShouldBeTrue();
+        message.ShouldContain("default values");
+    }
+
+    [Fact]
     public void BaseTypeChanged_ToABaseWithNoAnimations_DropsTheOldBasesAnimations()
     {
-        void WriteSpin(string directory)
-        {
-            ElementAnimationsSave animations = new ElementAnimationsSave { ElementName = "Widgets/Base" };
-            animations.Animations.Add(new AnimationSave { Name = "Spin" });
-            string path = Path.Combine(directory, "Components", "Widgets", "BaseAnimations.ganx");
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            animations.Save(path);
-        }
         _world.Boot(Baseline(), assets: WriteSpin);
         GraphicalUiElement kept = _world.Find("Widget1")!;
         kept.GetAnimation("Spin").ShouldNotBeNull("sanity: inherited from the old base");
@@ -128,6 +132,32 @@ public class HotReloadBaseTypeChangeTests : BaseTestClass
 
         _world.Find("Widget1")!.Animations.ShouldBeNull("sanity: a rebuilt visual has none");
         kept.Animations.ShouldBeNull();
+    }
+
+    [Fact]
+    public void BaseTypeChanged_ToABaseWithNoAnimations_KeepsTheOldBasesAnimationOnAVisualGivenItInCode()
+    {
+        _world.Boot(Baseline(), assets: WriteSpin);
+        GraphicalUiElement widget = _world.Find("Widget1")!;
+        GraphicalUiElement screen = widget.ElementGueContainingThis!;
+        AnimationRuntime spin = widget.GetAnimation("Spin")!;
+        screen.Animations.ShouldBeNull("sanity: the project has none for the screen");
+        screen.Animations = new List<AnimationRuntime> { spin };
+
+        _world.Save(project => SetWidgetBase(project, "Container"));
+
+        widget.Animations.ShouldBeNull("sanity: the reload reached the old screen");
+        screen.Animations.ShouldBe(new[] { spin });
+    }
+
+    // Gives the component Widget1's component derives from a Spin animation.
+    private static void WriteSpin(string directory)
+    {
+        ElementAnimationsSave animations = new ElementAnimationsSave { ElementName = "Widgets/Base" };
+        animations.Animations.Add(new AnimationSave { Name = "Spin" });
+        string path = Path.Combine(directory, "Components", "Widgets", "BaseAnimations.ganx");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        animations.Save(path);
     }
 
     [Fact]

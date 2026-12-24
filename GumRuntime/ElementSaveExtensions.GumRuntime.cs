@@ -650,7 +650,6 @@ namespace GumRuntime
                 {
                     if (!animations.Any(item => item.Name == animation.Name))
                     {
-                        animation.IsFromProject = true;
                         animations.Add(animation);
                     }
                 }
@@ -658,11 +657,13 @@ namespace GumRuntime
             if (animations != null)
             {
                 graphicalElement.Animations = animations;
+                graphicalElement.AnimationsFromProject = new List<AnimationRuntime>(animations);
             }
-            else if (graphicalElement.Animations?.Any(item => item.IsFromProject) == true)
+            else if (graphicalElement.AnimationsFromProject is { } fromProject)
             {
-                var addedInCode = graphicalElement.Animations.Where(item => !item.IsFromProject).ToList();
-                graphicalElement.Animations = addedInCode.Count > 0 ? addedInCode : null;
+                var addedInCode = graphicalElement.Animations?.Where(item => !fromProject.Contains(item)).ToList();
+                graphicalElement.Animations = addedInCode?.Count > 0 ? addedInCode : null;
+                graphicalElement.AnimationsFromProject = null;
             }
         }
 #endif

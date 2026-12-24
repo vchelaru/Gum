@@ -71,6 +71,35 @@ public class DerivedElementAnimationTests : BaseTestClass
         visual.Animations.ShouldBe(new[] { coded });
     }
 
+    [Fact]
+    public void Animations_TakenFromAnotherVisualBeforeTheElementIsApplied_AreKeptWhenTheProjectHasNone()
+    {
+        GraphicalUiElement baseVisual = CreateProject("Base").ToGraphicalUiElement();
+        ComponentSave plain = AddComponent(ObjectFinder.Self.GumProjectSave!, "Plain", "Container");
+        AnimationRuntime grow = baseVisual.GetAnimation("Grow")!;
+        ContainerRuntime visual = new ContainerRuntime { Animations = new List<AnimationRuntime> { grow } };
+
+        visual.AddStatesAndCategoriesRecursivelyToGue(plain);
+
+        visual.Animations.ShouldBe(new[] { grow });
+    }
+
+    [Fact]
+    public void Animations_OfAClone_AreRemovedWhenTheProjectNoLongerHasThem()
+    {
+        ComponentSave component = CreateProject("Base");
+        AnimationRuntime coded = new AnimationRuntime { Name = "Coded" };
+        GraphicalUiElement source = component.ToGraphicalUiElement();
+        GraphicalUiElement clone = source.Clone();
+        clone.Animations!.Add(coded);
+        ObjectFinder.Self.GumProjectSave!.ElementAnimations.Clear();
+
+        clone.AddStatesAndCategoriesRecursivelyToGue(component);
+
+        clone.Animations.ShouldBe(new[] { coded });
+        source.Animations!.Count.ShouldBe(2, "the clone's list is its own");
+    }
+
     private static GraphicalUiElement Build(ElementSave element, bool isCodeBuilt)
     {
         if (!isCodeBuilt)
