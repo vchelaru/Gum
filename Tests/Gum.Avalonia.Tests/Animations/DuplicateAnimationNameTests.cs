@@ -43,6 +43,18 @@ public class DuplicateAnimationNameTests
     }
 
     [AvaloniaFact]
+    public void Duplicating_ANameEndingInALongNumber_GivesTheCopyTheNextNumber()
+    {
+        using AnimationEditorHarness editor = new AnimationEditorHarness();
+        editor.Select(AddComponentWithAnimations(editor, "Button", "Walk20261224123456"));
+
+        Duplicate(editor, editor.ViewModel.Animations[0]);
+        Duplicate(editor, editor.ViewModel.Animations[0]);
+
+        Names(editor).ShouldBe(new[] { "Walk20261224123456", "Copy of Walk20261224123456", "Copy of Walk20261224123457" });
+    }
+
+    [AvaloniaFact]
     public void Pasting_Repeatedly_NumbersEachCopy()
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
