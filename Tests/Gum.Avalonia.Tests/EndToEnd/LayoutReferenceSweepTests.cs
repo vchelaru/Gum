@@ -40,11 +40,11 @@ public class LayoutReferenceSweepTests
             {
                 using CanvasHarness canvas = new CanvasHarness();
                 System.Random random = new System.Random(seed);
-                List<string> results = Build(canvas, random);
+                (List<string> results, List<string> sources) = Build(canvas, random);
                 Check(canvas, results, $"seed {seed}, start", failures);
                 for (int index = 0; index < EditsPerProject; index++)
                 {
-                    recorded += EditUndoAndRedo(canvas, results, random, $"seed {seed}, edit {index}", failures);
+                    recorded += EditUndoAndRedo(canvas, results, sources, random, $"seed {seed}, edit {index}", failures);
                 }
             });
         }
@@ -54,10 +54,10 @@ public class LayoutReferenceSweepTests
     }
 
     // Returns how many undo steps the edit made.
-    private static int EditUndoAndRedo(CanvasHarness canvas, List<string> results, System.Random random, string where, List<string> failures)
+    private static int EditUndoAndRedo(CanvasHarness canvas, List<string> results, List<string> sources, System.Random random, string where,
+        List<string> failures)
     {
-        // Mostly one of the first, which more lines depend on.
-        string instance = _instances[Math.Min(random.Next(_instances.Length), random.Next(_instances.Length))];
+        string instance = DragReferenceSweepTests.Pick(random, random.Next(5) == 0 ? _instances : sources);
         canvas.Tree.Click(canvas.Tree.NodeFor(Card.GetInstance(instance)!));
         canvas.Frame();
         ProjectFileSnapshot before = canvas.Tree.SnapshotFiles();
@@ -105,8 +105,8 @@ public class LayoutReferenceSweepTests
         return made;
     }
 
-    // Returns the variables that the lines write.
-    private static List<string> Build(CanvasHarness canvas, System.Random random)
+    // Returns the variables that the lines write, and the instances that they read.
+    private static (List<string> Results, List<string> Sources) Build(CanvasHarness canvas, System.Random random)
     {
         ComponentSave card = canvas.Project.AddComponent("Card");
         StateSave state = card.DefaultState!;
@@ -129,19 +129,22 @@ public class LayoutReferenceSweepTests
         state.SetValue("Stack.WidthUnits", DimensionUnitType.RelativeToChildren, "DimensionUnitType");
 
         List<string> results = new List<string>();
+        List<string> sources = new List<string> { _instances[0] };
         // In any order in the file, so the end of a chain can come first.
         foreach (string name in _instances.Where(name => name != "Stack" && random.Next(4) != 0).OrderBy(_ => random.Next()).ToList())
         {
             string result = DragReferenceSweepTests.Pick(random, _sizesAndPlaces);
-            DerivedLineDragScenarioTests.AddLine(state, name, $"{result} = {PickRead(random, name)}{DragReferenceSweepTests.Pick(random, new[] { "", " + 7", " / 2 + 5" })}");
+            string read = PickRead(random, name);
+            DerivedLineDragScenarioTests.AddLine(state, name, $"{result} = {read}{DragReferenceSweepTests.Pick(random, new[] { "", " + 7", " / 2 + 5" })}");
             results.Add($"{name}.{result}");
+            sources.AddRange(read.Split('.').SkipLast(1));
         }
         StoreResults(card, results);
         canvas.Project.SaveAndReload();
         canvas.Tree.TreeManager.RefreshUi();
         canvas.Tree.Click(canvas.Tree.NodeFor(Card));
         canvas.Frame();
-        return results;
+        return (results, sources);
     }
 
     private static string PickRead(System.Random random, string owner)
