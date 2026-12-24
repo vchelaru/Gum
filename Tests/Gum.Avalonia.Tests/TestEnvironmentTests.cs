@@ -11,8 +11,6 @@ public class TestEnvironmentTests
     {
         Should.Throw<InvalidOperationException>(() => TestEnvironment.CanUseDisplay(UnsetVariable))
             .Message.ShouldContain("[NeedsDisplay]");
-        Should.Throw<InvalidOperationException>(() => TestEnvironment.CanCreateDeviceInProcess(UnsetVariable))
-            .Message.ShouldContain("[NeedsDisplay]");
     }
 
     [Fact]
@@ -23,5 +21,5 @@ public class TestEnvironmentTests
     [Fact]
     [NeedsDisplay]
     public void AskingForADisplay_WithTheMark_IsAllowed() =>
-        Should.NotThrow(() => TestEnvironment.CanCreateDeviceInProcess(UnsetVariable));
+        Should.NotThrow(() => TestEnvironment.CanUseDisplay(UnsetVariable));
 }
