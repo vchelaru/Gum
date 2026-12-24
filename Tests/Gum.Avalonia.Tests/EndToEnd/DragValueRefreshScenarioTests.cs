@@ -135,14 +135,13 @@ public class DragValueRefreshScenarioTests
         ComponentSave card = tree.Project.AddComponent("Card");
         tree.Grid.Select(AddBox(tree, card, "Box", x: 10));
         tree.Grid.Member("Rotation").IsDefault.ShouldBeTrue();
-        List<bool> isDefault = new List<bool>();
+        List<bool> isMarked = new List<bool>();
         int notified = 0;
         tree.Grid.Member("Rotation").PropertyChanged += (_, e) => notified += e.PropertyName == nameof(InstanceMember.IsDefault) ? 1 : 0;
 
-        Drag("rotate", () => isDefault.Add(notified > 0 && tree.Grid.Member("Rotation").IsDefault), (0, 40));
+        Drag("rotate", () => isMarked.Add(notified > 0 && !tree.Grid.Member("Rotation").IsDefault), (0, 40));
 
-        isDefault.ShouldBe(new[] { false });
-        notified.ShouldBeGreaterThan(0);
+        isMarked.ShouldBe(new[] { true });
     }
 
     [Theory]
