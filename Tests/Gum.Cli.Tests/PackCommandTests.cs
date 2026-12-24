@@ -780,7 +780,7 @@ public class PackCommandTests : BaseTestClass
         CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", bundlePath, "--skip-debug-only");
 
         result.ExitCode.ShouldBe(2);
-        result.StandardError.ShouldStartWith("error: ");
+        result.StandardError.ShouldContain("error: The code settings file");
         result.StandardError.ShouldContain("DebugComp.codsj");
         File.Exists(bundlePath).ShouldBeFalse();
     }
