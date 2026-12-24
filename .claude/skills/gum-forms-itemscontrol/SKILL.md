@@ -80,7 +80,7 @@ When a `Button`, `CheckBox`, or other `FrameworkElement` is added to `Items`, it
 
 `InnerPanel.Children` can hold children with no place in `Items`: a decoration, or anything a project or code puts straight into the panel (a rectangle, a Button). A `ListBoxItem` put straight into a ListBox's panel becomes an item. A `MenuItem` or `TabItem` a screen puts in a Menu or TabControl becomes a row but not an item.
 
-So an `Items` index is not a panel index. `ItemsControl._itemsByVisual` records which child shows which item; convert with `GetPanelIndexForItemIndex`, `GetItemIndexForPanelIndex` or `CountItemVisualsBefore`, and use `CountRowsBefore<T>` for a place in a row list. An item appended to `Items` goes at the end of the panel. Tests: `PanelChildrenThatAreNotRowsTests`.
+So an `Items` index is not a panel index. `ItemsControl._itemsByVisual` records which child shows which item; convert with `GetPanelIndexForItemIndex`, `GetItemIndexForPanelIndex` or `CountItemVisualsBefore`, and use `GetRowPlace` for a place in a row list. Read a panel index before removing the item's visual: afterwards its place among the other children is lost. An item appended to `Items` goes at the end of the panel. Tests: `PanelChildrenThatAreNotRowsTests`.
 
 ### 3. Gum tool pre-filled ListBox and Menu (IsAuthoredRow / AdoptAuthoredRow)
 

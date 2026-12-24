@@ -204,9 +204,9 @@ Every tab state, including hover, pressed and disabled, derives its colors from 
 
 ### Items Added to a Menu or TabControl Go Last
 
-When a screen puts `MenuItem` instances in a `Menu`, or `TabItem` instances in a `TabControl`, an item added in code with `Items.Add` now goes after them. Before, the first one went before them.
+When a screen puts `MenuItem` instances in a `Menu`, or `TabItem` instances in a `TabControl`, items added in code with `Items.Add` now go after them. Before, they went before them.
 
-If the item must stay first, insert its visual at the start of the panel instead.
+If an item must stay first, insert its visual at the start of the panel instead. The control shows it, but it is not in `Items`.
 
 ❌ Old:
 
