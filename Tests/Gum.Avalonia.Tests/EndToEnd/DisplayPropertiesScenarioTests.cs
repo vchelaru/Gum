@@ -394,6 +394,7 @@ public class DisplayPropertiesScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void SnapLayoutToWholePixels_ClickedOnAndOffInTheTab_MovesACenteredPanelOnTheCanvas_AndChangesNoSavedValue()
     {
         OnCanvas(canvas =>
@@ -433,6 +434,7 @@ public class DisplayPropertiesScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     [Trait("Feature", "PROP-003")]
     [Trait("Feature", "PROP-004")]
     [Trait("Feature", "PROP-005")]
@@ -888,6 +890,7 @@ public class DisplayPropertiesScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     [Trait("Feature", "PAL-005")]
     public void ChipDroppedOnTheCanvas_AddsThatStandardWhereItFell()
     {

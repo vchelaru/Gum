@@ -14,6 +14,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// Each edit writes every file once and is one undo step.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ReferenceReadersCanvasScenarioTests
 {
     [Fact]

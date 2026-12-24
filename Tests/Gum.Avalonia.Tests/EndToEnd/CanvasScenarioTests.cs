@@ -24,6 +24,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// records undo, and ends with the shared oracles (<see cref="CanvasHarness.AssertOracles"/>).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CanvasScenarioTests
 {
     #region Selecting

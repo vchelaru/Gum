@@ -125,6 +125,7 @@ public class TextureAddressStateScenarioTests
     }
 
     [Theory]
+    [NeedsDisplay]
     [InlineData("Big", "Front", TextureAddress.EntireTexture, null, new[] { 0, 0, 24, 24 })]
     [InlineData("Big", "Card", TextureAddress.EntireTexture, null, new[] { 0, 0, 24, 24 })]
     [InlineData("Big", "Front", TextureAddress.DimensionsBased, null, new[] { 3, 2, 24, 24 })]
@@ -173,6 +174,7 @@ public class TextureAddressStateScenarioTests
     }
 
     [Fact]
+    [NeedsDisplay]
     public void PickingCustom_StartsFromTheAreaThatWasShown_ForAnInstanceTheCanvasDoesNotShow()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
@@ -206,6 +208,7 @@ public class TextureAddressStateScenarioTests
     }
 
     [Theory]
+    [NeedsDisplay]
     [InlineData("Big", "Front")]
     [InlineData("Big", "Front,Back")]
     [InlineData("Big", "Card")]

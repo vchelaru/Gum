@@ -11,6 +11,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// on disk and on the canvas (#9614). Front sits at 100, 100 in both, 80 by 40.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CategoryStateCanvasEditScenarioTests
 {
     [Fact]

@@ -359,6 +359,7 @@ public class DragDropScenarioTests
     #region Onto the canvas
 
     [Fact]
+    [NeedsDisplay]
     [Trait("Feature", "DRAG-009")]
     [Trait("Feature", "DRAG-011")]
     [Trait("Feature", "DRAG-014")]
@@ -430,6 +431,7 @@ public class DragDropScenarioTests
     }
 
     [Theory]
+    [NeedsDisplay]
     [InlineData("Hero.ttf")]
     [InlineData("Hero.otf")]
     [InlineData("Hero.ttc")]

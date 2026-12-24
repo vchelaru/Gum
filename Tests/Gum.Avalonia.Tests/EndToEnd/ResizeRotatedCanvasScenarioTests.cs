@@ -18,6 +18,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 public class ResizeRotatedCanvasScenarioTests
 {
     [Theory]
+    [NeedsDisplay]
     [InlineData(0, 30)]
     [InlineData(0, 90)]
     [InlineData(30, 0)]

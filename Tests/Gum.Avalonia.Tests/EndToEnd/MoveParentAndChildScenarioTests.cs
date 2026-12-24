@@ -15,6 +15,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// position stays. Deep is in Kid, which is in Panel.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class MoveParentAndChildScenarioTests
 {
     /// <summary>The last selected is the one dragged. <paramref name="moved"/> is what gets the movement.</summary>
