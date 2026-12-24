@@ -22,8 +22,8 @@ public static class CustomCodeNamespace
     /// The namespace the file's first partial class is declared in, nested namespaces joined with dots,
     /// or an empty string for the global namespace. Null when it cannot tell: no partial class, or a
     /// namespace declaration inside <c>#if</c>.
+    /// Reads the class named <paramref name="className"/> instead of the first one when given.
     /// </summary>
-    /// <param name="className">Reads the partial class of this name instead of the first one.</param>
     public static string? GetDeclaredNamespace(string contents, string? className = null)
     {
         CodeFile file = new CodeFile(contents, className);
@@ -53,8 +53,8 @@ public static class CustomCodeNamespace
     /// when <paramref name="useFileScopedWhenAdding"/> and the file has no other namespace. An empty
     /// <paramref name="newNamespace"/> removes the declaration and unindents what it held. A class inside nested
     /// namespaces, or a file with a namespace declaration inside <c>#if</c>, is left as it is.
+    /// Uses the class named <paramref name="className"/> instead of the first one when given.
     /// </summary>
-    /// <param name="className">Changes the namespace of the partial class of this name instead of the first one.</param>
     public static string SetNamespace(string contents, string newNamespace, bool useFileScopedWhenAdding, string? className = null)
     {
         CodeFile file = new CodeFile(contents, className);
