@@ -53,17 +53,27 @@ public class ResizeRotatedTests : ResizeDragTestBase
         DragMode.FromCenter | DragMode.SnapToGrid | DragMode.KeepAspectRatio,
     };
 
-    public static TheoryData<float, float, float, bool, DragMode> Cases()
+    private static readonly (float Grandparent, float Parent, float Own, bool IsFlipped)[] Rotations =
+    {
+        (0, 0, 0, false), (0, 90, 0, false), (0, 30, 0, false), (30, 0, 0, false), (0, 0, 90, false), (0, 0, 30, false),
+        (0, 0, 180, false), (0, 90, 30, false), (30, 20, 15, false), (60, 30, 0, false),
+        (0, 0, 0, true), (0, 90, 0, true), (0, 0, 90, true), (0, 30, 20, true),
+    };
+
+    public static TheoryData<float, float, float, bool, DragMode> Cases() => GetCases(Modes);
+
+    public static TheoryData<float, float, float, bool, DragMode> KeepAspectRatioOnTheGridCases() => GetCases(
+        DragMode.KeepAspectRatio | DragMode.SnapToGrid, DragMode.KeepAspectRatio | DragMode.SnapToGrid | DragMode.FromCenter);
+
+    public static TheoryData<float, float, float, bool, DragMode> KeyChangeCases() => GetCases(
+        DragMode.Free, DragMode.SnapToGrid, DragMode.WholeNumbers, DragMode.SnapToGrid | DragMode.WholeNumbers);
+
+    private static TheoryData<float, float, float, bool, DragMode> GetCases(params DragMode[] modes)
     {
         TheoryData<float, float, float, bool, DragMode> cases = new TheoryData<float, float, float, bool, DragMode>();
-        foreach ((float grandparent, float parent, float own, bool isFlipped) in new[]
+        foreach ((float grandparent, float parent, float own, bool isFlipped) in Rotations)
         {
-            (0f, 0f, 0f, false), (0, 90, 0, false), (0, 30, 0, false), (30, 0, 0, false), (0, 0, 90, false), (0, 0, 30, false),
-            (0, 0, 180, false), (0, 90, 30, false), (30, 20, 15, false), (60, 30, 0, false),
-            (0, 0, 0, true), (0, 90, 0, true), (0, 0, 90, true), (0, 30, 20, true),
-        })
-        {
-            foreach (DragMode mode in Modes)
+            foreach (DragMode mode in modes)
             {
                 cases.Add(grandparent, parent, own, isFlipped, mode);
             }
@@ -203,6 +213,289 @@ public class ResizeRotatedTests : ResizeDragTestBase
 
         // The center is at 98 and the edge at 176.
         widths.ShouldAllBe(width => width == 156);
+    }
+
+    /// <summary>The size only grows while the cursor moves away from the object (#9776).</summary>
+    [Theory]
+    [MemberData(nameof(KeepAspectRatioOnTheGridCases))]
+    public void KeepingTheAspectRatioOnTheGrid_NeverShrinksWhileTheCursorMovesAway(
+        float grandparentRotation, float parentRotation, float rotation, bool isFlipped, DragMode mode)
+    {
+        Random random = new Random(GetSeed(grandparentRotation, parentRotation, rotation, isFlipped, mode));
+        List<string> wrong = new List<string>();
+        _isKeepAspectRatioHeld = true;
+        _isResizeFromCenterHeld = mode.HasFlag(DragMode.FromCenter);
+        foreach (ResizeSide side in new[] { ResizeSide.TopLeft, ResizeSide.TopRight, ResizeSide.BottomRight, ResizeSide.BottomLeft })
+        {
+            Clear();
+            GraphicalUiElement grandparent = AddParent(_root, 100, 80, 400, 320, grandparentRotation);
+            GraphicalUiElement parent = AddParent(grandparent, 40, 20, 240, 200, parentRotation, isFlipped);
+            for (int box = 0; box < 2; box++)
+            {
+                Add("Box" + box, DimensionUnitType.Absolute, random.Next(60), random.Next(60), random.Next(60, 110), random.Next(40, 70), 5, 5,
+                    (HorizontalAlignment)random.Next(3), (VerticalAlignment)random.Next(3), parent);
+                SetRotation("Box" + box, rotation);
+            }
+            _root.UpdateLayout();
+            (int sideX, int sideY) = GetDirection(side);
+            List<Box> before = _visuals.Select(Box.Of).ToList();
+            Vector2 start = before[0].GetCorner(sideX, sideY);
+            start = new Vector2(MathF.Round(start.X), MathF.Round(start.Y));
+            List<(float X, float Y)> path = new List<(float X, float Y)>();
+            Vector2 at = Vector2.Zero;
+            while (path.Count < 60)
+            {
+                Vector2 step = new Vector2(random.Next(-1, 2), random.Next(-1, 2));
+                Vector2 away = before[0].ToAxes(step) * new Vector2(sideX, sideY);
+                if (step != Vector2.Zero && away.X > -.001f && away.Y > -.001f)
+                {
+                    at += step;
+                    path.Add((at.X, at.Y));
+                }
+            }
+
+            List<Box> last = before;
+            int count = 0;
+            Drag(snapToGrid: true, side, path.ToArray(), () =>
+            {
+                List<Box> now = _visuals.Select(Box.Of).ToList();
+                for (int box = 0; box < 2; box++)
+                {
+                    // The first frame past the dead zone puts the edges on the grid.
+                    if (last[box].Size == before[box].Size)
+                    {
+                        continue;
+                    }
+                    // Every object measures the cursor from its own corner, so this step can be toward one the cursor is not past yet.
+                    Vector2 stays = mode.HasFlag(DragMode.FromCenter) ? before[box].GetCorner(0, 0) : before[box].GetCorner(-sideX, -sideY);
+                    Vector2 past = before[box].ToAxes(start + new Vector2(path[count - 1].X, path[count - 1].Y) - stays) * new Vector2(sideX, sideY);
+                    if (past.X < 0 || past.Y < 0)
+                    {
+                        continue;
+                    }
+                    Vector2 grown = now[box].Size - last[box].Size;
+                    // Between grid crossings that are not along the edges, one side can give way to the other. The corner still goes outward,
+                    // along the diagonal of the first object, whose ratio they all take.
+                    float smallest = MathF.Abs(before[box].Rotation % 90) < .001f
+                        ? MathF.Min(grown.X, grown.Y) : Vector2.Dot(grown, Vector2.Normalize(before[0].Size));
+                    if (smallest < -.01f)
+                    {
+                        wrong.Add($"{side} box {box}, step {count} to {path[count]}: {last[box].Size} to {now[box].Size}");
+                    }
+                }
+                last = now;
+                count++;
+            }, start.X, start.Y);
+            (last[0].Size.X > before[0].Size.X + 10).ShouldBeTrue($"{side} did not grow");
+        }
+        wrong.ShouldBeEmpty($"{wrong.Count} wrong\n{string.Join("\n", wrong.Take(12))}");
+    }
+
+    /// <summary>
+    /// Pressing and releasing Alt and Shift during a drag leaves the objects where the same drag puts them with the last
+    /// keys held from the start (#9779).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(KeyChangeCases))]
+    public void ChangingTheKeysDuringTheDrag_GivesWhatHoldingTheLastOnesFromTheStartGives(
+        float grandparentRotation, float parentRotation, float rotation, bool isFlipped, DragMode mode)
+    {
+        int seed = GetSeed(grandparentRotation, parentRotation, rotation, isFlipped, mode);
+        // The results match before the rounding on release, which can take two sides of a half to different whole numbers.
+        float tolerance = mode.HasFlag(DragMode.WholeNumbers) ? 1.02f : .02f;
+        List<string> wrong = new List<string>();
+        for (int i = 0; i < Sides.Length; i++)
+        {
+            (string description, List<string> names, List<float> expected) = DragOnce(changesKeys: false);
+            (_, _, List<float> values) = DragOnce(changesKeys: true);
+            foreach ((string name, float value, float held) in names.Zip(values, expected))
+            {
+                if (MathF.Abs(value - held) > tolerance)
+                {
+                    wrong.Add($"{description}: {name} is {value} instead of {held}");
+                }
+            }
+
+            (string, List<string>, List<float>) DragOnce(bool changesKeys)
+            {
+                Random random = new Random(seed * 100 + i);
+                Clear();
+                _camera.Zoom = random.Next(1, 3);
+                GraphicalUiElement.GlobalFontScale = 2;
+                _restrictToUnitValues = mode.HasFlag(DragMode.WholeNumbers);
+                _haveHandlesSize = true;
+                GraphicalUiElement grandparent = AddParent(_root, 100, 80, 400, 320, grandparentRotation);
+                GraphicalUiElement parent = AddParent(grandparent, 40, 20, 240, 200, parentRotation, isFlipped);
+                ResizeSide side = Sides[i];
+                string text = $"{side} at zoom {_camera.Zoom}";
+                int count = random.Next(1, 4);
+                for (int box = 0; box < count; box++)
+                {
+                    // In a parent sized by its children, a child's place depends on the cursor's path even with no key change.
+                    bool isInside = box > 0 && random.Next(3) == 0 && _visuals[0].WidthUnits != DimensionUnitType.RelativeToChildren;
+                    text += AddRandomBox("Box" + box, isInside ? _visuals[0] : parent, rotation, random) + (isInside ? " inside" : "");
+                }
+                _root.UpdateLayout();
+                (int sideX, int sideY) = GetDirection(side);
+                Vector2 start = Box.Of(_visuals[0]).GetCorner(sideX, sideY);
+                _camera.WorldToScreen(start.X, start.Y, out float startX, out float startY);
+
+                List<(float X, float Y)> path = new List<(float X, float Y)> { (20, 14) };
+                List<(bool Alt, bool Shift)> keys = new List<(bool Alt, bool Shift)>();
+                for (int step = 0; step < 6; step++)
+                {
+                    keys.Add((random.Next(2) == 0, random.Next(2) == 0));
+                    // The cursor rests now and then.
+                    path.Add(random.Next(3) == 0 ? path[^1] : (random.Next(-140, 141), random.Next(-140, 141)));
+                }
+                keys.Add(keys[^1]);
+                int next = 0;
+                Hold(changesKeys ? keys[next] : keys[^1]);
+                Drag(mode.HasFlag(DragMode.SnapToGrid), side, path.ToArray(), () =>
+                {
+                    next++;
+                    if (changesKeys && next < keys.Count)
+                    {
+                        Hold(keys[next]);
+                    }
+                }, MathF.Round(startX), MathF.Round(startY));
+                List<string> names = new List<string>();
+                List<float> result = new List<float>();
+                foreach (InstanceSave instance in _instances)
+                {
+                    foreach (string variable in new[] { "X", "Y", "Width", "Height" })
+                    {
+                        names.Add($"{instance.Name}.{variable}");
+                        result.Add(Stored($"{instance.Name}.{variable}"));
+                    }
+                }
+                return ($"{text}, keys {string.Join(" ", keys)}, path {string.Join(" ", path)}", names, result);
+            }
+        }
+        wrong.ShouldBeEmpty($"{wrong.Count} wrong\n{string.Join("\n", wrong.Take(6))}");
+
+        void Hold((bool Alt, bool Shift) keys) => (_isResizeFromCenterHeld, _isKeepAspectRatioHeld) = keys;
+    }
+
+    [Theory]
+    [InlineData(false, 14.667f, 28, 33.333f, 20)]
+    [InlineData(true, 14.667f, 28, 166.667f, 100)]
+    public void KeepingTheAspectRatio_PastTheOppositeCorner_FlipsToTheSideOfTheCursor(bool isFromCenter, float left, float top, float width, float height)
+    {
+        Add("Box", DimensionUnitType.Absolute, 48, 48, 100, 60, 5, 5);
+        _isKeepAspectRatioHeld = true;
+        _isResizeFromCenterHeld = isFromCenter;
+
+        // From the bottom right corner to 28, 28 in small steps.
+        Drag(snapToGrid: false, ResizeSide.BottomRight, Enumerable.Range(1, 40).Select(step => (-3f * step, -2f * step)).ToArray(),
+            () => { }, startX: 148, startY: 108);
+
+        Box after = Box.Of(_visuals[0]);
+        (after.TopLeft - new Vector2(left, top)).Length().ShouldBeLessThan(.01f, after.ToString());
+        (after.Size - new Vector2(width, height)).Length().ShouldBeLessThan(.01f, after.ToString());
+    }
+
+    /// <summary>Each object's share of the drag is measured at the push, so the way to the end makes no difference.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeveralObjects_GetTheSameSizes_WhateverPathTheCursorTook(bool isFromCenter)
+    {
+        _haveHandlesSize = true;
+        _isResizeFromCenterHeld = isFromCenter;
+        List<float> straight = DragAlong((60, 44));
+        List<float> around = DragAlong(Enumerable.Range(1, 40).Select(step => (step * 3f, step * -1f)).Append((-70, 90)).Append((60, 44)).ToArray());
+        List<float> outAndBack = DragAlong((60, 44), (-20, 15), (0, 0));
+
+        around.Zip(straight).ShouldAllBe(pair => MathF.Abs(pair.First - pair.Second) < .01f);
+        outAndBack.Zip(new[] { 50f, 50, 100, 60, 170, 70, 60, 80 }).ShouldAllBe(pair => MathF.Abs(pair.First - pair.Second) < .01f);
+
+        List<float> DragAlong(params (float X, float Y)[] path)
+        {
+            Clear();
+            Add("Wide", DimensionUnitType.Absolute, 50, 50, 100, 60, 5, 5);
+            Add("Tall", DimensionUnitType.Absolute, 170, 70, 60, 80, 5, 5);
+            _root.UpdateLayout();
+            Drag(snapToGrid: false, ResizeSide.BottomRight, path);
+            return _visuals.SelectMany(visual => new[] { visual.AbsoluteLeft, visual.AbsoluteTop, visual.AbsoluteWidth, visual.AbsoluteHeight }).ToList();
+        }
+    }
+
+    public static TheoryData<float, float, bool, bool, int> NoRatioCases()
+    {
+        TheoryData<float, float, bool, bool, int> cases = new TheoryData<float, float, bool, bool, int>();
+        foreach ((float width, float height) in new[] { (0f, 60f), (100f, 0f), (0f, 0f) })
+        {
+            foreach (bool isFromCenter in new[] { false, true })
+            {
+                foreach (bool snapToGrid in new[] { false, true })
+                {
+                    // Alone, or with another object selected before or after it.
+                    foreach (int otherAt in new[] { -1, 0, 1 })
+                    {
+                        cases.Add(width, height, isFromCenter, snapToGrid, otherAt);
+                    }
+                }
+            }
+        }
+        return cases;
+    }
+
+    /// <summary>An object with no width or no height has no ratio to keep, so Shift makes no difference to it.</summary>
+    [Theory]
+    [MemberData(nameof(NoRatioCases))]
+    public void KeepingTheAspectRatio_OfAnObjectWithNoWidthOrHeight_ResizesItAsWithoutShift(
+        float width, float height, bool isFromCenter, bool snapToGrid, int otherAt)
+    {
+        _haveHandlesSize = true;
+        _isResizeFromCenterHeld = isFromCenter;
+        foreach (ResizeSide side in new[] { ResizeSide.TopLeft, ResizeSide.TopRight, ResizeSide.BottomRight, ResizeSide.BottomLeft })
+        {
+            List<float> without = DragOnce(keepsAspectRatio: false);
+            List<float> with = DragOnce(keepsAspectRatio: true);
+
+            with.ShouldAllBe(value => float.IsFinite(value));
+            with.Take(4).ShouldBe(without.Take(4), side.ToString());
+
+            // The object's own values first.
+            List<float> DragOnce(bool keepsAspectRatio)
+            {
+                Clear();
+                if (otherAt == 0)
+                {
+                    Add("Other", DimensionUnitType.Absolute, 170, 70, 60, 80, 5, 5);
+                }
+                Add("Box", DimensionUnitType.Absolute, 48, 48, width, height, 5, 5);
+                if (otherAt == 1)
+                {
+                    Add("Other", DimensionUnitType.Absolute, 170, 70, 60, 80, 5, 5);
+                }
+                _root.UpdateLayout();
+                _isKeepAspectRatioHeld = keepsAspectRatio;
+                Drag(snapToGrid, side, new[] { (20f, 14f), (-30, 25), (41, 33) }, () => { }, startX: 48, startY: 48);
+                return _instances.OrderBy(instance => instance.Name)
+                    .SelectMany(instance => new[] { "X", "Y", "Width", "Height" }.Select(name => Stored($"{instance.Name}.{name}"))).ToList();
+            }
+        }
+    }
+
+    [Fact]
+    public void ReleasingAlt_OnAnObjectWithARatioSize_AlsoTakesBackTheChangeOfTheRatiosNextToIt()
+    {
+        GraphicalUiElement parent = AddParent(_root, 0, 0, 200, 100, rotation: 0);
+        parent.ChildrenLayout = ChildrenLayout.LeftToRightStack;
+        Add("Box", DimensionUnitType.Ratio, 0, 0, 1, 1, 5, 5, parent: parent);
+        Add("Next", DimensionUnitType.Ratio, 0, 0, 1, 1, 5, 5, parent: parent);
+        _root.UpdateLayout();
+        InstanceSave next = _instances[1];
+        _instances.Remove(next);
+        _isResizeFromCenterHeld = true;
+
+        Drag(snapToGrid: false, ResizeSide.Right, new[] { (20f, 0f), (20, 0) }, () => _isResizeFromCenterHeld = false);
+
+        _visuals[0].AbsoluteWidth.ShouldBe(120, .01f);
+        _visuals[1].AbsoluteWidth.ShouldBe(80, .01f);
+        (Stored("Box.Width") + Stored("Next.Width")).ShouldBe(2, .01f);
     }
 
     private string AddRandomBox(string name, GraphicalUiElement parent, float rotation, Random random)

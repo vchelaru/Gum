@@ -500,6 +500,39 @@ public class ListBoxTests : BaseTestClass
     }
 
     [Fact]
+    public void InnerPanel_MoveVisualOfListBoxItemAddedThroughItems_ShouldReorderItemsAndListBoxItems()
+    {
+        ListBox listBox = new();
+        ListBoxItem item0 = new();
+        ListBoxItem item1 = new();
+        ListBoxItem item2 = new();
+        listBox.Items!.Add(item0);
+        listBox.Items.Add(item1);
+        listBox.Items.Add(item2);
+
+        listBox.InnerPanel.Children.Move(0, 1);
+
+        ListBoxItem[] expected = new[] { item1, item0, item2 };
+        listBox.ListBoxItems.ShouldBe(expected);
+        listBox.Items.Cast<ListBoxItem>().ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InnerPanel_MoveListBoxItemVisual_ShouldLeaveItemsAndListBoxItems_WhenItemsCannotChange(bool isReadOnly)
+    {
+        ListBoxItem[] rows = new ListBoxItem[] { new(), new(), new() };
+        ListBox listBox = new() { Items = isReadOnly ? new ReadOnlyCollection<ListBoxItem>(rows) : rows };
+        ListBoxItem[] expected = rows.ToArray();
+
+        listBox.InnerPanel.Children.Move(0, 1);
+
+        listBox.Items.Cast<ListBoxItem>().ShouldBe(expected);
+        listBox.ListBoxItems.ShouldBe(expected);
+    }
+
+    [Fact]
     public void Items_MoveSelfBackedListBoxItem_ShouldMoveEachCollectionOnce()
     {
         ListBox listBox = new();
