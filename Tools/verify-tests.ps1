@@ -111,6 +111,84 @@ $output = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify.ps1') -File
 if ($LASTEXITCODE -ne 0 -and ($output -match 'NoSuchFile\.cs')) { Write-Host 'pass  a missing -Files path exits nonzero and names the path' }
 else { Write-Host "FAIL  a missing -Files path exits nonzero and names the path`n  exit: $LASTEXITCODE`n  output:`n    $($output -join "`n    ")"; $failures++ }
 
+# Guard tests (a test project's Architecture folder) read source files, so a change to a file they read
+# runs them. $wanted and $unwanted are guard class names; the plan is only listed, nothing is built.
+function Assert-Guards([string]$name, [string]$file, [string[]]$wanted, [string[]]$unwanted, [string]$script = (Join-Path $PSScriptRoot 'verify.ps1')) {
+    $output = @(& pwsh -NoProfile -File $script -Files $file -ListOnly 6>&1 | ForEach-Object { "$_" -replace '\\', '/' })
+    $guards = @($output | Where-Object { $_ -match '^guard\s' })
+    $missing = @($wanted | Where-Object { -not ($guards -cmatch "\.$_\.") })
+    $extra = @($unwanted | Where-Object { $guards -cmatch "\.$_\." })
+    if ($missing.Count -eq 0 -and $extra.Count -eq 0) { Write-Host "pass  $name" }
+    else { Write-Host "FAIL  $name`n  missing: $($missing -join ', ')`n  not expected: $($extra -join ', ')`n  output:`n    $($output -join "`n    ")"; $script:failures++ }
+}
+
+Assert-Guards 'tool source file runs the guards that read tool source, not the ones that read test projects' `
+    'Tool/StateAnimationPlugin.Core/Managers/AnimationCollectionViewModelManager.cs' `
+    @('ProjectFormatExtensionGuardTests', 'ShaderVariableNamingGuardTests', 'ToolUserDataFolderGuardTests') `
+    @('StaticStateBaseClassGuardTests', 'NewProjectViewModelTestConstructionGuardTests', 'ProcessStaticsBaseClassGuardTests', 'UiDecouplingRatchetTests')
+
+Assert-Guards 'runtime source file runs only the guard that reads that folder' `
+    'Runtimes/SkiaGum/CustomSetPropertyOnRenderable.cs' `
+    @('ShaderVariableNamingGuardTests') @('ProjectFormatExtensionGuardTests', 'ProcessStaticsBaseClassGuardTests')
+
+Assert-Guards 'file in a runtime test project runs that project''s guard' `
+    'Tests/SkiaGum.Tests/BaseTestClass.cs' `
+    @('ProcessStaticsBaseClassGuardTests') @('StaticStateBaseClassGuardTests', 'ProjectFormatExtensionGuardTests')
+
+Assert-Guards 'file no guard reads runs none' `
+    'Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCodeBrowserTests.cs' @() @('\w+')
+
+# Guards in a scratch repo where nothing was ever built: a tool test project (it references
+# Gum.Presentation) runs its guards anyway, a runtime test project does not and says how to run them.
+$scratch = Join-Path ([System.IO.Path]::GetTempPath()) "verify-guard-tests-$PID"
+try {
+    $files = @{
+        'Tools/Gum.Presentation/Gum.Presentation.csproj' = '<Project />'
+        'Tools/Gum.Presentation/Changed.cs' = 'class Changed {}'
+        'Runtimes/R/R.csproj' = '<Project />'
+        'Runtimes/R/Changed.cs' = 'class Changed {}'
+        'docs/page.md' = 'text'
+        'Tests/Tool.Tests/Tool.Tests.csproj' = '<Project><IsTestProject>true</IsTestProject><ProjectReference Include="..\..\Tools\Gum.Presentation\Gum.Presentation.csproj" /></Project>'
+        'Tests/Tool.Tests/Architecture/ToolsGuardTests.cs' = "namespace T;`npublic class ToolsGuardTests { string root = `"Tools`"; }"
+        # The folder only appears in the line that finds the repo root and in a comment.
+        'Tests/Tool.Tests/Architecture/ComputedGuardTests.cs' = "namespace T;`npublic class ComputedGuardTests {`n// reads `"Tools`"`nbool IsRoot(string p) => Exists(p, `"Tools`") && Exists(p, `"Gum.slnx`");`n}"
+        'Tests/Tool.Tests/Architecture/MissingFolderGuardTests.cs' = "namespace T;`npublic class MissingFolderGuardTests { string root = `"NoSuchFolder`"; }"
+        'Tests/Runtime.Tests/Runtime.Tests.csproj' = '<Project><IsTestProject>true</IsTestProject><ProjectReference Include="..\..\Runtimes\R\R.csproj" /></Project>'
+        'Tests/Runtime.Tests/Architecture/RuntimesGuardTests.cs' = "namespace T;`npublic class RuntimesGuardTests { string root = `"Runtimes`"; }"
+    }
+    foreach ($path in $files.Keys) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $scratch $path)) | Out-Null
+        Set-Content (Join-Path $scratch $path) $files[$path]
+    }
+    Copy-Item (Join-Path $PSScriptRoot '*.ps1') (Join-Path $scratch 'Tools')
+    git -C $scratch init -q 2>&1 | Out-Null
+    git -C $scratch -c core.autocrlf=false add -A 2>&1 | Out-Null
+    git -C $scratch -c user.name=t -c user.email=t@t commit -q -m root 2>&1 | Out-Null
+    $verify = Join-Path $scratch 'Tools/verify.ps1'
+
+    Assert-Guards 'a tool test project that was never built still runs its guards' `
+        'Tools/Gum.Presentation/Changed.cs' @('ToolsGuardTests') @('RuntimesGuardTests') $verify
+    Assert-Guards 'a guard that names no folder of the repo runs for every change' `
+        'docs/page.md' @('ComputedGuardTests', 'MissingFolderGuardTests') @('ToolsGuardTests') $verify
+    Assert-Guards 'a runtime test project that was never built does not run its guards' `
+        'Runtimes/R/Changed.cs' @() @('RuntimesGuardTests') $verify
+    $output = @(& pwsh -NoProfile -File $verify -Files 'Runtimes/R/Changed.cs' -ListOnly 6>&1 | ForEach-Object { "$_" })
+    if ($output -match '^skipped .*RuntimesGuardTests\.cs.*pwsh Tools/fast-test\.ps1 Runtime\.Tests:RuntimesGuardTests$') { Write-Host 'pass  a skipped guard is named with the command that runs it' }
+    else { Write-Host "FAIL  a skipped guard is named with the command that runs it`n  output:`n    $($output -join "`n    ")"; $failures++ }
+
+    New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'Tests/Runtime.Tests/bin/Debug/net10.0') | Out-Null
+    Set-Content (Join-Path $scratch 'Tests/Runtime.Tests/bin/Debug/net10.0/Runtime.Tests.dll') ''
+    Assert-Guards 'a runtime test project that was built before runs its guards' `
+        'Runtimes/R/Changed.cs' @('RuntimesGuardTests') @() $verify
+
+    # The real run, not only the list: dotnet is swapped for a stub that prints the command it was given.
+    Set-Content (Join-Path $scratch 'Tools/Invoke-Dotnet.ps1') 'function Invoke-Dotnet { param([string[]]$Command, [int]$TimeoutSeconds) Write-Host "ran $($Command -join " ")"; @{ Output = @(); Exit = 0; TimedOut = $false } }'
+    $output = @(& pwsh -NoProfile -File $verify -Files 'Tools/Gum.Presentation/Changed.cs' 6>&1 | ForEach-Object { "$_" })
+    if ($output -match '^ran test .*Tool\.Tests\.csproj .*FullyQualifiedName~T\.ToolsGuardTests\.') { Write-Host 'pass  the guards are run, not only listed' }
+    else { Write-Host "FAIL  the guards are run, not only listed`n  output:`n    $($output -join "`n    ")"; $failures++ }
+}
+finally { Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue }
+
 # fast-test.ps1 -ListOnly: a test class in a shared folder that test projects link in with
 # <Compile Include> runs in every project that includes it; Project:Class picks one.
 function Assert-FastTest([string]$name, [string]$request, [string[]]$expected) {
