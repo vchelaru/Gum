@@ -9,8 +9,9 @@ name: Project Sweep
 # it runs on every pull request that touches the code or data it exercises. The nightly run catches
 # what the path filter misses, such as a runner image that drops a font.
 on:
-  # Not for a stacked PR; see build-and-test.yaml.
+  # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/**']
     paths:
       - 'Tools/Gum.ProjectServices/**'
@@ -39,14 +40,14 @@ concurrency:
 jobs:
   # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
   Manual-CI:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     permissions:
       pull-requests: read
     uses: ./.github/workflows/manual-ci.yaml
 
   Project-Sweep:
     needs: Manual-CI
-    if: ${{ !cancelled() && needs.Manual-CI.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
     strategy:
       fail-fast: false
       matrix:
