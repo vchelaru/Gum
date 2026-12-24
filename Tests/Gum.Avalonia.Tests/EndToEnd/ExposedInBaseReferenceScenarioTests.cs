@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Wireframe;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -107,6 +108,51 @@ public class ExposedInBaseReferenceScenarioTests
         tree.Grid.TypeAndEnter("Height", "70");
 
         wide.GetValue("End.Height").ShouldBe(70f);
+    }
+
+    /// <summary>A line of the derived component reads the dragged value, by the name the base exposes it as.</summary>
+    [AvaloniaTheory]
+    [InlineData("move", "X", "FirstValue")]
+    [InlineData("move", "X", "First.X")]
+    [InlineData("resize", "Width", "FirstValue")]
+    [InlineData("resize", "Width", "First.Width")]
+    [InlineData("rotate", "Rotation", "FirstValue")]
+    [InlineData("rotate", "Rotation", "First.Rotation")]
+    public void DraggedInDerived_ReachesItsLineOnEachStep(string kind, string source, string read)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        List<ComponentSave> chain = Build(tree, levels: 1, isMiddleLineInBase: false, read, isEndFirst: false);
+        ComponentSave derived = chain[1];
+        foreach (string name in new[] { "X", "Y", "Width", "Height", "Rotation" })
+        {
+            chain[0].DefaultState!.SetValue("First." + name, 50f, "float");
+        }
+        chain[0].DefaultState!.GetVariableSave("First." + source)!.ExposedAsName = "FirstValue";
+        derived.DefaultState!.VariableLists.RemoveAll(list => list.SourceObject == "Middle");
+        tree.SaveAll();
+        tree.Grid.Select(derived.Instances[0]);
+        List<(object? Source, object? End)> steps = new();
+
+        using (HandlerDrag drag = new HandlerDrag())
+        {
+            drag.AfterStep = () => steps.Add((derived.DefaultState.GetValue("First." + source), Height(derived, "End")));
+            switch (kind)
+            {
+                case "move":
+                    drag.Move((20, 0), (35, 0));
+                    break;
+                case "resize":
+                    drag.Resize(ResizeSide.BottomRight, (20, 10), (35, 20));
+                    break;
+                default:
+                    drag.Rotate((0, 40), (0, 90));
+                    break;
+            }
+        }
+
+        steps.Count.ShouldBe(2);
+        steps[0].Source.ShouldNotBe(steps[1].Source);
+        steps.ShouldAllBe(step => step.Source != null && Equals(step.End, step.Source));
     }
 
     // The base, then each component derived from the one before it. The last one has the lines.
