@@ -3334,31 +3334,33 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     // what the player moved. A control that writes such values overrides these. A hot reload doesn't call them.
     // Values game code set on a visual are not kept (#8024, #9792).
 
-    private bool _areOwnPartsKept;
+    private GraphicalUiElement? _heldVisibility;
 
-    internal void KeepOwnParts()
-    {
-        KeepOwnPartValues();
-        _areOwnPartsKept = true;
-    }
+    internal void KeepOwnParts() => KeepOwnPartValues();
 
     internal void PutBackOwnParts()
     {
-        if (_areOwnPartsKept)
+        try
         {
-            _areOwnPartsKept = false;
             PutBackOwnPartValues();
+        }
+        finally
+        {
+            GraphicalUiElement? held = _heldVisibility;
+            _heldVisibility = null;
+            held?.ReleaseVisibleChanged();
         }
     }
 
     /// <summary>
-    /// Holds VisibleChanged of a visual whose visibility this control puts back, so hiding it for a moment doesn't
-    /// take its focus. Call from <see cref="KeepOwnPartValues"/>.
+    /// Holds VisibleChanged of the one visual whose visibility this control puts back, so hiding it for a moment
+    /// doesn't take its focus. Call from <see cref="KeepOwnPartValues"/>; it ends after <see cref="PutBackOwnPartValues"/>.
     /// </summary>
-    private protected static void HoldVisibility(GraphicalUiElement visual) => visual.HoldVisibleChanged();
-
-    /// <summary>Ends <see cref="HoldVisibility"/>. Call from <see cref="PutBackOwnPartValues"/>.</summary>
-    private protected static void ReleaseVisibility(GraphicalUiElement visual) => visual.ReleaseVisibleChanged();
+    private protected void HoldVisibility(GraphicalUiElement visual)
+    {
+        _heldVisibility = visual;
+        visual.HoldVisibleChanged();
+    }
 
     /// <summary>Remembers the values this control wrote, before the project's values go over them.</summary>
     private protected virtual void KeepOwnPartValues()

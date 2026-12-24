@@ -546,7 +546,6 @@ public class DialogBox : FrameworkElement, IInputReceiver
         {
             IsVisible = _visibleFromPages.Own;
         }
-        ReleaseVisibility(Visual);
     }
 
     private void ShowInternal(string text, bool forceImmediatePrint, bool isTranslated)

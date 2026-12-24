@@ -16,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.ComponentModel;
 using ToolsUtilitiesStandard.Helpers;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -169,12 +170,15 @@ public partial class GraphicalUiElement
     private static void WriteStyles(GraphicalUiElement?[] roots)
     {
         bool isOutermost = !_isWritingStyles;
+        // A change handler can take a control off the screen while the values are written, so the kept ones are
+        // remembered here and not looked up again.
+        List<object> kept = new List<object>();
         _isWritingStyles = true;
         try
         {
             if (isOutermost)
             {
-                ForEachRoot(roots, static (root, visited) => root.VisitFormsParts(visited, KeepFormsPartsAction));
+                ForEachRoot(roots, (root, visited) => root.KeepFormsPartsRecursive(visited, kept));
             }
             ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited));
         }
@@ -183,9 +187,27 @@ public partial class GraphicalUiElement
             if (isOutermost)
             {
                 _isWritingStyles = false;
-                ForEachRoot(roots, static (root, visited) => root.VisitFormsParts(visited, PutBackFormsPartsAction));
+                PutBackFormsParts(kept);
             }
         }
+    }
+
+    // Every control gets its turn, also when a handler of an earlier one throws.
+    private static void PutBackFormsParts(List<object> kept)
+    {
+        ExceptionDispatchInfo? exception = null;
+        foreach (object control in kept)
+        {
+            try
+            {
+                PutBackFormsPartsAction?.Invoke(control);
+            }
+            catch (Exception caught)
+            {
+                exception ??= ExceptionDispatchInfo.Capture(caught);
+            }
+        }
+        exception?.Throw();
     }
 
     private static void ForEachRoot(GraphicalUiElement?[] roots, Action<GraphicalUiElement, HashSet<GraphicalUiElement>> pass)
@@ -308,13 +330,14 @@ public partial class GraphicalUiElement
         VisitForRefresh(visitedWithOwner, static (element, visited) => element.RestoreFormsRuntimePropertiesRecursive(visited));
     }
 
-    private void VisitFormsParts(HashSet<GraphicalUiElement>? visitedWithOwner, Action<object>? action)
+    private void KeepFormsPartsRecursive(HashSet<GraphicalUiElement>? visitedWithOwner, List<object> kept)
     {
         if (this is InteractiveGue { FormsControlAsObject: { } control })
         {
-            action?.Invoke(control);
+            kept.Add(control);
+            KeepFormsPartsAction?.Invoke(control);
         }
-        VisitForRefresh(visitedWithOwner, (element, visited) => element.VisitFormsParts(visited, action));
+        VisitForRefresh(visitedWithOwner, (element, visited) => element.KeepFormsPartsRecursive(visited, kept));
     }
 
     private void RefreshStylesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner)
