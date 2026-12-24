@@ -204,6 +204,7 @@ public class ScrollViewer :
             if (value != verticalScrollBarVisibility)
             {
                 verticalScrollBarVisibility = value;
+                _clipWithoutAutoBars = null;
                 UpdateVerticalScrollBarValues();
                 ReportFormsPropertyChanged();
             }
@@ -219,6 +220,7 @@ public class ScrollViewer :
             if (value != horizontalScrollBarVisibility)
             {
                 horizontalScrollBarVisibility = value;
+                _clipWithoutAutoBars = null;
                 UpdateHorizontalScrollBarValues();
                 ReportFormsPropertyChanged();
             }
@@ -1843,11 +1845,16 @@ public class ScrollViewer :
 
     private void RecordClipWithoutAutoBars(GraphicalUiElement clip)
     {
-        if (!IsAnyAutoBarVisible() && CanSettleAutoBars())
+        // A bar just switched to Visible or Hidden can still show what it did before.
+        if (IsShownOnlyIfAlwaysVisible(verticalScrollBar, verticalScrollBarVisibility) &&
+            IsShownOnlyIfAlwaysVisible(horizontalScrollBar, horizontalScrollBarVisibility) && CanSettleAutoBars())
         {
             _clipWithoutAutoBars = new(Visual.AbsoluteWidth, Visual.AbsoluteHeight, clip.AbsoluteWidth, clip.AbsoluteHeight);
         }
     }
+
+    private static bool IsShownOnlyIfAlwaysVisible(ScrollBar? scrollBar, ScrollBarVisibility visibility) =>
+        scrollBar == null || scrollBar.IsVisible == (visibility == ScrollBarVisibility.Visible);
 
     // Anything but a bar that resizes the clip container also changes its size without the bars.
     private void HandleClipContainerSizeChanged(object? sender, EventArgs e)

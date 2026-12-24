@@ -631,6 +631,65 @@ public class ScrollViewerAutoBarTests : BaseTestClass
         visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
     }
 
+    // The clip container is narrower while the bar is always shown, which says nothing about its size without the bar.
+    [Theory]
+    [InlineData(ScrollBarVisibility.Visible)]
+    [InlineData(ScrollBarVisibility.Hidden)]
+    public void VerticalScrollBar_ShouldHide_WhenSetToAutoAndContentFitsOnlyWithoutIt(ScrollBarVisibility before)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        float boxWidth = visual.ClipContainerInstance.AbsoluteWidth / 2;
+        int fits = 2 * (int)(visual.ClipContainerInstance.AbsoluteHeight / 10);
+        viewer.VerticalScrollBarVisibility = before;
+        ContainerRuntime boxes = CreateWrappingBoxes(boxWidth, 10);
+        viewer.AddChild(boxes);
+        SetBoxCount(boxes, fits);
+
+        viewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+
+        SetBoxCount(boxes, fits + 1);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+        SetBoxCount(boxes, fits);
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(ScrollBarVisibility.Auto)]
+    [InlineData(ScrollBarVisibility.Hidden)]
+    public void VerticalScrollBar_ShouldHide_WhenTheHorizontalBarIsNoLongerAlwaysShown(ScrollBarVisibility after)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual);
+        viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
+        viewer.AddChild(new ContainerRuntime { Width = 10, Height = visual.ClipContainerInstance.AbsoluteHeight + 5 });
+        visual.VerticalScrollBarInstance.Visible.ShouldBeTrue();
+
+        viewer.HorizontalScrollBarVisibility = after;
+
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+        visual.HorizontalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(ScrollBarVisibility.Visible, ScrollBarVisibility.Auto)]
+    [InlineData(ScrollBarVisibility.Visible, ScrollBarVisibility.Hidden)]
+    [InlineData(ScrollBarVisibility.Auto, ScrollBarVisibility.Hidden)]
+    public void HorizontalScrollBar_ShouldHide_WhenTheVerticalBarIsNoLongerShown(ScrollBarVisibility before, ScrollBarVisibility after)
+    {
+        ScrollViewer viewer = CreateViewer(out ScrollViewerVisual visual, isSizedToWidestChild: true);
+        float clipWidth = visual.ClipContainerInstance.AbsoluteWidth;
+        float clipHeight = visual.ClipContainerInstance.AbsoluteHeight;
+        viewer.VerticalScrollBarVisibility = before;
+        bool isTall = before == ScrollBarVisibility.Auto;
+        viewer.AddChild(new ContainerRuntime { Width = clipWidth - 1, Height = isTall ? clipHeight + 50 : 10 });
+        visual.HorizontalScrollBarInstance.Visible.ShouldBeTrue();
+
+        viewer.VerticalScrollBarVisibility = after;
+
+        visual.HorizontalScrollBarInstance.Visible.ShouldBeFalse();
+        visual.VerticalScrollBarInstance.Visible.ShouldBeFalse();
+    }
+
     [Fact]
     public void Clone_ShouldNotRunTheSourcesContentCheck()
     {
