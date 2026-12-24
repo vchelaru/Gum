@@ -55,6 +55,7 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
 {
     private readonly ICanvasRedrawScheduler _canvasRedrawScheduler;
     private readonly CanvasRenderErrorReporter _canvasRenderErrorReporter;
+    private readonly AvaloniaModifierKeyState _modifierKeyState;
     private readonly IWireframeObjectManager _wireframeObjectManager;
     private WireframeCanvasControl? _canvasControl;
     private EditorToolbar? _toolbar;
@@ -100,7 +101,8 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
         IVariableHighlightState variableHighlightState,
         Gum.Services.IDispatcher dispatcher,
         ICanvasRedrawScheduler canvasRedrawScheduler,
-        CanvasRenderErrorReporter canvasRenderErrorReporter)
+        CanvasRenderErrorReporter canvasRenderErrorReporter,
+        AvaloniaModifierKeyState modifierKeyState)
         : base(selectedState, projectManager, guiCommands, outputManager, localizationService, reorderLogic,
             addInstanceLogic, variableInCategoryPropagationLogic, wireframeObjectManager, fileLocations, undoManager,
             dialogService, hotkeyManager, elementCommands, fileCommands, setVariableLogic, uiSettingsService,
@@ -109,13 +111,14 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
     {
         _canvasRedrawScheduler = canvasRedrawScheduler;
         _canvasRenderErrorReporter = canvasRenderErrorReporter;
+        _modifierKeyState = modifierKeyState;
         _wireframeObjectManager = wireframeObjectManager;
     }
 
     /// <inheritdoc/>
     protected override WireframeCanvasCore CreateCanvas(IDialogService dialogService, IOutputManager outputManager, IPluginManager pluginManager)
     {
-        _canvasControl = new WireframeCanvasControl(dialogService, outputManager, pluginManager, _canvasRedrawScheduler);
+        _canvasControl = new WireframeCanvasControl(dialogService, outputManager, pluginManager, _canvasRedrawScheduler, _modifierKeyState);
         _canvasControl.ErrorOccurred += _canvasRenderErrorReporter.Report;
         // Changes that arrive without input: a project load, a file changed on disk, an async
         // reload. All of them end in a wireframe refresh.

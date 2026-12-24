@@ -90,7 +90,7 @@ public class OrphanCodeFileReporter
     /// starts when <paramref name="project"/> is a different project (or none) from the last refresh.
     /// Call it on the UI thread: the project is read there, the disk walk runs on the thread pool, and
     /// the result is posted back through <see cref="IDispatcher"/>, where <paramref name="onApplied"/>
-    /// also runs. Starting a new refresh cancels the previous one and discards its result. The
+    /// also runs. Starting a new refresh cancels the previous one and discards its result or failure. The
     /// returned task completes once the result has been posted, not applied. Read-only — nothing is
     /// deleted until <see cref="Resolve"/> is called.
     /// </summary>
@@ -125,12 +125,24 @@ public class OrphanCodeFileReporter
         }
         catch (Exception exception)
         {
-            _dispatcher.Post(() => _outputManager.AddError(
-                $"The orphaned code file scan failed: {exception.Message}"));
+            _dispatcher.Post(() => ReportFailure(scan, exception));
             return;
         }
 
         _dispatcher.Post(() => Apply(scan, result, onApplied));
+    }
+
+    private void ReportFailure(CancellationTokenSource scan, Exception exception)
+    {
+        ///////////////////Early Out///////////////////
+        if (scan != _currentScan)
+        {
+            // Another project loaded or a newer refresh started; the old project's folder may be gone.
+            return;
+        }
+        /////////////////End Early Out/////////////////
+
+        _outputManager.AddError($"The orphaned code file scan failed: {exception.Message}");
     }
 
     private void Apply(CancellationTokenSource scan, OrphanCodeFileScanResult result,
