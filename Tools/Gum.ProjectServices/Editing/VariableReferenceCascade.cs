@@ -117,7 +117,10 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         {
             seedRows = graph.OrderedRows.ToList();
         }
-        names.UnionWith(seedRows.Select(row => row.WrittenName));
+        foreach (ReferenceRow row in seedRows)
+        {
+            row.AddWrittenNamesTo(names);
+        }
         List<ReferenceRow> affected = new List<ReferenceRow>();
         graph.FindAffectedRows(names, affected, includeLiveLayoutRows: false);
         return new HashSet<ReferenceRow>(seedRows.Concat(affected));
@@ -325,11 +328,12 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         }
     }
 
-    // A row reads PicWidth or the Pic.Width it exposes; both are the same value.
+    // A row reads PicWidth or the Pic.Width it exposes; both are the same value. A base can be the one that exposes it.
     private static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
-        foreach (VariableSave variable in element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+        foreach (VariableSave variable in ObjectFinder.Self.GetBaseElements(element).Prepend(element)
+            .SelectMany(item => item.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>()))
         {
             if (!string.IsNullOrEmpty(variable.ExposedAsName) && (names.Contains(variable.Name) || names.Contains(variable.ExposedAsName)))
             {
