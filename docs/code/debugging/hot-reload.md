@@ -172,7 +172,7 @@ Every reload's result lists every issue that reload had, including one an earlie
 | `MissingFile`         | The project lists a file that is not on disk. The reload went on without it.                        | `false`          |
 | `FontFailure`         | A changed font file could not be copied. It is tried again on the next reload.                      | `false`          |
 | `FontSourceChanged`   | A font source file (`.ttf` or `.otf`) changed. Fonts already generated from it keep the old glyphs until a restart. | `false`          |
-| `ReloadFailed`        | The project or a changed localization file could not be read, applying it threw, or a changed file cannot be applied while the game runs (an image that changed size). The UI is unchanged or partly updated. | `false`          |
+| `ReloadFailed`        | The project or a changed localization file could not be read, applying it threw, a changed file cannot be applied while the game runs (an image that changed size), or a panel was removed from a control while it held content. The UI is unchanged or partly updated. | `false`          |
 | `ShownElementGone`    | The screen or component the game shows was renamed, moved or deleted. It stays on screen as it was. | `false`          |
 | `InstanceRemoved`     | An instance of a deleted component was removed, as a restart would.                                 | `true`           |
 | `InstanceRebuilt`     | An instance's component changed or was renamed, so its visual was rebuilt. References and handlers on it are stale. | `true` |

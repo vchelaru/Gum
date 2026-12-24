@@ -180,6 +180,7 @@ public class MultiInstanceEditScenarioTests
 
     // The canvas shows only the first instance's component; the other one's parent is measured all the same.
     [Fact]
+    [NeedsDisplay]
     public void ChangingUnits_UsesTheParentSizeOfAnElementTheCanvasDoesNotShow()
     {
         Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);

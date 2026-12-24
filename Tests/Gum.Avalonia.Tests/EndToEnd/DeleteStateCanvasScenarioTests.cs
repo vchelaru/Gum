@@ -11,6 +11,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// <see cref="DeleteStateExposureScenarioTests"/> on the canvas. CI runs the canvas tests by class name.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class DeleteStateCanvasScenarioTests
 {
     // Lid follows Box, whose X comes from the state the element selects for itself.

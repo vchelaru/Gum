@@ -15,6 +15,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// any sub-pixel position, canvas zoom, display scale and offset-line direction.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class OriginMarkerCanvasTests
 {
     [Theory]

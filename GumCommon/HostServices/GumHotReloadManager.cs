@@ -1954,12 +1954,14 @@ public class GumHotReloadManager : IGumHotReloadManager
         // project whatever it held before, and the caller's project is put back afterward.
         GumProjectSave? previousProject = ObjectFinder.Self.GumProjectSave;
         ObjectFinder.Self.GumProjectSave = newProject;
+        GraphicalUiElement.IsReapplyingStyles = true;
         try
         {
             ApplyDiffToNewProject(roots, newProject, systemManagers, oldProject, printedProblems, issues, memory);
         }
         finally
         {
+            GraphicalUiElement.IsReapplyingStyles = false;
             ObjectFinder.Self.GumProjectSave = previousProject;
         }
     }
@@ -2048,6 +2050,11 @@ public class GumHotReloadManager : IGumHotReloadManager
         {
             RefreshNamedChildrenOfControl(element, context);
         }
+        foreach (GraphicalUiElement element in context.ToReorder)
+        {
+            ((element as InteractiveGue)?.FormsControlAsObject as ItemsControl)?.SyncAuthoredItemsAfterReload();
+            ReportMissingContentPanel(element, context);
+        }
 
         // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
         // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
@@ -2093,6 +2100,21 @@ public class GumHotReloadManager : IGumHotReloadManager
                     $"Hot reload: the {control.GetType().Name} '{element.ElementSave?.Name}' keeps using the instances it had. {exception.Message}",
                     element.ElementSave?.Name,
                     element.Name));
+        }
+    }
+
+    // Reported by every reload until the panel is back or the content is gone, since the content stays hidden.
+    private static void ReportMissingContentPanel(GraphicalUiElement element, ReloadContext context)
+    {
+        if ((element as InteractiveGue)?.FormsControlAsObject is FrameworkElement control &&
+            control.GetMissingPanelWithContent() is { } panelName)
+        {
+            context.Report(new HotReloadIssue(
+                HotReloadIssueKind.ReloadFailed,
+                $"Hot reload: '{panelName}' was removed from the {control.GetType().Name} '{element.Name}' ({element.ElementSave?.Name}) " +
+                "while it held content. The content does not show until the panel is back or the game restarts.",
+                element.ElementSave?.Name,
+                element.Name));
         }
     }
 
@@ -3443,12 +3465,60 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         foreach (GraphicalUiElement container in containers)
         {
+            if ((container.ElementGueContainingThis as InteractiveGue)?.FormsControlAsObject is ItemsControl items && items.InnerPanel == container)
+            {
+                PlaceCreatedRows(container.Children, orderByInstance, container.ElementGueContainingThis == element || items.AdoptsRowsOfOtherElements, context);
+            }
             ReorderWithinContainer(container.Children, orderByInstance);
         }
     }
 
     // Added to the order of an instance moved out of its place, so it sorts after every one that is in it.
     private const int MovedLater = 1 << 20;
+
+    // A new row goes next to the row before or after it in the project, so rows of items added in code stay after or
+    // before the authored ones as they were. With no other authored row, one that becomes an item comes first, as in a restart.
+    private static void PlaceCreatedRows(
+        ObservableCollection<GraphicalUiElement> children,
+        Dictionary<InstanceSave, int> orderByInstance,
+        bool isFirst,
+        ReloadContext context)
+    {
+        List<GraphicalUiElement> authored = children
+            .Where(child => child.Tag is InstanceSave instance && orderByInstance.ContainsKey(instance))
+            .OrderBy(child => orderByInstance[(InstanceSave)child.Tag!])
+            .ToList();
+        for (int i = 0; i < authored.Count; i++)
+        {
+            GraphicalUiElement created = authored[i];
+            if (!context.Recreated.Contains(created))
+            {
+                continue;
+            }
+
+            int from = children.IndexOf(created);
+            GraphicalUiElement? next = i > 0 ? null : authored.Skip(1).FirstOrDefault(row => !context.Recreated.Contains(row));
+            int to;
+            if (i > 0)
+            {
+                int previous = children.IndexOf(authored[i - 1]);
+                to = previous < from ? previous + 1 : previous;
+            }
+            else if (next != null)
+            {
+                int following = children.IndexOf(next);
+                to = following < from ? following : following - 1;
+            }
+            else
+            {
+                to = isFirst ? 0 : from;
+            }
+            if (to != from)
+            {
+                children.Move(from, to);
+            }
+        }
+    }
 
     private static void ReorderWithinContainer(
         ObservableCollection<GraphicalUiElement> children,

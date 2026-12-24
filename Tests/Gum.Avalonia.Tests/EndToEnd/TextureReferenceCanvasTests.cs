@@ -13,6 +13,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// change of the Sprite's SourceFile re-applies it. Same conventions as <see cref="CanvasScenarioTests"/>.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class TextureReferenceCanvasTests
 {
     private const string PixelArtRow =

@@ -32,6 +32,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// <see cref="CanvasScenarioTests"/>.
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class CanvasMenuAndToolbarScenarioTests
 {
     private static IServiceProvider Services => TestAppBuilder.Services;

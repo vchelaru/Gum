@@ -109,6 +109,8 @@ public partial class GraphicalUiElement
             didSuspend = true;
         }
 
+        bool wasReapplyingStyles = IsReapplyingStyles;
+        IsReapplyingStyles = true;
         try
         {
             // Three-pass approach:
@@ -121,6 +123,7 @@ public partial class GraphicalUiElement
         }
         finally
         {
+            IsReapplyingStyles = wasReapplyingStyles;
             if (didSuspend)
             {
                 IsAllLayoutSuspended = false;
@@ -132,6 +135,9 @@ public partial class GraphicalUiElement
             this.UpdateLayout();
         }
     }
+
+    // True from saving what the Forms controls hold until it is restored, in RefreshStyles and in a hot reload.
+    internal static bool IsReapplyingStyles;
 
     internal void SaveFormsRuntimePropertiesRecursive()
     {

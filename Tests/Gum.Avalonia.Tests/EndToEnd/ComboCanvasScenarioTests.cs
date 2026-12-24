@@ -16,6 +16,7 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 /// (a display and a GL driver; on CI the Linux Xvfb step, whose filter matches this class name).
 /// </summary>
 [Trait("Category", "EndToEnd")]
+[NeedsDisplay]
 public class ComboCanvasScenarioTests
 {
     private static IServiceProvider Services => TestAppBuilder.Services;
