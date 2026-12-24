@@ -85,6 +85,28 @@ Assert-All '-All plans the whole list without origin/main' 'macos-1 Tests/Real.T
 Assert-All 'a listed folder that does not exist stops the run' 'macos-1 Tests/Real.Tests', 'macos-1 Tests/Gone' 1 'Refused: * Tests/Gone'
 Assert-All 'a listed project that is no test project stops the run' 'macos-1 Tests/Real.Tests', 'macos-1 Tests/Library' 1 'Refused: * Tests/Library'
 
+# build-generated-code.ps1 in a repo with one project and a gumcli that only exits with $CliExit; none if it is empty.
+function Assert-GeneratedCode([string]$Name, [string]$CliExit, [string]$Has, [string]$HasNot) {
+    $repo = Join-Path ([System.IO.Path]::GetTempPath()) "manual-ci-tests-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType File -Force (Join-Path $repo 'Tests/CodeGen_One/One.gumx') | Out-Null
+    if ($CliExit) { Set-Content (Join-Path $repo 'gumcli.ps1') "exit $CliExit" }
+    git -C $repo init --quiet
+    git -C $repo add .
+    git -C $repo -c user.name=test -c user.email=test@example.com commit --quiet -m test
+    Push-Location $repo
+    $output = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'build-generated-code.ps1') -Cli ./gumcli.ps1 2>&1 | ForEach-Object { "$_" })
+    $exit = $LASTEXITCODE
+    Pop-Location
+    Remove-Item -Recurse -Force $repo
+    if ($exit -eq 1 -and $output -like $Has -and -not ($output -like $HasNot)) { Write-Host "pass  $Name" }
+    else { Write-Host "FAIL  $Name`n  exit code $exit, output:`n    $($output -join "`n    ")"; $script:failures++ }
+}
+
+# The small repo has no solution, so a script that gets past gumcli fails at the restore.
+Assert-GeneratedCode 'a gumcli that crashes stops the generated code check' '-1073741819' '::error::codegen * exit code -1073741819.' '*restore the generated code*'
+Assert-GeneratedCode 'a gumcli that is missing stops the generated code check' '' '*gumcli.ps1*' '*finished in*'
+Assert-GeneratedCode 'a gumcli that skips broken elements does not stop the generated code check' '1' '::error::restore the generated code *' '::error::codegen *'
+
 . (Join-Path $PSScriptRoot 'manual-ci-lib.ps1')
 
 function Assert-Equal([string]$Name, $Actual, $Expected) {

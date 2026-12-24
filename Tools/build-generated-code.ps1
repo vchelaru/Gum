@@ -9,12 +9,16 @@ Path to a built gumcli executable.
 #>
 param([Parameter(Mandatory)][string]$Cli)
 
+# A program that doesn't start leaves $LASTEXITCODE as it was, so that has to stop the script.
+$ErrorActionPreference = 'Stop'
+
 function Invoke-Checked([string]$Name, [scriptblock]$Command, [int]$Allowed = 0) {
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     & $Command
     $exit = $LASTEXITCODE
     Write-Host "=== $Name finished in $([int]$clock.Elapsed.TotalSeconds) s, exit $exit ==="
-    if ($exit -gt $Allowed) { Write-Host "::error::$Name failed with exit code $exit."; exit 1 }
+    # A crash on Windows gives a negative exit code.
+    if ($exit -lt 0 -or $exit -gt $Allowed) { Write-Host "::error::$Name failed with exit code $exit."; exit 1 }
 }
 
 # Stale generated code fails, so a codegen change ships with its regenerated output, which the build below then
