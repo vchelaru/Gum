@@ -232,6 +232,24 @@ public class CompactColorPickerTests
         window.Close();
     }
 
+    /// <summary>The hex field is blank then, so there is no color to copy.</summary>
+    [AvaloniaFact]
+    public async Task Copy_WhileDifferentColorsAreShown_LeavesTheClipboardAlone()
+    {
+        CompactColorPicker picker = new CompactColorPicker { Color = Color.FromRgb(61, 155, 214) };
+        Window window = new Window { Content = picker };
+        window.Show();
+        await picker.CopyAsync();
+
+        picker.ShowDifferentColors(new byte?[] { null, 120, null });
+        await picker.CopyAsync();
+
+        string? copied = await TopLevel.GetTopLevel(picker)!.Clipboard!.TryGetTextAsync();
+        copied.ShouldBe("#3D9BD6");
+        picker.HexMessage.Text.ShouldBeNullOrEmpty();
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void TheHueRing_ArrowKeysNudgeTheHue_ThroughTheSeam()
     {

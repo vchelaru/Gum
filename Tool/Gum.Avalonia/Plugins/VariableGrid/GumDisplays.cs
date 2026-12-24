@@ -455,7 +455,7 @@ public class ColorDisplay : DataUiDisplayBase
     {
         // Only a change is a write, or the value would be written and an undo recorded for nothing.
         bool isChannelOfDifferentColors = channel != null && _isShowingDifferentColors;
-        if (!isChannelOfDifferentColors && picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
+        if (!_isShowingDifferentColors && picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
         {
             return;
         }

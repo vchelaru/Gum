@@ -27,6 +27,16 @@ public class OneColorChannelOfMixedRowScenarioTests
         ("Sprite", "Color", null),
     };
 
+    public static TheoryData<string, string, string?> ColorRows()
+    {
+        TheoryData<string, string, string?> rows = new();
+        foreach ((string type, string row, string? toggle) in Rows)
+        {
+            rows.Add(type, row, toggle);
+        }
+        return rows;
+    }
+
     public static TheoryData<string, string, string?, int> Edits()
     {
         TheoryData<string, string, string?, int> edits = new();
@@ -129,6 +139,33 @@ public class OneColorChannelOfMixedRowScenarioTests
 
         Stored(card).ShouldBe(before);
         ShownChannels(picker).ShouldBe(new[] { "", "", "" });
+    }
+
+    /// <summary>The picker's hex field is blank too, and black typed there is written to all as one undo.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(ColorRows))]
+    public void BlackInThePickersHexField_WritesBlackToAll(string type, string row, string? toggle)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, type, row, toggle);
+        SortedDictionary<string, string> before = Stored(card);
+        int historyCount = grid.UndoManager.History.Actions.Count;
+        CompactColorPicker picker = OpenPicker(grid, row);
+        picker.HexTextBox.Text.ShouldBeNullOrEmpty();
+
+        grid.Input.TypeInto(picker.HexTextBox, "000000");
+        grid.Input.Press(Key.Enter, PhysicalKey.Enter);
+        CloseFlyout(grid, row);
+
+        for (int channel = 0; channel < 3; channel++)
+        {
+            Stored(card)["First." + ChannelName(row, channel)].ShouldBe("0");
+            Stored(card)["Second." + ChannelName(row, channel)].ShouldBe("0");
+        }
+        ShownChannels(picker).ShouldBe(new[] { "0", "0", "0" });
+        grid.UndoManager.History.Actions.Count.ShouldBe(historyCount + 1);
+        grid.Undo();
+        Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
     }
 
     /// <summary>Turning the hue of the black area changes no color.</summary>

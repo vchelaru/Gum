@@ -182,7 +182,7 @@ public class CompactColorPicker : UserControl
 
     /// <summary>
     /// Shows several objects with different colors: black, with each channel's value where they all have the same one and a
-    /// blank field where they do not.
+    /// blank field where they do not. The hex field is blank.
     /// </summary>
     internal void ShowDifferentColors(byte?[] sharedChannels)
     {
@@ -240,11 +240,11 @@ public class CompactColorPicker : UserControl
         }
     }
 
-    /// <summary>Puts the color as #RRGGBB on the clipboard.</summary>
+    /// <summary>Puts the color as #RRGGBB on the clipboard, or nothing while different colors are shown.</summary>
     internal async Task CopyAsync()
     {
         IClipboard? clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard == null)
+        if (clipboard == null || _sharedChannels != null)
         {
             return;
         }
@@ -325,7 +325,7 @@ public class CompactColorPicker : UserControl
         }
         else
         {
-            SetHexText(HexColor.Format(_color.R, _color.G, _color.B));
+            SetHexText(GetHexText());
             ShowHexMessage(HexMessageKind.None, "");
         }
     }
@@ -341,8 +341,9 @@ public class CompactColorPicker : UserControl
         }
 
         Color newColor = Color.FromRgb(result.Red, result.Green, result.Blue);
-        if (newColor != _color)
+        if (newColor != _color || _sharedChannels != null)
         {
+            _sharedChannels = null;
             SetRgb(newColor, isUserEdit: true);
         }
 
@@ -511,13 +512,14 @@ public class CompactColorPicker : UserControl
         _currentSwatch.Background = new SolidColorBrush(color);
         if (!_hexTextBox.IsFocused)
         {
-            SetHexText(HexColor.Format(color.R, color.G, color.B));
+            SetHexText(GetHexText());
         }
         // Any change clears a stale note, warning or error; the hex handlers set theirs afterwards.
         ShowHexMessage(HexMessageKind.None, "");
         _isSyncing = false;
 
-        if (isUserEdit)
+        // Turning the hue of the black shown for different colors is no edit.
+        if (isUserEdit && (editedChannel != null || _sharedChannels == null))
         {
             EditedChannel = editedChannel;
             ColorChanged?.Invoke(this, editedChannel is { } channel && _sharedChannels != null
@@ -526,6 +528,8 @@ public class CompactColorPicker : UserControl
             EditedChannel = null;
         }
     }
+
+    private string GetHexText() => _sharedChannels == null ? HexColor.Format(_color.R, _color.G, _color.B) : "";
 
     private string GetChannelText(int channel) =>
         (_sharedChannels == null ? GetChannel(_color, channel) : _sharedChannels[channel])?.ToString() ?? "";
