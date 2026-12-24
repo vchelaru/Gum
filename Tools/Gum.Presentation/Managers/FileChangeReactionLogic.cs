@@ -45,9 +45,10 @@ namespace Gum.Managers
         /// Names of the elements reloaded while a <see cref="DeferDependentUpdates"/> scope is open;
         /// null when no scope is open.
         /// </summary>
+        private Dictionary<string, ElementSave>? _reloadedWhileDeferring;
+
         // A reload of a file that is gone gives an empty element: the last loaded copy, by that element.
         private readonly ConditionalWeakTable<ElementSave, ElementSave> _copiesOfMissingElements = new();
-        private Dictionary<string, ElementSave>? _reloadedWhileDeferring;
 
         /// <summary>
         /// The behaviors reloaded in the same scope, by name, each with the copy it replaced (the first, when
