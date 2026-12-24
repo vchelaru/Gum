@@ -445,6 +445,13 @@ namespace Gum.Graphics.Animation
                         frame.Texture = global::RenderingLibrary.Content.LoaderManager.Self.LoadContent<Texture2D>(fileName);
                     }
                 }
+#if RAYLIB
+                // No OpenGL context on this thread is not a missing file.
+                catch (global::RenderingLibrary.MissingGraphicsContextException)
+                {
+                    throw;
+                }
+#endif
                 catch (System.Exception exception)
                 {
                     // The loaders report a texture they cannot load with different exception types (a missing

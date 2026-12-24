@@ -23,7 +23,7 @@ function Assert-Plan([string]$name, [string]$request, [string[]]$expected) {
 
 try {
     foreach ($dir in 'Tools', 'A.Tests', 'B.Tests', 'Outside.Tests', 'Lib.TestsCommon', 'GumToolUnitTests') { New-Item -ItemType Directory -Force -Path (Join-Path $scratch $dir) | Out-Null }
-    Copy-Item (Join-Path $PSScriptRoot 'fast-test.ps1'), (Join-Path $PSScriptRoot 'Invoke-Dotnet.ps1'), (Join-Path $PSScriptRoot 'TestProjects.ps1'), (Join-Path $PSScriptRoot 'IncludeIndex.ps1') (Join-Path $scratch 'Tools')
+    Copy-Item (Join-Path $PSScriptRoot 'fast-test.ps1'), (Join-Path $PSScriptRoot 'Invoke-Dotnet.ps1'), (Join-Path $PSScriptRoot 'FailedStepLog.ps1'), (Join-Path $PSScriptRoot 'TestProjects.ps1'), (Join-Path $PSScriptRoot 'IncludeIndex.ps1') (Join-Path $scratch 'Tools')
     # A test project is one with IsTestProject true or a Microsoft.NET.Test.Sdk reference; a library
     # named *Tests* (shared test scaffolding) is not.
     $isTestProject = '<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup></Project>'
@@ -99,6 +99,17 @@ try {
     $name = 'a failed test prints its whole message, including the because text, without the stack trace'
     if ($output -match 'because 6724' -and $output -match 'Additional Info:' -and $output -notmatch 'stack frame 6724') { Write-Host "pass  $name" }
     else { Write-Host "FAIL  $name`n  output:`n    $($output -replace "`n", "`n    ")"; $failures++ }
+
+    # A step that fails without an error line or a test summary keeps its whole output in a log.
+    Set-Content (Join-Path $scratch 'Tools/Invoke-Dotnet.ps1') 'function Invoke-Dotnet { param([string[]]$Command, [int]$TimeoutSeconds) @{ Output = @(1..30 | ForEach-Object { "output line $_." }); Exit = 134; TimedOut = $false } }'
+    $output = @(& pwsh -NoProfile -File (Join-Path $scratch 'Tools/fast-test.ps1') 'UntrackedTests' -NoBuild 2>&1 6>&1 | ForEach-Object { "$_" })
+    $exit = $LASTEXITCODE
+    $log = @($output | ForEach-Object { [regex]::Match($_, 'exit code 134, full log: (.+)$') } | Where-Object { $_.Success } | ForEach-Object { $_.Groups[1].Value })
+    $logged = if ($log.Count -eq 1 -and (Test-Path -LiteralPath $log[0])) { @(Get-Content -LiteralPath $log[0]) } else { @() }
+    $name = 'a failed step prints its last lines and keeps its whole output and exit code in a log'
+    if ($exit -eq 1 -and ($output -match 'output line 30\.') -and $logged -contains 'output line 1.' -and $logged -contains 'output line 30.' -and $logged -contains 'exit code 134') { Write-Host "pass  $name" }
+    else { Write-Host "FAIL  $name`n  exit: $exit`n  log: $($log -join '; ')`n  output:`n    $($output -join "`n    ")"; $failures++ }
+    $log | Remove-Item -ErrorAction SilentlyContinue
 
     # One project's failure never skips another project's steps: a failed test leaves the next
     # project's tests to run, and a failed build skips only that project's own tests.

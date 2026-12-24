@@ -46,6 +46,7 @@ Generated code for 11 element(s).
 - Elements marked `NeverGenerate` in their per-element settings are silently skipped.
 - When `--element` is specified, `codegen` also auto-generates code for any referenced elements whose code files do not yet exist, except those marked `NeverGenerate`. It checks them for errors too: one with an error is skipped, its error is printed, and the exit code is 1.
 - `codegen` leaves a generated file alone when its content would not change, and prints that it is already up to date.
+- An element that an error check [fails](../gum-tool/project-files/README.md#check-that-failed-gum0056) on is skipped. When the check for duplicate references or for components with no base type fails, nothing is generated, because any element could have one of those errors. The exit code is 1 in both cases.
 - Errors go to stderr; the summary line goes to stdout.
 
 ## Public or Internal Classes
@@ -83,5 +84,5 @@ Detection is conservative and never touches a file Gum did not write. It only re
 | Code | Meaning |
 |------|---------|
 | 0 | All eligible elements generated successfully |
-| 1 | One or more elements were skipped due to errors |
+| 1 | One or more elements were skipped due to errors, or a check that every element needs failed |
 | 2 | Project could not be loaded or code generation settings could not be resolved |

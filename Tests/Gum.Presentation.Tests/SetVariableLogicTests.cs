@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins;
+using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.Services.Fonts;
@@ -58,6 +59,33 @@ public class SetVariableLogicTests : BaseTestClass
         mocker.GetMock<IPluginManager>().Verify(
             x => x.VariableSet(It.IsAny<ElementSave>(), It.IsAny<InstanceSave>(), It.IsAny<string>(), It.IsAny<object>(), It.IsAny<bool>()),
             Times.Never);
+    }
+
+    [Fact]
+    public void ReactToChangedVariables_AppliesTheLinesOnce_AfterEveryChangedAndRemovedVariable()
+    {
+        ComponentSave card = new ComponentSave { Name = "Card" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = card };
+        card.States.Add(state);
+        foreach (string name in new[] { "X", "Y", "Width", "Height" })
+        {
+            state.SetValue(name, 10f, "float");
+        }
+        StateSave before = state.Clone();
+        state.SetValue("X", 20f, "float");
+        state.SetValue("Y", 20f, "float");
+        state.Variables.RemoveAll(variable => variable.Name == "Height");
+        List<string> calls = new List<string>();
+        Mock<IDisposable> batch = new Mock<IDisposable>();
+        batch.Setup(x => x.Dispose()).Callback(() => calls.Add("lines"));
+        Mock<IVariableReferenceLogic> references = mocker.GetMock<IVariableReferenceLogic>();
+        references.Setup(x => x.BeginReferenceBatch()).Returns(batch.Object);
+        references.Setup(x => x.DoVariableReferenceReaction(card, null, It.IsAny<string>(), state, It.IsAny<string>(), true, true, 10f))
+            .Callback((ElementSave _, InstanceSave? _, string name, StateSave _, string _, bool _, bool _, object? _) => calls.Add(name));
+
+        _setVariableLogic.ReactToChangedVariables(card, state, before, refresh: false);
+
+        calls.ShouldBe(new[] { "X", "Y", "Height", "lines" });
     }
 
     [Fact]

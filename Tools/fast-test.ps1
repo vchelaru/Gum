@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
 Builds once, then runs exactly the named test classes (or Class.Method) with --no-build, printing
-the elapsed time of every step. Names that are not a test class (a namespace, a typo, a whole
-project) are refused: CI runs the broad suites, a local run is only for the code under work.
+the elapsed time of every step, and the exit code and log path of a failed one. Names that are not a
+test class (a namespace, a typo, a whole project) are refused: CI runs the broad suites, a local run is
+only for the code under work.
 
 .PARAMETER Tests
 Test class names, or Class.Method, comma separated or as separate arguments. Project:Class (or
@@ -39,6 +40,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 . (Join-Path $PSScriptRoot 'Invoke-Dotnet.ps1')
+. (Join-Path $PSScriptRoot 'FailedStepLog.ps1')
 . (Join-Path $PSScriptRoot 'TestProjects.ps1')
 . (Join-Path $PSScriptRoot 'IncludeIndex.ps1')
 
@@ -180,6 +182,10 @@ function Invoke-Timed {
                 if ($messageLine.Trim()) { Write-Host "    $($messageLine.Trim())" }
             }
         }
+    }
+    if ($result.Exit -ne 0) {
+        $causeShown = @($output | Where-Object { $_ -match ': error ' -or $_ -match '^Failed!' }).Count -gt 0
+        Write-FailedStepLog -Command $Command -Output $output -Exit $result.Exit -NoTail:$causeShown
     }
     $script:results.Add(("{0,-8} {1}" -f $status, $Name))
     if ($status -ne 'ok') { $script:failed = $true }

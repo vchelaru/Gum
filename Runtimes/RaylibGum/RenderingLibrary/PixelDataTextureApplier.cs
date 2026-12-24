@@ -67,6 +67,8 @@ internal static class PixelDataTextureApplier
 
     private static Texture2D CreateTexture(byte[] rgba, int width, int height)
     {
+        GraphicsContextGuard.ThrowIfNoContext($"a {width}x{height} texture made from pixel data");
+
         // GenImageColor produces an UncompressedR8G8B8A8 image, matching the RGBA byte layout the
         // callers build, so UpdateTexture can push the pixels straight in.
         Image image = GenImageColor(width, height, Color.Blank);

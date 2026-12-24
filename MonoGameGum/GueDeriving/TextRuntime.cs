@@ -913,7 +913,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 font = CustomSetPropertyOnRenderableType.InMemoryFontCreator!.TryCreateFont(bmfcSave);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
         {
             // See the matching try/catch in the XNALIKE branch above -- same render-time reentrancy risk.
             HandleOversampleCreatorException(bmfcSave, creatorVersion, ex);
@@ -2155,7 +2155,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             RecordGrowthResult(missing, failed);
             return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
         {
             RecordGrowthException(missing, growCreator, ex);
             return false;
@@ -2215,7 +2215,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             growCreator.TryAddGlyphs(ref font, bmfcSave, replay);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
         {
             CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
                 $"Error replaying grown characters into oversampled font via {growCreator.GetType().Name}:\n{ex}");

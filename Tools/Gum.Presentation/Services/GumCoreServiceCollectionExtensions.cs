@@ -232,7 +232,16 @@ public static class GumCoreServiceCollectionExtensions
                 provider.GetRequiredService<ProjectServices.ITypeResolver>(),
                 provider.GetServices<ProjectServices.IAdditionalErrorSource>(),
                 orphanCodeFileProvider: null,
-                provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>()));
+                provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>())
+            {
+                // The row has no stack, and the log is off in a release build. Project checks run on a worker thread.
+                LogFailedCheck = (description, exception) =>
+                {
+                    Diagnostics.ToolLog.WriteException(description, exception);
+                    provider.GetRequiredService<IDispatcher>().Post(() =>
+                        provider.GetRequiredService<IOutputManager>().AddOutput($"{description}: {exception}"));
+                }
+            });
         services.AddSingleton<ProjectServices.IErrorDocsRegistry, ProjectServices.ErrorDocsRegistry>();
         services.AddSingleton<ErrorChecker>();
         services.AddSingleton<IErrorChecker>(provider => provider.GetRequiredService<ErrorChecker>());

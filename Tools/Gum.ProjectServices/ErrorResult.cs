@@ -37,6 +37,12 @@ public class ErrorResult
     /// </summary>
     public ErrorDetails? Details { get; set; }
 
+    /// <summary>
+    /// The name of the check that gave this result, as in <see cref="FailedCheckDetails.CheckName"/>. Null for a
+    /// result that did not come from <see cref="IHeadlessErrorChecker"/>, such as a load error.
+    /// </summary>
+    public string? CheckName { get; internal set; }
+
     public ErrorResult()
     {
         ElementName = string.Empty;

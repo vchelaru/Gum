@@ -34,6 +34,10 @@ GumUI.UseSingleThreadedAsync(); // ← this is all you need
 
 After this, `await` lines in event handlers — including `await dialogBox.ShowAsync(...)` (see [DialogBox](controls/dialogbox.md)) — are safe to follow with UI mutations.
 
+### Loading on Another Thread With raylib
+
+On raylib, loading a texture or font on a thread without a current OpenGL context throws an exception that names the file. If the load follows an `await`, `UseSingleThreadedAsync` fixes it. If your code runs inside `Task.Run` or its own thread, move the load to the main thread. A loading thread with its own OpenGL context, shared with the window's, can load textures and fonts.
+
 ### When _Not_ to Call It
 
 Skip `UseSingleThreadedAsync` if you've already installed your own `SynchronizationContext`. Installing two would route continuations through the wrong queue. The one-liner is opt-in for exactly this reason.
