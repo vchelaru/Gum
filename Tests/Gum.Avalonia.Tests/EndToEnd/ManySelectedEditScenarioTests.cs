@@ -1,8 +1,8 @@
-using System.Collections.Specialized;
 using Avalonia.Headless.XUnit;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
+using Gum.Avalonia.Tests.VariableGrid;
 using Gum.Input;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.AlignmentButtons.ViewModels;
@@ -60,62 +60,123 @@ public class ManySelectedEditScenarioTests
         tree.SaveAll();
         tree.Grid.Select(boxes.ToArray());
 
-        int gridChanges = 0;
-        NotifyCollectionChangedEventHandler countChange = (_, _) => gridChanges++;
+        int refreshesBefore = 0;
         List<string> log = new List<string>();
-        void StartCounting()
-        {
-            tree.Grid.Grid.Categories.CollectionChanged += countChange;
-            ToolLog.Capture(log.Add);
-        }
-
+        using GridRefreshCounter grid = tree.Grid.CountRefreshes();
         try
         {
-            switch (edit)
+            Edit(edit, () =>
             {
-                case "nudge press":
-                    StartCounting();
-                    Press(GumKey.Right);
-                    break;
-                case "nudge release":
-                    Press(GumKey.Right);
-                    StartCounting();
-                    Keys.HandleKeyUpWireframe();
-                    break;
-                case "align":
-                    AlignmentViewModel align = TestAppBuilder.Services.GetRequiredService<AlignmentViewModel>();
-                    StartCounting();
-                    align.TopLeftButton_Click();
-                    break;
-                default:
-                    using (HandlerDrag drag = new HandlerDrag())
-                    {
-                        StartCounting();
-                        if (edit == "move")
-                        {
-                            drag.Move((20, 0));
-                        }
-                        else
-                        {
-                            drag.Resize(ResizeSide.Right, (20, 0));
-                        }
-                    }
-                    break;
-            }
-            return (gridChanges, log.Count(line => line.StartsWith("UpdateErrorsForElement")),
+                refreshesBefore = grid.Count;
+                ToolLog.Capture(log.Add);
+            });
+            return (grid.Count - refreshesBefore, log.Count(line => line.StartsWith("UpdateErrorsForElement")),
                 log.Count(line => line.StartsWith("CodeOutput HandleRefreshAndExport")));
         }
         finally
         {
             ToolLog.Capture(null);
-            tree.Grid.Grid.Categories.CollectionChanged -= countChange;
             Keys.HandleKeyUpWireframe();
         }
     }
 
-    /// <summary>The note under a reference row depends on values the edit changes, whichever instance has the row.</summary>
+    // beforeLastStep runs before the edit, or before the key goes up for "nudge release".
+    private static void Edit(string edit, Action beforeLastStep)
+    {
+        if (edit == "nudge release")
+        {
+            Press(GumKey.Right);
+        }
+        beforeLastStep();
+        switch (edit)
+        {
+            case "nudge press":
+                Press(GumKey.Right);
+                break;
+            case "nudge release":
+                Keys.HandleKeyUpWireframe();
+                break;
+            case "align":
+                TestAppBuilder.Services.GetRequiredService<AlignmentViewModel>().TopLeftButton_Click();
+                break;
+            case "move":
+                using (HandlerDrag drag = new HandlerDrag())
+                {
+                    drag.Move((20, 0));
+                }
+                break;
+            case "resize":
+                using (HandlerDrag drag = new HandlerDrag())
+                {
+                    drag.Resize(ResizeSide.Right, (20, 0));
+                }
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
+        }
+    }
+
+    public static TheoryData<string, string> EditsAndValues()
+    {
+        TheoryData<string, string> data = new TheoryData<string, string>();
+        foreach (string edit in new[] { "nudge press", "nudge release", "move", "resize", "align" })
+        {
+            foreach (string values in new[] { "shared", "mixed", "only the first has references" })
+            {
+                data.Add(edit, values);
+            }
+        }
+        return data;
+    }
+
+    /// <summary>The rows stay in place through the edit, so what they show is compared with rows built from nothing.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(EditsAndValues))]
+    public void EditingInstancesWithReferences_ShowsWhatANewlySelectedGridShows(string edit, string values)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave card = tree.Project.AddComponent("Card");
+        List<InstanceSave> boxes = new List<InstanceSave>();
+        for (int i = 0; i < 3; i++)
+        {
+            string name = "Box" + i;
+            float x = values == "mixed" ? 10f + 10f * i : 10f;
+            boxes.Add(AddBox(tree, card, name, x));
+            card.DefaultState!.SetValue($"{name}.Width", 50f, "float");
+            card.DefaultState.SetValue($"{name}.Height", x, "float");
+            card.DefaultState.SetValue($"{name}.Y", 50f, "float");
+            if (i == 0 || values != "only the first has references")
+            {
+                AddReferences(card, name, $"Height = {name}.X", $"Y = {name}.Width");
+            }
+        }
+        tree.SaveAll();
+        tree.Grid.Select(boxes.ToArray());
+        List<string> before = tree.Grid.ShownRows();
+
+        try
+        {
+            Edit(edit, () => { });
+            tree.Grid.Settle();
+            List<string> after = tree.Grid.ShownRows();
+
+            tree.Grid.Select(card);
+            tree.Grid.Select(boxes.ToArray());
+            after.ShouldBe(tree.Grid.ShownRows());
+            if (values != "mixed")
+            {
+                after.ShouldNotBe(before);
+            }
+        }
+        finally
+        {
+            Keys.HandleKeyUpWireframe();
+        }
+    }
+
+    /// <summary>The reference lines write values the rows show, whichever instance has the lines.</summary>
     [AvaloniaFact]
-    public void Nudge_RebuildsTheGrid_WhenOnlyTheFirstInstanceHasReferences()
+    public void Nudge_RefreshesTheGrid_WhenOnlyTheFirstInstanceHasReferences()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         ComponentSave card = tree.Project.AddComponent("Card");
@@ -125,15 +186,13 @@ public class ManySelectedEditScenarioTests
         card.DefaultState!.SetValue("First.Width", 100f, "float");
         tree.SaveAll();
         tree.Grid.Select(first, last);
-        int gridChanges = 0;
-        NotifyCollectionChangedEventHandler countChange = (_, _) => gridChanges++;
-        tree.Grid.Grid.Categories.CollectionChanged += countChange;
+        using GridRefreshCounter grid = tree.Grid.CountRefreshes();
 
         Press(GumKey.Right);
 
-        tree.Grid.Grid.Categories.CollectionChanged -= countChange;
+        int refreshes = grid.Count;
         Keys.HandleKeyUpWireframe();
-        gridChanges.ShouldBeGreaterThan(0);
+        refreshes.ShouldBeGreaterThan(0);
     }
 
     [AvaloniaFact]

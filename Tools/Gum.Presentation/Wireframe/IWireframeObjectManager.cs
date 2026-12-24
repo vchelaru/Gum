@@ -23,8 +23,9 @@ public interface IWireframeObjectManager
     /// <summary>
     /// Applies again what a rebuild layers on the default state (the selected state, the forced category
     /// states, the Forms-derived values), so a value pushed straight onto the canvas ends up as reselecting shows it.
+    /// Returns true, applying nothing, when the edit changed something only a rebuild shows.
     /// </summary>
-    void ReapplySelectedStateLayers();
+    bool ReapplySelectedStateLayers();
 
     /// <summary>
     /// Whether the canvas shows <paramref name="element"/> in <paramref name="state"/>, so that a layout result read from it is that state's.

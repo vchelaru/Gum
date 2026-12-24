@@ -26,6 +26,9 @@ public class StandardDefaultDeltaFirstBuildAllocationTests : BaseTestClass
         _output = output;
         // The stock Text default names a font file the test output does not ship; the base class restores this.
         GraphicalUiElement.AssignedMissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+        // An earlier test can leave no runtimes registered; the standards then build as plain visuals with another cut.
+        ElementSaveExtensions.Reset();
+        new RenderingLibrary.SystemManagers().Initialize();
         StandardDefaultDelta.IsEnabled = true;
         StandardDefaultDelta.Invalidate();
     }

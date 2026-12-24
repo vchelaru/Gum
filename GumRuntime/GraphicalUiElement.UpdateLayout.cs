@@ -106,6 +106,8 @@ public partial class GraphicalUiElement
     // counts its own change after its children's, so the count up to then tells whether anything inside it moved.
     [ThreadStatic] private static int s_layoutChangeCount;
 
+    private const int MaxPassesForChangedChildren = 4;
+
     // Set once UpdateLayout gets past its early outs, so a parent can tell a layout from a skipped call.
     private bool _layoutRan;
 
@@ -123,9 +125,9 @@ public partial class GraphicalUiElement
     // The session of this element's last layout that got past the early outs; 0 if it was never laid out.
     private long _lastLaidOutSession;
 
-    // Whether that layout changed no size or position, here or below. Only then is laying this out again with
-    // the same inputs known to give the same result; an element whose layout keeps changing it (circular
-    // input) has to be laid out again.
+    // Whether that layout changed no size or position, here or below, and nothing here or below was edited since.
+    // Only then is laying this out again with the same inputs known to give the same result; an element whose
+    // layout keeps changing it (circular input) has to be laid out again.
     private bool _lastLayoutChangedNothing;
 
     // Set on a stack while the layout for children appended at its end runs: the index of the first appended
@@ -372,6 +374,8 @@ public partial class GraphicalUiElement
             if (markInput)
             {
                 element._subtreeLayoutClean = false;
+                // An event handler can change something inside an earlier child while a stack lays out an appended one.
+                element._lastLayoutChangedNothing = false;
                 element._settledPlacementVersion = 0;
                 element._settledAppendWalk = AppendWalk.None;
                 if (element._contentWatch != null && !(isMoveOnly && element == this) && CanChangeSizeOf(element))
@@ -905,6 +909,7 @@ public partial class GraphicalUiElement
         // This should be *after* the return when updating the parent otherwise we double-count layouts
         UpdateLayoutCallCount++;
         int changesAtLayoutStart = s_layoutChangeCount;
+        int childrenChangesLaidOut = _childrenChangeCount;
         QueueLiveLayoutOwnersOfThis();
         // Converged again only if this layout finds it so (see Subtree reuse across sessions).
         _subtreeLayoutClean = false;
@@ -1222,6 +1227,14 @@ public partial class GraphicalUiElement
         if (!isLeaf && (childrenUpdateDepth > 0 || (isWrappingStack && mContainedObjectAsIpso != null)))
         {
             UpdateChildren(childrenUpdateDepth, ChildType.All, skipIgnoreByParentSize: false, trackChildVisits, alreadyUpdated: fullyUpdatedChildren);
+
+            // An event handler that removes or moves a child during a pass makes the pass skip another one. The limit
+            // is for a handler that changes the children in every pass.
+            for (int i = 0; i < MaxPassesForChangedChildren && _childrenChangeCount != childrenChangesLaidOut; i++)
+            {
+                childrenChangesLaidOut = _childrenChangeCount;
+                UpdateChildren(childrenUpdateDepth, ChildType.All, skipIgnoreByParentSize: false, trackChildVisits);
+            }
 
             var sizeDependsOnChildren = this.WidthUnits == DimensionUnitType.RelativeToChildren ||
                 this.WidthUnits == DimensionUnitType.RelativeToMaxParentOrChildren ||

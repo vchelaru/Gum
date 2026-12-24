@@ -4,6 +4,12 @@ using System.Linq;
 
 namespace WpfDataUi.DataTypes;
 
+/// <summary>
+/// Set as the value of a <see cref="MultiSelectInstanceMember"/> to change part of each wrapped member's value, such as
+/// one corner of a corner radius: every member gets <paramref name="Apply"/> of its own current value.
+/// </summary>
+public sealed record MemberValueEdit(Func<object?, object?> Apply);
+
 public class MultiSelectInstanceMember : InstanceMember
 {
     #region Events
@@ -73,6 +79,7 @@ public class MultiSelectInstanceMember : InstanceMember
         {
             this.CustomOptions = instanceMembers[0].CustomOptions;
             this.PreferredDisplayer = instanceMembers[0].PreferredDisplayer;
+            this.PropertiesToSetOnDisplayer.Clear();
             foreach(var kvp in instanceMembers[0].PropertiesToSetOnDisplayer)
             {
                 this.PropertiesToSetOnDisplayer.Add(kvp.Key, kvp.Value);
@@ -96,8 +103,21 @@ public class MultiSelectInstanceMember : InstanceMember
         SetValueError = HandleValueError;
     }
 
+    /// <summary>
+    /// Takes what this row shows from <paramref name="other"/>, a fresh build of it, once the wrapped members are re-pointed,
+    /// so the row can stay on screen with its editor.
+    /// </summary>
+    public void CopyDisplayFrom(MultiSelectInstanceMember other)
+    {
+        ReactToInstanceMembersSet();
+        IsReadOnly = other.IsReadOnly;
+        SupportsMakeDefault = other.SupportsMakeDefault;
+        SimulateValueChanged();
+    }
+
     private void HandleCustomSetEvent(object? owner, SetPropertyArgs value) =>
-        SetEachMember(value, member => member.SetValue(value.Value, value.CommitType));
+        SetEachMember(value, member => member.SetValue(
+            value.Value is MemberValueEdit edit ? edit.Apply(member.Value) : value.Value, value.CommitType));
 
     /// <summary>Changes every wrapped member as one edit, between <see cref="BeforeMultiSet"/> and <see cref="AfterMultiSet"/>.</summary>
     private void SetEachMember(SetPropertyArgs args, Action<InstanceMember> set)
