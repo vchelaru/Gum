@@ -735,6 +735,14 @@ public class EvaluatedSyntax
     }
 
 
+    /// <summary>
+    /// Parses the right side of a reference line (slash element paths allowed). Code that reads or rewrites the names in one
+    /// uses this rather than parsing the text as a statement, where <c>A * B</c> and <c>A ? B * 2 : 10</c> are
+    /// declarations of a variable <c>B</c> and lose names.
+    /// </summary>
+    public static ExpressionSyntax ParseRightSide(string rightSide) =>
+        Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(ConvertToCSharpSyntax(rightSide));
+
     public static string ConvertToCSharpSyntax(string lineOfText)
     {
         // Anything inside a string or char literal is data, not syntax - an element path prefix or

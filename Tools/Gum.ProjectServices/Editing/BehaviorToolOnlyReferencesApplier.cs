@@ -594,7 +594,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>What <paramref name="right"/> gives with every Forms property at the default its behavior declares, ignoring what the component sets.</summary>
     private static object? GetDeclaredDefault(ComponentSave component, string right) =>
-        EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(right)),
+        EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(EvaluatedSyntax.ParseRightSide(right),
             FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null))?.Value;
 
     /// <summary>The category whose state variable <paramref name="left"/> names, or null when it names none.</summary>
@@ -797,8 +797,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     private static IEnumerable<string> ReadIdentifiers(string right)
     {
-        SyntaxNode tree = CSharpSyntaxTree.ParseText(right).GetCompilationUnitRoot();
-        return tree.DescendantNodes()
+        return EvaluatedSyntax.ParseRightSide(right).DescendantNodesAndSelf()
             .OfType<IdentifierNameSyntax>()
             .Where(id => !EvaluatedSyntax.IsFunctionName(id))
             .Select(id => id.Identifier.ValueText)
@@ -1137,8 +1136,7 @@ public static class BehaviorToolOnlyReferencesApplier
             right = QualifyBareIdentifiersWithInstance(right, instance.Name);
         }
 
-        string rightAsCSharp = EvaluatedSyntax.ConvertToCSharpSyntax(right);
-        ExpressionSyntax rightSyntax = SyntaxFactory.ParseExpression(rightAsCSharp);
+        ExpressionSyntax rightSyntax = EvaluatedSyntax.ParseRightSide(right);
         EvaluatedSyntax? evaluated = EvaluatedSyntax.FromSyntaxNode(rightSyntax, stateSave, fallback);
         if (evaluated?.Value == null)
         {
@@ -1188,9 +1186,9 @@ public static class BehaviorToolOnlyReferencesApplier
     /// </summary>
     private static string QualifyBareIdentifiersWithInstance(string right, string instanceName)
     {
-        SyntaxNode tree = CSharpSyntaxTree.ParseText(right).GetCompilationUnitRoot();
+        ExpressionSyntax tree = EvaluatedSyntax.ParseRightSide(right);
 
-        var bareIdentifiers = tree.DescendantNodes()
+        var bareIdentifiers = tree.DescendantNodesAndSelf()
             .OfType<IdentifierNameSyntax>()
             .Where(id => !EvaluatedSyntax.IsFunctionName(id)
                          && id.Parent is not MemberAccessExpressionSyntax
