@@ -615,7 +615,8 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
                 {
                     ready++;
                 }
-                text = buffer.ToString(0, ready);
+                // ToString(0, 0) allocates a new empty string.
+                text = ready == 0 ? string.Empty : buffer.ToString(0, ready);
                 buffer.Remove(0, ready);
                 _textPositions.RemoveRange(0, ready);
             }
