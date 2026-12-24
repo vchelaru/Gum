@@ -721,7 +721,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             }
             else
             {
-                ClearFields(forceRefreshEvenIfFocused);
+                ShowDifferentValues(forceRefreshEvenIfFocused);
             }
         }
         _label.Text = InstanceMember.DisplayName;
@@ -730,19 +730,46 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         RefreshBackgrounds();
     }
 
-    // Several objects with different values: blank, whether the row is linked or not. A field someone types in keeps its text.
-    private void ClearFields(bool clearEvenIfFocused)
+    // Several objects with different values: a corner they all set to the same value shows it, and the other fields are
+    // blank, whether the row is linked or not. A field someone types in or drags the label of keeps its text.
+    private void ShowDifferentValues(bool includeFocused)
     {
+        float?[] shared = GetSharedOverrides();
         _isSyncing = true;
         _currentUniform = null;
-        foreach (TextBox field in new[] { _uniformTextBox }.Concat(_cornerTextBoxes))
+        Show(_uniformTextBox, null);
+        for (int i = 0; i < 4; i++)
         {
-            if (clearEvenIfFocused || !field.IsFocused)
-            {
-                field.Text = string.Empty;
-            }
+            Show(_cornerTextBoxes[i], shared[i]);
         }
         _isSyncing = false;
+
+        void Show(TextBox field, float? value)
+        {
+            if (field != _draggingTextBox && (includeFocused || !field.IsFocused))
+            {
+                field.Text = _logic.FormatNullableFloat(value);
+            }
+        }
+    }
+
+    // The overrides that are the same on every selected object; null for the others.
+    private float?[] GetSharedOverrides()
+    {
+        float?[]? shared = null;
+        foreach (InstanceMember member in (InstanceMember as MultiSelectInstanceMember)?.InstanceMembers ?? Array.Empty<InstanceMember>())
+        {
+            TryReadComposite(member.Value, out _, out float?[] overrides, out _);
+            shared ??= overrides;
+            for (int i = 0; i < 4; i++)
+            {
+                if (shared[i] != overrides[i])
+                {
+                    shared[i] = null;
+                }
+            }
+        }
+        return shared ?? new float?[4];
     }
 
     /// <summary>Reads the composite a value holds into the uniform value, the four overrides and whether it is linked.</summary>
@@ -750,6 +777,9 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
 
     /// <summary>Composes the fields' text into the composite value.</summary>
     protected abstract object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform);
+
+    /// <summary>The composite value holding the uniform value and the four overrides; the reverse of <see cref="TryReadComposite"/>.</summary>
+    protected abstract object CreateComposite(float? uniform, float?[] overrides);
 
     /// <inheritdoc/>
     public override ApplyValueResult TrySetValueOnUi(object? valueOnInstance)
@@ -796,26 +826,75 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         bool wasLinked = _isLinked;
         SetLinkedState(!wasLinked);
 
-        if (wasLinked)
+        if (!wasLinked)
         {
-            // Seeding keeps the visual radius until a corner is edited.
-            foreach (TextBox corner in _cornerTextBoxes)
-            {
-                corner.Text = _uniformTextBox.Text;
-            }
+            // Each object keeps its own uniform value.
+            CommitEdit((uniform, _) => (uniform, new float?[4]), SetPropertyCommitType.Full);
+            return;
+        }
 
-            if (string.IsNullOrEmpty(_uniformTextBox.Text))
-            {
-                // A blank uniform seeds blank fields, which reads back as linked once committed, so stay
-                // unlinked without committing until a field is typed.
-                return;
-            }
+        if (string.IsNullOrEmpty(_uniformTextBox.Text))
+        {
+            // The fields already show what the objects share. Seeding them with a blank uniform reads back as linked once
+            // committed, so stay unlinked without committing until a field is typed.
+            return;
+        }
+
+        // Seeding keeps the visual radius until a corner is edited.
+        foreach (TextBox corner in _cornerTextBoxes)
+        {
+            corner.Text = _uniformTextBox.Text;
         }
 
         Commit(SetPropertyCommitType.Full);
     }
 
-    /// <summary>Commits the fields, as Enter or focus loss does.</summary>
+    /// <summary>Commits one field, as Enter or focus loss does; every selected object keeps its other values.</summary>
+    private void CommitField(TextBox field, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
+    {
+        if (InstanceMember is MultiSelectInstanceMember && !string.IsNullOrEmpty(field.Text) && _logic.ParseFloat(field.Text) == null)
+        {
+            // Text that is no number would remove a value only some of the objects have.
+            Refresh(forceRefreshEvenIfFocused: true);
+            return;
+        }
+
+        int corner = Array.IndexOf(_cornerTextBoxes, field);
+        CommitEdit((uniform, overrides) =>
+        {
+            if (corner < 0)
+            {
+                return (_logic.ParseUniform(field.Text, uniform), overrides);
+            }
+            overrides[corner] = _logic.ParseFloat(field.Text);
+            return (uniform, overrides);
+        }, commitType);
+    }
+
+    private void CommitEdit(Func<float?, float?[], (float? Uniform, float?[] Overrides)> edit, SetPropertyCommitType commitType)
+    {
+        if (_isSyncing || InstanceMember == null)
+        {
+            return;
+        }
+
+        object? value = InstanceMember is MultiSelectInstanceMember
+            ? new MemberValueEdit(Apply)
+            : Apply(InstanceMember.Value);
+        this.TrySetValueOnInstance(value, commitType);
+
+        object? Apply(object? current)
+        {
+            if (!TryReadComposite(current, out float? uniform, out float?[] overrides, out _))
+            {
+                return current;
+            }
+            (uniform, overrides) = edit(uniform, overrides);
+            return CreateComposite(uniform, overrides);
+        }
+    }
+
+    /// <summary>Commits all the fields together.</summary>
     internal void Commit(SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (_isSyncing)
@@ -836,11 +915,11 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         {
             if (e.Key == Key.Enter)
             {
-                Commit();
+                CommitField(field);
                 e.Handled = true;
             }
         }, RoutingStrategies.Tunnel);
-        field.EditCommitRequested += (_, _) => Commit();
+        field.EditCommitRequested += (_, _) => CommitField(field);
         return field;
     }
 
@@ -921,7 +1000,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
             {
                 if (_hasScrubbed)
                 {
-                    Commit(SetPropertyCommitType.Full);
+                    CommitField(target);
                 }
                 _draggingTextBox = null;
                 _dragLastPosition = null;
@@ -935,7 +1014,7 @@ public abstract class LinkedOverridesDisplay : DataUiDisplayBase
         // back once the commit round-trips through Decompose's clamp.
         double rounded = _scrubLogic.ApplyDelta(difference, changeMultiplier: _scrubMultiplier, rounding: _scrubRounding, min: 0m, max: null);
         _draggingTextBox!.Text = _logic.FormatFloat((float)rounded);
-        Commit(SetPropertyCommitType.Intermediate);
+        CommitField(_draggingTextBox, SetPropertyCommitType.Intermediate);
     }
 }
 
@@ -981,6 +1060,10 @@ public class CornerRadiusDisplay : LinkedOverridesDisplay
     protected override object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform) =>
         Logic.Compose(isLinked, uniformText, overrideTexts[0], overrideTexts[1], overrideTexts[2], overrideTexts[3],
             new CornerRadiusComposite(currentUniform ?? 0, null, null, null, null));
+
+    /// <inheritdoc/>
+    protected override object CreateComposite(float? uniform, float?[] overrides) =>
+        new CornerRadiusComposite(uniform ?? 0, overrides[0], overrides[1], overrides[2], overrides[3]);
 }
 
 /// <summary>
@@ -1021,6 +1104,10 @@ public abstract class NineSliceSidesDisplay : LinkedOverridesDisplay
     /// <inheritdoc/>
     protected override object ComposeValue(bool isLinked, string? uniformText, string?[] overrideTexts, float? currentUniform) =>
         _sidesLogic.Compose(isLinked, uniformText, overrideTexts, new NineSliceSidesComposite(currentUniform, null, null, null, null));
+
+    /// <inheritdoc/>
+    protected override object CreateComposite(float? uniform, float?[] overrides) =>
+        new NineSliceSidesComposite(uniform, overrides[0], overrides[1], overrides[2], overrides[3]);
 }
 
 /// <summary>

@@ -173,6 +173,36 @@ internal sealed class VariableGridHarness : IDisposable
     public List<string> ShownMemberNames() =>
         Grid.Categories.SelectMany(category => category.Members).Select(member => member.Name).ToList();
 
+    /// <summary>What each row with a live editor shows, in order: its name and every text and toggle in it.</summary>
+    public List<string> ShownRows()
+    {
+        _driver.Layout();
+        List<string> rows = new List<string>();
+        foreach (InstanceMember member in Grid.Categories.SelectMany(category => category.Members))
+        {
+            SingleDataUiContainer? row = Grid.LiveContainers.FirstOrDefault(container => container.Member == member);
+            if (row == null)
+            {
+                continue;
+            }
+            IEnumerable<string> parts = row.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)
+                .Select(control => control switch
+                {
+                    TextBox box => $"field '{box.Text}' hint '{box.Watermark}'",
+                    TextBlock { Inlines.Count: > 0 } text => string.Concat(text.Inlines.OfType<Run>().Select(run => run.Text)),
+                    TextBlock text => text.Text ?? "",
+                    ToggleButton toggle => $"toggle {toggle.IsChecked}",
+                    ComboBox combo => $"combo '{combo.SelectedItem}'",
+                    _ => "",
+                }).Where(part => part.Length > 0);
+            rows.Add($"{member.Name}: set {!member.IsDefault} | {string.Join(" | ", parts)}");
+        }
+        return rows;
+    }
+
+    /// <summary>Counts the refreshes of the rows shown now, until disposed.</summary>
+    public GridRefreshCounter CountRefreshes() => new GridRefreshCounter(Grid);
+
     /// <summary>The names of the categories shown, in order.</summary>
     public List<string> ShownCategoryNames() => Grid.Categories.Select(category => category.Name).ToList();
 

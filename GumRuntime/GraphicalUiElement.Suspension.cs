@@ -197,7 +197,7 @@ public partial class GraphicalUiElement
         if (resumeDescendants)
         {
             // What the user suspended on a descendant stays suspended.
-            ResumeChildrenIfDirty(skipSuspendedChildren: true);
+            ResumeChildrenIfDirty(skipSuspendedChildren: true, StartResumeWalk());
         }
 
         if (!IsAllLayoutSuspended)
@@ -469,7 +469,7 @@ public partial class GraphicalUiElement
         try
         {
             UpdateFontRecursive();
-            didCallUpdateLayout = ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren);
+            didCallUpdateLayout = ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren, StartResumeWalk());
         }
         finally
         {
@@ -479,7 +479,7 @@ public partial class GraphicalUiElement
         return didCallUpdateLayout;
     }
 
-    private bool ResumeLayoutUpdateIfDirtyRecursiveCore(bool skipSuspendedChildren)
+    private bool ResumeLayoutUpdateIfDirtyRecursiveCore(bool skipSuspendedChildren, long walk)
     {
         // Cleared before the font check so it passes for this element. Children are still
         // suspended at this point if they were suspended when the walk began; their suspension is
@@ -510,7 +510,7 @@ public partial class GraphicalUiElement
             }
         }
 
-        ResumeChildrenIfDirty(skipSuspendedChildren);
+        ResumeChildrenIfDirty(skipSuspendedChildren, walk);
 
         RaiseLayoutResumed();
 
@@ -521,45 +521,72 @@ public partial class GraphicalUiElement
         !AreUpdatesAppliedWhenInvisible && mContainedObjectAsIVisible != null &&
         this.IsHiddenWithinRenderTarget();
 
-    private void ResumeChildrenIfDirty(bool skipSuspendedChildren)
+    // Goes up with every child added, removed or moved, so a walk over the children can tell that an event handler
+    // changed them.
+    private int _childrenChangeCount;
+
+    // The last resume walk that reached this element. Numbers come from one counter, so a later walk has a higher one.
+    private long _lastResumeWalk;
+    private static long s_lastResumeWalk;
+
+    private static long StartResumeWalk() => System.Threading.Interlocked.Increment(ref s_lastResumeWalk);
+
+    private void ResumeChildrenIfDirty(bool skipSuspendedChildren, long walk)
     {
+        int changeCount = _childrenChangeCount;
         if (this.Children?.Count > 0)
         {
-            var count = Children.Count;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < Children.Count; i++)
             {
-                var asGraphicalUiElement = Children[i];
-                if (_appendWalk != AppendWalk.None && asGraphicalUiElement._settledAppendWalk == _appendWalk)
+                GraphicalUiElement child = Children[i];
+                if (_appendWalk != AppendWalk.None && child._settledAppendWalk == _appendWalk)
                 {
-                    continue;
-                }
-                if (skipSuspendedChildren && asGraphicalUiElement.mIsLayoutSuspended)
-                {
-                    // Left pending as the user suspended it, but its descendants are not the user's: whoever
-                    // resumes it gives them what they skipped.
-                    asGraphicalUiElement.resumeDescendantsOnResume = true;
                     continue;
                 }
                 int invalidationsBefore = s_layoutInvalidationCount;
-                asGraphicalUiElement.ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren);
-                if (_appendWalk != AppendWalk.None && s_layoutInvalidationCount == invalidationsBefore)
+                bool wasResumed = child.ResumeAsChild(skipSuspendedChildren, walk);
+                if (wasResumed && _appendWalk != AppendWalk.None && s_layoutInvalidationCount == invalidationsBefore)
                 {
-                    asGraphicalUiElement._settledAppendWalk = _appendWalk;
+                    child._settledAppendWalk = _appendWalk;
+                }
+                if (_childrenChangeCount != changeCount)
+                {
+                    // An event handler changed the children, so one not resumed yet can be anywhere in the list now.
+                    changeCount = _childrenChangeCount;
+                    i = -1;
                 }
             }
         }
         else
         {
-            int count = mWhatThisContains.Count;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < mWhatThisContains.Count; i++)
             {
-                if (skipSuspendedChildren && mWhatThisContains[i].mIsLayoutSuspended)
+                mWhatThisContains[i].ResumeAsChild(skipSuspendedChildren, walk);
+                if (_childrenChangeCount != changeCount)
                 {
-                    mWhatThisContains[i].resumeDescendantsOnResume = true;
-                    continue;
+                    changeCount = _childrenChangeCount;
+                    i = -1;
                 }
-                mWhatThisContains[i].ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren);
             }
         }
+    }
+
+    // Returns false if this was left as it is.
+    private bool ResumeAsChild(bool skipSuspendedChildren, long walk)
+    {
+        if (_lastResumeWalk >= walk)
+        {
+            return false;
+        }
+        if (skipSuspendedChildren && mIsLayoutSuspended)
+        {
+            // Left pending as the user suspended it, but its descendants are not the user's: whoever
+            // resumes it gives them what they skipped.
+            resumeDescendantsOnResume = true;
+            return false;
+        }
+        _lastResumeWalk = walk;
+        ResumeLayoutUpdateIfDirtyRecursiveCore(skipSuspendedChildren, walk);
+        return true;
     }
 }
