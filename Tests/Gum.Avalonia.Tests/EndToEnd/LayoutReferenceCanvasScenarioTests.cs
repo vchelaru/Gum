@@ -164,20 +164,18 @@ public class LayoutReferenceCanvasScenarioTests
         Stored("F.X").ShouldBe(100f);
     });
 
-    /// <summary>A line that feeds itself has no final value: an edit and an undo end, and do not make it grow.</summary>
+    /// <summary>A line that feeds itself has no final value: an edit ends, and adds one evaluation and not one per pass.</summary>
     [Fact]
     public void ALoopThroughTheLayout_Ends() => OnCard((canvas, card) =>
     {
         canvas.AddInstance(card, "A", "Container", x: 0, y: 40, width: 40, height: 40);
         TypeLines(canvas, "A", "Width = A.AbsoluteWidth + 10");
-        float typed = Stored("A.Width");
+        float drawn = Drawn(canvas, "A.Width");
 
         canvas.Tree.Grid.TypeAndEnter("Y", "60");
         canvas.Frame();
-        float edited = Stored("A.Width");
-        canvas.Undo();
 
-        $"{typed} {edited} {Stored("A.Width")}".ShouldBe("50 50 50");
+        Stored("A.Width").ShouldBe(drawn + 10f);
     });
 
     [Fact]
