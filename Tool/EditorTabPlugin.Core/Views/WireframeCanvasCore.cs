@@ -46,6 +46,7 @@ public sealed class WireframeCanvasCore
     private IToolLayerService? _toolLayerService;
     private ICanvasDisplayScale? _displayScale;
     private CameraController? _cameraController;
+    private IAnimatedZoomController? _animatedZoomController;
 
     private LineRectangle? mCanvasBounds;
     private GridOverlayManager? _gridOverlayManager;
@@ -219,6 +220,18 @@ public sealed class WireframeCanvasCore
     /// <summary>Jumps a wheel zoom in progress straight to its committed level.</summary>
     public void FinishZoomAnimation() => _cameraController?.FinishZoomAnimation();
 
+    /// <summary>
+    /// Sets the clock a wheel zoom eases by, dropping one in progress. Tests use it so the machine's speed does not
+    /// decide how far a zoom gets.
+    /// </summary>
+    internal void SetZoomClock(TimeProvider timeProvider)
+    {
+        if (_animatedZoomController != null)
+        {
+            _cameraController?.EnableWheelZoomAnimation(_animatedZoomController, timeProvider);
+        }
+    }
+
     #endregion
 
     #region Initialize Methods
@@ -308,7 +321,8 @@ public sealed class WireframeCanvasCore
             }
 
             _cameraController.Initialize(Camera, editorViewModel, hotkeyManager);
-            _cameraController.EnableWheelZoomAnimation(editorViewModel, TimeProvider.System);
+            _animatedZoomController = editorViewModel;
+            SetZoomClock(TimeProvider.System);
             // Start with a small margin so the canvas bounds' top-left edge is visible.
             Camera.X = -30;
             Camera.Y = -30;

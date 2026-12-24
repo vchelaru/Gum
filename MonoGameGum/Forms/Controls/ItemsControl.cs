@@ -274,6 +274,7 @@ public class ItemsControl : ScrollViewer
 
         // The row bookkeeping describes the previous Visual's panel (if any).
         HandleCollectionReset();
+        _itemsByVisual.Clear();
 
         if (InnerPanel != null)
         {
@@ -319,6 +320,11 @@ public class ItemsControl : ScrollViewer
 
         if (IsRefreshingAfterReload && InnerPanel != null && InnerPanel != previousPanel)
         {
+            foreach (GraphicalUiElement child in InnerPanel.Children)
+            {
+                RecordIfItem(child);
+            }
+
             // Items added while the Visual never had a panel have no rows yet.
             List<object>? itemsWithoutRows = previousPanel == null && items.Count > 0 ? items.Cast<object>().ToList() : null;
             TakeAuthoredRowsOfReplacedPanel();
@@ -329,14 +335,15 @@ public class ItemsControl : ScrollViewer
         }
     }
 
-    // The reload already put the rows the Visual authored in the new panel, which the control did not see.
+    // The reload already put the rows of this control's component and of the screen in the new panel, which the control did not see.
     private void TakeAuthoredRowsOfReplacedPanel()
     {
         List<(GraphicalUiElement Visual, FrameworkElement Row)> authoredRows = new();
         foreach (GraphicalUiElement child in InnerPanel.Children)
         {
-            if (child.ElementGueContainingThis == Visual &&
-                (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && IsAuthoredRow(control))
+            if (child.ElementGueContainingThis != null &&
+                (child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && IsAuthoredRow(control) &&
+                !Rows.Contains(control))
             {
                 authoredRows.Add((child, control));
             }
@@ -409,11 +416,16 @@ public class ItemsControl : ScrollViewer
             }
         }
 
-        List<object> ordered = items.Cast<object>().ToList();
-        List<int> places = rows.Select(row => ordered.IndexOf(row)).OrderBy(place => place).ToList();
-        for (int i = 0; i < rows.Count; i++)
+        List<object?> ordered = GetItemsInPanelOrder();
+        if (ordered.Count != items.Count)
         {
-            ordered[places[i]] = rows[i];
+            // A MenuItem's rows are in no panel, so the authored ones fill the places they have in Items.
+            ordered = items.Cast<object?>().ToList();
+            List<int> places = rows.Select(row => ordered.IndexOf(row)).OrderBy(place => place).ToList();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                ordered[places[i]] = rows[i];
+            }
         }
         _isSyncingVisualAuthoredItems = true;
         try
@@ -480,6 +492,9 @@ public class ItemsControl : ScrollViewer
     /// <see cref="Items"/> are adopted with <see cref="AdoptAuthoredRow"/>.
     /// </summary>
     protected virtual bool IsAuthoredRow(FrameworkElement control) => false;
+
+    /// <summary>The rows a derived control lists, in panel order. Empty for a control that lists none.</summary>
+    private protected virtual IEnumerable<FrameworkElement> Rows => Array.Empty<FrameworkElement>();
 
     /// <summary>
     /// Brings a row the Visual authored into <see cref="Items"/> and the derived control's row list.
@@ -556,6 +571,10 @@ public class ItemsControl : ScrollViewer
     protected void AdoptVisualAuthoredItem(object item, int itemsIndex = -1)
     {
         _visualAuthoredItems.Add(item);
+        if (item is FrameworkElement { Visual: { } visual } && InnerPanel != null && visual.Parent == InnerPanel)
+        {
+            _itemsByVisual[visual] = item;
+        }
         _isSyncingVisualAuthoredItems = true;
         try
         {
@@ -743,6 +762,9 @@ public class ItemsControl : ScrollViewer
 
                         var newFrameworkItem = asGue?.FormsControlAsObject as FrameworkElement;
 
+                        // Code can take an item's visual out of the panel and put it back.
+                        RecordIfItem((GraphicalUiElement)item);
+
                         if (newFrameworkItem != null)
                         {
                             HandleCollectionNewItemCreated(newFrameworkItem, absoluteIndex);
@@ -761,6 +783,11 @@ public class ItemsControl : ScrollViewer
                 {
                     if(e.OldItems != null)
                     {
+                        foreach (GraphicalUiElement visual in e.OldItems)
+                        {
+                            _itemsByVisual.Remove(visual);
+                        }
+
                         // Reverse order this so that as we are removing, the internal list count change doesn't
                         // cause an out of bounds exception
                         for(int i = e.OldItems.Count - 1; i > -1; i--)
@@ -779,26 +806,158 @@ public class ItemsControl : ScrollViewer
                 }
                 break;
             case NotifyCollectionChangedAction.Replace:
-                var index = e.NewStartingIndex;
-
-                //var listItem = InnerPanel.Children[index];
-                HandleCollectionReplace(index);
+                // A child that is not an item's visual has no row to update.
+                if (e.OldItems?[0] is GraphicalUiElement replaced && _itemsByVisual.Remove(replaced, out object? shownItem))
+                {
+                    _itemsByVisual[InnerPanel.Children[e.NewStartingIndex]] = shownItem;
+                    HandleCollectionReplace(CountItemVisualsBefore(e.NewStartingIndex));
+                }
                 break;
             case NotifyCollectionChangedAction.Reset:
+                _itemsByVisual.Clear();
                 HandleCollectionReset();
 
                 break;
         }
     }
 
+    #region Items and their panel places
+
+    // The item each InnerPanel child shows. A child that is not here has no place in Items: a decoration, or
+    // anything a project or code put straight into the panel. The panel and Items share indexes only while every
+    // child is here, so an index of one is never used in the other without the methods below.
+    private readonly Dictionary<GraphicalUiElement, object?> _itemsByVisual = new Dictionary<GraphicalUiElement, object?>();
+
+    /// <summary>
+    /// Returns the InnerPanel.Children index of the visual of the item at the given Items index, or
+    /// InnerPanel.Children.Count if there is none (for example when appending).
+    /// </summary>
+    protected int GetPanelIndexForItemIndex(int itemIndex)
+    {
+        if (InnerPanel == null)
+        {
+            return 0;
+        }
+        var children = InnerPanel.Children;
+        if (_itemsByVisual.Count == children.Count)
+        {
+            return global::System.Math.Min(itemIndex, children.Count);
+        }
+        int seen = 0;
+        for (int p = 0; p < children.Count; p++)
+        {
+            if (!_itemsByVisual.ContainsKey(children[p]))
+            {
+                continue;
+            }
+            if (seen == itemIndex)
+            {
+                return p;
+            }
+            seen++;
+        }
+        // An appended item goes after every child, including the rows a screen puts in a Menu or TabControl.
+        return children.Count;
+    }
+
+    /// <summary>
+    /// Returns the Items index of the item whose visual is at the given InnerPanel.Children index, or -1 if
+    /// the index is out of range or the child there shows no item. Inverse of
+    /// <see cref="GetPanelIndexForItemIndex"/>. Counting places rather than searching Items for a value finds
+    /// the exact item even when the same value appears at more than one index (issue #3509).
+    /// </summary>
+    protected int GetItemIndexForPanelIndex(int panelIndex)
+    {
+        if (InnerPanel == null || panelIndex < 0 || panelIndex >= InnerPanel.Children.Count ||
+            !_itemsByVisual.ContainsKey(InnerPanel.Children[panelIndex]))
+        {
+            return -1;
+        }
+        return CountItemVisualsBefore(panelIndex);
+    }
+
+    /// <summary>Counts the items shown before the panel index, which is where an item shown there belongs in Items.</summary>
+    private protected int CountItemVisualsBefore(int panelIndex) => _itemsByVisual.Count == InnerPanel.Children.Count
+        ? panelIndex
+        : InnerPanel.Children.Take(panelIndex).Count(_itemsByVisual.ContainsKey);
+
+    /// <summary>Returns the place in a derived control's row list of a row at the panel index: after the row before it in the panel.</summary>
+    private protected int GetRowPlace<T>(List<T> rows, int panelIndex) where T : FrameworkElement
+    {
+        if (InnerPanel != null)
+        {
+            for (int i = global::System.Math.Min(panelIndex, InnerPanel.Children.Count) - 1; i > -1; i--)
+            {
+                // From the end, so a row added last does not search the whole list.
+                if ((InnerPanel.Children[i] as InteractiveGue)?.FormsControlAsObject is T row && rows.LastIndexOf(row) is int place and > -1)
+                {
+                    return place + 1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /// <summary>Puts the row of the item now at the <see cref="Items"/> index in its place in a derived control's row list.</summary>
+    private protected void MoveRowOfItem<T>(List<T> rows, int itemIndex) where T : FrameworkElement
+    {
+        int panelIndex = GetPanelIndexForItemIndex(itemIndex);
+        if (InnerPanel != null && panelIndex < InnerPanel.Children.Count &&
+            (InnerPanel.Children[panelIndex] as InteractiveGue)?.FormsControlAsObject is T row && rows.Remove(row))
+        {
+            rows.Insert(GetRowPlace(rows, panelIndex), row);
+        }
+    }
+
+    /// <summary>Adds a row that was put straight into the panel to <see cref="Items"/>, in its place among the other items.</summary>
+    private protected void InsertItemOfPanelChild(FrameworkElement row, int panelIndex)
+    {
+        // Recorded here because an assigned Items may raise no change event.
+        _itemsByVisual[row.Visual] = row;
+        items.Insert(CountItemVisualsBefore(panelIndex), row);
+    }
+
+    /// <summary>Records a panel child whose control, or the child itself, is already in <see cref="Items"/>.</summary>
+    private void RecordIfItem(GraphicalUiElement child)
+    {
+        if (_itemsByVisual.ContainsKey(child))
+        {
+            return;
+        }
+
+        if ((child as InteractiveGue)?.FormsControlAsObject is FrameworkElement control && items.Contains(control))
+        {
+            _itemsByVisual[child] = control;
+        }
+        else if (items.Contains(child))
+        {
+            _itemsByVisual[child] = child;
+        }
+    }
+
+    private List<object?> GetItemsInPanelOrder()
+    {
+        List<object?> ordered = new List<object?>();
+        if (InnerPanel != null)
+        {
+            foreach (GraphicalUiElement child in InnerPanel.Children)
+            {
+                if (_itemsByVisual.TryGetValue(child, out object? item))
+                {
+                    ordered.Add(item);
+                }
+            }
+        }
+        return ordered;
+    }
+
+    #endregion
+
     #region Decorations (issue #3305)
 
     // Decorations are inert visuals (separators, headers, chrome) that live in InnerPanel.Children
     // so they render between rows, but are in neither Items nor (for ListBox) ListBoxItems. Each is
-    // anchored to a data item so it follows that item on reorder and is removed with it. Because a
-    // decoration occupies an InnerPanel slot without an Items slot, the Items <-> InnerPanel index
-    // mapping is no longer 1:1; the translation helpers here keep item visuals inserted, moved, and
-    // removed at the correct panel slot. Follow-up to the reference-based selection work in #556.
+    // anchored to a data item so it follows that item on reorder and is removed with it.
 
     private class DecorationInfo
     {
@@ -887,120 +1046,6 @@ public class ItemsControl : ScrollViewer
         }
 
         ReconcileDecorations();
-    }
-
-    /// <summary>
-    /// Whether the given InnerPanel child is a decoration rather than an item visual. Used to skip
-    /// decoration slots when translating between Items-space and InnerPanel-space indices.
-    /// </summary>
-    private bool IsDecoration(GraphicalUiElement child)
-    {
-        for (int i = 0; i < _decorations.Count; i++)
-        {
-            if (_decorations[i].Visual == child)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Returns the InnerPanel.Children index of the item visual at the given Items-space index
-    /// (skipping decorations), or InnerPanel.Children.Count if there is no such item visual (for
-    /// example when appending). See issue #3305.
-    /// </summary>
-    protected int GetPanelIndexForItemIndex(int itemIndex)
-    {
-        if (InnerPanel == null)
-        {
-            return 0;
-        }
-        var children = InnerPanel.Children;
-        int seen = 0;
-        for (int p = 0; p < children.Count; p++)
-        {
-            if (IsDecoration(children[p]))
-            {
-                continue;
-            }
-            if (seen == itemIndex)
-            {
-                return p;
-            }
-            seen++;
-        }
-        return children.Count;
-    }
-
-    /// <summary>
-    /// Returns the Items-space index of the item visual at the given InnerPanel.Children index
-    /// (skipping decorations), or -1 if the panel index is out of range or refers to a decoration.
-    /// Inverse of <see cref="GetPanelIndexForItemIndex"/>. Resolving an item's position this way -
-    /// by counting panel positions rather than searching Items for a matching value - lets callers
-    /// (e.g. ListBox's selection tracking) recover the exact Items-space index of a specific row
-    /// even when the same data value appears at more than one index (issue #3509).
-    /// </summary>
-    protected int GetItemIndexForPanelIndex(int panelIndex)
-    {
-        if (InnerPanel == null || panelIndex < 0 || panelIndex >= InnerPanel.Children.Count)
-        {
-            return -1;
-        }
-        var children = InnerPanel.Children;
-        if (IsDecoration(children[panelIndex]))
-        {
-            return -1;
-        }
-        int itemIndex = 0;
-        for (int p = 0; p < panelIndex; p++)
-        {
-            if (!IsDecoration(children[p]))
-            {
-                itemIndex++;
-            }
-        }
-        return itemIndex;
-    }
-
-    /// <summary>
-    /// Moves the item visual at <paramref name="oldItemIndex"/> (Items space) so it becomes the
-    /// item visual at <paramref name="newItemIndex"/>, ignoring decoration children. Decorations
-    /// are repositioned afterward by <see cref="ReconcileDecorations"/>. See issue #3305.
-    /// </summary>
-    private void MoveItemVisual(int oldItemIndex, int newItemIndex)
-    {
-        if (InnerPanel == null)
-        {
-            return;
-        }
-        var children = InnerPanel.Children;
-        int from = GetPanelIndexForItemIndex(oldItemIndex);
-        if (from < 0 || from >= children.Count)
-        {
-            return;
-        }
-
-        // Compute the destination in post-removal index space (what ObservableCollection.Move
-        // expects): walk the item visuals other than the one being moved and find the slot the
-        // moved visual must occupy to become the newItemIndex-th item visual.
-        int to = children.Count - 1; // default: append at the end after removal
-        int seen = 0;
-        for (int p = 0; p < children.Count; p++)
-        {
-            if (p == from || IsDecoration(children[p]))
-            {
-                continue;
-            }
-            if (seen == newItemIndex)
-            {
-                to = p < from ? p : p - 1;
-                break;
-            }
-            seen++;
-        }
-
-        children.Move(from, to);
     }
 
     /// <summary>
@@ -1096,7 +1141,7 @@ public class ItemsControl : ScrollViewer
         switch (e.Action)
         {
             case NotifyCollectionChangedAction.Add when e.NewItems != null:
-                InsertItemVisuals(e.NewItems, e.NewStartingIndex);
+                InsertItemVisuals(e.NewItems, GetPanelIndexForItemIndex(e.NewStartingIndex));
                 break;
             case NotifyCollectionChangedAction.Move when _isSyncingVisualAuthoredItems:
                 // The rows are already in this order.
@@ -1132,10 +1177,12 @@ public class ItemsControl : ScrollViewer
                 // The old items' rows go and rows for the new items take their place.
                 RunWithAllLayoutSuspended(() =>
                 {
+                    // Read before the removal: afterwards the item's place among children that show no item is lost.
+                    int panelIndex = GetPanelIndexForItemIndex(e.OldStartingIndex);
                     RemoveItemVisuals(e.OldItems, e.OldStartingIndex);
                     if (e.NewItems != null)
                     {
-                        InsertItemVisuals(e.NewItems, e.NewStartingIndex);
+                        InsertItemVisuals(e.NewItems, panelIndex);
                     }
                 }, InnerPanel);
                 break;
@@ -1167,16 +1214,8 @@ public class ItemsControl : ScrollViewer
         Justification = "Automatic per-item BindingContext assignment when populating from a bound " +
             "collection. Any by-name VM member resolution happens in the item template's own bindings, " +
             "which already carry this warning at the SetBinding call that created them.")]
-    private void InsertItemVisuals(IList newItems, int itemIndex)
+    private void InsertItemVisuals(IList newItems, int index)
     {
-        // itemIndex is an Items-space index. A decoration occupies an
-        // InnerPanel.Children slot without an Items slot, so translate to the matching
-        // panel slot (the position of the i-th item visual, skipping decorations) so a
-        // new item added after a decoration lands in the correct place. See issue #3305.
-        int index = _decorations.Count > 0
-            ? GetPanelIndexForItemIndex(itemIndex)
-            : itemIndex;
-
         var shouldSuppressLayout = newItems.Count > 0 && InnerPanel != null;
         var wasSuppressed = GraphicalUiElement.IsAllLayoutSuspended;
         // Items added at the end leave the rows before them as they are (#6702).
@@ -1219,6 +1258,10 @@ public class ItemsControl : ScrollViewer
 
                 }
 
+                if (InnerPanel != null)
+                {
+                    _itemsByVisual[newVisual] = item;
+                }
                 if (newVisual.Parent != InnerPanel)
                 {
                     InnerPanel?.Children.Insert(index, newVisual);
@@ -1271,10 +1314,10 @@ public class ItemsControl : ScrollViewer
         if (!_isSyncingVisualAuthoredItems && InnerPanel != null && itemIndex >= 0 && count > 0)
         {
             // The removed items are consecutive in Items, so their visuals are the next count item
-            // visuals from the first one, skipping decorations (#3305). They are collected before any
+            // visuals from the first one, skipping other children. They are collected before any
             // is detached, since detaching shifts the panel indices.
             var children = InnerPanel.Children;
-            int panelIndex = _decorations.Count > 0 ? GetPanelIndexForItemIndex(itemIndex) : itemIndex;
+            int panelIndex = GetPanelIndexForItemIndex(itemIndex);
             if (count == 1)
             {
                 if (panelIndex < children.Count)
@@ -1287,7 +1330,7 @@ public class ItemsControl : ScrollViewer
                 var toDetach = new List<GraphicalUiElement>(count);
                 for (int p = panelIndex; p < children.Count && toDetach.Count < count; p++)
                 {
-                    if (!IsDecoration(children[p]))
+                    if (_itemsByVisual.ContainsKey(children[p]))
                     {
                         toDetach.Add(children[p]);
                     }
@@ -1320,16 +1363,12 @@ public class ItemsControl : ScrollViewer
             IsMovingInnerPanelChildInternally = true;
             try
             {
-                if (_decorations.Count > 0)
+                // The visual takes the place of the one now at newIndex. Decorations follow their anchor afterwards.
+                int from = GetPanelIndexForItemIndex(oldIndex);
+                int to = GetPanelIndexForItemIndex(newIndex);
+                if (from < InnerPanel.Children.Count)
                 {
-                    // Indices are Items-space; move only the corresponding item visual among
-                    // the item visuals, leaving decorations to be repositioned by the reconcile
-                    // pass so they follow their anchor item. See issue #3305.
-                    MoveItemVisual(oldIndex, newIndex);
-                }
-                else if (oldIndex < InnerPanel.Children.Count)
-                {
-                    InnerPanel.Children.Move(oldIndex, newIndex);
+                    InnerPanel.Children.Move(from, global::System.Math.Min(to, InnerPanel.Children.Count - 1));
                 }
             }
             finally

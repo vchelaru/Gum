@@ -582,6 +582,8 @@ public class Menu : ItemsControl
     /// <inheritdoc/>
     protected override bool IsAuthoredRow(FrameworkElement control) => control is MenuItem;
 
+    private protected override IEnumerable<FrameworkElement> Rows => MenuItemsInternal;
+
     /// <inheritdoc/>
     protected override void AdoptAuthoredRow(FrameworkElement row, int rowIndex)
     {
@@ -604,7 +606,7 @@ public class Menu : ItemsControl
     }
 
     /// <inheritdoc/>
-    protected override void HandleCollectionItemMoved(int oldIndex, int newIndex) => RefreshRowsFromPanel(MenuItemsInternal);
+    protected override void HandleCollectionItemMoved(int oldIndex, int newIndex) => MoveRowOfItem(MenuItemsInternal, newIndex);
 
     /// <inheritdoc/>
     protected override void HandleInnerPanelChildMovedExternally(int newPanelIndex) => RefreshRowsFromPanel(MenuItemsInternal);

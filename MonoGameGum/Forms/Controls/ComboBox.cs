@@ -1769,12 +1769,16 @@ public class ComboBox :
 
             this.listBox.IsFocused = true;
             this.listBox.DoListItemsHaveFocus = true;
-            
-            if (SelectedIndex > -1 && SelectedIndex < ItemCount)
+            FocusSelectedRow();
+        }
+
+        void FocusSelectedRow()
+        {
+            // Items can hold controls that are not rows, so SelectedIndex is not an index into ListBoxItems.
+            if (this.listBox.GetRowForItemsIndex(SelectedIndex) is ListBoxItem selectedRow)
             {
-                this.listBox.ListBoxItems[SelectedIndex].IsFocused = true;
+                selectedRow.IsFocused = true;
             }
-            
         }
 #if FRB
 
@@ -1788,11 +1792,7 @@ public class ComboBox :
             if ((gamepad as IInputDevice).DefaultConfirmInput.WasJustPressed)
             {
                 IsDropDownOpen = IsDropDownOpen = true;
-
-                if (SelectedIndex > -1 && SelectedIndex < ItemCount)
-                {
-                    this.listBox.ListBoxItems[SelectedIndex].IsFocused = true;
-                }
+                FocusSelectedRow();
             }
 
             if(IsEnabled)
