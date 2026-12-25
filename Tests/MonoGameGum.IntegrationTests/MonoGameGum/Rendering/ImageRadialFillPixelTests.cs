@@ -126,6 +126,18 @@ public class ImageRadialFillPixelTests : BaseTestClass
         most[(40 * CaptureSize) + 70].ShouldBe(backdrop);
     }
 
+    [Fact]
+    public void Radial_SeeThroughInAClippedParent_StopsAtTheParentsEdge()
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+
+        XnaColor[] pixels = RenderCentered(game.GraphicsDevice, TextureKind.StraightSeeThrough, .8f, 0, false, 255, false, XnaColor.Black, clipWidth: 110);
+
+        ((int)pixels[(60 * CaptureSize) + 105].G).ShouldBeInRange(126, 130);
+        ((int)pixels[(110 * CaptureSize) + 50].G).ShouldBeInRange(126, 130);
+        pixels[(60 * CaptureSize) + 115].ShouldBe(XnaColor.Black);
+    }
+
     /// <summary>The cut along the hand fades over 1.5 pixels at any angle, on turned and flipped images too.</summary>
     [Theory]
     [InlineData(TextureKind.Opaque)]
@@ -307,7 +319,7 @@ public class ImageRadialFillPixelTests : BaseTestClass
 
     // A 100x100 image centered in the capture: green on its left half, yellow on its right.
     private static XnaColor[] RenderCentered(GraphicsDevice gd, TextureKind kind, float fillAmount, float rotation,
-        bool isFlipped, int imageAlpha, bool isInRenderTarget, XnaColor backdrop)
+        bool isFlipped, int imageAlpha, bool isInRenderTarget, XnaColor backdrop, float clipWidth = CaptureSize)
     {
         global::RenderingLibrary.Graphics.Renderer.UsePremultipliedAlpha = kind == TextureKind.PremultipliedSeeThrough;
         SystemManagers managers = SystemManagers.Default;
@@ -332,6 +344,15 @@ public class ImageRadialFillPixelTests : BaseTestClass
         image.FillMode = ImageFillMode.Radial;
         image.FillAmount = fillAmount;
         root.AddChild(image.Visual);
+        if (clipWidth < CaptureSize)
+        {
+            // Keeps the image where it is and cuts off the right part of the capture.
+            image.Visual.Anchor(Gum.Wireframe.Anchor.TopLeft);
+            image.Visual.X = 30;
+            image.Visual.Y = 30;
+            root.Width = clipWidth;
+            root.ClipsChildren = true;
+        }
         root.AddToManagers(managers, null);
         root.UpdateLayout();
         XnaColor[] pixels = DrawToCapture(gd, managers, backdrop);
