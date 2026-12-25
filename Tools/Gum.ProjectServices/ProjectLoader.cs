@@ -88,7 +88,7 @@ public class ProjectLoader : IProjectLoader
         }
         catch (Exception ex)
         {
-            result.ErrorMessage = $"Failed to load project: {ex.Message}";
+            result.ErrorMessage = $"Failed to load project {Path.GetFileName(filePath)}: {ex.Message}";
         }
 
         return result;

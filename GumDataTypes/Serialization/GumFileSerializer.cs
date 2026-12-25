@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 #endif
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Xml.Serialization;
 using ToolsUtilities;
@@ -210,7 +211,7 @@ public static class GumFileSerializer
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = TrimSuppressionJustification)]
     [UnconditionalSuppressMessage("AOT", "IL3050", Justification = AotSuppressionJustification)]
 #endif
-    public static T? DeserializeElementSave<T>(string content, int projectVersion) where T : ElementSave, new()
+    public static T DeserializeElementSave<T>(string content, int projectVersion) where T : ElementSave, new()
     {
         if (projectVersion >= (int)GumProjectSave.GumxVersions.AttributeVersion)
         {
@@ -221,12 +222,87 @@ public static class GumFileSerializer
                     ? GetLegacyInstancesCompactSerializer(typeof(T))
                     : GetCompactSerializer(typeof(T));
                 using var reader = new StringReader(content);
-                return (T?)serializer.Deserialize(reader);
+                return RequireUsableEntries((T?)serializer.Deserialize(reader), isJsonFormat: false);
             }
         }
 
-        return FileManager.XmlDeserializeFromStream<T>(
-            new MemoryStream(Encoding.UTF8.GetBytes(content)));
+        return RequireUsableEntries(FileManager.XmlDeserializeFromStream<T>(
+            new MemoryStream(Encoding.UTF8.GetBytes(content))), isJsonFormat: false);
+    }
+
+    /// <summary>
+    /// Refuses an element file with an entry the rest of Gum cannot use, with an error that names the file and the entry.
+    /// Every reader of either format returns through this. An empty state, category, instance or event is not
+    /// refused: Gum loads those.
+    /// </summary>
+    internal static T RequireUsableEntries<T>(T? element, bool isJsonFormat) where T : ElementSave
+    {
+        if (element == null)
+        {
+            throw new IOException("The file holds null instead of an element.");
+        }
+
+        foreach (StateSave state in element.States)
+        {
+            RequireNamedVariables(state, null, element, isJsonFormat);
+        }
+        foreach (StateSaveCategory category in element.Categories)
+        {
+            foreach (StateSave state in category.States)
+            {
+                RequireNamedVariables(state, category, element, isJsonFormat);
+            }
+        }
+        // A Screen or standard element with an empty entry here loads and checks without a problem, so it is not refused.
+        if (element is ComponentSave && element.Behaviors.Any(behavior => behavior == null))
+        {
+            throw UnusableEntry(element, isJsonFormat, $"\"{nameof(ElementSave.Behaviors)}\" has an empty entry.");
+        }
+        if (element.AnimationFiles.Any(file => file == null))
+        {
+            throw UnusableEntry(element, isJsonFormat, $"\"{nameof(ElementSave.AnimationFiles)}\" has an empty entry.");
+        }
+        return element;
+    }
+
+    private static void RequireNamedVariables(StateSave state, StateSaveCategory? category, ElementSave element, bool isJsonFormat)
+    {
+        foreach (VariableSave variable in state.Variables)
+        {
+            // XmlSerializer reads an xsi:nil entry of an unwrapped list as an object with nothing set.
+            if (variable.Name == null)
+            {
+                string where = category == null ? "" : $" in the category \"{category.Name}\"";
+                throw UnusableEntry(element, isJsonFormat, $"the state \"{state.Name}\"{where} has a Variable without a name.");
+            }
+        }
+    }
+
+    private static IOException UnusableEntry(ElementSave element, bool isJsonFormat, string problem) =>
+        new IOException($"{ElementReference.GetQualifiedName(element, element.Name)}.{element.GetFileExtension(isJsonFormat)}: {problem}");
+
+    /// <summary>
+    /// Refuses a project file with a screen, component or standard element reference that has no name, with an error
+    /// that names the file and the list, as <see cref="RequireUsableEntries"/> does for an element file.
+    /// </summary>
+    internal static GumProjectSave RequireNamedReferences(GumProjectSave? project, string fileName)
+    {
+        if (project == null)
+        {
+            throw new IOException($"{Path.GetFileName(fileName)}: the file holds null instead of a project.");
+        }
+        RequireNamed(project.ScreenReferences, "ScreenReference", fileName);
+        RequireNamed(project.ComponentReferences, "ComponentReference", fileName);
+        RequireNamed(project.StandardElementReferences, "StandardElementReference", fileName);
+        return project;
+    }
+
+    private static void RequireNamed(List<ElementReference> references, string entryName, string fileName)
+    {
+        if (references.Any(reference => reference.Name == null))
+        {
+            throw new IOException($"{Path.GetFileName(fileName)}: a {entryName} has no name.");
+        }
     }
 
     /// <summary>
