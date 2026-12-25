@@ -441,7 +441,12 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         {
             foreach (string state in states) { States()[state](); }
         }
-        catch (Exception exception) when (exception is ShouldAssertException or InvalidOperationException or ArgumentException or NullReferenceException)
+        catch (ShouldAssertException)
+        {
+            return false;
+        }
+        // An earlier state opened a modal, so the player can't click behind it either.
+        catch (Gum.Automation.GumAutomationException) when (Gum.GumService.Default.ModalRoot.Children.Count > 0)
         {
             return false;
         }
