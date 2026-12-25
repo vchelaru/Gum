@@ -14,6 +14,14 @@ namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 [Collection(SharedGame.CollectionName)]
 public class ShapeRendererWarmupTests : BaseTestClass
 {
+    // Since Apos.Shapes 0.12 every batch in the process shares the table, so each test starts it empty.
+    public ShapeRendererWarmupTests()
+    {
+        FieldInfo? field = typeof(ShapeBatch).GetField("_builtInCompiled", BindingFlags.Static | BindingFlags.NonPublic);
+        field.ShouldNotBeNull("Apos.Shapes renamed ShapeBatch._builtInCompiled; update this test to its new name.");
+        System.Array.Clear((bool[])field.GetValue(null)!);
+    }
+
     [Fact]
     public void Initialize_ByDefault_CompilesOneVersionCoveringGradientsEllipsesClipsAndRamps()
     {
