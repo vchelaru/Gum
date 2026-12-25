@@ -45,6 +45,8 @@ shipped was a third option, a runtime bleed on every file-loaded texture, on by 
   Harmless so far, but it is another write to an object Gum doesn't own.
 - **Long-term fix.** Bleed at bake time in KernSmith (existing `FontCache` atlases would need
   regenerating), or premultiply on load and draw with `AlphaBlend`. Either would let the runtime bleed go.
+  The maintainer's goal (2026-12-25) is premultiplied alpha by default. Once straight alpha is no longer
+  supported, the mask `RadialImageFillRenderer` draws straight-alpha textures through can go too.
 
 ## Premultiplied mode
 
