@@ -305,13 +305,14 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
         using (ToolLog.Begin("ReactToEdit", count: parentElement.Instances.Count))
         using (_wireframeObjectManager.LayoutWithoutSnapping())
+        using (OffCanvasElements offCanvas = new OffCanvasElements(_wireframeObjectManager.BuildOffCanvas))
         {
             reaction = _cascade.ReactToEdit(parentElement, stateSave, valuesBefore, edits,
                 _wireframeObjectManager.GetRepresentation, isFullCommit,
-                inheriting => _undoManager?.Value.IncludeDependentElements(inheriting));
+                IncludeInUndo, layOut: offCanvas.GetRoot);
             changedDependents = SiblingDependentReferences.ApplyEditToDependentElements(parentElement, stateSave, edits,
                 reaction.ChangedNames, valuesBeforeEdit, _cascade, _wireframeObjectManager.GetRepresentation,
-                dependents => _undoManager?.Value.IncludeDependentElements(dependents));
+                IncludeInUndo);
         }
         ScanCount += reaction.BehaviorLinesScanned + reaction.Cascade.ElementsScanned;
         bool didSetDeepReference = reaction.DidSetDeepReference;
@@ -383,9 +384,12 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             .Select(name => new EditedMember(element.GetInstance(VariableSave.GetSourceObject(name) ?? ""), VariableSave.GetRootName(name), name, KeepsValue: true))
             .ToList();
         using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
+        using OffCanvasElements offCanvas = new OffCanvasElements(_wireframeObjectManager.BuildOffCanvas);
         return _cascade.ReactToEdit(element, state, valuesBefore, edits, _wireframeObjectManager.GetRepresentation, isFullCommit,
-            inheriting => _undoManager?.Value.IncludeDependentElements(inheriting), areRowsApplied: true);
+            IncludeInUndo, areRowsApplied: true, layOut: offCanvas.GetRoot);
     }
+
+    private void IncludeInUndo(IReadOnlyCollection<ElementSave> dependents) => _undoManager?.Value.IncludeDependentElements(dependents);
 
     private IReadOnlyCollection<string> SettleOnCanvas(ElementSave element, StateSave state, LayoutReferences lines,
         IReadOnlyCollection<string>? changedNames, bool isFullCommit)
@@ -483,6 +487,11 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             {
                 _fileCommands.TryAutoSaveElement(changed);
             }
+        }
+        // The elements that read this one lay the instances out too.
+        else if (_cascade.HasLayoutReader(element))
+        {
+            ApplyReferencesToElement(element, trySave: true, isFullCommit: true, restored: null, changedNames: Array.Empty<string>());
         }
     }
 
@@ -838,7 +847,9 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     private StoredValueChange[] ApplyReferencesToElement(ElementSave element, bool trySave, bool isFullCommit,
         IReadOnlyCollection<ElementSave>? restored, IReadOnlyCollection<string>? changedNames)
     {
-        ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit, restored, changedNames);
+        using OffCanvasElements offCanvas = new OffCanvasElements(_wireframeObjectManager.BuildOffCanvas);
+        ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit,
+            restored, changedNames, isFullCommit ? offCanvas.GetRoot : null, IncludeInUndo);
         ScanCount += result.ElementsScanned;
 
         if (trySave)

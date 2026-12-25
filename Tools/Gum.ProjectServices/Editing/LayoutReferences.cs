@@ -76,7 +76,10 @@ public sealed class LayoutReferences
     }
 
     /// <summary>The rows of <paramref name="state"/>, inherited ones included for a Default state. Null when none reads the layout.</summary>
-    public static LayoutReferences? Find(ElementSave element, StateSave state)
+    /// <param name="element">The element that has the rows.</param>
+    /// <param name="state">One of its states.</param>
+    /// <param name="filter">Gives the rows to keep out of those found, or null to keep all.</param>
+    public static LayoutReferences? Find(ElementSave element, StateSave state, Func<List<ReferenceRow>, List<ReferenceRow>>? filter = null)
     {
         // Only the graph of the default state is cached.
         VariableReferenceGraph graph = state == element.DefaultState
@@ -90,7 +93,7 @@ public sealed class LayoutReferences
         VariableReferenceGraph.GetForApply(element, state).FindAffectedRows(Array.Empty<string>(), rows);
         // A standard element's rows are styling, which only an explicit call applies.
         rows.RemoveAll(row => row.DeclaredIn is StandardElementSave);
-        return new LayoutReferences(element, state, rows);
+        return new LayoutReferences(element, state, filter?.Invoke(rows) ?? rows);
     }
 
     /// <summary>Whether one of the rows writes the variable.</summary>

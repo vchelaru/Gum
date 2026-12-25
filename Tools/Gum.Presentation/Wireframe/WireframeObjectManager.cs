@@ -10,6 +10,7 @@ using Gum.RenderingLibrary;
 using Gum.Services.Dialogs;
 using Gum.Services.Fonts;
 using Gum.ToolStates;
+using Gum.Diagnostics;
 using GumRuntime;
 using RenderingLibrary;
 using RenderingLibrary.Content;
@@ -416,6 +417,42 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         RootGue != null && _selectedState.SelectedElements.Count() == 1 && _selectedState.SelectedElement == element &&
         (_selectedState.ShownStateSave ?? element.DefaultState) == state;
 
+    /// <inheritdoc/>
+    public GraphicalUiElement? BuildOffCanvas(ElementSave element)
+    {
+        if (element.DefaultState is not { } defaultState || element.IsSourceFileMissing ||
+            (element is ComponentSave && string.IsNullOrEmpty(element.BaseType)))
+        {
+            return null;
+        }
+
+        using ToolLog.Scope log = ToolLog.Begin("BuildOffCanvas", detail: element.Name);
+        GraphicalUiElement? root = null;
+        try
+        {
+            FormsSetterStates setterStates = new FormsSetterStates();
+            setterStates.Follow(() => root = _pluginManager.CreateGraphicalUiElement(element));
+            if (root != null)
+            {
+                ApplyLayersOnDefault(root, element, defaultState, setterStates);
+                _restrictedVariableResetter?.Reset(root);
+                root.UpdateLayout();
+                IReadOnlyList<StateSave> statesOnTop = BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(element);
+                StateSave merged = new ReDrivenReferenceRowTracker(new SelectedStateReferenceMerger()).Merge(element, defaultState, statesOnTop);
+                ApplyReferencesInDependencyOrder(element, root, merged, statesOnTop);
+                _restrictedVariableResetter?.Reset(root);
+            }
+            return root;
+        }
+        catch (Exception e)
+        {
+            // Nobody is looking at this element. The canvas reports the error when it is selected.
+            ToolLog.WriteException($"BuildOffCanvas {element.Name}", e);
+            root?.RemoveFromManagers();
+            return null;
+        }
+    }
+
     public bool ReapplySelectedStateLayers()
     {
         if (RootGue != null && ElementShowing != null)
@@ -440,19 +477,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         StateSave? selected = _selectedState.ShownStateSave;
         if (selected == null || selected == elementSave.DefaultState)
         {
-            // The Default state is never in effect alone: a control is always enabled or disabled, so the
-            // category state its Forms values choose sits on top (#6857).
-            foreach (StateSave categoryState in BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(elementSave))
-            {
-                rootGue.ApplyState(categoryState);
-            }
-            // The same holds for every Forms control instance, nested ones included; the passes after this one
-            // override it where an instance's Forms values say otherwise.
-            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(elementSave, selected));
-            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(elementSave, selected));
-            _setterStates.Reapply(rootGue);
-            // The saved data may lack what an instance's Forms values derive (a project saved before its behavior had the line, #8735).
-            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected, _setterStates));
+            ApplyLayersOnDefault(rootGue, elementSave, selected, _setterStates);
             return;
         }
 
@@ -477,6 +502,24 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected, _setterStates));
     }
 
+
+    // selected: the Default state, or null.
+    private static void ApplyLayersOnDefault(GraphicalUiElement root, ElementSave element, StateSave? selected, FormsSetterStates setterStates)
+    {
+        // The Default state is never in effect alone: a control is always enabled or disabled, so the
+        // category state its Forms values choose sits on top (#6857).
+        foreach (StateSave categoryState in BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(element))
+        {
+            root.ApplyState(categoryState);
+        }
+        // The same holds for every Forms control instance, nested ones included; the passes after this one
+        // override it where an instance's Forms values say otherwise.
+        root.ApplyState(BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(element, selected));
+        root.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(element, selected));
+        setterStates.Reapply(root);
+        // The saved data may lack what an instance's Forms values derive (a project saved before its behavior had the line, #8735).
+        root.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(element, selected, setterStates));
+    }
 
     private void AddAllIpsos(GraphicalUiElement gue)
     {

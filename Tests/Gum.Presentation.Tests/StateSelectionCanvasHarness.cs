@@ -108,6 +108,8 @@ internal static class StateSelectionCanvasHarness
             _manager.RefreshAll(forceLayout: true);
         }
 
+        public GraphicalUiElement? BuildOffCanvas(ElementSave element) => _manager.BuildOffCanvas(element);
+
         public void Select(StateSave state)
         {
             _selected = state;
