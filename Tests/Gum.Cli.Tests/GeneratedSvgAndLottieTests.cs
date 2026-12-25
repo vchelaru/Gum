@@ -54,7 +54,7 @@ public class GeneratedSvgAndLottieTests : GeneratedFormsConstructionHarness
         project.StandardElementReferences.Add(new ElementReference { Name = baseType, ElementType = ElementType.Standard });
 
         ComponentSave component = AddComponent(project, name, "Container", ("Picture", baseType));
-        component.DefaultState.Variables.Add(new VariableSave
+        component.DefaultState!.Variables.Add(new VariableSave
         {
             Name = "Picture.SourceFile", ExposedAsName = "PictureFile", Type = "string", Value = file, IsFile = true, SetsValue = true,
         });

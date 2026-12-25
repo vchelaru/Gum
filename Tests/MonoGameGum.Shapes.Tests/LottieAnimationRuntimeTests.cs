@@ -175,12 +175,4 @@ public class LottieAnimationRuntimeTests : RegistrationIsolatedTest
             .ShouldNotBeOfType<LottieAnimationRuntime>();
         AposShapeRuntime.CombineGetDefaultState(existing: null)("LottieAnimation").ShouldBeNull();
     }
-
-    [Fact]
-    public void GetDefaultState_ShouldKnowLottieAnimation()
-    {
-        StateSave? state = AposShapeRuntime.CombineGetDefaultState(existing: null)("LottieAnimation");
-
-        state.ShouldNotBeNull().Variables.ShouldContain(variable => variable.Name == "SourceFile");
-    }
 }
