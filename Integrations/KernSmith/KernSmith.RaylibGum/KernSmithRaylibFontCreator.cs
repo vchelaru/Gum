@@ -3,6 +3,7 @@ using KernSmith.Output;
 using KernSmith.Output.Model;
 using KernSmith.Rasterizer;
 using Raylib_cs;
+using RaylibGum.Helpers;
 using RaylibGum.Renderables;
 using RenderingLibrary;
 using RenderingLibrary.Content;
@@ -159,6 +160,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         {
             return null;
         }
+        ThrowIfNoContext(bmfcSave);
 
         Texture2D primaryTexture;
         Raylib_cs.Font font;
@@ -245,6 +247,15 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         if (!_growableFonts.TryGetValue(font.Texture.Id, out GrowableFontState? state))
         {
             return null;
+        }
+
+        // Checked before the session adds the glyphs, because it would count them as present although the
+        // texture never got them. Characters the font file lacks add nothing to the texture.
+        if (GraphicsContextGuard.HasCurrentContext() == false
+            && state.CanonicalFont.GetMissingCharacters(characters).EnumerateRunes()
+                .Any(rune => _codepoints[state.CanonicalFont.Texture.Id].Contains(rune.Value)))
+        {
+            ThrowIfNoContext(bmfcSave);
         }
 
         state.Session ??= GumFontGenerator.ResumeIncremental(bmfcSave, state.Model, backend: _backend);
@@ -400,6 +411,9 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
             System.Buffer.BlockCopy(glyph.Pixels, sourceOffset, buffer, destinationOffset, rowBytes);
         }
     }
+
+    private static void ThrowIfNoContext(BmfcSave bmfcSave) => GraphicsContextGuard.ThrowIfNoContext(
+        $"the font '{(string.IsNullOrEmpty(bmfcSave.FontFile) ? bmfcSave.FontName : bmfcSave.FontFile)}' at size {bmfcSave.FontSize}");
 
     private static unsafe Texture2D UploadTexture(byte[] pixels, int width, int height)
     {

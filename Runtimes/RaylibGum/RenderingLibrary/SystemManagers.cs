@@ -200,6 +200,7 @@ public partial class SystemManagers : ISystemManagers
         {
             throw new InvalidOperationException("Cannot attempt to load a texture because IsWindowReady() is false - did you remember to call InitWindow first?");
         }
+        GraphicsContextGuard.ThrowIfNoContext($"the embedded texture '{embeddedTexture2dName}'");
         // tolerate nulls for unit tests:
         //if (Renderer.GraphicsDevice == null) return null;
 

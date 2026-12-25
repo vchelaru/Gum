@@ -108,7 +108,7 @@ public sealed class ContentLoader : IContentLoader
             {
                 font = TryLoadBitmapFont(contentName, registerShadowSibling: true);
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is not MissingGraphicsContextException)
             {
                 CustomSetPropertyOnRenderable.RaisePropertyAssignmentError(
                     $"Could not load bitmap font '{contentName}': {exception.Message}");
@@ -237,7 +237,7 @@ public sealed class ContentLoader : IContentLoader
                 {
                     return null;
                 }
-                font = TtfFontLoader.LoadFont(faceData, fontSize);
+                font = TtfFontLoader.LoadFont(faceData, fontSize, face.Path);
             }
             else
             {
@@ -388,6 +388,8 @@ public sealed class ContentLoader : IContentLoader
     private static Texture2D LoadTextureFromFile(string fileName)
     {
         byte[] fileData = ReadFileBytes(fileName, out byte[]? rawTexture, out int rawWidth, out int rawHeight);
+        // After the read, so a missing file is still reported as one.
+        GraphicsContextGuard.ThrowIfNoContext($"'{fileName}'");
         if (rawTexture != null)
         {
             Texture2D rawTexture2D = UploadRgbaTexture(rawTexture, rawWidth, rawHeight);
@@ -423,6 +425,7 @@ public sealed class ContentLoader : IContentLoader
         {
             return null;
         }
+        GraphicsContextGuard.ThrowIfNoContext($"'{fntPath}'");
 
         Font font = BuildBitmapFont(fntText, pageDirectory);
         if (registerShadowSibling)
@@ -784,7 +787,7 @@ public sealed class ContentLoader : IContentLoader
                 string fileNameStandardized = StandardizeCaseSensitive(contentName);
                 return (T)(object)LoadTextureFromFile(fileNameStandardized);
             }
-            catch
+            catch (Exception exception) when (exception is not MissingGraphicsContextException)
             {
                 return default(T);
             }

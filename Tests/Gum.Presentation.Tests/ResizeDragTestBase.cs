@@ -169,7 +169,8 @@ public abstract class ResizeDragTestBase : BaseTestClass
         ElementCommands elementCommands = new ElementCommands(selectedState.Object, Mock.Of<IGuiCommands>(), Mock.Of<IFileCommands>(),
             Mock.Of<IVariableInCategoryPropagationLogic>(), _wireframe.Object, Mock.Of<IPluginManager>(),
             Mock.Of<IProjectManager>(manager => manager.GumProjectSave == ObjectFinder.Self.GumProjectSave),
-            Mock.Of<IProjectState>(), new InstanceCreationLogic(), new StateCreationLogic(), new ExposedNameSync(), new CategoryVariablePropagator());
+            Mock.Of<IProjectState>(), new InstanceCreationLogic(), new StateCreationLogic(), new ExposedNameSync(), new CategoryVariablePropagator(),
+            new VariableReferenceCascade());
         EditorContext context = EditorContextTestHelper.Create(selectedState: selectedState.Object, selectionManager: _selection.Object, hotkeyManager: hotkeys.Object,
             wireframeObjectManager: _wireframe.Object, cursor: _cursor.Object, camera: _camera, elementCommands: elementCommands);
         context.SnapToGrid = snapToGrid;
