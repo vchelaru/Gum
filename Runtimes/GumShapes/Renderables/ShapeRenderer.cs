@@ -27,6 +27,8 @@ public class ShapeRenderer
     // batch was opened with (the same End/Begin trick SpriteBatchStack.ReplaceRenderStates uses).
     Microsoft.Xna.Framework.Matrix? _currentView;
     RasterizerState? _currentRasterizerState;
+    // Only textures read it; null for a run of shapes.
+    SamplerState? _currentSamplerState;
     Gum.RenderingLibrary.Blend _currentBlend;
     BlendState? _currentXnaBlendState;
     bool _isBatchBegun;
@@ -90,13 +92,25 @@ public class ShapeRenderer
     /// Opens the ShapeBatch for premultiplied textures. A run opened here has a batch key of its own, so no
     /// shape draws into it.
     /// </summary>
-    internal void BeginTextureBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget) =>
-        BeginBatchCore(view, rasterizerState, Gum.RenderingLibrary.Blend.Normal, xnaBlendState: null, statistics, isBakingRenderTarget);
+    internal void BeginTextureBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, SamplerState? samplerState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget) =>
+        BeginBatchCore(view, rasterizerState, Gum.RenderingLibrary.Blend.Normal, xnaBlendState: null, statistics, isBakingRenderTarget, samplerState);
 
-    private void BeginBatchCore(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, Gum.RenderingLibrary.Blend blend, BlendState? xnaBlendState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget)
+    /// <summary>Re-opens the texture batch when the next texture needs another sampler than the last one.</summary>
+    internal void EnsureSampler(SamplerState? samplerState)
+    {
+        if (!_isBatchBegun || samplerState == _currentSamplerState)
+        {
+            return;
+        }
+        _currentSamplerState = samplerState;
+        ReopenWithDepthStencil(_currentDepthStencilState);
+    }
+
+    private void BeginBatchCore(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, Gum.RenderingLibrary.Blend blend, BlendState? xnaBlendState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget, SamplerState? samplerState = null)
     {
         _currentView = view;
         _currentRasterizerState = rasterizerState;
+        _currentSamplerState = samplerState;
         _currentBlend = blend;
         _isBakingRenderTarget = isBakingRenderTarget;
         _currentXnaBlendState = xnaBlendState;
@@ -107,7 +121,7 @@ public class ShapeRenderer
         _maskOwner = null;
         _statistics = statistics;
         _statistics?.RecordShapeBatchBegin();
-        _sb.Begin(view: view, blendState: _currentXnaBlendState, rasterizerState: rasterizerState);
+        _sb.Begin(view: view, blendState: _currentXnaBlendState, samplerState: _currentSamplerState, rasterizerState: rasterizerState);
     }
 
     /// <summary>
@@ -144,7 +158,7 @@ public class ShapeRenderer
         _sb.GraphicsDevice.Clear(ClearOptions.Stencil, Microsoft.Xna.Framework.Color.Transparent, 0f, 0);
         _currentDepthStencilState = _markBoundsState;
         _statistics?.RecordShapeBatchBegin();
-        _sb.Begin(view: _currentView, blendState: _noColorWriteBlendState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
+        _sb.Begin(view: _currentView, blendState: _noColorWriteBlendState, samplerState: _currentSamplerState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
         DrawMaskRectangle(Microsoft.Xna.Framework.Color.White);
         ReopenWithDepthStencil(_clipToBoundsState);
     }
@@ -224,7 +238,7 @@ public class ShapeRenderer
         _sb.End();
         _currentDepthStencilState = depthStencilState;
         _statistics?.RecordShapeBatchBegin();
-        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
+        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, samplerState: _currentSamplerState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
     }
 
     /// <summary>
@@ -247,7 +261,7 @@ public class ShapeRenderer
         _currentBlend = shape.Blend;
         _currentXnaBlendState = shape.GetEffectiveXnaBlendState(_isBakingRenderTarget);
         _statistics?.RecordShapeBatchBegin();
-        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
+        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, samplerState: _currentSamplerState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
     }
 
     /// <summary>
@@ -269,7 +283,7 @@ public class ShapeRenderer
         // BeginBatch was handed (zoom, scroll, any GumBatch.Begin forced matrix).
         _currentView = _viewBeforePush.HasValue ? view * _viewBeforePush.Value : view;
         _statistics?.RecordShapeBatchBegin();
-        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
+        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, samplerState: _currentSamplerState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
     }
 
     /// <summary>
@@ -286,7 +300,7 @@ public class ShapeRenderer
         _sb.End();
         _currentView = _viewBeforePush;
         _statistics?.RecordShapeBatchBegin();
-        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
+        _sb.Begin(view: _currentView, blendState: _currentXnaBlendState, samplerState: _currentSamplerState, depthStencilState: _currentDepthStencilState, rasterizerState: _currentRasterizerState);
     }
 
     /// <summary>
@@ -420,6 +434,7 @@ public class ShapeRenderer
         _currentView = null;
         _viewBeforePush = null;
         _currentRasterizerState = null;
+        _currentSamplerState = null;
         _currentXnaBlendState = null;
         _statistics = null;
     }
