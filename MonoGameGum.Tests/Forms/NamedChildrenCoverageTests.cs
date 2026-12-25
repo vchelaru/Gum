@@ -124,8 +124,9 @@ public class NamedChildrenCoverageTests : BaseTestClass
 
     /// <summary>
     /// A child removed for good leaves the control as a restart would show it: the same as one whose Visual never had
-    /// the child, and with no input handler left on it. The panels that hold content are the exception: the control stays on
-    /// the one it had, so that game code keeps working until the next save.
+    /// the child, and with no input handler left on it. The exceptions are the children a control stays on, so that game code
+    /// keeps working until the next save: the panels that hold content are skipped here, and a member that throws
+    /// without the child must still read as before.
     /// </summary>
     [Fact]
     public void Control_AfterAReloadRemovedAChild_IsLikeOneBuiltWithoutIt()
@@ -167,6 +168,7 @@ public class NamedChildrenCoverageTests : BaseTestClass
                 }
                 reloaded.Visual = null;
                 reloaded.Visual = reloadedVisual;
+                Dictionary<string, string> before = Describe(reloaded);
                 List<GraphicalUiElement> removed = RemoveChildren(reloadedVisual, name);
                 reloaded.RefreshNamedChildrenAfterReload();
                 compared++;
@@ -180,9 +182,22 @@ public class NamedChildrenCoverageTests : BaseTestClass
                 }
 
                 Dictionary<string, string> expected = Describe(restarted);
-                differences.AddRange(Describe(reloaded)
+                Dictionary<string, string> actual = Describe(reloaded);
+#if FULL_DIAGNOSTICS
+                List<string> staysInUse = expected.Keys.Where(key => expected[key].StartsWith("throwing ")).ToList();
+#else
+                // The getters return null here instead of throwing, so a control that wrongly stays on a child looks the
+                // same as one that should. PR CI builds with FULL_DIAGNOSTICS and checks that.
+                List<string> staysInUse = expected.Keys
+                    .Where(key => expected[key] == "null" && before.TryGetValue(key, out string? old) && actual.GetValueOrDefault(key) == old).ToList();
+#endif
+                foreach (string key in staysInUse.Where(before.ContainsKey))
+                {
+                    expected[key] = before[key];
+                }
+                differences.AddRange(actual
                     .Where(entry => expected.TryGetValue(entry.Key, out string? value) && value != entry.Value)
-                    .Select(entry => $"{type.Name} without {name}: {entry.Key} is {entry.Value}, after a restart {expected[entry.Key]}"));
+                    .Select(entry => $"{type.Name} without {name}: {entry.Key} is {entry.Value}, expected {expected[entry.Key]}"));
                 differences.AddRange(removed.Where(child => HandlersOf(child, reloaded).Any())
                     .Select(child => $"{type.Name} without {name}: still handles {string.Join(", ", HandlersOf(child, reloaded))} of the removed child"));
             }
@@ -205,7 +220,8 @@ public class NamedChildrenCoverageTests : BaseTestClass
         return removed;
     }
 
-    // Members that throw are left out: PublicMembers_... covers those.
+    // A member that throws is part of the description. Leaving it out would skip the comparison only in builds with
+    // FULL_DIAGNOSTICS, where a getter throws for a missing child that it otherwise returns null for.
     private static Dictionary<string, string> Describe(FrameworkElement control)
     {
         Dictionary<string, string> description = new Dictionary<string, string>();
@@ -217,8 +233,9 @@ public class NamedChildrenCoverageTests : BaseTestClass
             {
                 description[property.Name] = property.GetValue(control)?.ToString() ?? "null";
             }
-            catch (TargetInvocationException)
+            catch (TargetInvocationException exception)
             {
+                description[property.Name] = $"throwing {exception.InnerException!.GetType().Name}";
             }
         }
         int index = 0;
