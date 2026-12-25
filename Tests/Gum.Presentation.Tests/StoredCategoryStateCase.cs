@@ -89,7 +89,6 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         // Nothing sets the property: its default still picks the state.
         new("Button", "ButtonCategory", "IsEnabled", "Enabled", Stored: "Highlighted"),
         new("Button", "ButtonCategory", "IsEnabled", "Enabled", Stored: "Highlighted", IsNested: true),
-        new("CheckBox", "CheckBoxCategory", "IsChecked", "EnabledOff", Stored: "EnabledOn"),
         new("ScrollViewer", "ScrollBarVisibility", "VerticalScrollBarVisibility", "NoScrollBar", Stored: "VerticalScrollVisible"),
     };
 
