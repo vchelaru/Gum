@@ -541,11 +541,6 @@ internal sealed class VariableGridHarness : IDisposable
         {
             Dialogs.CancelEverythingFromHere();
             ViewModel.VariableFilterText = string.Empty;
-            // Every grid of the process remembers a collapsed category by name, so its rows would be missing in later tests.
-            foreach (MemberCategory category in Grid.Categories)
-            {
-                category.IsExpanded = true;
-            }
             _driver.Dispose();
         }
         finally
