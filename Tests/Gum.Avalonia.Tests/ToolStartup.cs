@@ -20,6 +20,7 @@ internal static class ToolStartup
     private static bool _initialized;
     private static AvaloniaPluginTab? _variablesTab;
     private static Dictionary<AvaloniaPluginTab, bool>? _tabVisibilityAtStartup;
+    private static List<AvaloniaPluginTab>? _selectedTabsAtStartup;
 
     /// <summary>The Variables tab the singleton grid manager owns, as in the running tool.</summary>
     internal static AvaloniaPluginTab VariablesTab
@@ -73,6 +74,7 @@ internal static class ToolStartup
         services.GetRequiredService<IStandardElementsManagerGumTool>().Initialize();
 
         _tabVisibilityAtStartup = tabManager.AllTabs.ToDictionary(tab => tab, tab => tab.IsVisible);
+        _selectedTabsAtStartup = tabManager.AllTabs.Where(tab => tab.IsSelected).ToList();
     }
 
     /// <summary>
@@ -90,6 +92,15 @@ internal static class ToolStartup
         foreach (KeyValuePair<AvaloniaPluginTab, bool> tab in _tabVisibilityAtStartup)
         {
             tab.Key.IsVisible = tab.Value;
+        }
+    }
+
+    /// <summary>Brings the tab each region showed right after startup to the front again.</summary>
+    internal static void ResetTabSelection()
+    {
+        foreach (AvaloniaPluginTab tab in _selectedTabsAtStartup ?? new List<AvaloniaPluginTab>())
+        {
+            tab.IsSelected = true;
         }
     }
 }
