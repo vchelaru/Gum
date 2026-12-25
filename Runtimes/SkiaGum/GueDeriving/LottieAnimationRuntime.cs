@@ -3,7 +3,6 @@ using Gum.Wireframe;
 #if SKIA
 using SkiaGum.Renderables;
 using SkiaSharp.Skottie;
-using System;
 #else
 using Gum.Content;
 using Gum.Lottie;
@@ -26,8 +25,8 @@ namespace Gum.GueDeriving;
 /// linked into the Apos csprojs from <c>Runtimes/GumShapes/Directory.Build.props</c>.
 /// </summary>
 /// <remarks>
-/// On Skia the animation follows the clock. On MonoGame and KNI it advances with the rest of Gum's animations, so it
-/// stands still while the game doesn't update Gum and while the element is hidden, like a Sprite's animation.
+/// The animation advances when Gum updates, like a Sprite's, so it stands still while Gum isn't updated and while the
+/// element or a parent is hidden.
 /// </remarks>
 public class LottieAnimationRuntime : InteractiveGue
 {
@@ -92,11 +91,7 @@ public class LottieAnimationRuntime : InteractiveGue
     }
 
     /// <summary>Plays the animation from its start.</summary>
-#if SKIA
-    public void Restart() => ContainedLottieAnimation.TimeAnimationStarted = DateTime.Now;
-#else
     public void Restart() => ContainedLottieAnimation.Time = 0;
-#endif
 
     /// <summary>
     /// Initializes a new LottieAnimationRuntime. Pass false for <paramref name="fullInstantiation"/> only when the

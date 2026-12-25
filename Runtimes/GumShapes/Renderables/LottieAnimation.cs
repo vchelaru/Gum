@@ -15,6 +15,7 @@ namespace Gum.Renderables;
 internal class LottieAnimation : RenderableShapeBase, IAnimatable, IAnimatingRenderable, System.ICloneable
 {
     private LottiePlayer? _player;
+    private LottiePlayback _playback;
     private LottieShapeDrawer _drawer;
 
     public LottieAnimation()
@@ -39,39 +40,36 @@ internal class LottieAnimation : RenderableShapeBase, IAnimatable, IAnimatingRen
         }
     }
 
-    /// <summary>Whether the animation starts over when it ends. Otherwise it stops on its last picture.</summary>
-    public bool Loops { get; set; }
+    private double? Duration => File?.Duration;
 
-    /// <summary>Seconds played since the animation started.</summary>
-    public double Time { get; set; }
-
-    /// <summary>The frame of the file that shows at <see cref="Time"/>.</summary>
-    internal float Frame
+    /// <inheritdoc cref="LottiePlayback.Loops"/>
+    public bool Loops
     {
-        get
-        {
-            if (File is not { } file)
-            {
-                return 0;
-            }
-            double seconds = Loops ? Time % file.Duration : System.Math.Min(Time, file.Duration);
-            return file.FirstFrame + (float)(seconds * file.FrameRate);
-        }
+        get => _playback.Loops;
+        set => _playback.Loops = value;
     }
 
-    /// <summary>Whether the picture still changes as time passes.</summary>
-    public bool IsAnimating => File is { } file && (Loops || Time < file.Duration);
+    /// <inheritdoc cref="LottiePlayback.Time"/>
+    public double Time
+    {
+        get => _playback.Time;
+        set => _playback.Time = value;
+    }
+
+    /// <summary>Seconds into the file that show at <see cref="Time"/>.</summary>
+    internal double SecondsIntoFile => _playback.GetPosition(Duration);
+
+    /// <summary>The frame of the file that shows at <see cref="Time"/>.</summary>
+    internal float Frame => File is { } file ? file.FirstFrame + (float)(SecondsIntoFile * file.FrameRate) : 0;
+
+    /// <inheritdoc/>
+    public bool IsAnimating => _playback.IsAnimating(Duration);
+
+    /// <inheritdoc/>
+    public bool AnimateSelf(double secondDifference) => _playback.Advance(secondDifference, Duration);
 
     /// <summary>How many outlines the last draw had to build. 0 while the picture stays the same.</summary>
     internal int RebuiltOutlines => _drawer.RebuiltOutlines;
-
-    /// <inheritdoc/>
-    public bool AnimateSelf(double secondDifference)
-    {
-        float before = Frame;
-        Time += secondDifference;
-        return before != Frame;
-    }
 
     /// <summary>
     /// Creates a copy for <see cref="Gum.Wireframe.GraphicalUiElement.Clone"/>, which plays the same file on its own.

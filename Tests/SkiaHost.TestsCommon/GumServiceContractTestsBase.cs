@@ -84,6 +84,23 @@ public abstract class GumServiceContractTestsBase : IDisposable
     }
 
     [Fact]
+    public void Update_PlaysALottieAnimation()
+    {
+        LottieAnimationRuntime animation = new LottieAnimationRuntime
+        {
+            Animation = SkiaSharp.Skottie.Animation.Parse(
+                """{"v":"5.5.0","w":10,"h":10,"fr":30,"ip":0,"op":60,"layers":[]}"""),
+        };
+        ConcreteService.Root.Children.Add(animation);
+        ConcreteService.Update(100);
+        animation.Restart();
+
+        ConcreteService.Update(100.5);
+
+        ((SkiaGum.Renderables.LottieAnimation)animation.RenderableComponent!).SecondsIntoFile.ShouldBe(0.5, 0.001);
+    }
+
+    [Fact]
     public void Cursor_IsNull_WhileACustomCursorIsInstalled()
     {
         FormsUtilities.SetCursor(new Mock<ICursor>().Object);

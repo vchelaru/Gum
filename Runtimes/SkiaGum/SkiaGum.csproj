@@ -189,6 +189,7 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="SkiaGum.Tests" />
+		<InternalsVisibleTo Include="SkiaHost.TestsCommon" />
 		<!-- SvgRecorder, which only an SVG export sets up. -->
 		<InternalsVisibleTo Include="Gum.ProjectServices.SkiaGum" />
 		<InternalsVisibleTo Include="Gum.NetStandard.Tests" />

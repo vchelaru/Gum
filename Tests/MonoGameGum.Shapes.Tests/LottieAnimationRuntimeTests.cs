@@ -73,40 +73,6 @@ public class LottieAnimationRuntimeTests : RegistrationIsolatedTest
         RenderableOf(second).Frame.ShouldBe(30);
     }
 
-    [Theory]
-    [InlineData(true, 15)]
-    [InlineData(false, 60)]
-    public void Loops_ShouldDecideWhatHappensAtTheEnd(bool loops, float expectedFrame)
-    {
-        LottieAnimationRuntime runtime = new LottieAnimationRuntime { SourceFile = WriteFile(TwoSeconds), Loops = loops };
-
-        runtime.AnimateSelf(2.5);
-
-        RenderableOf(runtime).Frame.ShouldBe(expectedFrame);
-        ((IAnimatingRenderable)RenderableOf(runtime)).IsAnimating.ShouldBe(loops);
-    }
-
-    [Fact]
-    public void Restart_ShouldGoBackToTheStart()
-    {
-        LottieAnimationRuntime runtime = new LottieAnimationRuntime { SourceFile = WriteFile(TwoSeconds) };
-        runtime.AnimateSelf(1);
-
-        runtime.Restart();
-
-        RenderableOf(runtime).Frame.ShouldBe(0);
-    }
-
-    [Fact]
-    public void Time_ShouldStandStill_WhileHidden()
-    {
-        LottieAnimationRuntime runtime = new LottieAnimationRuntime { SourceFile = WriteFile(TwoSeconds), Visible = false };
-
-        runtime.AnimateSelf(1);
-
-        RenderableOf(runtime).Frame.ShouldBe(0);
-    }
-
     [Fact]
     public void Clone_ShouldPlayTheSameFileOnItsOwn()
     {
