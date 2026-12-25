@@ -1768,11 +1768,13 @@ public class CodeGenerator
                         // have the variable "SourceFileName".
                         // However, we only want to assign "SourceFileName"
                         // if variable on the element of the instance is not
-                        // itself an exposed variable.
+                        // itself an exposed variable. Svg and LottieAnimation
+                        // are named SourceFile in code too.
 
                         var shouldAssignSourceFileName = 
                             rootVariable?.Name == "SourceFile" &&
-                            exposedVariableOnInstanceElement == null;
+                            exposedVariableOnInstanceElement == null &&
+                            !HasOnlySourceFile(context);
 
                         if(shouldAssignSourceFileName)
                         {
@@ -7400,6 +7402,16 @@ public class CodeGenerator
         return null;
     }
 
+    private static StandardElementSave? GetSourceFileOwner(CodeGenerationContext context) => context.Instance != null
+        ? ObjectFinder.Self.GetRootStandardElementSave(context.Instance)
+        : ObjectFinder.Self.GetRootStandardElementSave(context.Element);
+
+    /// <summary>
+    /// True for the runtimes whose file property is named SourceFile on every platform. The others name it SourceFileName.
+    /// </summary>
+    private static bool HasOnlySourceFile(CodeGenerationContext context) =>
+        GetSourceFileOwner(context)?.Name is "Svg" or "LottieAnimation";
+
     private string GetGumVariableName(VariableSave variable, CodeGenerationContext context)
     {
 #if DEBUG
@@ -7417,7 +7429,7 @@ public class CodeGenerator
         {
             return variable.GetRootName().Replace(" ", "");
         }
-        else if (variable.GetRootName() == "SourceFile")
+        else if (variable.GetRootName() == "SourceFile" && !HasOnlySourceFile(context))
         {
             OutputLibrary library = context.CodeOutputProjectSettings.OutputLibrary;
             if (UsesUnifiedGumRuntime(library) || library == OutputLibrary.GumForms)
@@ -7426,13 +7438,9 @@ public class CodeGenerator
             }
 
             // Skia's string SpriteRuntime.SourceFile is obsolete in favor of SourceFileName (#6510).
-            // Skia-only runtimes (Svg, LottieAnimation) have only SourceFile, so they keep it.
             if (library == OutputLibrary.Skia || library == OutputLibrary.Maui)
             {
-                StandardElementSave? ownerStandard = context.Instance != null
-                    ? ObjectFinder.Self.GetRootStandardElementSave(context.Instance)
-                    : ObjectFinder.Self.GetRootStandardElementSave(context.Element);
-                if (ownerStandard?.Name == "Sprite")
+                if (GetSourceFileOwner(context)?.Name == "Sprite")
                 {
                     return "SourceFileName";
                 }

@@ -12,7 +12,7 @@ namespace Gum.ProjectServices.Tests;
 /// <summary>
 /// Issue #6510: Skia's string <c>SpriteRuntime.SourceFile</c> is obsolete in favor of
 /// <c>SourceFileName</c>, so Skia and MAUI codegen assign a sprite's file through
-/// <c>SourceFileName</c>. Skia-only runtimes whose live API is <c>SourceFile</c> (Svg, Lottie) keep it.
+/// <c>SourceFileName</c>. Svg and LottieAnimation have only <c>SourceFile</c>, on every platform (#9895), so they keep it.
 /// </summary>
 public class CodeGeneratorSkiaSourceFileTests : BaseTestClass
 {
@@ -110,12 +110,55 @@ public class CodeGeneratorSkiaSourceFileTests : BaseTestClass
     [Theory]
     [InlineData("Svg", OutputLibrary.Skia)]
     [InlineData("Svg", OutputLibrary.Maui)]
+    [InlineData("Svg", OutputLibrary.MonoGame)]
+    [InlineData("Svg", OutputLibrary.GumForms)]
     [InlineData("LottieAnimation", OutputLibrary.Skia)]
-    public void GetCodeForInstance_SkiaOnlySourceFile_KeepsSourceFile(string baseType, OutputLibrary outputLibrary)
+    [InlineData("LottieAnimation", OutputLibrary.MonoGame)]
+    [InlineData("LottieAnimation", OutputLibrary.GumForms)]
+    public void GetCodeForInstance_SvgOrLottieSourceFile_KeepsSourceFile(string baseType, OutputLibrary outputLibrary)
     {
         string code = GenerateInstanceCode(baseType, "Instance", outputLibrary);
 
         code.ShouldContain("Instance.SourceFile = ", customMessage: code);
         code.ShouldNotContain("SourceFileName");
+    }
+
+    [Theory]
+    [InlineData("Svg", OutputLibrary.GumForms, "SourceFile")]
+    [InlineData("LottieAnimation", OutputLibrary.GumForms, "SourceFile")]
+    [InlineData("LottieAnimation", OutputLibrary.Skia, "SourceFile")]
+    [InlineData("Sprite", OutputLibrary.GumForms, "SourceFileName")]
+    public void GetGeneratedCodeForElement_ExposedSourceFile_AssignsThePropertyTheRuntimeHas(
+        string baseType, OutputLibrary outputLibrary, string expected)
+    {
+        RegisterStandardWithSourceFile(baseType);
+        ComponentSave main = new ComponentSave { Name = "MainComponent", BaseType = "Container" };
+        StateSave defaultState = new StateSave { Name = "Default", ParentContainer = main };
+        main.States.Add(defaultState);
+        main.Instances.Add(new InstanceSave { Name = "Picture", BaseType = baseType, ParentContainer = main });
+        defaultState.Variables.Add(new VariableSave
+        {
+            Name = "Picture.SourceFile",
+            ExposedAsName = "PictureFile",
+            Type = "string",
+            IsFile = true,
+        });
+        Project.Components.Add(main);
+        ObjectFinder.Self.GumProjectSave = Project;
+        try
+        {
+            string code = CreateCodeGenerator().GetGeneratedCodeForElement(
+                main, new CodeOutputElementSettings(), new CodeOutputProjectSettings
+                {
+                    OutputLibrary = outputLibrary,
+                    RootNamespace = "MyGame",
+                })!;
+
+            code.ShouldContain($"set => Picture.{expected} = value;", customMessage: code);
+        }
+        finally
+        {
+            ObjectFinder.Self.GumProjectSave = null;
+        }
     }
 }
