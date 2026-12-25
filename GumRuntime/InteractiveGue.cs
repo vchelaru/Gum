@@ -1825,6 +1825,13 @@ public interface IInputReceiverKeyboard
     bool SupportsInlineKeyboard => false;
 
     /// <summary>
+    /// Whether this keyboard reports typed characters only between <see cref="ShowKeyboard"/> and
+    /// <see cref="HideKeyboard"/>, on desktop too (FNA). When true, a focused text control always calls
+    /// <see cref="ShowKeyboard"/>, whatever its <c>ShowNativeKeyboardOnFocus</c> is. Defaults to false.
+    /// </summary>
+    bool RequiresShowKeyboardToType => false;
+
+    /// <summary>
     /// Default no-op. Runtimes with soft-keyboard / IME support (e.g. Android) override
     /// this to surface the native on-screen keyboard.
     /// </summary>

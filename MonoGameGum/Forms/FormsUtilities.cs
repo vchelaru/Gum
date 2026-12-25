@@ -119,6 +119,13 @@ public class FormsUtilities
             {
                 polledKeyboard.IsTextInputStopped = false;
             }
+
+            // The focused text control showed the replaced keyboard, so the new one has to be shown too.
+            if (InteractiveGue.CurrentInputReceiver is Gum.Forms.Controls.TextBoxBase &&
+                keyboard.RequiresShowKeyboardToType)
+            {
+                keyboard.ShowKeyboard();
+            }
         }
     }
 
@@ -428,6 +435,8 @@ public class FormsUtilities
 #else
         double gameTimeSeconds = gameTime;
 #endif
+        (InteractiveGue.CurrentInputReceiver as FrameworkElement)?.LoseFocusIfDetached(roots);
+
         cursor.Activity(gameTimeSeconds);
         keyboard.Activity(gameTimeSeconds);
         UpdateGamepads(gameTimeSeconds);

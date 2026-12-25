@@ -360,6 +360,7 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     internal void StopWindowTextInput()
     {
         isStoppedFromWindowTextInput = true;
+        StopTextInput();
         if (windowTextInputBuffer != null)
         {
             windowTextInputSource?.Unsubscribe(HandleWindowCharacter);
@@ -402,6 +403,44 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
             BrowserInputEvents.Default.Attach(this);
         }
     }
+
+#if !ANDROID
+    /// <inheritdoc/>
+    bool IInputReceiverKeyboard.RequiresShowKeyboardToType => windowTextInputSource is IStartableTextInputSource;
+
+    /// <inheritdoc/>
+    void IInputReceiverKeyboard.ShowKeyboard()
+    {
+        if (!_isTextInputStarted && !isStoppedFromWindowTextInput &&
+            windowTextInputSource is IStartableTextInputSource startable)
+        {
+            startable.StartTextInput();
+            _isTextInputStarted = true;
+        }
+    }
+
+    /// <inheritdoc/>
+    void IInputReceiverKeyboard.HideKeyboard()
+    {
+        // Focus moving to another text control: CurrentInputReceiver is already the new one while the old
+        // one loses focus. Staying on keeps an on-screen keyboard from closing and reopening.
+        if (InteractiveGue.CurrentInputReceiver is not Gum.Forms.Controls.TextBoxBase)
+        {
+            StopTextInput();
+        }
+    }
+#endif
+
+    private void StopTextInput()
+    {
+        if (_isTextInputStarted)
+        {
+            (windowTextInputSource as IStartableTextInputSource)?.StopTextInput();
+            _isTextInputStarted = false;
+        }
+    }
+
+    bool _isTextInputStarted;
 
     // Null until TrySubscribeToGameWindowInput first finds a window.
     IWindowTextInputSource? windowTextInputSource;
@@ -887,6 +926,52 @@ internal interface IWindowTextInputSource
     void Unsubscribe(Action<char> onCharacter);
 }
 
+// Text events the platform raises only between StartTextInput and StopTextInput, which also open and close
+// an on-screen keyboard (#9524).
+internal interface IStartableTextInputSource : IWindowTextInputSource
+{
+    void StartTextInput();
+    void StopTextInput();
+}
+
+// Text input that is on or off for the whole process, shared by the keyboards of several GumServices: on while
+// any of them needs it, so one service losing focus does not stop the typing in another. Text input the game
+// already turned on stays on when Gum is done with it.
+internal sealed class SharedTextInput
+{
+    private readonly Action _start;
+    private readonly Action _stop;
+    private readonly Func<bool> _isActive;
+    private int _users;
+    private bool _wasActiveBeforeStart;
+
+    public SharedTextInput(Action start, Action stop, Func<bool> isActive)
+    {
+        _start = start;
+        _stop = stop;
+        _isActive = isActive;
+    }
+
+    public void Start()
+    {
+        _users++;
+        if (_users == 1)
+        {
+            _wasActiveBeforeStart = _isActive();
+            _start();
+        }
+    }
+
+    public void Stop()
+    {
+        _users--;
+        if (_users == 0 && !_wasActiveBeforeStart)
+        {
+            _stop();
+        }
+    }
+}
+
 // The game window's key events (true when the key went down), behind a seam so tests can raise them (#9705).
 internal interface IWindowKeyEventSource
 {
@@ -895,16 +980,22 @@ internal interface IWindowKeyEventSource
 }
 
 #if FNA
-internal sealed class FnaWindowTextInputSource : IWindowTextInputSource
+internal sealed class FnaWindowTextInputSource : IStartableTextInputSource
 {
-    public void Subscribe(Action<char> onCharacter)
-    {
+    private static readonly SharedTextInput _sharedTextInput = new SharedTextInput(
+        Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput,
+        Microsoft.Xna.Framework.Input.TextInputEXT.StopTextInput,
+        Microsoft.Xna.Framework.Input.TextInputEXT.IsTextInputActive);
+
+    public void Subscribe(Action<char> onCharacter) =>
         Microsoft.Xna.Framework.Input.TextInputEXT.TextInput += onCharacter;
-        Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput();
-    }
 
     public void Unsubscribe(Action<char> onCharacter) =>
         Microsoft.Xna.Framework.Input.TextInputEXT.TextInput -= onCharacter;
+
+    public void StartTextInput() => _sharedTextInput.Start();
+
+    public void StopTextInput() => _sharedTextInput.Stop();
 }
 #elif !ANDROID
 internal sealed class GameWindowTextInputSource : IWindowTextInputSource

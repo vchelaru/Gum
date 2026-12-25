@@ -74,7 +74,10 @@ public abstract class TextBoxBase :
             {
                 ClearPendingTypedCharacter();
             }
-            UpdateToIsFocused(wasFocused);
+            // Refused because this control is disabled or hidden. The control that had focus may have left the
+            // keyboard open for this one.
+            bool refusedFocus = value && !isFocused;
+            UpdateToIsFocused(wasFocused, refusedFocus);
         }
     }
 
@@ -2002,7 +2005,7 @@ public abstract class TextBoxBase :
 
     private void UpdateToIsFocused() => UpdateToIsFocused(wasFocused: isFocused);
 
-    private void UpdateToIsFocused(bool wasFocused)
+    private void UpdateToIsFocused(bool wasFocused, bool refusedFocus = false)
     {
         UpdateCaretVisibility();
 
@@ -2047,7 +2050,7 @@ public abstract class TextBoxBase :
             // already-focused control had open. It also sidesteps the base FrameworkElement.
             // IsFocused setter already having cleared CurrentInputReceiver by this point, which
             // is why this used to be (incorrectly) gated on "CurrentInputReceiver == this".
-            if (wasFocused)
+            if (wasFocused || refusedFocus)
             {
                 TryHideNativeKeyboard();
 #if ANDROID && FRB
@@ -2089,6 +2092,13 @@ public abstract class TextBoxBase :
     internal void TryShowNativeKeyboard()
     {
 #if !FRB
+        var keyboard = global::Gum.Forms.Controls.FrameworkElement.MainKeyboard;
+        if (keyboard?.RequiresShowKeyboardToType == true)
+        {
+            keyboard.ShowKeyboard();
+            return;
+        }
+
         if (!ShowNativeKeyboardOnFocus)
         {
             return;
@@ -2098,7 +2108,6 @@ public abstract class TextBoxBase :
         // Typed characters then flow through the normal InputReceiver pipeline via
         // GetStringTyped / KeysTyped — no modal dialog, and no deferred-queue marshaling
         // because the input already arrives on the game loop thread.
-        var keyboard = global::Gum.Forms.Controls.FrameworkElement.MainKeyboard;
         if (keyboard?.SupportsInlineKeyboard == true)
         {
             keyboard.ShowKeyboard();

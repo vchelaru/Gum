@@ -394,6 +394,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             _visibilityWatched[i].ParentChanged -= _focusedParentChangedHandler;
         }
         _visibilityWatched.Clear();
+        _detachedWhileFocused = null;
     }
 
     void HandleFocusedVisibilityChanged(object? sender, EventArgs args)
@@ -415,6 +416,23 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         {
             // Moved to another parent: the ancestors to listen to changed.
             WatchVisibilityWhileFocused();
+            if (args.NewValue == null)
+            {
+                _detachedWhileFocused = sender as GraphicalUiElement;
+            }
+        }
+    }
+
+    // The Visual or ancestor that lost its parent while this had focus. Null once it has a parent again.
+    GraphicalUiElement? _detachedWhileFocused;
+
+    // Clears the focus of a control removed from its parent. Checked at the next update instead of at the removal,
+    // because a control moved to another parent (a Grid rebuilding its cells) has none for a moment.
+    internal void LoseFocusIfDetached(IEnumerable<GraphicalUiElement>? roots)
+    {
+        if (_detachedWhileFocused is { Parent: null, Managers: null } detached && roots?.Contains(detached) != true)
+        {
+            IsFocused = false;
         }
     }
 #endif
