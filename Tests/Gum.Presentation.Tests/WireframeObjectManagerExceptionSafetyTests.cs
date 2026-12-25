@@ -1,5 +1,6 @@
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.Plugins;
@@ -76,6 +77,23 @@ public class WireframeObjectManagerExceptionSafetyTests : BaseTestClass
         ComponentSave addedLater = new ComponentSave { Name = "AddedAfterTheFailedRefresh" };
         project.Components.Add(addedLater);
         ObjectFinder.Self.GetComponent("AddedAfterTheFailedRefresh").ShouldBeSameAs(addedLater);
+    }
+
+    /// <summary>The element is not shown, so an edit of another one goes on without a dialog about it.</summary>
+    [Fact]
+    public void BuildOffCanvas_GivesNull_WhenTheBuildThrows()
+    {
+        Mock<IPluginManager> pluginManager = new Mock<IPluginManager>();
+        pluginManager.Setup(x => x.CreateGraphicalUiElement(It.IsAny<ElementSave>()))
+            .Throws(new InvalidOperationException("build failed"));
+        Mock<IDialogService> dialogService = new Mock<IDialogService>();
+        (WireframeObjectManager sut, ScreenSave screen, _) = CreateSut(dialogService, pluginManager);
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+
+        sut.BuildOffCanvas(screen).ShouldBeNull();
+
+        pluginManager.Verify(x => x.CreateGraphicalUiElement(screen), Times.Once);
+        dialogService.VerifyNoOtherCalls();
     }
 
     [Fact]

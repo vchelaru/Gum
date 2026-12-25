@@ -32,6 +32,13 @@ public interface IWireframeObjectManager
     /// </summary>
     bool IsShowing(ElementSave element, StateSave state);
 
+    /// <summary>
+    /// Builds what the canvas would show for <paramref name="element"/> in its Default state, laid out without the project's
+    /// whole-pixel rounding, and leaves the canvas as it is. Null when it can't be built. Get it through
+    /// <see cref="OffCanvasElements"/>, which removes it again.
+    /// </summary>
+    GraphicalUiElement? BuildOffCanvas(ElementSave element);
+
     GraphicalUiElement? GetSelectedRepresentation();
 
     GraphicalUiElement?[]? GetSelectedRepresentations();

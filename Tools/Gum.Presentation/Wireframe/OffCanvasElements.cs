@@ -13,12 +13,18 @@ namespace Gum.Wireframe;
 /// </summary>
 public sealed class OffCanvasElements : IDisposable
 {
-    private readonly IPluginManager _pluginManager;
+    private readonly Func<ElementSave, GraphicalUiElement?> _build;
     private readonly Dictionary<ElementSave, GraphicalUiElement?> _roots;
 
     public OffCanvasElements(IPluginManager pluginManager)
+        : this(pluginManager.CreateGraphicalUiElement)
     {
-        _pluginManager = pluginManager;
+    }
+
+    /// <param name="build">Builds the visual of an element, or gives null when it can't.</param>
+    public OffCanvasElements(Func<ElementSave, GraphicalUiElement?> build)
+    {
+        _build = build;
         _roots = new Dictionary<ElementSave, GraphicalUiElement?>();
     }
 
@@ -27,7 +33,7 @@ public sealed class OffCanvasElements : IDisposable
     {
         if (!_roots.TryGetValue(element, out GraphicalUiElement? root))
         {
-            root = _pluginManager.CreateGraphicalUiElement(element);
+            root = _build(element);
             root?.UpdateLayout();
             _roots[element] = root;
         }

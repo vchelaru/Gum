@@ -172,6 +172,25 @@ public partial class StateSelectionCanvasPrecedenceTests : BaseTestClass
         shown.ShouldBe(ButtonColors[expectedState]);
     }
 
+    /// <summary>What an edit elsewhere lays out for the button is what the canvas shows for it, the state its Forms values pick included.</summary>
+    [Fact]
+    public void BuildOffCanvas_GivesWhatSelectingDefaultShows_AndLeavesTheCanvas()
+    {
+        ComponentSave button = BuildFullButton(defaultReference: true, materialized: true);
+        button.Categories[0].States.Single(state => state.Name == "Disabled").SetValue("Background.Width", 91f, "float");
+        // Without the state it picks, as in a project saved before the behavior had its line.
+        button.DefaultState!.SetValue("IsEnabled", false, "bool");
+        CanvasSession session = new CanvasSession(button, button.Categories[0].States.Single(state => state.Name == "Pushed"));
+        GraphicalUiElement? shown = session.ShownRoot;
+
+        GraphicalUiElement offCanvas = session.BuildOffCanvas(button)!;
+
+        session.ShownRoot.ShouldBeSameAs(shown);
+        ColorOf(offCanvas).ShouldBe(ButtonColors["Disabled"]);
+        offCanvas.GetGraphicalUiElementByName("Background")!.Width.ShouldBe(91f);
+        ShowSelectedAndReadBackgroundWidth(button, button.DefaultState).ShouldBe(91f);
+    }
+
     /// <summary>Clicking Disabled, then Default, then Pushed on one manager shows each state's own color.</summary>
     [Fact]
     public void Select_DisabledThenDefaultThenPushed_ShowsEachSelectedStatesColor()
