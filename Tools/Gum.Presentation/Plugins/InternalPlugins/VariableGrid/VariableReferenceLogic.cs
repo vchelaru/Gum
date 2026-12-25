@@ -849,7 +849,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     {
         using OffCanvasElements offCanvas = new OffCanvasElements(_wireframeObjectManager.BuildOffCanvas);
         ReferenceCascadeResult result = _cascade.ApplyToElementsReading(element, _wireframeObjectManager.GetRepresentation, isFullCommit,
-            restored, changedNames, isFullCommit ? offCanvas.GetRoot : null, IncludeInUndo);
+            restored, changedNames, offCanvas.GetRoot, IncludeInUndo);
         ScanCount += result.ElementsScanned;
 
         if (trySave)

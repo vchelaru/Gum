@@ -1,9 +1,16 @@
+using System.Diagnostics;
 using Avalonia.Input;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Logic;
+using Gum.Logic.FileWatch;
 using Gum.Managers;
+using Gum.Services.Dialogs;
+using Gum.Wireframe;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
@@ -81,28 +88,90 @@ public class DependentLayoutReferenceScenarioTests
         EditUndoRedo(canvas, "", "Width", "441", ("Main", "F.X", 400f, 441f));
     });
 
-    /// <summary>The card is as wide as its two children in a row.</summary>
+    /// <summary>The card is as wide as its children in a row.</summary>
     [Fact]
     public void AnAddedInstance_IsFollowedByAScreen() => OnCard((canvas, card) =>
     {
-        card.DefaultState!.SetValue("Width", 0f, "float");
-        card.DefaultState.SetValue("WidthUnits", DimensionUnitType.RelativeToChildren, "DimensionUnitType");
-        card.DefaultState.SetValue("ChildrenLayout", ChildrenLayout.LeftToRightStack, "ChildrenLayout");
+        MakeRow(card, isAsWideAsChildren: true);
         AddScreenWithCard(canvas, "Card1.AbsoluteRight", 45f);
+
+        CommandUndoRedo(canvas, "", () => Services.GetRequiredService<IAddInstanceLogic>()
+                .AddInstance(ObjectFinder.Self.GetElementSave("Container")!, Element("Card"), "Second"),
+            "Main", "F.X", value => value > 45f);
+    });
+
+    [Fact]
+    public void ADeletedInstance_IsFollowedByAScreen() => OnCard((canvas, card) =>
+    {
+        MakeRow(card, isAsWideAsChildren: true);
+        canvas.AddInstance(card, "Second", "Container", x: 0, y: 0, width: 50, height: 40);
+        AddScreenWithCard(canvas, "Card1.AbsoluteRight", 95f);
+
+        CommandUndoRedo(canvas, "Second", () =>
+        {
+            canvas.Tree.Dialogs.AnswerNext<DeleteOptionsDialogViewModel>(_ => true);
+            canvas.Tree.Press(Key.Delete, PhysicalKey.Delete);
+        }, "Main", "F.X", value => value == 45f);
+    });
+
+    /// <summary>Second follows A until it moves before it. It is wider in Derived, which stores its own result.</summary>
+    [Fact]
+    public void AReorderedInstance_IsFollowedByADerivedComponent() => OnCard((canvas, card) =>
+    {
+        MakeRow(card, isAsWideAsChildren: false);
+        canvas.AddInstance(card, "Second", "Container", x: 0, y: 0, width: 50, height: 40);
+        canvas.AddInstance(card, "F", "Container", x: 0, y: 0, width: 90, height: 10);
+        DerivedLineDragScenarioTests.AddLine(card.DefaultState!, "F", "Width = Second.AbsoluteRight");
+        ComponentSave derived = AddDerived(canvas, "Derived", "Card");
+        derived.DefaultState!.SetValue("Second.Width", 60f, "float");
+        derived.DefaultState.SetValue("F.Width", 100f, "float");
+
+        CommandUndoRedo(canvas, "Second", () => canvas.Tree.Press(Key.Up, PhysicalKey.ArrowUp, RawInputModifiers.Alt),
+            "Derived", "F.Width", value => value == 60f);
+    });
+
+    /// <summary>The save of the screen is the tool's own, so the file watcher does not load it again.</summary>
+    [Theory]
+    [InlineData("Card")]
+    [InlineData("Main")]
+    public void AComponentFileChangedOutsideTheTool_IsFollowedByAScreen(string shown) => OnCard((canvas, card) =>
+    {
+        AddScreenWithCard(canvas, "Card1.AbsoluteRight", 405f);
         Start(canvas);
-        ProjectFileSnapshot before = canvas.Tree.SnapshotFiles();
-        int steps = canvas.Tree.UndoManager.History.Actions.Count;
-
-        canvas.Project.ElementCommands.AddInstance(Element("Card"), "Second", "Container");
+        canvas.Tree.Click(canvas.Tree.NodeFor(Element(shown)));
         canvas.Frame();
+        int steps = canvas.Tree.UndoManager.History.Actions.Count;
+        ElementSave main = Element("Main");
+        string folder = canvas.Project.ProjectFolder;
+        FilePath cardFile = new FilePath(Path.Combine(folder, "Components", "Card.gucx"));
+        FilePath mainFile = new FilePath(Path.Combine(folder, "Screens", "Main.gusx"));
+        IFileWatchManager fileWatch = Services.GetRequiredService<IFileWatchManager>();
+        IFileWatchIgnoreList ignored = Services.GetRequiredService<IFileWatchIgnoreList>();
+        canvas.Tree.WaitUntil(() => !ignored.TryGetIgnoreFileChange(cardFile), TimeSpan.FromSeconds(15), "the tool's own save of Card to stop being ignored");
+        string saved = File.ReadAllText(cardFile.FullPath);
+        saved.ShouldContain(">400</Value>");
 
-        canvas.SavedValue(Element("Main"), "F.X").ShouldBeOfType<float>().ShouldBeGreaterThan(45f);
-        ProjectFileSnapshot after = canvas.Tree.SnapshotFiles();
-        canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
-        canvas.Undo();
-        canvas.Tree.SnapshotFiles().ShouldMatch(before, "undo");
-        canvas.Redo();
-        canvas.Tree.SnapshotFiles().ShouldMatch(after, "redo");
+        File.WriteAllText(cardFile.FullPath, saved.Replace(">400</Value>", ">441</Value>"));
+        canvas.Tree.WaitUntil(() =>
+        {
+            fileWatch.Flush();
+            return Element("Card").DefaultState!.GetValue("Width") is 441f;
+        }, TimeSpan.FromSeconds(20), "the tool to reload Card");
+
+        Element("Main").DefaultState!.GetValue("F.X").ShouldBe(446f);
+        canvas.SavedValue(Element("Main"), "F.X").ShouldBe(446f);
+        ignored.TryGetIgnoreFileChange(mainFile).ShouldBeTrue("the save of Main is the tool's own");
+        DateTime written = File.GetLastWriteTimeUtc(mainFile.FullPath);
+        // Longer than the watcher waits after a change. A reload replaces the element.
+        Stopwatch waited = Stopwatch.StartNew();
+        canvas.Tree.WaitUntil(() =>
+        {
+            fileWatch.Flush();
+            return waited.ElapsedMilliseconds > 1200;
+        }, TimeSpan.FromSeconds(20), "another flush");
+        Element("Main").ShouldBeSameAs(main);
+        File.GetLastWriteTimeUtc(mainFile.FullPath).ShouldBe(written);
+        canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps);
     });
 
     /// <summary>
@@ -152,6 +221,42 @@ public class DependentLayoutReferenceScenarioTests
         canvas.Tree.SnapshotFiles().ShouldMatch(before, "undo");
     });
 
+    private static void MakeRow(ComponentSave card, bool isAsWideAsChildren)
+    {
+        card.DefaultState!.SetValue("ChildrenLayout", ChildrenLayout.LeftToRightStack, "ChildrenLayout");
+        if (isAsWideAsChildren)
+        {
+            card.DefaultState.SetValue("Width", 0f, "float");
+            card.DefaultState.SetValue("WidthUnits", DimensionUnitType.RelativeToChildren, "DimensionUnitType");
+        }
+    }
+
+    // Runs a command on Card or its instance, and checks a value of another element and every file.
+    private static void CommandUndoRedo(CanvasHarness canvas, string instance, Action command, string element, string name, Func<float, bool> isExpected)
+    {
+        Start(canvas);
+        if (instance != "")
+        {
+            canvas.Tree.Click(canvas.Tree.NodeFor(Element("Card").GetInstance(instance)!));
+            canvas.Frame();
+        }
+        ProjectFileSnapshot before = canvas.Tree.SnapshotFiles();
+        int steps = canvas.Tree.UndoManager.History.Actions.Count;
+
+        command();
+        canvas.Frame();
+
+        float value = canvas.SavedValue(Element(element), name).ShouldBeOfType<float>();
+        isExpected(value).ShouldBeTrue($"{element}.{name} is {value}");
+        Element(element).DefaultState!.GetValue(name).ShouldBe(value);
+        ProjectFileSnapshot after = canvas.Tree.SnapshotFiles();
+        canvas.Tree.UndoManager.History.Actions.Count.ShouldBe(steps + 1);
+        canvas.Undo();
+        canvas.Tree.SnapshotFiles().ShouldMatch(before, "undo");
+        canvas.Redo();
+        canvas.Tree.SnapshotFiles().ShouldMatch(after, "redo");
+    }
+
     // A ends at 40 and B starts 4 after it.
     private static void AddB(CanvasHarness canvas, ComponentSave card)
     {
@@ -168,6 +273,8 @@ public class DependentLayoutReferenceScenarioTests
         canvas.AddInstance(screen, "F", "Container", x: x, y: 0, width: 10, height: 10);
         DerivedLineDragScenarioTests.AddLine(screen.DefaultState!, "F", "X = " + read);
     }
+
+    private static IServiceProvider Services => TestAppBuilder.Services;
 
     private static ElementSave Element(string name) => ObjectFinder.Self.GetElementSave(name)!;
 
