@@ -121,8 +121,8 @@ public class FormsUtilities
             }
 
             // The focused text control showed the replaced keyboard, so the new one has to be shown too.
-            if (keyboard.RequiresShowKeyboardToType &&
-                InteractiveGue.CurrentInputReceiver is Gum.Forms.Controls.TextBoxBase)
+            if (InteractiveGue.CurrentInputReceiver is Gum.Forms.Controls.TextBoxBase &&
+                keyboard.RequiresShowKeyboardToType)
             {
                 keyboard.ShowKeyboard();
             }
