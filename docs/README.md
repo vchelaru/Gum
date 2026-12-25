@@ -100,7 +100,7 @@ Render a container to its own texture, then fade, blend, or mask it or apply a s
 
 ### [Vector or Raster Art](gum-tool/gum-elements/skia-standard-elements/README.md)
 
-Show sprites and NineSlice panels from image files, or SVG and Lottie vector art through SkiaSharp.
+Show sprites and NineSlice panels from image files, or SVG and Lottie vector art.
 
 <figure><img src=".gitbook/assets/15_15 31 40.png" alt=""><figcaption><p>An SVG logo displayed in the Gum editor</p></figcaption></figure>
 

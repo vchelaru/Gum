@@ -13,6 +13,7 @@
       "Tests\\Gum.AssemblyNameGuard.Tests\\Gum.AssemblyNameGuard.Tests.csproj",
       "Tests\\Gum.RepoHygiene.Tests\\Gum.RepoHygiene.Tests.csproj",
       "Tests\\Gum.Analyzers.Tests\\Gum.Analyzers.Tests.csproj",
+      "Tests\\Gum.Lottie.Tests\\Gum.Lottie.Tests.csproj",
       "Tests\\SkiaGum.Tests\\SkiaGum.Tests.csproj",
       "Tests\\SkiaGum.GpuTests\\SkiaGum.GpuTests.csproj",
       "Tests\\Gum.NetStandard.Tests\\Gum.NetStandard.Tests.csproj",

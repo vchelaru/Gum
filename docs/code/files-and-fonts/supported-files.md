@@ -78,6 +78,6 @@ A render target container loads a shader file through `SourceShaderFile`. See [C
 
 SkiaGum is the only runtime that loads a shader file without a package, and only `.sksl`. On raylib, you can register your own shader resolver to load another format.
 
-## SVG
+## SVG and Lottie
 
-SkiaGum loads `.svg` files into an Svg `SourceFile`.
+SkiaGum loads `.svg` files into an Svg `SourceFile`, and Lottie `.json` files into a LottieAnimation `SourceFile`. MonoGame and KNI do too with the `Gum.Shapes.MonoGame` or `Gum.Shapes.KNI` package.

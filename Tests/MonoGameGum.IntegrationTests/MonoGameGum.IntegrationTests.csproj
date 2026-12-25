@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+	<Import Project="..\..\Runtimes\SkiaVersions.props" />
+
 	<PropertyGroup>
 		<TargetFramework>net8.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
@@ -31,6 +33,9 @@
 		<PackageReference Include="xunit.runner.visualstudio" VersionOverride="3.1.5" />
 		<PackageReference Include="MonoGame.Framework.DesktopGL" VersionOverride="3.8.4.1" />
 		<PackageReference Include="ShadowDusk.Compiler" VersionOverride="0.27.0" />
+		<!-- Skia's own Lottie player, the reference LottieMatchesSkiaTests compares with. -->
+		<PackageReference Include="SkiaSharp" VersionOverride="$(GumSkiaSharpVersion)" />
+		<PackageReference Include="SkiaSharp.Skottie" VersionOverride="$(GumSkiaSharpVersion)" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -83,6 +88,7 @@
 		<!-- A real .ttf for the KernSmith font-registration tests, which read it back both through
 		     a CustomGetStreamFromFile hook and off disk. -->
 		<None Include="Content\Fonts\Orbitron-Black.ttf" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\Shared\LottieFiles\*.json" LinkBase="LottieFiles" CopyToOutputDirectory="PreserveNewest" />
 		<!-- The shader the samples ship, so the tests run exactly that file. -->
 		<None Include="..\..\Gum\Content\Shaders\Outline.slang" Link="Outline.slang" CopyToOutputDirectory="PreserveNewest" />
 		<!-- The inputs of Tools/BakeV3FontSheet, so EmbeddedDefaultFontOnSheetTests can compare the baked sheet

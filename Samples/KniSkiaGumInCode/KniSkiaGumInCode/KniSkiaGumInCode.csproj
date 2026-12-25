@@ -50,6 +50,7 @@
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\RectanglesScreen.cs" Link="Screens\RectanglesScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\SpriteScreen.cs" Link="Screens\SpriteScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\SvgScreen.cs" Link="Screens\SvgScreen.cs" />
+		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\LottieScreen.cs" Link="Screens\LottieScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\RenderTargetScreen.cs" Link="Screens\RenderTargetScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\RenderTargetShaderScreen.cs" Link="Screens\RenderTargetShaderScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\ZoomScreen.cs" Link="Screens\ZoomScreen.cs" />
@@ -67,6 +68,7 @@
 
 	<ItemGroup>
 		<None Include="..\..\SilkNetGum\SilkNetGumSample\Content\GumProject\**\*.*" LinkBase="Content\GumProject" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\..\Tests\Shared\LottieFiles\*.json" Link="Content\GumProject\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\SilkNetGum\SilkNetGumSample\resources\**\*.*" LinkBase="resources" CopyToOutputDirectory="PreserveNewest" />
 		<!-- The one Outline.slang that MonoGameGumInCode, raylib and the Skia samples all run. -->
 		<None Include="..\..\..\Gum\Content\Shaders\Outline.slang" Link="resources\Outline.slang" CopyToOutputDirectory="PreserveNewest" />

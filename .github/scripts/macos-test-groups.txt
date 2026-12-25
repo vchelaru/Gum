@@ -23,6 +23,7 @@ macos-3 Tests/GumExpressions.Tests
 macos-3 Tests/Gum.AssemblyNameGuard.Tests
 macos-3 Tests/Gum.RepoHygiene.Tests
 macos-3 Tests/Gum.Analyzers.Tests
+macos-3 Tests/Gum.Lottie.Tests
 macos-3 Tests/Gum.NetStandard.Tests
 macos-3 Tests/SilkNetGum.Tests
 macos-3 Tests/KniSkiaGum.Tests

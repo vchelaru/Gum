@@ -1,6 +1,7 @@
 ﻿using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Gum.GueDeriving;
+using Gum.Renderables;
 using SkiaSharp;
 using System;
 using System.Collections.ObjectModel;
@@ -10,8 +11,10 @@ using Gum;
 
 namespace SkiaGum.Renderables;
 
-internal class LottieAnimation : IRenderableIpso, IVisible, ICloneable
+internal class LottieAnimation : IRenderableIpso, IVisible, IAnimatable, IAnimatingRenderable, ICloneable
 {
+    private LottiePlayback _playback;
+
     /// <summary>
     /// Creates a copy for <see cref="Gum.Wireframe.GraphicalUiElement.Clone"/> with its own
     /// children collection and no parent.
@@ -127,15 +130,30 @@ internal class LottieAnimation : IRenderableIpso, IVisible, ICloneable
 
     public bool Wrap => false;
 
-    public DateTime TimeAnimationStarted
-    {
-        get;
-        set;
-    }
+    private double? Duration => Animation?.Duration.TotalSeconds;
+
+    /// <inheritdoc cref="LottiePlayback.Loops"/>
     public bool Loops
     {
-        get; set;
+        get => _playback.Loops;
+        set => _playback.Loops = value;
     }
+
+    /// <inheritdoc cref="LottiePlayback.Time"/>
+    public double Time
+    {
+        get => _playback.Time;
+        set => _playback.Time = value;
+    }
+
+    /// <summary>Seconds into the file that show at <see cref="Time"/>.</summary>
+    internal double SecondsIntoFile => _playback.GetPosition(Duration);
+
+    /// <inheritdoc/>
+    public bool IsAnimating => _playback.IsAnimating(Duration);
+
+    /// <inheritdoc/>
+    public bool AnimateSelf(double secondDifference) => _playback.Advance(secondDifference, Duration);
 
     public ColorOperation ColorOperation { get; set; } = ColorOperation.Modulate;
 
@@ -157,7 +175,6 @@ internal class LottieAnimation : IRenderableIpso, IVisible, ICloneable
     {
         mChildren = new ();
         Loops = true;
-        TimeAnimationStarted = DateTime.Now;
     }
 
     public void PreRender() { }
@@ -185,19 +202,7 @@ internal class LottieAnimation : IRenderableIpso, IVisible, ICloneable
             //SKMatrix.Concat(
             //    ref result, translateMatrix, result);
 
-            var secondsSinceStarted = (DateTime.Now - TimeAnimationStarted).TotalSeconds;
-
-            if (Loops)
-            {
-                secondsSinceStarted = secondsSinceStarted % Animation.Duration.TotalSeconds;
-            }
-            else
-            {
-                secondsSinceStarted = Math.Min(secondsSinceStarted, Animation.Duration.TotalSeconds);
-            }
-
-            Animation.SeekFrameTime(secondsSinceStarted);
-
+            Animation.SeekFrameTime(SecondsIntoFile);
 
             var absoluteX = this.GetAbsoluteX();
             var absoluteY = this.GetAbsoluteY();
