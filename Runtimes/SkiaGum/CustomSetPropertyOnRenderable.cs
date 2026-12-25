@@ -679,9 +679,6 @@ public partial class CustomSetPropertyOnRenderable
             case "SourceFile" when graphicalUiElement is LottieAnimationRuntime lottieRuntime:
                 lottieRuntime.SourceFile = value as string;
                 return true;
-            case nameof(LottieAnimation.Loops) when value is bool loops:
-                asLottie.Loops = loops;
-                return true;
             case nameof(LottieAnimation.Blend):
                 asLottie.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value);
                 return true;
