@@ -16,6 +16,7 @@ depend on the tab.
 | `RecordingFilePickers.cs` | An `IFilePickers` for an `AvaloniaDialogService` built in a test: records which window each picker opens over and what it was asked to show; `Throw` makes every picker fail. |
 | `SwitchableDialogService.cs` | The test container's `IDialogService`. `ToolProjectFixture` points it at its scripted dialogs, so services built once for the whole run (grid manager, delete service) open scripted dialogs too. |
 | `RecordingClipboardService.cs` | The test container's `IClipboardService`. The headless app has no main window to copy to, so it also keeps the last text copied (`LastText`). |
+| `OutputRecorder.cs` | What was written to the Output tab since it was created. Never remember a position in `MainOutputViewModel.OutputText`: every test shares that text, and it drops its older half when it grows long. |
 | `RecordingFileSystemRevealService.cs` | The test container's `IFileSystemRevealService`. View in explorer, Open Settings Folder and the Help links are recorded (`Requests`) instead of starting a file manager or browser. |
 
 ## PR screenshots

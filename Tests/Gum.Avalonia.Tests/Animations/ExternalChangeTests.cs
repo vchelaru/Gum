@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Gum.Avalonia.Tests.EndToEnd;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -418,8 +419,7 @@ public class ExternalChangeTests
         byte[] before = File.ReadAllBytes(path);
         string shown = Describe(editor.ViewModel.ToSave());
         int undoIndex = editor.UndoManager.History.UndoIndex;
-        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
-        int outputBefore = output.OutputText.Length;
+        using OutputRecorder output = new OutputRecorder(TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>());
 
         using (BlockWrites(path))
         {
@@ -428,7 +428,7 @@ public class ExternalChangeTests
                 editor.Undo();
             }
             editor.UndoManager.History.UndoIndex.ShouldBe(undoIndex - undos);
-            output.OutputText.Substring(outputBefore).Split("Undo left the animations of \"Button\" alone because their file cannot be written")
+            output.Written.Split("Undo left the animations of \"Button\" alone because their file cannot be written")
                 .Length.ShouldBe(undos + 1);
             Describe(editor.ViewModel.ToSave()).ShouldBe(shown);
             editor.Redo();
@@ -1015,15 +1015,14 @@ public class ExternalChangeTests
 
     private static void AssertLeavesTheFileAlone(AnimationEditorHarness editor, string path)
     {
-        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
         string external = File.ReadAllText(path);
         int undoIndex = editor.UndoManager.History.UndoIndex;
-        int before = output.OutputText.Length;
+        using OutputRecorder output = new OutputRecorder(TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>());
 
         editor.Undo();
         File.ReadAllText(path).ShouldBe(external);
         editor.UndoManager.History.UndoIndex.ShouldBe(undoIndex - 1);
-        output.OutputText.Substring(before).Split("Undo left the animations of \"Button\" alone").Length.ShouldBe(2);
+        output.Written.Split("Undo left the animations of \"Button\" alone").Length.ShouldBe(2);
         editor.Redo();
         File.ReadAllText(path).ShouldBe(external);
         editor.UndoManager.History.UndoIndex.ShouldBe(undoIndex);
@@ -1374,17 +1373,16 @@ public class ExternalChangeTests
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
         ComponentSave button = ShowButtonWithWalk(editor);
-        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
         File.WriteAllText(editor.AnimationFilePath(button), "<ElementAnimationsSave><Animations>");
         INameVerifier names = TestAppBuilder.Services.GetRequiredService<INameVerifier>();
-        int before = output.OutputText.Length;
+        using OutputRecorder output = new OutputRecorder(TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>());
 
         for (int i = 0; i < 5; i++)
         {
             names.IsNameValidTopLevel("Jump", button, null, out _).ShouldBeTrue();
         }
 
-        string added = output.OutputText.Substring(before);
+        string added = output.Written;
         added.Split("Could not read").Length.ShouldBe(2, added);
         added.ShouldNotContain("   at ");
     }
