@@ -138,6 +138,53 @@ public class ImageRadialFillPixelTests : BaseTestClass
         pixels[(60 * CaptureSize) + 115].ShouldBe(XnaColor.Black);
     }
 
+    /// <summary>The filter, a layer's own filter and wrap reach a radial image the way they reach the unfilled one.</summary>
+    [Theory]
+    [InlineData(TextureKind.StraightSeeThrough, TextureFilter.Point, null, false)]
+    [InlineData(TextureKind.StraightSeeThrough, TextureFilter.Linear, null, false)]
+    [InlineData(TextureKind.StraightSeeThrough, TextureFilter.Point, true, false)]
+    [InlineData(TextureKind.StraightSeeThrough, TextureFilter.Linear, false, false)]
+    [InlineData(TextureKind.StraightSeeThrough, TextureFilter.Point, null, true)]
+    [InlineData(TextureKind.PremultipliedSeeThrough, TextureFilter.Point, null, false)]
+    [InlineData(TextureKind.PremultipliedSeeThrough, TextureFilter.Linear, null, false)]
+    [InlineData(TextureKind.PremultipliedSeeThrough, TextureFilter.Point, null, true)]
+    public void Radial_StretchedTexture_IsFilteredLikeTheUnfilledImage(TextureKind kind, TextureFilter filter, bool? layerIsLinear, bool wrap)
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        global::RenderingLibrary.Graphics.Renderer.TextureFilter = filter;
+
+        XnaColor[] whole = RenderCentered(game.GraphicsDevice, kind, 1, 0, false, 255, false, XnaColor.Black, layerIsLinear: layerIsLinear, wrap: wrap);
+        XnaColor[] most = RenderCentered(game.GraphicsDevice, kind, .8f, 0, false, 255, false, XnaColor.Black, layerIsLinear: layerIsLinear, wrap: wrap);
+
+        // A row across the swept bottom half. Red is 0 in the texture's left texel and 128 in its right one.
+        int partial = 0;
+        int bright = 0;
+        for (int x = 32; x < 128; x++)
+        {
+            int expected = whole[(110 * CaptureSize) + x].R;
+            int actual = most[(110 * CaptureSize) + x].R;
+            actual.ShouldBeInRange(expected - 2, expected + 2, $"at x {x}");
+            if (actual > 10 && actual < 118)
+            {
+                partial++;
+            }
+            if (actual >= 118)
+            {
+                bright++;
+            }
+        }
+        if (layerIsLinear ?? filter == TextureFilter.Linear)
+        {
+            partial.ShouldBeGreaterThan(20);
+        }
+        else
+        {
+            partial.ShouldBe(0);
+        }
+        // Tiled or not, half of the row shows the right texel.
+        bright.ShouldBeGreaterThan(15);
+    }
+
     /// <summary>The cut along the hand fades over 1.5 pixels at any angle, on turned and flipped images too.</summary>
     [Theory]
     [InlineData(TextureKind.Opaque)]
@@ -314,12 +361,14 @@ public class ImageRadialFillPixelTests : BaseTestClass
     public override void Dispose()
     {
         global::RenderingLibrary.Graphics.Renderer.UsePremultipliedAlpha = false;
+        global::RenderingLibrary.Graphics.Renderer.TextureFilter = TextureFilter.Point;
         base.Dispose();
     }
 
     // A 100x100 image centered in the capture: green on its left half, yellow on its right.
     private static XnaColor[] RenderCentered(GraphicsDevice gd, TextureKind kind, float fillAmount, float rotation,
-        bool isFlipped, int imageAlpha, bool isInRenderTarget, XnaColor backdrop, float clipWidth = CaptureSize)
+        bool isFlipped, int imageAlpha, bool isInRenderTarget, XnaColor backdrop, float clipWidth = CaptureSize,
+        bool? layerIsLinear = null, bool wrap = false)
     {
         global::RenderingLibrary.Graphics.Renderer.UsePremultipliedAlpha = kind == TextureKind.PremultipliedSeeThrough;
         SystemManagers managers = SystemManagers.Default;
@@ -335,6 +384,12 @@ public class ImageRadialFillPixelTests : BaseTestClass
         GumSprite sprite = (GumSprite)image.Visual.RenderableComponent!;
         sprite.Texture = texture;
         sprite.Alpha = imageAlpha;
+        if (wrap)
+        {
+            // Two copies of the texture across.
+            sprite.Wrap = true;
+            sprite.SourceRectangle = new System.Drawing.Rectangle(0, 0, 4, 1);
+        }
         image.Visual.Width = 100;
         image.Visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
         image.Visual.Height = 100;
@@ -353,10 +408,19 @@ public class ImageRadialFillPixelTests : BaseTestClass
             root.Width = clipWidth;
             root.ClipsChildren = true;
         }
-        root.AddToManagers(managers, null);
+        global::RenderingLibrary.Graphics.Layer? layer = layerIsLinear == null ? null : managers.Renderer.AddLayer();
+        if (layer != null)
+        {
+            layer.IsLinearFilteringEnabled = layerIsLinear;
+        }
+        root.AddToManagers(managers, layer);
         root.UpdateLayout();
         XnaColor[] pixels = DrawToCapture(gd, managers, backdrop);
         root.RemoveFromManagers();
+        if (layer != null)
+        {
+            managers.Renderer.RemoveLayer(layer);
+        }
         return pixels;
     }
 

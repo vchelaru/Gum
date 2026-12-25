@@ -581,6 +581,16 @@ public class SpriteRenderer
         }
     }
 
+    /// <summary>
+    /// The sampler a sprite drawn in the current SpriteBatch would get: the batch's filter (the default or
+    /// its layer's own), with the sprite's wrap. Custom batches that draw textures use it to match sprites.
+    /// </summary>
+    internal SamplerState GetCurrentSamplerState(bool wrap) => GetSamplerState(new RenderStateVariables
+    {
+        Filtering = mSpriteBatch?.CurrentParameters?.SamplerState?.Filter == Microsoft.Xna.Framework.Graphics.TextureFilter.Linear,
+        Wrap = wrap,
+    });
+
     private SamplerState CloneSamplerStateWithMipBias(SamplerState source)
     {
         var clone = new SamplerState();

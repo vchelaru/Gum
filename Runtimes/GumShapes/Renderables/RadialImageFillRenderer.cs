@@ -31,8 +31,11 @@ internal sealed class RadialImageFillRenderer : IRadialImageFillRenderer
         SystemManagers? managers = systemManagers as SystemManagers;
         RenderableShapeBase.GetBatchViewAndRasterizer(managers, sb, out Matrix? view, out RasterizerState? rasterizerState);
         bool isBaking = managers?.Renderer?.IsBakingRenderTarget ?? false;
-        ShapeRenderer.Self.BeginTextureBatch(view, rasterizerState, managers?.Renderer?.RenderStateChangeStatistics, isBaking);
+        ShapeRenderer.Self.BeginTextureBatch(view, rasterizerState, GetSamplerState(managers, wrap: false), managers?.Renderer?.RenderStateChangeStatistics, isBaking);
     }
+
+    private static SamplerState? GetSamplerState(SystemManagers? managers, bool wrap) =>
+        managers?.Renderer?.SpriteRenderer?.GetCurrentSamplerState(wrap);
 
     public void EndBatch(ISystemManagers systemManagers) => ShapeRenderer.Self.EndBatch();
 
@@ -60,6 +63,7 @@ internal sealed class RadialImageFillRenderer : IRadialImageFillRenderer
         Vector2 axisY = new Vector2((float)Math.Sin(radians), (float)Math.Cos(radians));
         Color tint = ContainerAlpha.ApplyTo(gumSprite.Color).ToXNA();
 
+        ShapeRenderer.Self.EnsureSampler(GetSamplerState(managers as SystemManagers, gumSprite.Wrap));
         ShapeBatch sb = ShapeRenderer.Self.ShapeBatch;
         Span<RadialFillPiece> pieces = stackalloc RadialFillPiece[4];
         pieces = pieces.Slice(0, RadialFillGeometry.GetPieces(fillAmount, pieces));
