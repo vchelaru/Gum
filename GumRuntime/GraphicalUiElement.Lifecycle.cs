@@ -180,7 +180,10 @@ public partial class GraphicalUiElement
             {
                 ForEachRoot(roots, (root, visited) => root.KeepFormsPartsRecursive(visited, kept));
             }
-            ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited));
+            ApplyKeepingFormsValues(
+                roots,
+                () => ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited)),
+                appliesOnlyChanges: false);
         }
         finally
         {

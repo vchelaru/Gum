@@ -224,6 +224,26 @@ menu.InnerPanel.Children.Insert(0, helpItem.Visual);
 
 Every items control now adds an item in the same place.
 
+### RefreshStyles Keeps Values Set in Code
+
+`RefreshStyles` used to reset properties such as `IsChecked`, `Value` and `SelectedIndex` to the value in the Gum project. It now keeps the value set by your code or the player until the project's value changes. [Values Set by the Project and by Code](../../code/styling/runtime-variable-references.md#values-set-by-the-project-and-by-code) lists the properties.
+
+If your game used `RefreshStyles` to reset a control, set the property instead.
+
+❌ Old:
+
+```csharp
+// Update
+GumUI.RefreshStyles();
+```
+
+✅ New:
+
+```csharp
+// Update
+volumeSlider.Value = 50;
+```
+
 ## Layout
 
 ### Whole-Pixel Layout Rounds the Canvas Up

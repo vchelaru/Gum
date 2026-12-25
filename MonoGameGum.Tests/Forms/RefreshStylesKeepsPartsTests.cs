@@ -69,6 +69,7 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         ["Button held"] = () => Hold(Control<Button>("Button")),
         ["Button focus"] = () => Focus(Control<Button>("Button")),
         ["CheckBox"] = () => Control<CheckBox>("CheckBox"),
+        ["CheckBox checked"] = () => Control<CheckBox>("CheckBox").IsChecked = true,
         ["CheckBox hover"] = () => Hover(Control<CheckBox>("CheckBox")),
         ["RadioButton"] = () => Control<RadioButton>("RadioButton"),
         ["RadioButton checked"] = () => Control<RadioButton>("RadioButton").IsChecked = true,
@@ -355,13 +356,11 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         return values;
     }
 
-    // All but the last are left out until issue #9792 is decided: values code set on the control or its visual, which a
+    // All but the last: values code set on the control or its visual, which a
     // refresh takes back to the project's, and what is drawn from them. Each of these still changes, so an entry can't
     // outlive its reason.
     private Dictionary<string, Action> StatesLeftOut() => new Dictionary<string, Action>
     {
-        // IsChecked; the ToggleButton and RadioButton of this template show no change.
-        ["CheckBox checked"] = () => Control<CheckBox>("CheckBox").IsChecked = true,
         // Spacing is the visual's StackSpacing.
         ["StackPanel Spacing"] = () => Control<StackPanel>("StackPanel").Spacing = 5,
         // X and Height are the visual's own.
@@ -442,7 +441,12 @@ public class RefreshStylesKeepsPartsTests : FileThemeInputTestBase
         {
             foreach (string state in states) { States()[state](); }
         }
-        catch (Exception exception) when (exception is ShouldAssertException or InvalidOperationException or ArgumentException or NullReferenceException)
+        catch (ShouldAssertException)
+        {
+            return false;
+        }
+        // An earlier state opened a modal, so the player can't click behind it either.
+        catch (Gum.Automation.GumAutomationException) when (Gum.GumService.Default.ModalRoot.Children.Count > 0)
         {
             return false;
         }

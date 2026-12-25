@@ -119,6 +119,8 @@
 		<Compile Include="..\GumRuntime\Input\GamePadSnapshot.cs" Link="Input\GamePadSnapshot.cs" />
 		<Compile Include="..\GumRuntime\Input\IGamePad.cs" Link="Input\IGamePad.cs" />
 		<Compile Include="..\GumRuntime\IFormsPropertyObserver.cs" Link="IFormsPropertyObserver.cs" />
+		<Compile Include="..\GumRuntime\GraphicalUiElement.KeptFormsValues.cs" Link="GraphicalUiElement.KeptFormsValues.cs" />
+		<Compile Include="..\GumRuntime\ProjectValueRule.cs" Link="ProjectValueRule.cs" />
 		<Compile Include="..\GumRuntime\InteractiveGue.cs" Link="InteractiveGue.cs" />
 		<Compile Include="..\Gum\Graphics\Animation\Content\AnimationChainListSave.cs" Link="Animation\AnimationChainListSave.cs" />
 		<Compile Include="..\Gum\Graphics\Animation\Content\AnimationChainSave.cs" Link="Animation\AnimationChainSave.cs" />
