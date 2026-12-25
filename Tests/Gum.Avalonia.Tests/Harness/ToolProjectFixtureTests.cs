@@ -1,11 +1,16 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Gum.Avalonia.Tests.EndToEnd;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.Plugins;
+using Gum.Plugins.Errors;
+using Gum.ProjectServices;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Shouldly;
 using ToolsUtilities;
 
@@ -97,6 +102,80 @@ public class ToolProjectFixtureTests
             {
                 // A file watcher may still hold it; the temp folder is cleaned up later.
             }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Dispose_WhileAnErrorCheckReadsTheFolder_LeavesNoLineInTheNextTestsOutput()
+    {
+        IServiceProvider services = TestAppBuilder.Services;
+        PluginManager pluginManager = services.GetRequiredService<PluginManager>();
+        HeadlessErrorChecker headless = (HeadlessErrorChecker)services.GetRequiredService<IHeadlessErrorChecker>();
+        IFontReferenceCacheSource fonts = services.GetRequiredService<IFontReferenceCacheSource>();
+        HeldFolderReader reader = new HeldFolderReader();
+        ToolProjectFixture fixture = new ToolProjectFixture("GumFixtureTests");
+        GumProjectSave project = fixture.Project;
+        Mock<IErrorChecker> errorChecker = new Mock<IErrorChecker>();
+        errorChecker.Setup(checker => checker.BeginProjectErrors(It.IsAny<GumProjectSave>()))
+            .Returns<GumProjectSave>(checkedProject => checkedProject == project
+                ? new ProjectErrorCheck(headless, project, fonts.For(project), reader)
+                : headless.BeginProjectErrors(checkedProject));
+        MainErrorsPlugin plugin = ActivatorUtilities.CreateInstance<MainErrorsPlugin>(services, errorChecker.Object);
+        pluginManager.PluginContainers[plugin] = new PluginContainer(plugin);
+        try
+        {
+            Task[] workers;
+            try
+            {
+                BackgroundProjectErrorCheck check = plugin.BackgroundCheck.ShouldNotBeNull();
+                check.Start(_ => { });
+                Dispatcher.UIThread.RunJobs();
+                workers = check.RunningWorkers.ToArray();
+                workers.ShouldHaveSingleItem();
+                fixture.WaitingForErrorChecks = reader.Release;
+            }
+            finally
+            {
+                fixture.Dispose();
+            }
+
+            // The next test starts here.
+            using ToolExceptionWatch nextTest = new ToolExceptionWatch();
+            reader.Release();
+            Task.WaitAll(workers, TimeSpan.FromSeconds(30)).ShouldBeTrue("the check finished");
+            Dispatcher.UIThread.RunJobs();
+
+            reader.FoldersRead.ShouldBeGreaterThan(0);
+            nextTest.AssertClean();
+        }
+        finally
+        {
+            reader.Release();
+            pluginManager.PluginContainers.Remove(plugin);
+        }
+    }
+
+    // Holds the check's worker until the test lets it go, then lists the project's folder as the real one does.
+    private sealed class HeldFolderReader : IFileNameCaseChecker
+    {
+        private readonly ManualResetEventSlim _released;
+
+        public HeldFolderReader()
+        {
+            _released = new ManualResetEventSlim();
+        }
+
+        public int FoldersRead { get; private set; }
+
+        public void Release() => _released.Set();
+
+        public string? FindCaseMismatch(string rootDirectory, string relativePath)
+        {
+            // The limit only stops a hang.
+            _released.Wait(TimeSpan.FromSeconds(30));
+            Directory.GetFiles(rootDirectory);
+            FoldersRead++;
+            return null;
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Gum.DataTypes;
@@ -27,6 +28,8 @@ public sealed class BackgroundProjectErrorCheck
     private readonly Func<GumProjectSave?> _currentProject;
     private readonly Func<Func<IReadOnlyList<ErrorResult>>, Task<IReadOnlyList<ErrorResult>>> _runOffThread;
     private readonly TimeProvider _time;
+    // More than one when a new run started while a replaced run's worker still reads the disk.
+    private readonly List<Task> _workers;
     private int _run;
 
     /// <param name="currentProject">The loaded project when a run starts or restarts.</param>
@@ -42,6 +45,7 @@ public sealed class BackgroundProjectErrorCheck
         _currentProject = currentProject;
         _runOffThread = runOffThread ?? (work => Task.Run(work));
         _time = time ?? TimeProvider.System;
+        _workers = new List<Task>();
     }
 
     /// <summary>How many runs were thrown away because the project changed before their rows were applied.</summary>
@@ -49,6 +53,12 @@ public sealed class BackgroundProjectErrorCheck
 
     /// <summary>How many runs failed on the worker thread; the failure goes to the tool log.</summary>
     public int FailedCount { get; private set; }
+
+    /// <summary>
+    /// The disk halves still running, those of replaced runs included. Read on the UI thread. They finish without
+    /// it, so a test can block on them before it deletes the files they read.
+    /// </summary>
+    internal IReadOnlyList<Task> RunningWorkers => _workers.Where(worker => !worker.IsCompleted).ToList();
 
     /// <summary>
     /// Checks the loaded project and passes its rows to <paramref name="apply"/> on the UI thread. A later
@@ -98,7 +108,10 @@ public sealed class BackgroundProjectErrorCheck
             return;
         }
 
-        _runOffThread(check.Check).ContinueWith(
+        Task<IReadOnlyList<ErrorResult>> worker = _runOffThread(check.Check);
+        _workers.RemoveAll(earlier => earlier.IsCompleted);
+        _workers.Add(worker);
+        worker.ContinueWith(
             finished => _dispatcher.Post(() => Apply(run, version, check, apply, finished, started)),
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }

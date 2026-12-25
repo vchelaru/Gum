@@ -111,6 +111,26 @@ public class BackgroundProjectErrorCheckTests : BaseTestClass
         _applied.ShouldHaveSingleItem().ShouldNotBeEmpty();
     }
 
+    // A replaced run's worker still reads the disk, so a test that deletes the project's folder waits for it too.
+    [Fact]
+    public void RunningWorkers_HoldsAReplacedRunsWorker_UntilItFinishes()
+    {
+        _sut.Start(_ => { });
+        RunPosted();
+        _sut.Start(_ => { });
+        RunPosted();
+        Task replaced = _offThread[0].Done.Task;
+        Task current = _offThread[1].Done.Task;
+
+        _sut.RunningWorkers.ShouldBe(new Task[] { replaced, current });
+
+        _offThread[1].Done.SetResult(Array.Empty<ErrorResult>());
+        _sut.RunningWorkers.ShouldBe(new Task[] { replaced });
+
+        _offThread[0].Done.SetResult(Array.Empty<ErrorResult>());
+        _sut.RunningWorkers.ShouldBeEmpty();
+    }
+
     // A disk error on the worker (a folder the case check may not list) goes to the tool log, not to the
     // UI thread's unhandled-exception hook, and the next check still applies.
     [Fact]
