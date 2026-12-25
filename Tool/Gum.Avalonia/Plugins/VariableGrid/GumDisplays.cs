@@ -197,8 +197,9 @@ public class ColorDisplay : DataUiDisplayBase
     private bool _isSyncing;
     private bool _needsFullCommit;
 
-    // Several objects with different colors: the swatch and hex field are blank.
+    // Several objects with different colors: the swatch is crossed out and the hex field is blank.
     private bool _isShowingDifferentColors;
+    private readonly Border _differentColorsMark;
 
     // Which of R, G and B the pending edit changed.
     private readonly bool[] _editedChannels = new bool[3];
@@ -209,6 +210,8 @@ public class ColorDisplay : DataUiDisplayBase
         _label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         _swatch = new Border { Height = 18, CornerRadius = new CornerRadius(2), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
         AvaloniaTreeIcons.FollowBaseFontSize(_swatch, Layoutable.HeightProperty, 18);
+        _differentColorsMark = CreateDifferentColorsMark();
+        _swatch.Child = _differentColorsMark;
 
         _colorPicker = new CompactColorPicker();
         _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color, _colorPicker.EditedChannel);
@@ -273,6 +276,19 @@ public class ColorDisplay : DataUiDisplayBase
         Content = panel;
     }
 
+    // An empty swatch with a diagonal line. Its background is opaque, so the button behind it does not look like a color.
+    private static Border CreateDifferentColorsMark() => new Border
+    {
+        IsVisible = false,
+        ClipToBounds = true,
+        Child = new global::Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M 0 1 L 1 0"),
+            Stretch = Stretch.Fill,
+            StrokeThickness = 1,
+        }.WithThemeResource(global::Avalonia.Controls.Shapes.Shape.StrokeProperty, "Frb.Brushes.Foreground.Muted"),
+    }.WithThemeResource(Border.BackgroundProperty, "Frb.Surface01");
+
     // The field's padding and border are fixed pixels while the text follows the zoom, so the zoom-scaled
     // Width alone drops below six hex characters at small zooms. Glyph widths differ per platform font,
     // so the minimum width is the measured width of six of the widest hex digit plus the field's own padding.
@@ -309,6 +325,9 @@ public class ColorDisplay : DataUiDisplayBase
 
     /// <summary>The color swatch, for tests.</summary>
     internal Border Swatch => _swatch;
+
+    /// <summary>What covers the swatch while the selected objects have different colors, for tests.</summary>
+    internal Border DifferentColorsMark => _differentColorsMark;
 
     /// <summary>The picker in the swatch's flyout, for tests.</summary>
     internal CompactColorPicker ColorPicker => _colorPicker;
@@ -569,6 +588,7 @@ public class ColorDisplay : DataUiDisplayBase
     private void SyncUiFromCurrent(bool updateHex, bool updatePicker = true)
     {
         _isShowingDifferentColors = false;
+        _differentColorsMark.IsVisible = false;
         _swatch.Background = new SolidColorBrush(Color.FromRgb(_current.R, _current.G, _current.B));
         if (updatePicker)
         {
@@ -580,12 +600,13 @@ public class ColorDisplay : DataUiDisplayBase
         }
     }
 
-    // Several objects with different colors: blank, as a new row is. The picker shows the channels they share.
+    // Several objects with different colors: no color in the swatch or hex field. The picker shows the channels they share.
     private void ShowNoColor(bool updateHex)
     {
         _isShowingDifferentColors = true;
         _current = default;
         _swatch.Background = null;
+        _differentColorsMark.IsVisible = true;
         _colorPicker.ShowDifferentColors(GetSharedChannels());
         if (updateHex)
         {
