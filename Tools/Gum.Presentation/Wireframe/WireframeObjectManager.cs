@@ -411,6 +411,11 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         return BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(elementSave);
     }
 
+    /// <inheritdoc/>
+    public bool IsShowing(ElementSave element, StateSave state) =>
+        RootGue != null && _selectedState.SelectedElements.Count() == 1 && _selectedState.SelectedElement == element &&
+        (_selectedState.ShownStateSave ?? element.DefaultState) == state;
+
     public bool ReapplySelectedStateLayers()
     {
         if (RootGue != null && ElementShowing != null)
