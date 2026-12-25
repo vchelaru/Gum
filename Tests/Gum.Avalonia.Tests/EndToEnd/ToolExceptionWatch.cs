@@ -1,5 +1,6 @@
 using System.Text;
 using Gum.Avalonia.Diagnostics;
+using Gum.Avalonia.Tests.Harness;
 using Gum.Diagnostics;
 using Gum.Managers;
 using Gum.Plugins;
@@ -17,10 +18,8 @@ internal sealed class ToolExceptionWatch : IDisposable
 {
     private readonly MainOutputViewModel _output;
     private readonly PluginManager _pluginManager;
-    private readonly StringBuilder _outputWritten;
+    private readonly OutputRecorder _outputRecorder;
     private readonly List<string> _outputErrors;
-    private string _outputText;
-    private string _lastOutputEntry;
     private readonly RecordingCrashReporter _crashReporter;
     private readonly IDisposable _dispatcherHook;
     private readonly HashSet<PluginContainer> _enabledAtStart;
@@ -30,11 +29,8 @@ internal sealed class ToolExceptionWatch : IDisposable
         IServiceProvider services = TestAppBuilder.Services;
         _output = services.GetRequiredService<MainOutputViewModel>();
         _pluginManager = services.GetRequiredService<PluginManager>();
-        _outputText = _output.OutputText;
-        _outputWritten = new StringBuilder();
-        _lastOutputEntry = string.Empty;
+        _outputRecorder = new OutputRecorder(_output);
         _outputErrors = new List<string>();
-        _output.PropertyChanged += HandleOutputChanged;
         _output.ErrorAdded += HandleErrorAdded;
         _crashReporter = new RecordingCrashReporter();
         // The head installs this hook at startup: an exception in a posted job (a menu action runs
@@ -56,7 +52,7 @@ internal sealed class ToolExceptionWatch : IDisposable
     }
 
     /// <summary>Everything written to the Output tab since the watch started.</summary>
-    public string OutputWritten => _outputWritten.ToString();
+    public string OutputWritten => _outputRecorder.Written;
 
     /// <summary>Throws when anything since the watch started logged an error or an exception.</summary>
     public void AssertClean()
@@ -66,7 +62,7 @@ internal sealed class ToolExceptionWatch : IDisposable
         {
             problems.AppendLine($"  Output error: {error}");
         }
-        foreach (string line in _outputWritten.ToString().Split('\n').Where(line => line.Contains("Exception", StringComparison.Ordinal)))
+        foreach (string line in OutputWritten.Split('\n').Where(line => line.Contains("Exception", StringComparison.Ordinal)))
         {
             problems.AppendLine($"  Output line naming an exception: {line.Trim()}");
         }
@@ -86,36 +82,13 @@ internal sealed class ToolExceptionWatch : IDisposable
 
     public void Dispose()
     {
-        _output.PropertyChanged -= HandleOutputChanged;
+        _outputRecorder.Dispose();
         _output.ErrorAdded -= HandleErrorAdded;
         _dispatcherHook.Dispose();
     }
 
-    // The Output text is shared by the whole run and drops its older half once it grows long, so
-    // what this watch saw written is collected entry by entry rather than diffed at the end.
-    private void HandleOutputChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(MainOutputViewModel.OutputText))
-        {
-            return;
-        }
-        string text = _output.OutputText;
-        if (text.StartsWith(_outputText, StringComparison.Ordinal))
-        {
-            _lastOutputEntry = text.Substring(_outputText.Length);
-        }
-        else
-        {
-            // Trimmed or cleared: the newest entry starts at the last timestamp.
-            int lastEntry = text.LastIndexOf("\n[", StringComparison.Ordinal);
-            _lastOutputEntry = lastEntry >= 0 ? text.Substring(lastEntry) : text;
-        }
-        _outputWritten.Append(_lastOutputEntry);
-        _outputText = text;
-    }
-
     // ErrorAdded carries no text; the error is the entry just written.
-    private void HandleErrorAdded() => _outputErrors.Add(_lastOutputEntry.Trim());
+    private void HandleErrorAdded() => _outputErrors.Add(_outputRecorder.LastEntry.Trim());
 
     private sealed class RecordingCrashReporter : ICrashReporter
     {
