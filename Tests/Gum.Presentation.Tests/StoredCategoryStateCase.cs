@@ -23,12 +23,13 @@ namespace Gum.Tests.Shared;
 /// <param name="IsThroughMiddle">Whether Row1 is in a component between, which exposes its state for the screen to pick <paramref name="RowState"/>.</param>
 /// <param name="StoredInDerivedRow">The category state a component derived from the row's stores for Box; Row1 is an instance of that one.</param>
 /// <param name="RowStateSets">Another Forms property the state the screen puts Row1 in sets.</param>
+/// <param name="IsRowStateSetByScreen">Whether the screen sets <paramref name="RowState"/> and <paramref name="RowStateSets"/> on Row1.Box itself, with no state of the row.</param>
 /// <param name="ReplacedPick">What a state sets for the property that Row1's component picks itself, and the screen's pick replaces.</param>
 public sealed record StoredCategoryStateCase(string Control, string Category, string Property, string Expected,
     object? Base = null, object? Instance = null, string? Stored = null, bool IsNested = false, object? Exposed = null,
     (string Name, object Value)? Other = null, string? RowState = null, bool IsSelected = false, object? PickedByRow = null,
     bool IsThroughMiddle = false, string? StoredInDerivedRow = null,
-    (string Name, object Value)? RowStateSets = null, object? ReplacedPick = null)
+    (string Name, object Value)? RowStateSets = null, object? ReplacedPick = null, bool IsRowStateSetByScreen = false)
 {
     public static readonly StoredCategoryStateCase[] All =
     {
@@ -80,9 +81,68 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         // The state the screen picks replaces one the row picks itself, which has already disabled the control.
         new("Button", "ButtonCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", ReplacedPick: false),
         new("TextBox", "TextBoxCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", ReplacedPick: false),
+        // The selected state stores the category state and changes the property, which is set after it.
+        new("Button", "ButtonCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", RowStateSets: ("IsEnabled", false), IsSelected: true),
+        new("CheckBox", "CheckBoxCategory", "IsEnabled", "EnabledOn", IsNested: true, RowState: "HighlightedOff", RowStateSets: ("IsChecked", true), IsSelected: true),
+        // The same with both set by the selected state itself, on the control inside the row.
+        new("Button", "ButtonCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", RowStateSets: ("IsEnabled", false), IsSelected: true,
+            IsRowStateSetByScreen: true),
+        // The control is disabled already, so the state's own value changes nothing.
+        new("Button", "ButtonCategory", "IsEnabled", "Highlighted", Instance: false, IsNested: true, RowState: "Highlighted",
+            RowStateSets: ("IsEnabled", false), IsSelected: true),
+        // Nothing sets the property: its default still picks the state.
+        new("Button", "ButtonCategory", "IsEnabled", "Enabled", Stored: "Highlighted"),
+        new("Button", "ButtonCategory", "IsEnabled", "Enabled", Stored: "Highlighted", IsNested: true),
+        new("ScrollViewer", "ScrollBarVisibility", "VerticalScrollBarVisibility", "NoScrollBar", Stored: "VerticalScrollVisible"),
     };
 
     public static IEnumerable<object[]> Indexes() => Enumerable.Range(0, All.Length).Select(index => new object[] { index });
+
+    /// <summary>
+    /// Every combination of what a <paramref name="control"/> with an <c>IsEnabled</c> line is given: by its component, by the
+    /// owner of Box, and by the state the screen puts Row1 in. The expected state is the one a game shows.
+    /// </summary>
+    public static IEnumerable<StoredCategoryStateCase> GetIsEnabledCombinations(string control, string category)
+    {
+        object?[] values = { null, false, true };
+        string?[] states = { null, "Highlighted" };
+        foreach (object? onComponent in values)
+        {
+            foreach (object? onInstance in values)
+            {
+                foreach (string? stored in states)
+                {
+                    yield return new StoredCategoryStateCase(control, category, "IsEnabled", GetEnabledState(onInstance ?? onComponent),
+                        onComponent, onInstance, stored);
+                    foreach (string? rowState in states)
+                    {
+                        foreach (object? rowStateSets in values)
+                        {
+                            foreach ((bool isSelected, bool isThroughMiddle) in new[] { (false, false), (false, true), (true, false), (true, true) })
+                            {
+                                object before = onInstance ?? onComponent ?? true;
+                                // The selected state comes after the control's own, and setting the value the control has does nothing.
+                                bool keepsRowState = isSelected && rowState != null && (rowStateSets ?? before).Equals(before);
+                                yield return new StoredCategoryStateCase(control, category, "IsEnabled",
+                                    keepsRowState ? rowState! : GetEnabledState(rowStateSets ?? before), onComponent, onInstance, stored,
+                                    IsNested: true, RowState: rowState, IsSelected: isSelected, IsThroughMiddle: isThroughMiddle,
+                                    RowStateSets: rowStateSets == null ? null : ("IsEnabled", rowStateSets));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the canvas shows <see cref="RowState"/> where a game shows the control's own state: a component's category state
+    /// stores it, and nothing sets the property. The canvas keeps it because a Slider's states store its thumb's state this way.
+    /// </summary>
+    public bool KeepsRowStateOnCanvas => RowState != null && !IsSelected && Base == null && Instance == null && RowStateSets == null &&
+        (Stored != null || !IsThroughMiddle);
+
+    private static string GetEnabledState(object? isEnabled) => isEnabled is false ? "Disabled" : "Enabled";
 
     /// <summary>
     /// Adds the screen to <paramref name="project"/>, and sets <see cref="Base"/> on <paramref name="control"/>.
@@ -127,14 +187,15 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         }
         if (RowState != null || RowStateSets != null)
         {
-            StateSave rowState = AddState(owner, "RowCategory");
+            StateSave rowState = IsRowStateSetByScreen ? shown : AddState(owner, "RowCategory");
+            string box = IsRowStateSetByScreen ? "Row1.Box" : "Box";
             if (RowState != null)
             {
-                rowState.Variables.Add(new VariableSave { Name = $"Box.{Category}State", Type = Category, Value = RowState, SetsValue = true });
+                rowState.Variables.Add(new VariableSave { Name = $"{box}.{Category}State", Type = Category, Value = RowState, SetsValue = true });
             }
             if (RowStateSets is { } set)
             {
-                rowState.Variables.Add(new VariableSave { Name = $"Box.{set.Name}", Type = TypeOf(set.Name, set.Value), Value = set.Value, SetsValue = true });
+                rowState.Variables.Add(new VariableSave { Name = $"{box}.{set.Name}", Type = TypeOf(set.Name, set.Value), Value = set.Value, SetsValue = true });
             }
             if (ReplacedPick != null)
             {
@@ -143,8 +204,11 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
                 owner.Categories.Single().States.Add(replaced);
                 owner.DefaultState!.Variables.Add(new VariableSave { Name = "RowCategoryState", Type = "RowCategory", Value = replaced.Name, SetsValue = true });
             }
-            string picker = IsThroughMiddle ? "Middle1.MiddleRowState" : "Row1.RowCategoryState";
-            shown.Variables.Add(new VariableSave { Name = picker, Type = "RowCategory", Value = rowState.Name, SetsValue = true });
+            if (!IsRowStateSetByScreen)
+            {
+                string picker = IsThroughMiddle ? "Middle1.MiddleRowState" : "Row1.RowCategoryState";
+                shown.Variables.Add(new VariableSave { Name = picker, Type = "RowCategory", Value = rowState.Name, SetsValue = true });
+            }
         }
         if (PickedByRow != null)
         {

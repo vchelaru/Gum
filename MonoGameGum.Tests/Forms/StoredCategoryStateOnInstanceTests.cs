@@ -4,6 +4,7 @@ using Gum.Tests.Shared;
 using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
+using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
@@ -104,17 +105,87 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
         }
     }
 
+    // The canvas runs the same two in StateSelectionCanvasPrecedenceTests (#9747).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FreshLoad_DefaultOfAnOwnerFurtherOutStoresACategoryState_NothingSetsIsEnabled_ShowsEnabled(bool isBaseScreen)
+    {
+        GumProjectSave project = LoadTheme("");
+        List<ScreenSave> screens = project.Screens.ToList();
+        List<ComponentSave> components = project.Components.ToList();
+        try
+        {
+            ElementSave owner = isBaseScreen ? new ScreenSave { Name = "Owner" } : new ComponentSave { Name = "Owner", BaseType = "Container" };
+            owner.States.Add(new StateSave { Name = "Default", ParentContainer = owner });
+            owner.Instances.Add(new InstanceSave { Name = "Play", BaseType = ComponentName(project, "Button"), ParentContainer = owner });
+            ScreenSave shown = new ScreenSave { Name = "Shown" };
+            shown.States.Add(new StateSave { Name = "Default", ParentContainer = shown });
+            project.Screens.Add(shown);
+            VariableSave stored = new VariableSave { Name = "Play.ButtonCategoryState", Type = "ButtonCategory", Value = "Pushed", SetsValue = true };
+            if (owner is ScreenSave baseScreen)
+            {
+                project.Screens.Add(baseScreen);
+                shown.BaseType = owner.Name;
+                shown.Instances.Add(new InstanceSave { Name = "Play", BaseType = ComponentName(project, "Button"), DefinedByBase = true, ParentContainer = shown });
+                owner.DefaultState!.Variables.Add(stored);
+            }
+            else
+            {
+                project.Components.Add((ComponentSave)owner);
+                shown.Instances.Add(new InstanceSave { Name = "Row1", BaseType = owner.Name, ParentContainer = shown });
+                stored.Name = "Row1." + stored.Name;
+                shown.DefaultState!.Variables.Add(stored);
+            }
+
+            GraphicalUiElement visual = shown.ToGraphicalUiElement();
+
+            visual.GetGraphicalUiElementByName(isBaseScreen ? "Play" : "Row1.Play")!.GetAppliedState("ButtonCategory").ShouldBe("Enabled");
+        }
+        finally
+        {
+            project.Screens.Clear();
+            project.Screens.AddRange(screens);
+            project.Components.Clear();
+            project.Components.AddRange(components);
+        }
+    }
+
+    [Fact]
+    public void SliderStateStoresItsThumbsState_ThumbShowsIt()
+    {
+        GumProjectSave project = LoadTheme("");
+        ScreenSave screen = new ScreenSave { Name = "SliderScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Box", BaseType = ComponentName(project, "Slider"), ParentContainer = screen });
+        screen.DefaultState!.Variables.Add(new VariableSave { Name = "Box.IsEnabled", Type = "bool", Value = false, SetsValue = true });
+        screen.DefaultState.Variables.Add(new VariableSave { Name = "Box.SliderCategoryState", Type = "SliderCategory", Value = "Disabled", SetsValue = true });
+        project.Screens.Add(screen);
+
+        GraphicalUiElement root = screen.ToGraphicalUiElement();
+
+        root.GetGraphicalUiElementByName("Box")!.GetGraphicalUiElementByName("ThumbInstance")!.GetAppliedState("ButtonCategory").ShouldBe("Disabled");
+    }
+
     // The canvas runs the same cases in StoredCategoryStateCanvasTests (#9747).
     [Theory]
     [MemberData(nameof(StoredCategoryStateCase.Indexes), MemberType = typeof(StoredCategoryStateCase))]
     public void FreshLoad_FormsPropertyAndStoredStateDisagree_ShowsTheExpectedState(int caseIndex)
     {
         StoredCategoryStateCase stateCase = StoredCategoryStateCase.All[caseIndex];
+
+        ShowInGame(stateCase).ShouldBe(stateCase.Expected, stateCase.ToString());
+    }
+
+    /// <summary>The state a game shows for <paramref name="stateCase"/>. The shared project is put back afterwards.</summary>
+    private string? ShowInGame(StoredCategoryStateCase stateCase)
+    {
         GumProjectSave project = LoadTheme("");
         ComponentSave control = project.Components.Single(item => item.Name == ComponentName(project, stateCase.Control));
         // The project is shared between tests.
         List<VariableSave> controlVariables = control.DefaultState!.Variables.ToList();
         List<ComponentSave> components = project.Components.ToList();
+        List<ScreenSave> screens = project.Screens.ToList();
         try
         {
             ScreenSave screen = stateCase.AddTo(project, control);
@@ -125,7 +196,7 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
                 visual.ApplyState(stateCase.GetShownState(screen));
             }
 
-            stateCase.GetBox(visual).GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
+            return stateCase.GetBox(visual).GetAppliedState(stateCase.Category);
         }
         finally
         {
@@ -133,6 +204,31 @@ public class StoredCategoryStateOnInstanceTests : FileThemeInputTestBase
             control.DefaultState.Variables.AddRange(controlVariables);
             project.Components.Clear();
             project.Components.AddRange(components);
+            project.Screens.Clear();
+            project.Screens.AddRange(screens);
         }
+    }
+    [Theory]
+    [InlineData("Button", "ButtonCategory")]
+    [InlineData("TextBox", "TextBoxCategory")]
+    public void EveryIsEnabledAndStoredStateCombination_ShowsTheExpectedState(string control, string category)
+    {
+        List<string> differences = new List<string>();
+        int index = 0;
+        foreach (StoredCategoryStateCase stateCase in StoredCategoryStateCase.GetIsEnabledCombinations(control, category))
+        {
+            if (!SweepScale.Includes(index++))
+            {
+                continue;
+            }
+            string? expected = stateCase.Expected;
+            string? shown = ShowInGame(stateCase);
+            if (shown != expected)
+            {
+                differences.Add($"{shown} instead of {expected}: {stateCase}");
+            }
+        }
+
+        differences.ShouldBeEmpty();
     }
 }

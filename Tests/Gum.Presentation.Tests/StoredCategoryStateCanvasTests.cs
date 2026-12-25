@@ -9,6 +9,7 @@ using Gum.ProjectServices;
 using Gum.Tests.Shared;
 using Gum.Wireframe;
 using GumRuntime;
+using MonoGameGum.Tests;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
@@ -49,12 +50,33 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
     public void Canvas_ShowsTheStateAGameShows(int caseIndex)
     {
         StoredCategoryStateCase stateCase = StoredCategoryStateCase.All[caseIndex];
+
+        ShowOnCanvas(stateCase).ShouldBe(stateCase.Expected, stateCase.ToString());
+    }
+
+    /// <summary>The state the canvas shows for <paramref name="stateCase"/>. The project is put back afterwards.</summary>
+    private string? ShowOnCanvas(StoredCategoryStateCase stateCase)
+    {
         string controlName = stateCase.Control == "Button" ? "Controls/ButtonStandard" : "Controls/" + stateCase.Control;
-        ScreenSave screen = stateCase.AddTo(_project, _project.Components.Single(item => item.Name == controlName));
-
-        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, stateCase.GetShownState(screen));
-
-        stateCase.GetBox(root).GetAppliedState(stateCase.Category).ShouldBe(stateCase.Expected, stateCase.ToString());
+        ComponentSave control = _project.Components.Single(item => item.Name == controlName);
+        List<VariableSave> controlVariables = control.DefaultState!.Variables.ToList();
+        List<ComponentSave> components = _project.Components.ToList();
+        List<ScreenSave> screens = _project.Screens.ToList();
+        try
+        {
+            ScreenSave screen = stateCase.AddTo(_project, control);
+            GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, stateCase.GetShownState(screen));
+            return stateCase.GetBox(root).GetAppliedState(stateCase.Category);
+        }
+        finally
+        {
+            control.DefaultState.Variables.Clear();
+            control.DefaultState.Variables.AddRange(controlVariables);
+            _project.Components.Clear();
+            _project.Components.AddRange(components);
+            _project.Screens.Clear();
+            _project.Screens.AddRange(screens);
+        }
     }
 
     [Theory]
@@ -78,6 +100,21 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
     }
 
     [Fact]
+    public void SliderStateStoresItsThumbsState_ThumbShowsIt()
+    {
+        ScreenSave screen = new ScreenSave { Name = "SliderScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Box", BaseType = "Controls/Slider", ParentContainer = screen });
+        screen.DefaultState!.Variables.Add(new VariableSave { Name = "Box.IsEnabled", Type = "bool", Value = false, SetsValue = true });
+        screen.DefaultState.Variables.Add(new VariableSave { Name = "Box.SliderCategoryState", Type = "SliderCategory", Value = "Disabled", SetsValue = true });
+        _project.Screens.Add(screen);
+
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, screen.DefaultState!);
+
+        root.GetGraphicalUiElementByName("Box")!.GetGraphicalUiElementByName("ThumbInstance")!.GetAppliedState("ButtonCategory").ShouldBe("Disabled");
+    }
+
+    [Fact]
     public void Follow_BuildThrows_LeavesNoObserver()
     {
         FormsSetterStates sut = new FormsSetterStates();
@@ -89,5 +126,28 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
         }));
 
         GraphicalUiElement.FormsPropertyObserver.ShouldBeNull();
+    }
+    [Theory]
+    [InlineData("Button", "ButtonCategory")]
+    [InlineData("TextBox", "TextBoxCategory")]
+    public void Canvas_EveryIsEnabledAndStoredStateCombination_ShowsTheStateAGameShows(string control, string category)
+    {
+        List<string> differences = new List<string>();
+        int index = 0;
+        foreach (StoredCategoryStateCase stateCase in StoredCategoryStateCase.GetIsEnabledCombinations(control, category))
+        {
+            if (!SweepScale.Includes(index++))
+            {
+                continue;
+            }
+            string? expected = stateCase.KeepsRowStateOnCanvas ? stateCase.RowState : stateCase.Expected;
+            string? shown = ShowOnCanvas(stateCase);
+            if (shown != expected)
+            {
+                differences.Add($"{shown} instead of {expected}: {stateCase}");
+            }
+        }
+
+        differences.ShouldBeEmpty();
     }
 }
