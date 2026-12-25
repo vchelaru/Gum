@@ -248,7 +248,7 @@ volumeSlider.Value = 50;
 
 On FNA, Gum now turns on text input when a `TextBox` or `PasswordBox` gets focus and turns it off when it loses focus, so an on-screen keyboard no longer opens with nothing to type into. Before, it was on from startup.
 
-If your FNA game reads typed characters without a focused text control, from `TextInputEXT.TextInput` or `GumUI.Keyboard.GetStringTyped()`, call `TextInputEXT.StartTextInput()` when it starts reading and `TextInputEXT.StopTextInput()` when it is done. Gum also stops text input when a text control loses focus, so call `StartTextInput` again after that. Key checks such as `KeyPushed` are not affected.
+If your FNA game reads typed characters without a focused text control, from `TextInputEXT.TextInput` or `GumUI.Keyboard.GetStringTyped()`, call `TextInputEXT.StartTextInput()` once at startup to keep the old behavior. Gum leaves text input on if your game turned it on before a text control got focus. If your game calls `StartTextInput` while a text control has focus, Gum still turns it off when that control loses focus. Key checks such as `KeyPushed` are not affected.
 
 ## Layout
 

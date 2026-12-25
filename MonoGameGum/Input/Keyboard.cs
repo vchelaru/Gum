@@ -935,17 +935,21 @@ internal interface IStartableTextInputSource : IWindowTextInputSource
 }
 
 // Text input that is on or off for the whole process, shared by the keyboards of several GumServices: on while
-// any of them needs it, so one service losing focus does not stop the typing in another.
+// any of them needs it, so one service losing focus does not stop the typing in another. Text input the game
+// already turned on stays on when Gum is done with it.
 internal sealed class SharedTextInput
 {
     private readonly Action _start;
     private readonly Action _stop;
+    private readonly Func<bool> _isActive;
     private int _users;
+    private bool _wasActiveBeforeStart;
 
-    public SharedTextInput(Action start, Action stop)
+    public SharedTextInput(Action start, Action stop, Func<bool> isActive)
     {
         _start = start;
         _stop = stop;
+        _isActive = isActive;
     }
 
     public void Start()
@@ -953,6 +957,7 @@ internal sealed class SharedTextInput
         _users++;
         if (_users == 1)
         {
+            _wasActiveBeforeStart = _isActive();
             _start();
         }
     }
@@ -960,7 +965,7 @@ internal sealed class SharedTextInput
     public void Stop()
     {
         _users--;
-        if (_users == 0)
+        if (_users == 0 && !_wasActiveBeforeStart)
         {
             _stop();
         }
@@ -979,7 +984,8 @@ internal sealed class FnaWindowTextInputSource : IStartableTextInputSource
 {
     private static readonly SharedTextInput _sharedTextInput = new SharedTextInput(
         Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput,
-        Microsoft.Xna.Framework.Input.TextInputEXT.StopTextInput);
+        Microsoft.Xna.Framework.Input.TextInputEXT.StopTextInput,
+        Microsoft.Xna.Framework.Input.TextInputEXT.IsTextInputActive);
 
     public void Subscribe(Action<char> onCharacter) =>
         Microsoft.Xna.Framework.Input.TextInputEXT.TextInput += onCharacter;

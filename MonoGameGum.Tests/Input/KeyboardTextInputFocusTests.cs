@@ -220,7 +220,8 @@ public class KeyboardTextInputFocusTests : BaseTestClass
     public void SharedTextInput_TwoKeyboards_StaysOnUntilBothStop()
     {
         List<string> platformCalls = new List<string>();
-        SharedTextInput shared = new SharedTextInput(() => platformCalls.Add("start"), () => platformCalls.Add("stop"));
+        SharedTextInput shared = new SharedTextInput(
+            () => platformCalls.Add("start"), () => platformCalls.Add("stop"), isActive: () => false);
         FakeStartableTextInput firstWindow = new FakeStartableTextInput(shared);
         FakeStartableTextInput secondWindow = new FakeStartableTextInput(shared);
         IInputReceiverKeyboard first = new Keyboard(firstWindow);
@@ -233,5 +234,27 @@ public class KeyboardTextInputFocusTests : BaseTestClass
 
         second.HideKeyboard();
         platformCalls.ShouldBe(new[] { "start", "stop" });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SharedTextInput_AfterFocusLeaves_IsOnOnlyIfTheGameTurnedItOn(bool gameTurnedItOn)
+    {
+        bool isActive = gameTurnedItOn;
+        SharedTextInput shared = new SharedTextInput(() => isActive = true, () => isActive = false, () => isActive);
+        FormsUtilities.SetKeyboard(new Keyboard(new FakeStartableTextInput(shared)));
+        TextBox textBox = new TextBox();
+        textBox.AddToRoot();
+
+        // Twice, so what Gum remembers from the first focus does not leak into the second.
+        for (int i = 0; i < 2; i++)
+        {
+            textBox.IsFocused = true;
+            isActive.ShouldBeTrue();
+
+            textBox.IsFocused = false;
+            isActive.ShouldBe(gameTurnedItOn);
+        }
     }
 }
