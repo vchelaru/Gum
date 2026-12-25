@@ -40,6 +40,8 @@ A Code tab settings edit is the other trigger: `CodeFileLocationWatcher` sends o
 
 **Element-level:** `ElementName.codsj` alongside the `.gucx`/`.gusx`. Managed by `CodeOutputElementSettingsManager`. Key settings: `GenerationBehavior`, namespace override, custom output path.
 
+**An unreadable element `.codsj` never becomes defaults**, which would give the element another namespace or file name. `LoadOrCreateSettingsFor` throws `UnreadableCodeSettingsException`; use `TryLoadSettingsFor` (or `CodeGenerationService.LoadSettingsToGenerate`, which also reports it) in a new caller, and skip that element's files with a message that names the file. Generating an element that uses the unreadable one is skipped too, and the orphan scan walks no code folders (GUM0058).
+
 **Path settings are stored with `/`.** Both settings classes' `NormalizePathSeparators` turn `\` into `/` on every save and load, so a `.codsj` written on Windows resolves on macOS and Linux; a new path setting goes in that method. The Code tab writes an element's `.codsj` only when its values differ from the saved ones (`CodeOutputElementSettingsManager.HaveSameValues`), since project-wide edits arrive through the same handler.
 
 ## Key Enums

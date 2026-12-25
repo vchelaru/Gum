@@ -123,7 +123,12 @@ public class HeadlessCodeGenerationService : IHeadlessCodeGenerationService
                 continue;
             }
 
-            CodeOutputElementSettings settings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            CodeOutputElementSettings? settings = _elementSettingsManager.TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable);
+            if (settings == null)
+            {
+                host.ReportUnreadableSettings(element, unreadable!);
+                continue;
+            }
             if (settings.GenerationBehavior == GenerationBehavior.NeverGenerate ||
                 (options?.OnlyAutomatic == true && !settings.AutoGenerateOnChange))
             {

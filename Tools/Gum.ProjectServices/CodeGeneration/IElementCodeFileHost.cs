@@ -16,6 +16,12 @@ internal interface IElementCodeFileHost
     /// <summary>Reports that nothing can be generated because no Code Project Root, or no file name, is known.</summary>
     void ReportNoFileLocation(ElementSave element, bool hasFileName, bool hasCodeProjectRoot);
 
+    /// <summary>
+    /// Reports that <paramref name="element"/> was not generated because its own .codsj, or that of an element its
+    /// code uses, cannot be read.
+    /// </summary>
+    void ReportUnreadableSettings(ElementSave element, UnreadableCodeSettings unreadable);
+
     /// <summary>False, after reporting why, when the element cannot become valid code.</summary>
     bool CanGenerate(ElementSave element, CodeOutputProjectSettings projectSettings);
 

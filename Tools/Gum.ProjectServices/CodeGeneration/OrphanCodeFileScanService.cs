@@ -67,6 +67,14 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
         "at the wrong folder.";
 
     /// <summary>
+    /// The message shown when unreadable element settings files kept a scan from looking for code files. Shared by
+    /// the tool and <c>gumcli</c>.
+    /// </summary>
+    public static string GetUnreadableSettingsMessage(IReadOnlyList<UnreadableCodeSettings> unreadableSettings) =>
+        "Did not look for orphaned code files, because it is unknown where some elements' code belongs:\n" +
+        string.Join("\n", unreadableSettings.Select(unreadable => unreadable.Message));
+
+    /// <summary>
     /// Runs <see cref="CreatePlan"/> and <see cref="Execute"/> back to back on the calling thread,
     /// for headless callers such as <c>gumcli codegen --prune</c>.
     /// </summary>
@@ -84,10 +92,11 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
     {
         HashSet<FilePath> expectedGenerated = new HashSet<FilePath>();
         HashSet<FilePath> expectedCustom = new HashSet<FilePath>();
+        List<UnreadableCodeSettings> unreadableSettings = new List<UnreadableCodeSettings>();
         string? codeRoot = ResolveCodeRoot(projectSettings);
         if (codeRoot != null)
         {
-            AddExpectedCodeFiles(project, projectSettings, expectedGenerated, expectedCustom);
+            AddExpectedCodeFiles(project, projectSettings, expectedGenerated, expectedCustom, unreadableSettings);
         }
 
         List<string> elementSettingsDirectories = new List<string>();
@@ -105,6 +114,7 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
             codeRoot, expectedGenerated, expectedCustom, elementSettingsDirectories, expectedElementSettings)
         {
             AdditionalCodeRoots = additionalCodeRoots,
+            UnreadableSettings = unreadableSettings,
             CurrentMapping = CreateMapping(projectSettings),
             PreviousMapping = previousSettings == null ? null : CreateMapping(previousSettings),
         };
@@ -131,21 +141,24 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
         List<OrphanCodeFile> orphans = new List<OrphanCodeFile>();
         string? truncatedRoot = null;
 
-        if (plan.CodeRoot != null && AddCodeFileOrphans(plan, plan.CodeRoot, orphans, cancellationToken,
-                new[] { plan.CurrentMapping, plan.PreviousMapping }))
+        if (plan.UnreadableSettings.Count == 0)
         {
-            truncatedRoot = plan.CodeRoot;
-        }
-        foreach (string additionalRoot in plan.AdditionalCodeRoots)
-        {
-            if (AddCodeFileOrphans(plan, additionalRoot, orphans, cancellationToken, new[] { plan.PreviousMapping }))
+            if (plan.CodeRoot != null && AddCodeFileOrphans(plan, plan.CodeRoot, orphans, cancellationToken,
+                    new[] { plan.CurrentMapping, plan.PreviousMapping }))
             {
-                truncatedRoot ??= additionalRoot;
+                truncatedRoot = plan.CodeRoot;
+            }
+            foreach (string additionalRoot in plan.AdditionalCodeRoots)
+            {
+                if (AddCodeFileOrphans(plan, additionalRoot, orphans, cancellationToken, new[] { plan.PreviousMapping }))
+                {
+                    truncatedRoot ??= additionalRoot;
+                }
             }
         }
         AddElementSettingsOrphans(plan, orphans, cancellationToken);
 
-        return new OrphanCodeFileScanResult(orphans, truncatedRoot, plan.CodeRoot);
+        return new OrphanCodeFileScanResult(orphans, truncatedRoot, plan.CodeRoot) { UnreadableSettings = plan.UnreadableSettings };
     }
 
     /// <summary>
@@ -185,17 +198,23 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
     }
 
     private void AddExpectedCodeFiles(GumProjectSave project, CodeOutputProjectSettings projectSettings,
-        HashSet<FilePath> expectedGenerated, HashSet<FilePath> expectedCustom)
+        HashSet<FilePath> expectedGenerated, HashSet<FilePath> expectedCustom, List<UnreadableCodeSettings> unreadableSettings)
     {
         foreach (ElementSave element in GetCodeGeneratedElements(project))
         {
+            CodeOutputElementSettings? elementSettings = _elementSettingsManager.TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable);
+            if (elementSettings == null)
+            {
+                unreadableSettings.Add(unreadable!);
+                continue;
+            }
+
             if (_codeGenerator.IsElementBlockedByEngineProfile(element))
             {
                 // Code generation skips it, so its files are orphans exactly like a deleted element's.
                 continue;
             }
 
-            CodeOutputElementSettings elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
             VisualApi visualApi = _codeGenerator.GetVisualApiForElement(element);
 
             FilePath? generatedFileName = _fileLocationsService.GetGeneratedFileName(

@@ -111,7 +111,8 @@ public class CodeFileDeleteService
 
     /// <summary>
     /// Removes the derived files for a deleted element - the <c>.Generated.cs</c> and the
-    /// per-element <c>.codsj</c> settings file - with no prompt. The custom code file is never
+    /// per-element <c>.codsj</c> settings file - with no prompt. When the settings file can't be read, says
+    /// so and leaves every file. The custom code file is never
     /// touched here; that decision belongs to <see cref="HandleConfirmDelete"/>.
     /// </summary>
     public void ReconcileFilesForDeletedElement(ElementSave element, CodeOutputProjectSettings projectSettings)
@@ -121,7 +122,15 @@ public class CodeFileDeleteService
             return;
         }
 
-        CodeOutputElementSettings elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+        CodeOutputElementSettings? elementSettings = _elementSettingsManager.TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable);
+        if (elementSettings == null)
+        {
+            if (!string.IsNullOrEmpty(projectSettings.CodeProjectRoot))
+            {
+                _dialogService.ShowMessage($"The code files of \"{element.Name}\" were not deleted. {unreadable!.Message}");
+            }
+            return;
+        }
         if (elementSettings.GenerationBehavior == GenerationBehavior.NeverGenerate)
         {
             return;
@@ -173,15 +182,15 @@ public class CodeFileDeleteService
     }
 
     /// <summary>
-    /// Elements whose code files Gum owns: Screens and Components that aren't hand-managed. A file
-    /// that can't be read is treated as edited, so the user is asked rather than losing it silently.
+    /// Elements whose code files Gum owns: Screens and Components that aren't hand-managed. One whose
+    /// settings can't be read is left out, since it is unknown which files are its own.
     /// </summary>
     private IEnumerable<ElementSave> GetGeneratedElements(Array objects)
     {
         return objects.OfType<ElementSave>()
             .Where(IsGeneratedElement)
-            .Where(item => _elementSettingsManager.LoadOrCreateSettingsFor(item).GenerationBehavior
-                != GenerationBehavior.NeverGenerate);
+            .Where(item => _elementSettingsManager.TryLoadSettingsFor(item, out _) is { } settings
+                && settings.GenerationBehavior != GenerationBehavior.NeverGenerate);
     }
 
     private static bool IsGeneratedElement(ElementSave element) => element is ComponentSave or ScreenSave;

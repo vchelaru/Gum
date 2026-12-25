@@ -995,6 +995,38 @@ public class CodegenCommandTests : BaseTestClass
         result.StandardOutput.ShouldContain("Pruned 0");
     }
 
+    /// <summary>
+    /// An element whose .codsj cannot be read is skipped, as is one whose code uses it; the rest generate, and
+    /// --prune removes nothing (#9871).
+    /// </summary>
+    [Fact]
+    public void Codegen_UnreadableElementCodeSettings_SkipsThatElement_GeneratesTheOthers_AndPrunesNothing()
+    {
+        string gumxPath = CreateProjectWithCodeSettings();
+        RunEdit(gumxPath, """
+            { "op": "addComponent", "name": "Broken" },
+            { "op": "addComponent", "name": "Fine" },
+            { "op": "addScreen", "name": "UsesBroken" },
+            { "op": "addInstance", "element": "UsesBroken", "name": "Inner", "type": "Broken" }
+            """);
+        string settingsPath = Path.Combine(TempDirectory, "Components", "Broken.codsj");
+        File.WriteAllText(settingsPath, "{ \"Namespace\": ");
+        string leftover = WriteGeneratedFile("DeletedScreen");
+
+        CliTestHelper result = CliTestHelper.Run("codegen", gumxPath, "--prune");
+
+        result.ExitCode.ShouldBe(1, customMessage: result.StandardOutput);
+        result.StandardError.ShouldContain("Did not generate code for \"Broken\"");
+        result.StandardError.ShouldContain("Did not generate code for \"UsesBroken\"");
+        result.StandardError.ShouldContain("Broken.codsj");
+        result.StandardError.ShouldContain("Did not look for orphaned code files");
+        string[] generated = Directory.GetFiles(TempDirectory, "*.Generated.cs", SearchOption.AllDirectories);
+        generated.ShouldContain(file => Path.GetFileName(file).StartsWith("Fine"));
+        generated.ShouldNotContain(file => Path.GetFileName(file).StartsWith("Broken") || Path.GetFileName(file).StartsWith("UsesBroken"));
+        File.Exists(leftover).ShouldBeTrue();
+        File.ReadAllText(settingsPath).ShouldBe("{ \"Namespace\": ");
+    }
+
     private string CreateProjectWithCodeSettings()
     {
         string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");

@@ -189,6 +189,89 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(Path.Combine(_tempDirectory, "ProjectCodeSettings.codsj")).ShouldBeTrue();
     }
 
+    /// <summary>An unreadable .codsj shows its error, generates nothing, and no edit is saved over it (#9871).</summary>
+    [Fact]
+    public void UnreadableElementSettings_ShowTheError_GenerateNothing_AndAreNotWrittenOver()
+    {
+        (ScreenSave screen, CodeOutputProjectSettings settings, string settingsFile) = SelectScreenWithSettingsFile("{");
+        CodeOutputTabController controller = CreateController();
+
+        controller.LoadCodeSettingsFile(screen);
+        controller.HandleRefreshAndExport(settings);
+
+        _viewModel.ElementSettingsLoadError.ShouldNotBeNull().ShouldContain("MyScreen.codsj");
+        _viewModel.Code.ShouldContain("MyScreen.codsj");
+        _generatedFileWrites.ShouldBe(0);
+
+        _view.Object.CodeOutputElementSettings!.Namespace = "Typed";
+        controller.HandleCodeOutputPropertyChanged(settings);
+        File.ReadAllText(settingsFile).ShouldBe("{");
+
+        // Fixed on disk but not loaded yet: the view still holds the stand-in settings.
+        File.WriteAllText(settingsFile, "{ \"Namespace\": \"Fixed\" }");
+        _view.Object.CodeOutputElementSettings!.Namespace = "Typed";
+        controller.HandleCodeOutputPropertyChanged(settings);
+        File.ReadAllText(settingsFile).ShouldBe("{ \"Namespace\": \"Fixed\" }");
+        _view.Object.CodeOutputElementSettings!.Namespace.ShouldBe("Fixed");
+        _viewModel.ElementSettingsLoadError.ShouldBeNull();
+    }
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_WhenTheFileBecameUnreadableSinceItWasLoaded_KeepsTheFile_AndShowsTheError()
+    {
+        (ScreenSave screen, CodeOutputProjectSettings settings, string settingsFile) = SelectScreenWithSettingsFile("{}");
+        CodeOutputTabController controller = CreateController();
+        controller.LoadCodeSettingsFile(screen);
+        File.WriteAllText(settingsFile, "<<<<<<< HEAD");
+
+        _view.Object.CodeOutputElementSettings!.Namespace = "Typed";
+        controller.HandleCodeOutputPropertyChanged(settings);
+
+        File.ReadAllText(settingsFile).ShouldBe("<<<<<<< HEAD");
+        _viewModel.ElementSettingsLoadError.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void RefreshCodeDisplay_WhenAnElementItsCodeUsesHasUnreadableSettings_ShowsWhichFile()
+    {
+        (ScreenSave screen, CodeOutputProjectSettings settings, _) = SelectScreenWithSettingsFile("{ \"GenerationBehavior\": 2 }");
+        ComponentSave used = new() { Name = "Used", BaseType = "Container" };
+        used.States.Add(new StateSave { Name = "Default", ParentContainer = used });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(used);
+        screen.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Used", ParentContainer = screen });
+        Directory.CreateDirectory(Path.Combine(_tempDirectory, "Components"));
+        File.WriteAllText(Path.Combine(_tempDirectory, "Components", "Used.codsj"), "null");
+        CodeOutputTabController controller = CreateController();
+
+        controller.LoadCodeSettingsFile(screen);
+        controller.HandleRefreshAndExport(settings);
+
+        _viewModel.ElementSettingsLoadError.ShouldBeNull();
+        _viewModel.Code.ShouldContain("Used.codsj");
+        _generatedFileWrites.ShouldBe(0);
+    }
+
+    private (ScreenSave Screen, CodeOutputProjectSettings Settings, string SettingsFile) SelectScreenWithSettingsFile(string contents)
+    {
+        GumProjectSave project = new() { FullFileName = Path.Combine(_tempDirectory, "Game.gumx") };
+        ScreenSave screen = CreateScreenWithDefaultState(project);
+        ObjectFinder.Self.GumProjectSave = project;
+        _projectState.Setup(p => p.GumProjectSave).Returns(project);
+        _selectedState.Setup(s => s.SelectedElement).Returns(screen);
+        _tabSelectionState.Setup(t => t.IsSelected).Returns(true);
+        _view.SetupProperty(v => v.CodeOutputElementSettings);
+        string settingsFile = Path.Combine(_tempDirectory, "Screens", "MyScreen.codsj");
+        Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
+        File.WriteAllText(settingsFile, contents);
+        CodeOutputProjectSettings settings = new()
+        {
+            CodeProjectRoot = _tempDirectory + Path.DirectorySeparatorChar,
+            RootNamespace = "MyGame",
+            OutputLibrary = OutputLibrary.MonoGame
+        };
+        return (screen, settings, settingsFile);
+    }
+
     [Fact]
     public void HandleCodeOutputPropertyChanged_OnlyAProjectSettingChanged_WritesNoElementCodsj()
     {
@@ -756,7 +839,7 @@ public class CodeOutputTabControllerTests : BaseTestClass
             _elementSettingsManager,
             new CustomCodeHeaderRewriter(_codeGenerator, new CustomCodeGenerator(_codeGenerator, _codeGenNameVerifier)),
             backups,
-            new ElementCodeRegenerator(_codeGenerationService, _elementSettingsManager),
+            new ElementCodeRegenerator(_codeGenerationService),
             _headerDialog.Object);
         _messenger.Register<CustomCodeHeadersChangedMessage>(this, (_, message) =>
             message.RegeneratedElementNames.AddRange(updater.Update(ObjectFinder.Self.GumProjectSave!, new FilePath(Path.Combine(_tempDirectory, "Game.gumx")),

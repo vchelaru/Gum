@@ -151,6 +151,11 @@ public static class EditCommand
             return 1;
         }
 
+        foreach (string warning in pendingFiles?.Warnings ?? Array.Empty<string>())
+        {
+            Console.Error.WriteLine($"warning: {warning}");
+        }
+
         // On stderr with --json, so stdout stays a JSON document.
         TextWriter notesWriter = json ? Console.Error : Console.Out;
         foreach (string note in editResult.Notes)

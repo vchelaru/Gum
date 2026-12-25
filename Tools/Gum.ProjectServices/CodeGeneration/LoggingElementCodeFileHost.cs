@@ -28,6 +28,9 @@ internal class LoggingElementCodeFileHost : IElementCodeFileHost
         ? "Code project root must be specified before generating code"
         : $"Generated file name could not be determined for \"{element.Name}\"");
 
+    public void ReportUnreadableSettings(ElementSave element, UnreadableCodeSettings unreadable) =>
+        _logger.PrintError(ElementCodeFileGenerator.GetUnreadableSettingsMessage(element, unreadable));
+
     public bool CanGenerate(ElementSave element, CodeOutputProjectSettings projectSettings) => _gate?.Passes(element) ?? true;
 
     public bool ShouldGenerateMissing(IReadOnlyList<ElementSave> missing)

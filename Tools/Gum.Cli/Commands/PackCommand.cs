@@ -169,9 +169,18 @@ public static class PackCommand
                 return 2;
             }
 
-            List<string> debugOnlyNames = shake.SkipDebugOnly
-                ? FindDebugOnlyElementNames(project, projectDirectory)
-                : new List<string>();
+            List<string> debugOnlyNames;
+            try
+            {
+                debugOnlyNames = shake.SkipDebugOnly
+                    ? FindDebugOnlyElementNames(project, projectDirectory)
+                    : new List<string>();
+            }
+            catch (UnreadableCodeSettingsException exception)
+            {
+                Console.Error.WriteLine($"error: {exception.Message}");
+                return 2;
+            }
             if (!shake.Enabled)
             {
                 // Without --shake every element is kept, so every element is a root; Debug Only ones are skipped.

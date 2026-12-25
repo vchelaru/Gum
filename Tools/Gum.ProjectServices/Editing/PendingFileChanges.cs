@@ -29,6 +29,7 @@ public class PendingFileChanges : IElementAnimationsProvider
     private readonly List<(BehaviorSave Behavior, string OldName)> _renamedBehaviors = new List<(BehaviorSave, string)>();
     private readonly HashSet<BehaviorSave> _changedBehaviors = new HashSet<BehaviorSave>();
     private readonly List<(ElementSave Source, ElementSave Copy)> _duplicates = new List<(ElementSave, ElementSave)>();
+    private readonly List<string> _warnings = new List<string>();
 
     /// <summary>
     /// Creates the changes for <paramref name="project"/>. A project that was never saved has no folder, so
@@ -43,6 +44,9 @@ public class PendingFileChanges : IElementAnimationsProvider
             _isJsonFormat = GumProjectSave.IsJsonFormat(project.FullFileName);
         }
     }
+
+    /// <summary>What <see cref="Commit"/> could not carry over, for the caller to show.</summary>
+    public IReadOnlyList<string> Warnings => _warnings;
 
     /// <summary>Whether anything is waiting to be written.</summary>
     public bool HasChanges => _originalNames.Count > 0 || _changedAnimations.Count > 0 || _renamedBehaviors.Count > 0 || _changedBehaviors.Count > 0
@@ -222,7 +226,14 @@ public class PendingFileChanges : IElementAnimationsProvider
             new FixedProjectDirectoryProvider(_projectDirectory));
         foreach ((ElementSave source, ElementSave copy) in _duplicates)
         {
-            settings.CopySettings(source, copy);
+            try
+            {
+                settings.CopySettings(source, copy);
+            }
+            catch (UnreadableCodeSettingsException exception)
+            {
+                _warnings.Add($"\"{copy.Name}\" has default code settings. {exception.Message}");
+            }
         }
 
         bool useCompact = project.Version >= (int)GumProjectSave.GumxVersions.AttributeVersion;
