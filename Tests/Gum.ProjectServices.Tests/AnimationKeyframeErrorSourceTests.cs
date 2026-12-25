@@ -76,6 +76,40 @@ public class AnimationKeyframeErrorSourceTests
         errors[0].Message.ShouldContain("Could not deserialize the XML file");
     }
 
+    [Fact]
+    public void GetErrors_ReportsAnError_WhateverTheReaderThrew()
+    {
+        ComponentSave element = ElementWithCategorizedState("Cat", "Idle");
+        _animationsProvider
+            .Setup(provider => provider.GetAnimationsFor(element, It.IsAny<GumProjectSave>()))
+            .Throws(new System.InvalidOperationException("Unexpected content"));
+
+        ErrorResult error = CreateSut().GetErrors(element, new GumProjectSave()).ShouldHaveSingleItem();
+
+        error.Code.ShouldBe("GUM0042");
+        error.Message.ShouldContain("Unexpected content");
+    }
+
+    [Fact]
+    public void GetErrors_ReportsNoError_ForAKeyframeIntoAnInstance_WhateverTheReaderThrewForItsFile()
+    {
+        ComponentSave icon = new ComponentSave { Name = "Icon" };
+        ComponentSave element = new ComponentSave { Name = "Foo" };
+        element.Instances.Add(new InstanceSave { Name = "IconInstance", BaseType = "Icon", ParentContainer = element });
+        GumProjectSave project = new GumProjectSave();
+        project.Components.Add(icon);
+        AnimationSave walk = new AnimationSave { Name = "Walk" };
+        walk.Animations.Add(new AnimationReferenceSave { Name = "IconInstance.Blink" });
+        ElementAnimationsSave animations = new ElementAnimationsSave();
+        animations.Animations.Add(walk);
+        GivenAnimations(element, animations);
+        _animationsProvider
+            .Setup(provider => provider.GetAnimationsFor(icon, It.IsAny<GumProjectSave>()))
+            .Throws(new System.InvalidOperationException("Unexpected content"));
+
+        CreateSut().GetErrors(element, project).ShouldBeEmpty();
+    }
+
     private AnimationKeyframeErrorSource CreateSut()
     {
         return new AnimationKeyframeErrorSource(_animationsProvider.Object);

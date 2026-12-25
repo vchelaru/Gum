@@ -9,17 +9,18 @@ namespace Gum.DataTypes.Serialization.Json;
 internal sealed class BehaviorSaveJson
 {
     public string Name { get; set; } = "";
-    public StateSaveJson RequiredVariables { get; set; } = new StateSaveJson();
+    private StateSaveJson _requiredVariables = new StateSaveJson();
+    public StateSaveJson RequiredVariables { get => _requiredVariables; set => _requiredVariables = JsonNull.RequireProperty(value, nameof(RequiredVariables)); }
     private List<VariableSaveJson> _formsProperties = new List<VariableSaveJson>();
-    public List<VariableSaveJson> FormsProperties { get => _formsProperties; set => _formsProperties = value ?? throw JsonNullCollection.For(nameof(FormsProperties)); }
+    public List<VariableSaveJson> FormsProperties { get => _formsProperties; set => _formsProperties = JsonNull.RequireListOfObjects(value, nameof(FormsProperties)); }
     private List<string> _toolOnlyVariableReferences = new List<string>();
-    public List<string> ToolOnlyVariableReferences { get => _toolOnlyVariableReferences; set => _toolOnlyVariableReferences = value ?? throw JsonNullCollection.For(nameof(ToolOnlyVariableReferences)); }
+    public List<string> ToolOnlyVariableReferences { get => _toolOnlyVariableReferences; set => _toolOnlyVariableReferences = JsonNull.RequireList(value, nameof(ToolOnlyVariableReferences)); }
     private List<StateSaveCategoryJson> _categories = new List<StateSaveCategoryJson>();
-    public List<StateSaveCategoryJson> Categories { get => _categories; set => _categories = value ?? throw JsonNullCollection.For(nameof(Categories)); }
+    public List<StateSaveCategoryJson> Categories { get => _categories; set => _categories = JsonNull.RequireListOfObjects(value, nameof(Categories)); }
     private List<BehaviorInstanceSaveJson> _requiredInstances = new List<BehaviorInstanceSaveJson>();
-    public List<BehaviorInstanceSaveJson> RequiredInstances { get => _requiredInstances; set => _requiredInstances = value ?? throw JsonNullCollection.For(nameof(RequiredInstances)); }
+    public List<BehaviorInstanceSaveJson> RequiredInstances { get => _requiredInstances; set => _requiredInstances = JsonNull.RequireListOfObjects(value, nameof(RequiredInstances)); }
     private List<string> _requiredAnimations = new List<string>();
-    public List<string> RequiredAnimations { get => _requiredAnimations; set => _requiredAnimations = value ?? throw JsonNullCollection.For(nameof(RequiredAnimations)); }
+    public List<string> RequiredAnimations { get => _requiredAnimations; set => _requiredAnimations = JsonNull.RequireList(value, nameof(RequiredAnimations)); }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public string? DefaultImplementation { get; set; }
 }

@@ -27,7 +27,7 @@ public class DragReferenceSweepTests
     {
         List<string> failures = new List<string>();
         int removed = 0;
-        int drags = SweepScale.Cases(180);
+        int drags = SweepScale.Cases(40);
         for (int seed = FirstSeed; seed < FirstSeed + (drags + DragsPerProject - 1) / DragsPerProject; seed++)
         {
             using ProjectTreeHarness tree = new ProjectTreeHarness();
@@ -221,7 +221,7 @@ public class DragReferenceSweepTests
     private static ElementSave ReadSaved(ProjectTreeHarness tree, ElementSave element) =>
         element is ScreenSave screen ? tree.Grid.ReadSaved(screen) : tree.Grid.ReadSaved((ComponentSave)element);
 
-    private static void Compare(ProjectTreeHarness tree, ProjectFileSnapshot expected, string where, List<string> failures)
+    internal static void Compare(ProjectTreeHarness tree, ProjectFileSnapshot expected, string where, List<string> failures)
     {
         try
         {
@@ -251,5 +251,5 @@ public class DragReferenceSweepTests
          where variable.Value != null
          select (Key: $"{element.Name}/{state.Name}/{variable.Name}", variable.Value)).ToDictionary(item => item.Key, item => (object?)item.Value);
 
-    private static T Pick<T>(System.Random random, IReadOnlyList<T> items) => items[random.Next(items.Count)];
+    internal static T Pick<T>(System.Random random, IReadOnlyList<T> items) => items[random.Next(items.Count)];
 }

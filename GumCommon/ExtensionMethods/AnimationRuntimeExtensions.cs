@@ -76,9 +76,9 @@ public static class AnimationRuntimeExtensions
         AnimationSave? animationSave = null;
         ElementSave? subAnimationElement = null;
 
-        if (element == null)
+        if (element == null || string.IsNullOrEmpty(animationReferenceSave.Name))
         {
-            // No element to resolve the reference against (e.g. no project loaded).
+            // No element to resolve the reference against (e.g. no project loaded), or nothing to resolve.
         }
         else if (string.IsNullOrEmpty(animationReferenceSave.SourceObject))
         {

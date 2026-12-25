@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.IO;
 using Gum.Bundle;
@@ -195,19 +194,10 @@ public static class GumAnimationLoader
         return loaded;
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\") under Gum.StateAnimation.SaveClasses.*.")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
     private static ElementAnimationsSave ReadAnimationFile(IGumFileProvider provider, string path)
     {
         using Stream stream = provider.OpenRead(path);
-        if (path.EndsWith("." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase))
-        {
-            using StreamReader reader = new StreamReader(stream);
-            return Gum.DataTypes.Serialization.Json.GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd());
-        }
-        return FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream);
+        return ElementAnimationsSave.Load(stream, path.EndsWith("." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

@@ -31,9 +31,8 @@ public class ElementAnimationsSaveLoadStreamTests
             contents = Encoding.UTF8.GetPreamble().Concat(contents).ToArray();
         }
 
-        ElementAnimationsSave? save = ElementAnimationsSave.Load(new MemoryStream(contents), isJsonFormat);
+        ElementAnimationsSave save = ElementAnimationsSave.Load(new MemoryStream(contents), isJsonFormat);
 
-        save.ShouldNotBeNull();
         save.Animations.Select(animation => animation.Name).ShouldBe(new[] { "Fade" });
     }
 
@@ -55,9 +54,10 @@ public class ElementAnimationsSaveLoadStreamTests
     }
 
     [Fact]
-    public void LoadStream_ReturnsNull_ForNilXmlRoot()
+    public void LoadStream_Throws_ForNilXmlRoot()
     {
-        ElementAnimationsSave.Load(new MemoryStream(Encoding.UTF8.GetBytes(NilXml)), isJsonFormat: false).ShouldBeNull();
+        Should.Throw<IOException>(() => ElementAnimationsSave.Load(new MemoryStream(Encoding.UTF8.GetBytes(NilXml)), isJsonFormat: false))
+            .Message.ShouldContain("holds null");
     }
 
     private static byte[] GetContents(bool isJsonFormat, string animationName) =>

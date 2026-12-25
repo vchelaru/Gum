@@ -313,6 +313,31 @@ With `TextRuntime.UseFontOversampling` on, `OutlineThickness` and `DropshadowBlu
 
 If your `FontCache` holds oversampled sizes of a font with an outline or a shadow, build them again with both multiplied by the zoom. At 2x, `_o1` in the file name becomes `_o2`, and `_ds2` becomes `_ds4`.
 
+## raylib
+
+### Loading on a Thread Without an OpenGL Context Throws
+
+On raylib, creating a texture or font on a thread without a current OpenGL context now throws, whatever `MissingFileBehavior` is. Before, Gum kept an empty texture, so the image stayed missing even when the main thread loaded it later.
+
+Load on the main thread. If the load follows an `await`, call `UseSingleThreadedAsync`.
+
+❌ Old:
+
+```csharp
+// Initialize
+GumUI.Initialize();
+```
+
+✅ New:
+
+```csharp
+// Initialize
+GumUI.Initialize();
+GumUI.UseSingleThreadedAsync();
+```
+
+See [Loading on Another Thread With raylib](../../code/async-programming.md#loading-on-another-thread-with-raylib).
+
 ## States
 
 ### Empty Nullable Variables Set Null

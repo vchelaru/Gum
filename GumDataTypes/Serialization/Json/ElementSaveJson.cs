@@ -1,6 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Gum.DataTypes.Behaviors;
 
@@ -36,17 +36,17 @@ internal sealed class ElementSaveJson
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public string? BaseType { get; set; }
     private List<StateSaveJson> _states = new List<StateSaveJson>();
-    public List<StateSaveJson> States { get => _states; set => _states = value ?? throw JsonNullCollection.For(nameof(States)); }
+    public List<StateSaveJson> States { get => _states; set => _states = JsonNull.RequireListOfObjects(value, nameof(States)); }
     private List<StateSaveCategoryJson> _categories = new List<StateSaveCategoryJson>();
-    public List<StateSaveCategoryJson> Categories { get => _categories; set => _categories = value ?? throw JsonNullCollection.For(nameof(Categories)); }
+    public List<StateSaveCategoryJson> Categories { get => _categories; set => _categories = JsonNull.RequireListOfObjects(value, nameof(Categories)); }
     private List<InstanceSaveJson> _instances = new List<InstanceSaveJson>();
-    public List<InstanceSaveJson> Instances { get => _instances; set => _instances = value ?? throw JsonNullCollection.For(nameof(Instances)); }
+    public List<InstanceSaveJson> Instances { get => _instances; set => _instances = JsonNull.RequireListOfObjects(value, nameof(Instances)); }
     private List<EventSaveJson> _events = new List<EventSaveJson>();
-    public List<EventSaveJson> Events { get => _events; set => _events = value ?? throw JsonNullCollection.For(nameof(Events)); }
+    public List<EventSaveJson> Events { get => _events; set => _events = JsonNull.RequireListOfObjects(value, nameof(Events)); }
     private List<ElementBehaviorReferenceJson> _behaviors = new List<ElementBehaviorReferenceJson>();
-    public List<ElementBehaviorReferenceJson> Behaviors { get => _behaviors; set => _behaviors = value ?? throw JsonNullCollection.For(nameof(Behaviors)); }
+    public List<ElementBehaviorReferenceJson> Behaviors { get => _behaviors; set => _behaviors = JsonNull.RequireListOfObjects(value, nameof(Behaviors)); }
     private List<string> _variablesHiddenFromInstances = new List<string>();
-    public List<string> VariablesHiddenFromInstances { get => _variablesHiddenFromInstances; set => _variablesHiddenFromInstances = value ?? throw JsonNullCollection.For(nameof(VariablesHiddenFromInstances)); }
+    public List<string> VariablesHiddenFromInstances { get => _variablesHiddenFromInstances; set => _variablesHiddenFromInstances = JsonNull.RequireList(value, nameof(VariablesHiddenFromInstances)); }
     // Null rather than empty when the element has no animation files, so the property is left out, as in XML.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? AnimationFiles { get; set; }
@@ -133,11 +133,31 @@ internal static class ElementBehaviorReferenceJsonMapper
 }
 
 /// <summary>
-/// The error for a list property written as an explicit JSON <c>null</c>. Every list property of the JSON shapes
-/// throws this from its setter, so a hand-written file gets the property name instead of a LINQ argument message.
+/// Refuses an explicit JSON <c>null</c> where the save classes need an object, with an error that says where it is.
 /// </summary>
-internal static class JsonNullCollection
+internal static class JsonNull
 {
-    public static ArgumentNullException For(string propertyName) =>
-        new ArgumentNullException(propertyName, $"\"{propertyName}\" is null. Write an empty list ([]) or leave the property out.");
+    /// <summary>The file's root, which is null when the whole file is <c>null</c>.</summary>
+    public static T RequireObject<T>(T? root) where T : class =>
+        root ?? throw new JsonException("The file holds null instead of a JSON object.");
+
+    public static T RequireProperty<T>(T? value, string propertyName) where T : class =>
+        value ?? throw new JsonException($"\"{propertyName}\" is null. Write an object ({{}}) or leave the property out.");
+
+    /// <summary>Every list property of the JSON shapes calls this, or <see cref="RequireListOfObjects"/>, from its setter.</summary>
+    public static List<T> RequireList<T>(List<T>? list, string propertyName) =>
+        list ?? throw new JsonException($"\"{propertyName}\" is null. Write an empty list ([]) or leave the property out.");
+
+    /// <summary><see cref="RequireList"/> for a list whose entries are mapped to save classes, so none may be null.</summary>
+    public static List<T> RequireListOfObjects<T>(List<T>? list, string propertyName) where T : class
+    {
+        foreach (T? item in RequireList(list, propertyName))
+        {
+            if (item == null)
+            {
+                throw new JsonException($"\"{propertyName}\" has a null entry.");
+            }
+        }
+        return list!;
+    }
 }

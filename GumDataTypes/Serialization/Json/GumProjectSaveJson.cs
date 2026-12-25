@@ -44,9 +44,9 @@ internal sealed class GumProjectSaveJson
     public int GridSize { get; set; }
     public bool RestrictFileNamesForAndroid { get; set; }
     private List<GuideRectangle> _guides = new List<GuideRectangle>();
-    public List<GuideRectangle> Guides { get => _guides; set => _guides = value ?? throw JsonNullCollection.For(nameof(Guides)); }
+    public List<GuideRectangle> Guides { get => _guides; set => _guides = JsonNull.RequireList(value, nameof(Guides)); }
     private List<string> _favoriteComponents = new List<string>();
-    public List<string> FavoriteComponents { get => _favoriteComponents; set => _favoriteComponents = value ?? throw JsonNullCollection.For(nameof(FavoriteComponents)); }
+    public List<string> FavoriteComponents { get => _favoriteComponents; set => _favoriteComponents = JsonNull.RequireList(value, nameof(FavoriteComponents)); }
     /// <summary>Null (and so omitted) unless <c>gumcli pack --shake</c> trimmed elements.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public List<string>? TrimmedElements { get; set; }
@@ -55,7 +55,7 @@ internal sealed class GumProjectSaveJson
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public string? EngineProfile { get; set; }
     private List<string> _localizationFiles = new List<string>();
-    public List<string> LocalizationFiles { get => _localizationFiles; set => _localizationFiles = value ?? throw JsonNullCollection.For(nameof(LocalizationFiles)); }
+    public List<string> LocalizationFiles { get => _localizationFiles; set => _localizationFiles = JsonNull.RequireList(value, nameof(LocalizationFiles)); }
     public bool ShowLocalizationInGum { get; set; }
     public int CurrentLanguageIndex { get; set; }
     /// <summary>Null (and so omitted) unless the project lists design token files.</summary>
@@ -68,13 +68,13 @@ internal sealed class GumProjectSaveJson
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PackFontsIntoSharedAtlas { get; set; }
     private List<ElementReferenceJson> _screenReferences = new List<ElementReferenceJson>();
-    public List<ElementReferenceJson> ScreenReferences { get => _screenReferences; set => _screenReferences = value ?? throw JsonNullCollection.For(nameof(ScreenReferences)); }
+    public List<ElementReferenceJson> ScreenReferences { get => _screenReferences; set => _screenReferences = JsonNull.RequireListOfObjects(value, nameof(ScreenReferences)); }
     private List<ElementReferenceJson> _componentReferences = new List<ElementReferenceJson>();
-    public List<ElementReferenceJson> ComponentReferences { get => _componentReferences; set => _componentReferences = value ?? throw JsonNullCollection.For(nameof(ComponentReferences)); }
+    public List<ElementReferenceJson> ComponentReferences { get => _componentReferences; set => _componentReferences = JsonNull.RequireListOfObjects(value, nameof(ComponentReferences)); }
     private List<ElementReferenceJson> _standardElementReferences = new List<ElementReferenceJson>();
-    public List<ElementReferenceJson> StandardElementReferences { get => _standardElementReferences; set => _standardElementReferences = value ?? throw JsonNullCollection.For(nameof(StandardElementReferences)); }
+    public List<ElementReferenceJson> StandardElementReferences { get => _standardElementReferences; set => _standardElementReferences = JsonNull.RequireListOfObjects(value, nameof(StandardElementReferences)); }
     private List<BehaviorReferenceJson> _behaviorReferences = new List<BehaviorReferenceJson>();
-    public List<BehaviorReferenceJson> BehaviorReferences { get => _behaviorReferences; set => _behaviorReferences = value ?? throw JsonNullCollection.For(nameof(BehaviorReferences)); }
+    public List<BehaviorReferenceJson> BehaviorReferences { get => _behaviorReferences; set => _behaviorReferences = JsonNull.RequireListOfObjects(value, nameof(BehaviorReferences)); }
     public string SinglePixelTextureFile { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int? SinglePixelTextureTop { get; set; }
@@ -85,7 +85,7 @@ internal sealed class GumProjectSaveJson
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int? SinglePixelTextureBottom { get; set; }
     private List<CustomPropertySaveJson> _customProperties = new List<CustomPropertySaveJson>();
-    public List<CustomPropertySaveJson> CustomProperties { get => _customProperties; set => _customProperties = value ?? throw JsonNullCollection.For(nameof(CustomProperties)); }
+    public List<CustomPropertySaveJson> CustomProperties { get => _customProperties; set => _customProperties = JsonNull.RequireListOfObjects(value, nameof(CustomProperties)); }
 }
 
 internal static class GumProjectSaveJsonMapper

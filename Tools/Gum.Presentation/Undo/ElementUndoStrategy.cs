@@ -586,6 +586,16 @@ public class ElementUndoStrategy
                 changed[item.Element] = names;
             }
         }
+        foreach (RestoredElement item in restoredElements)
+        {
+            string[] names = _variableReferenceLogic.Value.SettleLayoutReferences(item.Element);
+            if (names.Length > 0)
+            {
+                changed[item.Element] = changed.TryGetValue(item.Element, out IReadOnlyCollection<string>? others)
+                    ? others.Union(names).ToArray()
+                    : names;
+            }
+        }
         if (changed.Count > 0)
         {
             _variableReferenceLogic.Value.ApplyReferencesToElementsReadingRestored(changed,

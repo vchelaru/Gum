@@ -1,4 +1,5 @@
 ﻿using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using System;
@@ -25,6 +26,11 @@ public interface IWireframeObjectManager
     /// Returns true, applying nothing, when the edit changed something only a rebuild shows.
     /// </summary>
     bool ReapplySelectedStateLayers();
+
+    /// <summary>
+    /// Whether the canvas shows <paramref name="element"/> in <paramref name="state"/>, so that a layout result read from it is that state's.
+    /// </summary>
+    bool IsShowing(ElementSave element, StateSave state);
 
     GraphicalUiElement? GetSelectedRepresentation();
 
