@@ -26,7 +26,8 @@ public class AnimationReferenceSave
     {
         get
         {
-            if(Name.Contains('.'))
+            // A hand-written file can leave the name out.
+            if(Name?.Contains('.') == true)
             {
                 return Name.Substring(0, Name.IndexOf('.'));
             }
@@ -42,7 +43,7 @@ public class AnimationReferenceSave
     {
         get
         {
-            if (Name.Contains('.'))
+            if (Name?.Contains('.') == true)
             {
                 int indexOfDot = Name.IndexOf('.');
                 int startingIndex = indexOfDot + 1;
@@ -51,7 +52,7 @@ public class AnimationReferenceSave
             }
             else
             {
-                return Name;
+                return Name ?? string.Empty;
             }
         }
     }

@@ -206,7 +206,7 @@ public partial class AnimationViewModel : ViewModel
 
         foreach(var stateSave in save.States)
         {
-            var foundState = GetStateFromCategorizedName(stateSave.StateName, element);
+            var foundState = string.IsNullOrEmpty(stateSave.StateName) ? null : GetStateFromCategorizedName(stateSave.StateName, element);
 
             var newAnimatedStateViewModel = AnimatedKeyframeViewModel.FromSave(stateSave, element);
 
@@ -221,7 +221,11 @@ public partial class AnimationViewModel : ViewModel
             ElementSave? subAnimationElement= null;
             ElementAnimationsSave? subAnimationSiblings = null;
 
-            if (string.IsNullOrEmpty(animationReference.SourceObject))
+            if (string.IsNullOrEmpty(animationReference.Name))
+            {
+                // Nothing to play; GUM0057 reports it.
+            }
+            else if (string.IsNullOrEmpty(animationReference.SourceObject))
             {
                 if(allAnimationSaves == null)
                 {
@@ -302,11 +306,12 @@ public partial class AnimationViewModel : ViewModel
 
         foreach(var state in this.Keyframes)
         {
-            if (!string.IsNullOrEmpty(state.StateName))
+            // An empty name still says which kind of keyframe it is, so a file with one is saved back as it was.
+            if (state.StateName != null)
             {
                 toReturn.States.Add(state.ToAnimatedStateSave());
             }
-            else if(!string.IsNullOrEmpty(state.AnimationName))
+            else if(state.AnimationName != null)
             {
                 toReturn.Animations.Add(state.ToAnimationReferenceSave());
             }

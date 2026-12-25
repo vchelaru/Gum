@@ -537,6 +537,30 @@ public class GumxImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_SaysWhyTheAnimationsWereSkipped_WhenALaterListedFileHoldsNil()
+    {
+        string componentName = "AnimatedButton";
+        WriteSourceComponent(componentName);
+        Directory.CreateDirectory(Path.Combine(_sourceDir, "Anim"));
+        ElementAnimationsSave first = new();
+        first.Animations.Add(new AnimationSave { Name = "Blink" });
+        first.Save(Path.Combine(_sourceDir, "Anim", "First.ganx"));
+        File.WriteAllText(Path.Combine(_sourceDir, "Anim", "Second.ganx"),
+            "<ElementAnimationsSave xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\" />");
+        ComponentSave component = ComponentNoAssets(componentName);
+        component.AnimationFiles.Add("Anim/First.ganx");
+        component.AnimationFiles.Add("Anim/Second.ganx");
+        GumProjectSave source = SourceProject();
+        source.Version = _gumProject.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        source.Components.Add(component);
+
+        ImportResult result = await _sut.ImportAsync(SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "");
+
+        result.SkippedReasons[$"Components/{componentName} animations"].ShouldContain("holds null instead of animations");
+        File.Exists(Path.Combine(_projectDir, "Components", $"{componentName}Animations.ganx")).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task ImportAsync_PointsTheImportedElementsAnimationFilesAtTheDestinationSidecar()
     {
         string componentName = "AnimatedButton";

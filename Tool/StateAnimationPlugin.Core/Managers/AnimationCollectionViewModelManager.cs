@@ -192,8 +192,7 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
         first == null || second == null ? first == second : first.AsSpan().SequenceEqual(second);
 
     private static ElementAnimationsSave Parse(byte[] contents, bool isJson) =>
-        ElementAnimationsSave.Load(new MemoryStream(contents), isJson)
-        ?? throw new InvalidDataException("The file is empty");
+        ElementAnimationsSave.Load(new MemoryStream(contents), isJson);
 
     /// <summary>What the element's animation file held when it could last be read.</summary>
     private sealed class KnownFile

@@ -20,7 +20,7 @@ public static class GumAnimationJsonFileSerializer
     /// <summary>Deserializes an <see cref="ElementAnimationsSave"/> from JSON (<c>.ganj</c>) text.</summary>
     public static ElementAnimationsSave DeserializeElementAnimations(string json)
     {
-        ElementAnimationsSaveJson dto = JsonSerializer.Deserialize(json, GumAnimationJsonSerializerContext.Default.ElementAnimationsSaveJson)!;
+        ElementAnimationsSaveJson dto = JsonNull.RequireObject(JsonSerializer.Deserialize(json, GumAnimationJsonSerializerContext.Default.ElementAnimationsSaveJson));
         return ElementAnimationsSaveJsonMapper.FromJson(dto);
     }
 }

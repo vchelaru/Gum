@@ -870,7 +870,7 @@ public class GumxImportService : IGumxImportService
 
             byte[] bytes = await _sourceService.FetchBinaryAsync(relativeSourcePath, sourceBase)
                 ?? throw new IOException($"{relativeSourcePath} was not found");
-            ElementAnimationsSave? animations = ElementAnimationsSave.Load(new MemoryStream(bytes), relativeSourcePath.EndsWith(
+            ElementAnimationsSave animations = ElementAnimationsSave.Load(new MemoryStream(bytes), relativeSourcePath.EndsWith(
                 "." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase));
             if (merged == null)
             {
@@ -878,7 +878,7 @@ public class GumxImportService : IGumxImportService
             }
             else
             {
-                merged.Animations.AddRange(animations!.Animations);
+                merged.Animations.AddRange(animations.Animations);
             }
         }
         return merged;

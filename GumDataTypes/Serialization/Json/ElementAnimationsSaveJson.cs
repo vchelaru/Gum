@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FlatRedBall.Glue.StateInterpolation;
@@ -15,7 +16,7 @@ internal sealed class ElementAnimationsSaveJson
 {
     public string ElementName { get; set; } = "";
     private List<AnimationSaveJson> _animations = new List<AnimationSaveJson>();
-    public List<AnimationSaveJson> Animations { get => _animations; set => _animations = value ?? throw JsonNullCollection.For(nameof(Animations)); }
+    public List<AnimationSaveJson> Animations { get => _animations; set => _animations = JsonNull.RequireList(value, nameof(Animations)); }
 }
 
 internal sealed class AnimationSaveJson
@@ -23,11 +24,11 @@ internal sealed class AnimationSaveJson
     public string Name { get; set; } = "";
     public bool Loops { get; set; }
     private List<AnimatedStateSaveJson> _states = new List<AnimatedStateSaveJson>();
-    public List<AnimatedStateSaveJson> States { get => _states; set => _states = value ?? throw JsonNullCollection.For(nameof(States)); }
+    public List<AnimatedStateSaveJson> States { get => _states; set => _states = JsonNull.RequireList(value, nameof(States)); }
     private List<AnimationReferenceSaveJson> _animations = new List<AnimationReferenceSaveJson>();
-    public List<AnimationReferenceSaveJson> Animations { get => _animations; set => _animations = value ?? throw JsonNullCollection.For(nameof(Animations)); }
+    public List<AnimationReferenceSaveJson> Animations { get => _animations; set => _animations = JsonNull.RequireList(value, nameof(Animations)); }
     private List<NamedEventSaveJson> _events = new List<NamedEventSaveJson>();
-    public List<NamedEventSaveJson> Events { get => _events; set => _events = value ?? throw JsonNullCollection.For(nameof(Events)); }
+    public List<NamedEventSaveJson> Events { get => _events; set => _events = JsonNull.RequireList(value, nameof(Events)); }
 }
 
 internal sealed class AnimatedStateSaveJson
@@ -64,9 +65,13 @@ internal static class ElementAnimationsSaveJsonMapper
     public static ElementAnimationsSave FromJson(ElementAnimationsSaveJson dto)
     {
         ElementAnimationsSave result = new ElementAnimationsSave { ElementName = dto.ElementName };
-        result.Animations = dto.Animations.Select(FromJson).ToList();
-        return result;
+        result.Animations = MapEntries(dto.Animations, FromJson);
+        return ElementAnimationsSave.RequireNoNullEntries(result);
     }
+
+    // Keeps a null entry for RequireNoNullEntries, which can name the animation it is in.
+    private static List<TSave> MapEntries<TJson, TSave>(List<TJson> entries, Func<TJson, TSave> map) where TJson : class where TSave : class =>
+        entries.Select(entry => entry == null ? null! : map(entry)).ToList();
 
     private static AnimationSaveJson ToJson(AnimationSave source)
     {
@@ -83,9 +88,9 @@ internal static class ElementAnimationsSaveJsonMapper
     private static AnimationSave FromJson(AnimationSaveJson dto)
     {
         AnimationSave result = new AnimationSave { Name = dto.Name, Loops = dto.Loops };
-        result.States = dto.States.Select(FromJson).ToList();
-        result.Animations = dto.Animations.Select(FromJson).ToList();
-        result.Events = dto.Events.Select(FromJson).ToList();
+        result.States = MapEntries(dto.States, FromJson);
+        result.Animations = MapEntries(dto.Animations, FromJson);
+        result.Events = MapEntries(dto.Events, FromJson);
         return result;
     }
 
