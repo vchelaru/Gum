@@ -282,7 +282,7 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
 
             bool shouldContinue = true;
 
-            shouldContinue = ValidateWithPopup(instanceContainer, instance, shouldContinue);
+            shouldContinue = ValidateWithPopup(instanceContainer, instance, oldName, shouldContinue);
 
             var elementSave = instanceContainer as ElementSave;
 
@@ -497,7 +497,7 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
         return shouldContinue;
     }
 
-    private bool ValidateWithPopup(IInstanceContainer instanceContainer, InstanceSave? instance, bool shouldContinue)
+    private bool ValidateWithPopup(IInstanceContainer instanceContainer, InstanceSave? instance, string oldName, bool shouldContinue)
     {
         string? whyNot;
         if (instance != null)
@@ -521,7 +521,13 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
                 nameWithoutFolder = nameWithoutFolder.Substring(lastIndexOfSlash + 1);
             }
 
-            if (_nameVerifier.IsElementNameValid(nameWithoutFolder, folder, elementSave, out whyNot) == false)
+            bool isValid = _nameVerifier.IsElementNameValid(nameWithoutFolder, folder, elementSave, out whyNot);
+            if (isValid && _renameProjectProvider.GumProjectSave is { } project)
+            {
+                whyNot = ElementAnimationFiles.WhyCannotRename(elementSave, oldName, elementSave.Name, project);
+                isValid = whyNot == null;
+            }
+            if (!isValid)
             {
                 _dialogService.ShowMessage(whyNot);
                 shouldContinue = false;

@@ -527,6 +527,19 @@ public class ElementUndoStrategy
     }
 
     /// <summary>
+    /// Why <paramref name="step"/>'s element can't get its other name back, or null when it can. See
+    /// <see cref="ElementAnimationFiles.WhyCannotRename"/>.
+    /// </summary>
+    public static string? WhyCannotRestore(HistoryAction step, bool isUndo, GumProjectSave project)
+    {
+        // The snapshot's name is null when the step didn't rename the element.
+        string? name = (isUndo ? step.UndoState : step.RedoState)?.Element?.Name;
+        return step.Element == null || string.IsNullOrEmpty(name)
+            ? null
+            : ElementAnimationFiles.WhyCannotRename(step.Element, step.Element.Name, name, project);
+    }
+
+    /// <summary>
     /// Restores what an element or project-only <paramref name="step"/> changed: undo restores its undo snapshot and
     /// reverses its cross-element and project changes, redo the other way round. Returns the restored element for
     /// <see cref="NotifyRestored"/> once every part of the step is restored; null for a project-only step.

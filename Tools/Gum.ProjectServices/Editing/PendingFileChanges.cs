@@ -55,6 +55,25 @@ public class PendingFileChanges : IElementAnimationsProvider
     /// <inheritdoc/>
     public ElementAnimationsSave? GetAnimationsFor(ElementSave element, GumProjectSave project) => Load(element);
 
+    /// <summary>
+    /// As <see cref="ElementAnimationFiles.WhyCannotRename"/>, except that a file an earlier rename moves away
+    /// before this element's file moves is not in the way.
+    /// </summary>
+    public string? WhyCannotRename(ElementSave element, string newName)
+    {
+        // Commit moves the files in this order.
+        foreach (KeyValuePair<ElementSave, string> renamed in _originalNames.TakeWhile(pair => pair.Key != element))
+        {
+            if (renamed.Key.Subfolder == element.Subfolder && renamed.Key.Name != renamed.Value
+                && string.Equals(renamed.Value, newName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+        string nameOnDisk = _originalNames.TryGetValue(element, out string? original) ? original : element.Name;
+        return ElementAnimationFiles.WhyCannotRename(element, nameOnDisk, newName, _project);
+    }
+
     /// <summary>Records that <paramref name="element"/>, now named <c>element.Name</c>, was called <paramref name="oldName"/>.</summary>
     public void ElementRenamed(ElementSave element, string oldName)
     {
