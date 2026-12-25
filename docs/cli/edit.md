@@ -235,7 +235,7 @@ The rename operations run the tool's rename, so everything that names the old na
 { "op": "renameBehavior", "name": "Selectable", "newName": "Pickable" }
 ```
 
-* `renameElement` renames a Screen or Component. A `/` in `newName` moves it to that folder, and its file moves with it. A rename that changes only letter case is refused, because file systems that ignore case cannot do it in one step.
+* `renameElement` renames a Screen or Component. A `/` in `newName` moves it to that folder, and its file moves with it. A rename that changes only letter case is refused, because file systems that ignore case cannot do it in one step. A rename to a name that already has an animation file is refused too, and the message names the file.
 * `renameInstance` renames the instance in its element and in the elements that inherit it. An inherited instance is renamed on the element that defines it.
 * `renameState` and `renameCategory` work on Screens and Components; standard elements are refused. `category` is omitted for an uncategorized state. The default state cannot be renamed, and a category that one of the component's behaviors requires cannot be renamed.
 * `renameVariable` renames a custom variable everywhere it is set, or, for an exposed variable, its exposed name.

@@ -29,6 +29,7 @@ public class PendingFileChanges : IElementAnimationsProvider
     private readonly List<(BehaviorSave Behavior, string OldName)> _renamedBehaviors = new List<(BehaviorSave, string)>();
     private readonly HashSet<BehaviorSave> _changedBehaviors = new HashSet<BehaviorSave>();
     private readonly List<(ElementSave Source, ElementSave Copy)> _duplicates = new List<(ElementSave, ElementSave)>();
+    private readonly List<string> _warnings = new List<string>();
 
     /// <summary>
     /// Creates the changes for <paramref name="project"/>. A project that was never saved has no folder, so
@@ -44,12 +45,34 @@ public class PendingFileChanges : IElementAnimationsProvider
         }
     }
 
+    /// <summary>What <see cref="Commit"/> could not carry over, for the caller to show.</summary>
+    public IReadOnlyList<string> Warnings => _warnings;
+
     /// <summary>Whether anything is waiting to be written.</summary>
     public bool HasChanges => _originalNames.Count > 0 || _changedAnimations.Count > 0 || _renamedBehaviors.Count > 0 || _changedBehaviors.Count > 0
         || _duplicates.Count > 0;
 
     /// <inheritdoc/>
     public ElementAnimationsSave? GetAnimationsFor(ElementSave element, GumProjectSave project) => Load(element);
+
+    /// <summary>
+    /// As <see cref="ElementAnimationFiles.WhyCannotRename"/>, except that a file an earlier rename moves away
+    /// before this element's file moves is not in the way.
+    /// </summary>
+    public string? WhyCannotRename(ElementSave element, string newName)
+    {
+        // Commit moves the files in this order.
+        foreach (KeyValuePair<ElementSave, string> renamed in _originalNames.TakeWhile(pair => pair.Key != element))
+        {
+            if (renamed.Key.Subfolder == element.Subfolder && renamed.Key.Name != renamed.Value
+                && string.Equals(renamed.Value, newName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+        string nameOnDisk = _originalNames.TryGetValue(element, out string? original) ? original : element.Name;
+        return ElementAnimationFiles.WhyCannotRename(element, nameOnDisk, newName, _project);
+    }
 
     /// <summary>Records that <paramref name="element"/>, now named <c>element.Name</c>, was called <paramref name="oldName"/>.</summary>
     public void ElementRenamed(ElementSave element, string oldName)
@@ -222,7 +245,14 @@ public class PendingFileChanges : IElementAnimationsProvider
             new FixedProjectDirectoryProvider(_projectDirectory));
         foreach ((ElementSave source, ElementSave copy) in _duplicates)
         {
-            settings.CopySettings(source, copy);
+            try
+            {
+                settings.CopySettings(source, copy);
+            }
+            catch (UnreadableCodeSettingsException exception)
+            {
+                _warnings.Add($"\"{copy.Name}\" has default code settings. {exception.Message}");
+            }
         }
 
         bool useCompact = project.Version >= (int)GumProjectSave.GumxVersions.AttributeVersion;

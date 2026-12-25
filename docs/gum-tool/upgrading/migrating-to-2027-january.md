@@ -224,6 +224,26 @@ menu.InnerPanel.Children.Insert(0, helpItem.Visual);
 
 Every items control now adds an item in the same place.
 
+### RefreshStyles Keeps Values Set in Code
+
+`RefreshStyles` used to reset properties such as `IsChecked`, `Value` and `SelectedIndex` to the value in the Gum project. It now keeps the value set by your code or the player until the project's value changes. [Values Set by the Project and by Code](../../code/styling/runtime-variable-references.md#values-set-by-the-project-and-by-code) lists the properties.
+
+If your game used `RefreshStyles` to reset a control, set the property instead.
+
+❌ Old:
+
+```csharp
+// Update
+GumUI.RefreshStyles();
+```
+
+✅ New:
+
+```csharp
+// Update
+volumeSlider.Value = 50;
+```
+
 ## Layout
 
 ### Whole-Pixel Layout Rounds the Canvas Up
@@ -371,6 +391,24 @@ Text = Parent.Name
 ```
 
 Reading `Parent` as an object lets a row use any of the parent's variables, such as `X = @Parent.X`. See [Reading the Parent](../gum-elements/general-properties/variable-references.md#reading-the-parent).
+
+### A Leading ! Applies to One Value
+
+`!A && B` and `!A || B` are now read as in C#, `(!A) && B` and `(!A) || B`, instead of `!(A && B)` and `!(A || B)`, so such a row can give another value with no error. To keep the old value, add the parentheses.
+
+❌ Old:
+
+```csharp
+Visible = !IsBusy && IsReady
+```
+
+✅ New:
+
+```csharp
+Visible = !(IsBusy && IsReady)
+```
+
+This makes a row give the value C# gives. See [Variable References](../gum-elements/general-properties/variable-references.md).
 
 ## Bundles
 

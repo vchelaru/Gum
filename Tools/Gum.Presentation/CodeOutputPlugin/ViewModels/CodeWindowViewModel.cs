@@ -68,6 +68,19 @@ public class CodeWindowViewModel : ViewModel
     public string ProjectSettingsLoadErrorText =>
         $"ProjectCodeSettings.codsj could not be read, so code generation settings are read-only until it is fixed:\n{ProjectSettingsLoadError}";
 
+    /// <summary>
+    /// Why the selected element's .codsj could not be read, naming the file, or null when it was read or is
+    /// missing. While set, the Code tab saves no element settings and generates no code for the element.
+    /// </summary>
+    public string? ElementSettingsLoadError
+    {
+        get => Get<string?>();
+        set => Set(value);
+    }
+
+    [DependsOn(nameof(ElementSettingsLoadError))]
+    public bool HasElementSettingsLoadError => ElementSettingsLoadError != null;
+
     /// <summary>Raised by <see cref="RequestResetProjectSettings"/>; the plugin confirms and resets.</summary>
     public event System.Action? ResetProjectSettingsRequested;
 

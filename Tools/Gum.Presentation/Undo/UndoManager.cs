@@ -382,7 +382,7 @@ public class UndoManager : IUndoManager
         {
             return;
         }
-        // A project change or behavior rename the project no longer allows (a name taken since) refuses the whole step,
+        // A project change or rename the project no longer allows (a name or animation file taken since) refuses the whole step,
         // which stays where it is.
         List<ElementSave> elementsOfTheStep = step.SelfAndParts.Select(part => part.Element).OfType<ElementSave>().ToList();
         string? whyNot = step.SelfAndParts
@@ -390,6 +390,8 @@ public class UndoManager : IUndoManager
             .Select(change => change.WhyCannotApply?.Invoke(isUndo, elementsOfTheStep))
             .Concat(step.SelfAndParts.Where(part => _loadedProject != null && !IsReplaced(part.Behavior))
                 .Select(part => BehaviorUndoStrategy.WhyCannotRestore(part, isUndo, _loadedProject!)))
+            .Concat(step.SelfAndParts.Where(part => _loadedProject != null && !IsReplaced(part.Element))
+                .Select(part => ElementUndoStrategy.WhyCannotRestore(part, isUndo, _loadedProject!)))
             .FirstOrDefault(reason => reason != null);
         if (whyNot != null)
         {

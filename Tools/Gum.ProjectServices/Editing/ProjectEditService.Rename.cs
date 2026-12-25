@@ -59,6 +59,10 @@ public partial class ProjectEditService
         {
             throw new EditException(whyNotValid);
         }
+        if (_pendingFiles.WhyCannotRename(element, newName) is { } whyNot)
+        {
+            throw new EditException(whyNot);
+        }
 
         _renamer.RenameElement(project, element, newName);
     }

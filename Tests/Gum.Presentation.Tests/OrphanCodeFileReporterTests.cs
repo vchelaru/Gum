@@ -63,6 +63,28 @@ public class OrphanCodeFileReporterTests : BaseTestClass
     }
 
     [Fact]
+    public async Task CreateErrors_ListsAnUnreadableCodeSettingsFile_UntilItCanBeRead()
+    {
+        FilePath settingsFile = CreateExistingFile("Button.codsj");
+        File.WriteAllText(settingsFile.FullPath, "{");
+        _scanService
+            .Setup(x => x.Execute(It.IsAny<OrphanCodeFileScanPlan>(), It.IsAny<CancellationToken>()))
+            .Returns(new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), truncatedRoot: null, codeRoot: "/game/")
+            {
+                UnreadableSettings = new[] { new UnreadableCodeSettings("Button", settingsFile, "cut off") }
+            });
+        await RefreshAndApplyAsync();
+
+        ErrorViewModel error = _sut.CreateErrors().Single();
+        error.Code.ShouldBe("GUM0058");
+        error.ElementName.ShouldBe("Button");
+        error.Message.ShouldContain("Button.codsj");
+
+        File.WriteAllText(settingsFile.FullPath, "{}");
+        _sut.CreateErrors().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task OrphansChanged_ShouldRaise_OnRefreshAndOnResolve()
     {
         FilePath filePath = new FilePath("/game/Screens/DeletedScreen.Generated.cs");

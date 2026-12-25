@@ -128,6 +128,27 @@ public class EditDuplicateComponentTests : BaseTestClass
         ShouldBeCleanAndStable(projectPath);
     }
 
+    [Fact]
+    public void DuplicateComponent_WhoseCodeSettingsCannotBeRead_SavesTheCopyAndWarns()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """{ "op": "addComponent", "name": "Card" }""");
+        string components = Path.Combine(Folder(projectPath), "Components");
+        File.WriteAllText(Path.Combine(components, "Card.codsj"), "null");
+        string operationsPath = Path.Combine(Folder(projectPath), "duplicate.json");
+        File.WriteAllText(operationsPath,
+            """{ "version": 1, "operations": [ { "op": "duplicateComponent", "name": "Card", "newName": "CardCopy" } ] }""");
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, operationsPath);
+
+        result.ExitCode.ShouldBe(0, customMessage: result.StandardError);
+        result.StandardError.ShouldContain("warning: \"CardCopy\" has default code settings.");
+        result.StandardError.ShouldContain("Card.codsj");
+        File.Exists(Path.Combine(components, "CardCopy.gucx")).ShouldBeTrue();
+        File.Exists(Path.Combine(components, "CardCopy.codsj")).ShouldBeFalse();
+        File.ReadAllText(Path.Combine(components, "Card.codsj")).ShouldBe("null");
+    }
+
     [Theory]
     [InlineData("""{ "op": "duplicateComponent", "name": "Nope", "newName": "Other" }""", "no Component named \"Nope\"")]
     [InlineData("""{ "op": "duplicateComponent", "name": "Card", "newName": "Taken" }""", "Taken")]

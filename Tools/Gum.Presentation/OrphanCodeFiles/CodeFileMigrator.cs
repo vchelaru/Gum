@@ -56,12 +56,17 @@ public class CodeFileMigrator
         {
             message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.TruncatedRoot);
         }
+        if (scan.UnreadableSettings.Count > 0)
+        {
+            message += "\n" + OrphanCodeFileScanService.GetUnreadableSettingsMessage(scan.UnreadableSettings);
+        }
 
         ///////////////////Early Out///////////////////
         if (changing.Count == 0)
         {
-            // A settings edit raises this on every change, so one that moved nothing says nothing.
-            if (changeDescription == null)
+            // A settings edit raises this on every change, so one that moved nothing says nothing, unless files
+            // that may have to move were not looked for.
+            if (changeDescription == null || scan.UnreadableSettings.Count > 0)
             {
                 _dialogService.ShowMessage(message, MigrateTitle);
             }

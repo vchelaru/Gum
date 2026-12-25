@@ -159,15 +159,16 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         RunCheck(errors, DuplicateReferencesCheck, ProjectRowName, () => GetDuplicateReferenceErrors(project));
         RunCheck(errors, "Behavior variables", ProjectRowName, () => GetConflictingBehaviorVariableErrors(project));
         RunCheck(errors, "Behavior default components", ProjectRowName, () => GetMissingDefaultImplementationErrors(project));
-        RunCheck(errors, "Orphaned code files", ProjectRowName, () => GetOrphanCodeFileErrors(project));
-    }
-
-    // GUM0005: code files no element accounts for. Only when the caller supplied a provider, since finding
-    // them walks the code output folder.
-    private List<ErrorResult> GetOrphanCodeFileErrors(GumProjectSave project)
-    {
-        OrphanCodeFileScanResult? scan = _orphanCodeFileProvider?.GetOrphans(project);
-        return scan == null ? new List<ErrorResult>() : OrphanCodeFileErrors.Create(scan.Orphans);
+        // GUM0005: code files no element accounts for. GUM0058: element settings files the same scan could not read.
+        // Only when the caller supplied a provider, since the scan walks the code output folder.
+        OrphanCodeFileScanResult? scan = null;
+        RunCheck(errors, "Orphaned code files", ProjectRowName, () =>
+        {
+            scan = _orphanCodeFileProvider?.GetOrphans(project);
+            return scan == null ? new List<ErrorResult>() : OrphanCodeFileErrors.Create(scan.Orphans);
+        });
+        RunCheck(errors, "Element code settings", ProjectRowName, () =>
+            scan == null ? Enumerable.Empty<ErrorResult>() : scan.UnreadableSettings.Select(unreadable => unreadable.ToError()));
     }
 
     /// <summary>
@@ -979,9 +980,9 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             if (problem == null)
             {
-                string qualifiedElementName = match.Groups[1].Value;
+                string qualifiedElementName = ElementSaveExtensions.DecodeOwnerName(match.Groups[1].Value);
                 string elementName = qualifiedElementName.Substring(qualifiedElementName.IndexOf('/') + 1);
-                string variablePath = match.Groups[2].Value.TrimStart('.');
+                string variablePath = ElementSaveExtensions.DecodeOwnerName(match.Groups[2].Value.TrimStart('.'));
                 ElementSave? referencedElement = ObjectFinder.Self.GetElementSave(elementName);
                 if (referencedElement == null || referencedElement.IsSourceFileMissing)
                 {

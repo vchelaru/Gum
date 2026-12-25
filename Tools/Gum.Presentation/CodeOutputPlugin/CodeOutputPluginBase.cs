@@ -321,11 +321,18 @@ public abstract class CodeOutputPluginBase : PluginBase
     /// edit). This only reloads: the change arrives with whatever regeneration it needed already
     /// done, so nothing is regenerated, migrated or written here. An unreadable file (half-written,
     /// merge conflict) keeps the current settings and makes the Code tab read-only until a later
-    /// change makes it readable again, so no settings edit writes over it.
+    /// change makes it readable again, so no settings edit writes over it. The selected element's own
+    /// .codsj is reloaded only while it is unreadable.
     /// </summary>
     private void HandleFileChanged(FilePath file)
     {
         ///////////////////Early Out///////////////////
+        if (viewModel.HasElementSettingsLoadError && file == _elementSettingsManager.GetCodeSettingsFilePath(_selectedState.SelectedElement))
+        {
+            LoadCodeSettingsFile(_selectedState.SelectedElement);
+            RefreshCodeDisplay();
+            return;
+        }
         if (file != _codeOutputProjectSettingsManager.GetProjectCodeSettingsFilePath())
         {
             return;
@@ -428,8 +435,8 @@ public abstract class CodeOutputPluginBase : PluginBase
         // The new element's own settings, not the tab's: the tab still shows whichever element was
         // selected before, and its Generated File Name would send this element's code into that file.
         // A duplicate's settings were already copied by ElementDuplicate, which fires before the add.
-        CodeOutputElementSettings settings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-        if (settings.GenerationBehavior == GenerationBehavior.GenerateAutomaticallyOnPropertyChange)
+        CodeOutputElementSettings? settings = _codeGenerationService.LoadSettingsToGenerate(element);
+        if (settings?.GenerationBehavior == GenerationBehavior.GenerateAutomaticallyOnPropertyChange)
         {
             GenerateCodeForElement(showPopups: false, element, settings);
         }

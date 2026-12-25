@@ -1999,6 +1999,35 @@ public class GumHotReloadManager : IGumHotReloadManager
             root.SaveFormsRuntimePropertiesRecursive();
         }
 
+        // A Forms property such as IsChecked can hold what the player chose, so it is decided once, after every layer.
+        GraphicalUiElement.ApplyKeepingFormsValues(
+            rootList,
+            () => ApplyLayers(rootList, oldProject, newProject, byName, systemManagers, context),
+            appliesOnlyChanges: true);
+
+        // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
+        // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
+        foreach (GraphicalUiElement root in rootList)
+        {
+            root.ReapplyChangedFormsPropertiesRecursive(name => context.OldByName.TryGetValue(name, out ElementSave? old) ? old : null);
+        }
+
+        foreach (GraphicalUiElement root in rootList)
+        {
+            root.RestoreFormsRuntimePropertiesRecursive();
+        }
+
+        PrintIssues(issues, printedProblems);
+    }
+
+    private static void ApplyLayers(
+        List<GraphicalUiElement> rootList,
+        GumProjectSave? oldProject,
+        GumProjectSave newProject,
+        Dictionary<string, ElementSave> byName,
+        ISystemManagers systemManagers,
+        ReloadContext context)
+    {
         // Both passes set values one layer at a time, so a state can end up over a value of a higher layer or under one of
         // a lower layer, and what a state the edit no longer picks set stays. What a build of each project writes tells
         // which values those are (#9609).
@@ -2055,20 +2084,6 @@ public class GumHotReloadManager : IGumHotReloadManager
             ((element as InteractiveGue)?.FormsControlAsObject as ItemsControl)?.SyncAuthoredItemsAfterReload();
             ReportMissingContentPanel(element, context);
         }
-
-        // A Forms property the reload edited or removed (Placeholder, AcceptsReturn) is a control property, not a
-        // visual variable, so it is written to the control here; a stale code-assigned record would win otherwise.
-        foreach (GraphicalUiElement root in rootList)
-        {
-            root.ReapplyChangedFormsPropertiesRecursive(name => context.OldByName.TryGetValue(name, out ElementSave? old) ? old : null);
-        }
-
-        foreach (GraphicalUiElement root in rootList)
-        {
-            root.RestoreFormsRuntimePropertiesRecursive();
-        }
-
-        PrintIssues(issues, printedProblems);
     }
 
     // A Forms control finds children by name when it gets its visual, so it has to look again when the reload changed
@@ -2960,23 +2975,7 @@ public class GumHotReloadManager : IGumHotReloadManager
         }
     }
 
-    internal static bool ValuesMatch(object? oldValue, object? newValue)
-    {
-        if (Equals(oldValue, newValue))
-        {
-            return true;
-        }
-        if (oldValue == null || newValue == null || oldValue is string || newValue is string)
-        {
-            return false;
-        }
-        // A number read back from a file can arrive as another numeric type.
-        return oldValue is IConvertible && newValue is IConvertible
-            && string.Equals(
-                Convert.ToString(oldValue, System.Globalization.CultureInfo.InvariantCulture),
-                Convert.ToString(newValue, System.Globalization.CultureInfo.InvariantCulture),
-                StringComparison.Ordinal);
-    }
+    internal static bool ValuesMatch(object? oldValue, object? newValue) => !ProjectValueRule.DidChange(oldValue, newValue);
 
     /// <summary>
     /// Puts back the default of every variable the previous default state set and the new one no

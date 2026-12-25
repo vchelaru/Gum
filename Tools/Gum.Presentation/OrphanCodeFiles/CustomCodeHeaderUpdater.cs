@@ -117,45 +117,58 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         List<Rewrite> rewrites = new List<Rewrite>();
         foreach (ElementSave element in project.Screens.Cast<ElementSave>().Concat(project.Components))
         {
-            CodeOutputElementSettings elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-            if (elementSettings.GenerationBehavior == GenerationBehavior.NeverGenerate)
-            {
-                continue;
-            }
-
-            FilePath? file = _fileLocationsService.GetCustomCodeFileName(
-                element, elementSettings, projectSettings, _codeGenerator.GetVisualApiForElement(element));
-            if (file == null || !File.Exists(file.FullPath))
-            {
-                continue;
-            }
-
-            SourceFileText original;
             try
             {
-                original = SourceFileText.Read(file.FullPath);
+                AddRewrite(element, projectSettings, previousSettings, rewrites, byHand);
             }
-            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            catch (UnreadableCodeSettingsException exception)
             {
-                continue;
-            }
-
-            string fullPath = Path.GetFullPath(file.FullPath);
-            HeaderRewrite rewrite = _headerRewriter.Rewrite(original.Contents, element, elementSettings, projectSettings,
-                previousSettings?.InheritanceLocation,
-                oldNamespace: previousSettings == null ? null : _codeGenerator.GetElementNamespace(element, elementSettings, previousSettings),
-                oldBaseClasses: previousSettings != null && _headerRewriter.GetBaseClass(element, previousSettings) is { } oldBase
-                    ? new[] { oldBase } : null);
-            if (rewrite.WhyByHand != null)
-            {
-                byHand.Add($"{fullPath}{rewrite.Edits}\n\nDetails: {rewrite.WhyByHand}");
-            }
-            else if (rewrite.Contents != original.Contents)
-            {
-                rewrites.Add(new Rewrite(element.Name, new FilePath(fullPath), original.GetBytes(rewrite.Contents)));
+                byHand.Add($"The custom code of \"{element.Name}\"\n\nDetails: {exception.Message}");
             }
         }
         return rewrites;
+    }
+
+    private void AddRewrite(ElementSave element, CodeOutputProjectSettings projectSettings,
+        CodeOutputProjectSettings? previousSettings, List<Rewrite> rewrites, List<string> byHand)
+    {
+        CodeOutputElementSettings elementSettings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+        if (elementSettings.GenerationBehavior == GenerationBehavior.NeverGenerate)
+        {
+            return;
+        }
+
+        FilePath? file = _fileLocationsService.GetCustomCodeFileName(
+            element, elementSettings, projectSettings, _codeGenerator.GetVisualApiForElement(element));
+        if (file == null || !File.Exists(file.FullPath))
+        {
+            return;
+        }
+
+        SourceFileText original;
+        try
+        {
+            original = SourceFileText.Read(file.FullPath);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        string fullPath = Path.GetFullPath(file.FullPath);
+        HeaderRewrite rewrite = _headerRewriter.Rewrite(original.Contents, element, elementSettings, projectSettings,
+            previousSettings?.InheritanceLocation,
+            oldNamespace: previousSettings == null ? null : _codeGenerator.GetElementNamespace(element, elementSettings, previousSettings),
+            oldBaseClasses: previousSettings != null && _headerRewriter.GetBaseClass(element, previousSettings) is { } oldBase
+                ? new[] { oldBase } : null);
+        if (rewrite.WhyByHand != null)
+        {
+            byHand.Add($"{fullPath}{rewrite.Edits}\n\nDetails: {rewrite.WhyByHand}");
+        }
+        else if (rewrite.Contents != original.Contents)
+        {
+            rewrites.Add(new Rewrite(element.Name, new FilePath(fullPath), original.GetBytes(rewrite.Contents)));
+        }
     }
 
     // Each rewritten file is recorded as created, so Restore removes it and copies the original back.

@@ -5,6 +5,7 @@ using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
@@ -62,7 +63,7 @@ internal class FolderMover
             if (ElementsIn(folder.IsScreens, folder.ElementsRoot, folder.NewPath).Count > 0)
             {
                 _undoManager.RecordProjectChange(() => MoveElements(folder.Reversed()), () => MoveElements(folder),
-                    Describe(action, oldName, newName), _ => null);
+                    Describe(action, oldName, newName), isUndo => WhyCannotMoveElements(isUndo ? folder.Reversed() : folder));
             }
             throw;
         }
@@ -96,16 +97,23 @@ internal class FolderMover
         return moved;
     }
 
+    private string? WhyCannotMoveElements(FolderMove folder) =>
+        ElementsIn(folder.IsScreens, folder.ElementsRoot, folder.OldPath)
+            .Select(element => ElementAnimationFiles.WhyCannotRename(element, element.Name, NameAfter(folder, element), _projectState.GumProjectSave!))
+            .FirstOrDefault(whyNot => whyNot != null);
+
+    private static string NameAfter(FolderMove folder, ElementSave element) =>
+        (RelativeTo(folder.ElementsRoot, folder.NewPath) + element.Name.Substring(RelativeTo(folder.ElementsRoot, folder.OldPath).Length))
+            .Replace("\\", "/");
+
     // Renames every element in the folder: its file and the references to it.
     private List<ElementSave> MoveElements(FolderMove folder)
     {
-        string oldPrefix = RelativeTo(folder.ElementsRoot, folder.OldPath);
-        string newPrefix = RelativeTo(folder.ElementsRoot, folder.NewPath);
         List<ElementSave> elements = ElementsIn(folder.IsScreens, folder.ElementsRoot, folder.OldPath);
         foreach (ElementSave element in elements)
         {
             string oldElementName = element.Name;
-            element.Name = (newPrefix + element.Name.Substring(oldPrefix.Length)).Replace("\\", "/");
+            element.Name = NameAfter(folder, element);
             _renameLogic.HandleRename(element, (InstanceSave?)null, oldElementName, NameChangeAction.Move, askAboutRename: false);
         }
         return elements;

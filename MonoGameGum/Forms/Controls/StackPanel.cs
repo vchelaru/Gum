@@ -64,20 +64,33 @@ public class StackPanel : Panel
     }
 
 
+    private ValueOverProject<global::Gum.Managers.ChildrenLayout> _layoutByOrientation;
+
+    private protected override void KeepOwnPartValues()
+    {
+        base.KeepOwnPartValues();
+        _layoutByOrientation.Keep(Visual.ChildrenLayout);
+    }
+
+    private protected override void PutBackOwnPartValues()
+    {
+        base.PutBackOwnPartValues();
+        if (_layoutByOrientation.IsPutBackOver(Visual.ChildrenLayout))
+        {
+            UpdateToOrientation();
+        }
+    }
+
+    private global::Gum.Managers.ChildrenLayout LayoutOfOrientation => Orientation == Orientation.Horizontal
+        ? global::Gum.Managers.ChildrenLayout.LeftToRightStack
+        : global::Gum.Managers.ChildrenLayout.TopToBottomStack;
+
     private void UpdateToOrientation()
     {
         if(Visual != null)
         {
-            if(Orientation == Orientation.Horizontal)
-            {
-                Visual.ChildrenLayout = 
-                    global::Gum.Managers.ChildrenLayout.LeftToRightStack;
-            }
-            else
-            {
-                Visual.ChildrenLayout =
-                    global::Gum.Managers.ChildrenLayout.TopToBottomStack;
-            }
+            _layoutByOrientation.Written(Visual.ChildrenLayout, LayoutOfOrientation, Visual, nameof(Visual.ChildrenLayout));
+            Visual.ChildrenLayout = LayoutOfOrientation;
         }
     }
 }

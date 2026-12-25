@@ -269,6 +269,10 @@ public class FormsUtilities
 
     internal static void HandleRootCollectionChanged(InteractiveGue container, NotifyCollectionChangedEventArgs e)
     {
+        if (FrameworkElement.IsPlacingPopupAgain)
+        {
+            return;
+        }
         if (e.Action == NotifyCollectionChangedAction.Remove ||
             e.Action == NotifyCollectionChangedAction.Replace ||
             e.Action == NotifyCollectionChangedAction.Reset)

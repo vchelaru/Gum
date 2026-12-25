@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.DataTypes;
@@ -399,6 +400,68 @@ public class OneColorChannelOfMixedRowScenarioTests
         Stored(grid.SelectedState.SelectedElement!).ShouldBe(before);
     }
 
+    /// <summary>The color bar is an empty, crossed out swatch in the theme's panel color, so it does not look like a color.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(ColorRows))]
+    public void BarOfDifferentColors_IsDrawnEmptyAndCrossedOut_InBothThemes(string type, string row, string? toggle)
+    {
+        foreach (bool onlyRedDiffers in new[] { false, true })
+        {
+            using VariableGridHarness grid = new VariableGridHarness();
+            SelectDifferent(grid, type, row, toggle, onlyRedDiffers);
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                grid.Input.Window.RequestedThemeVariant = theme;
+                grid.Settle();
+                Border swatch = grid.Editor<ColorDisplay>(row).Swatch;
+                swatch.TryFindResource("Frb.Surface01", theme, out object? panel).ShouldBeTrue();
+
+                List<Color> pixels = BarPixels(grid, row);
+
+                Color panelColor = ((ISolidColorBrush)panel!).Color;
+                pixels.Count(pixel => pixel == panelColor).ShouldBeGreaterThan(pixels.Count / 2, $"{theme}");
+                pixels.ShouldContain(pixel => pixel != panelColor, $"{theme}: the diagonal line");
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Bar_IsDrawnInTheColor_ForOneObject_ForEqualColors_AndAfterAPick()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = SelectDifferent(grid, "Rectangle", "StrokeColor", null);
+        InstanceSave first = card.Instances[0];
+        InstanceSave second = card.Instances[1];
+
+        grid.Select(first);
+        BarPixels(grid, "StrokeColor").Distinct().ShouldBe(new[] { Color.FromRgb(10, 10, 10) });
+
+        grid.Select(first, second);
+        BarPixels(grid, "StrokeColor").Distinct().Count().ShouldBeGreaterThan(1);
+        CompactColorPicker picker = OpenPicker(grid, "StrokeColor");
+        grid.Input.ClickAt(grid.Input.CenterOf(picker.Spectrum));
+        CloseFlyout(grid, "StrokeColor");
+        grid.Editor<ColorDisplay>("StrokeColor").GetVisualDescendants().OfType<Button>().First().Flyout!.Hide();
+        grid.Settle();
+        ShouldShowTheStoredColor(grid, card);
+        Color picked = picker.Color;
+        BarPixels(grid, "StrokeColor").Distinct().ShouldBe(new[] { picked });
+
+        grid.Select(second);
+        grid.Select(first, second);
+        BarPixels(grid, "StrokeColor").Distinct().ShouldBe(new[] { picked });
+    }
+
+    // What is drawn inside the swatch's border.
+    private static List<Color> BarPixels(VariableGridHarness grid, string row)
+    {
+        Border swatch = grid.Editor<ColorDisplay>(row).Swatch;
+        swatch.BringIntoView();
+        grid.Settle();
+        Point topLeft = swatch.TranslatePoint(new Point(3, 3), grid.Input.Window)!.Value;
+        return grid.Input.PixelsIn(topLeft, (int)swatch.Bounds.Width - 6, (int)swatch.Bounds.Height - 6).Cast<Color>().ToList();
+    }
+
     private static void DragSlider(VariableGridHarness grid, CompactColorPicker picker, int channel)
     {
         Point center = grid.Input.CenterOf(picker.ChannelSliders[channel]);
@@ -410,6 +473,7 @@ public class OneColorChannelOfMixedRowScenarioTests
     {
         ColorDisplay display = grid.Editor<ColorDisplay>("StrokeColor");
         display.Swatch.Background.ShouldBeNull();
+        display.DifferentColorsMark.IsVisible.ShouldBeTrue();
         display.HexTextBox.Text.ShouldBeNullOrEmpty();
         display.ColorPicker.HexTextBox.Text.ShouldBeNullOrEmpty();
         display.ColorPicker.CopyButton.IsEnabled.ShouldBeFalse();
@@ -423,6 +487,7 @@ public class OneColorChannelOfMixedRowScenarioTests
         string hex = $"{color.R:X2}{color.G:X2}{color.B:X2}";
         ColorDisplay display = grid.Editor<ColorDisplay>("StrokeColor");
         display.Swatch.Background.ShouldBeOfType<SolidColorBrush>().Color.ShouldBe(color);
+        display.DifferentColorsMark.IsVisible.ShouldBeFalse();
         display.HexTextBox.Text.ShouldBe(hex);
         display.ColorPicker.Color.ShouldBe(color);
         (display.ColorPicker.HexTextBox.Text ?? "").TrimStart('#').ShouldBe(hex);

@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -60,10 +61,9 @@ public class PluginFailureReportTests
 
     private static string OutputWrittenBy(Action action)
     {
-        MainOutputViewModel output = TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>();
-        string before = output.OutputText;
+        using OutputRecorder output = new OutputRecorder(TestAppBuilder.Services.GetRequiredService<MainOutputViewModel>());
         action();
-        return output.OutputText.StartsWith(before, StringComparison.Ordinal) ? output.OutputText.Substring(before.Length) : output.OutputText;
+        return output.Written;
     }
 
     private sealed class ThrowingPlugin : PluginBase

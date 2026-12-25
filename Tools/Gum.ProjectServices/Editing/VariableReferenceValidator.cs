@@ -212,7 +212,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             // An unknown element ("Components/Nope.Width") fails before any type is known; name it instead of echoing the parsed syntax.
             failures.Add((line, GeneralResponse.UnsuccessfulWith(
                 DescribeMissingReference(parentElement, leftSideInstance?.Name, line)?.EditMessage
-                ?? $"Could not evaluate right-side expression {assignmentSyntax}")));
+                ?? $"Could not evaluate right-side expression {EvaluatedSyntax.ConvertToSlashSyntax(assignmentSyntax.ToString())}")));
             return;
         }
 

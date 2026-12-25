@@ -20,6 +20,7 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | The row's own instance: `Height = @Width` | Yes | Yes |
 | Another element: `Red = Components/Styles.PrimaryColor.Red` | Yes | Yes |
 | `!` before a `bool` variable: `Visible = !OtherInstance.Visible` | Yes | Yes |
+| `!` in a longer line: `Visible = !A.Visible && B.Visible` | No | Yes |
 | Live update within a component: `Y = Progress` | Yes | Yes |
 | A variable of another type: `Width = OtherInstance.FontSize` | No | Yes, converted |
 | One operator and one number: `MaxHeight = GraphicalUiElement.CanvasHeight - 50` | Yes | Yes |
@@ -189,18 +190,32 @@ All Forms controls automatically re-apply their current categorical state after 
 * MenuItem `IsSelected` and `IsHighlighted`
 * Button, Label, and all controls' `IsEnabled` / `IsFocused` interaction states
 
-These properties are Forms-level backing fields that are not overwritten by Gum state re-application, so they survive `RefreshStyles` naturally.
+### Values Set by the Project and by Code
+
+These properties keep the value set by your code or the player, even when the Gum project also gives them one:
+
+* `IsEnabled`
+* `IsChecked`, `IsExpanded`, `IsSelected`, and `SelectedIndex`
+* `Minimum`, `Maximum`, and `Value`
+* `Password`
+
+If you change the value in the project, `RefreshStyles` applies the new value and replaces the one set by code. [Hot reload](../debugging/hot-reload.md) works the same way.
+
+To return a control to the project's value, set the property in code. `RefreshStyles` does not reset it.
 
 ### Explicit Value Preservation
 
 Some controls hold runtime values that *are* stored on the visual layer and would be overwritten by default state re-application. These are explicitly saved before the refresh and restored afterward:
 
-* TextBox and PasswordBox caret position and selection
-* ComboBox displayed text
+* TextBox and PasswordBox caret position, selection, and scroll offset
+* ComboBox displayed text and its open drop-down
+* Menu and MenuItem open submenus
+* DialogBox page, and whether it is shown or dismissed
 * Slider and ScrollBar `Value` (thumb position)
 * ProgressBar `Value` (width of the fill)
 * ColorPicker `SelectedColor` (indicator positions and textures)
 * ScrollViewer scroll offset (both vertical and horizontal)
+* The position and size a player gave a Window by dragging it, and the sizes a player gave by dragging a Splitter. If the project changes such a value, the project's value is used
 
 ### Text After RefreshStyles
 

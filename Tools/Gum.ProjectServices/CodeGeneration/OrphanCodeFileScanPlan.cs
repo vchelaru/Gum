@@ -41,6 +41,12 @@ public class OrphanCodeFileScanPlan
     /// <summary><c>.codsj</c> settings file paths that belong to an element in the project.</summary>
     public IReadOnlySet<FilePath> ExpectedElementSettings { get; }
 
+    /// <summary>
+    /// The element settings files that could not be read. Where their elements' code belongs is unknown, so with any
+    /// of them the code folders are not walked.
+    /// </summary>
+    public IReadOnlyList<UnreadableCodeSettings> UnreadableSettings { get; init; } = new List<UnreadableCodeSettings>();
+
     public OrphanCodeFileScanPlan(
         string? codeRoot,
         IReadOnlySet<FilePath> expectedGenerated,
@@ -76,6 +82,12 @@ public class OrphanCodeFileScanResult
 
     /// <summary>The code output folder that was walked, or null when there was none.</summary>
     public string? CodeRoot { get; }
+
+    /// <summary>
+    /// The element settings files that could not be read. When there are any, <see cref="Orphans"/> holds no
+    /// generated or custom code files, since the code folders were not walked.
+    /// </summary>
+    public IReadOnlyList<UnreadableCodeSettings> UnreadableSettings { get; init; } = new List<UnreadableCodeSettings>();
 
     public OrphanCodeFileScanResult(IReadOnlyList<OrphanCodeFile> orphans, string? truncatedRoot, string? codeRoot)
     {

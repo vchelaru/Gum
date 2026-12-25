@@ -16,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.ComponentModel;
 using ToolsUtilitiesStandard.Helpers;
 using MathHelper = ToolsUtilitiesStandard.Helpers.MathHelper;
@@ -87,6 +88,27 @@ public partial class GraphicalUiElement
     public static Action<object>? UpdateFormsStateAction;
 
     /// <summary>
+    /// Optional delegate called by <see cref="RefreshStyles"/> after the layout, so a Forms control places
+    /// again what it measures from it (a caret, a scroll offset, an open drop-down).
+    /// </summary>
+    internal static Action<object>? PlaceFormsPartsAction;
+
+    /// <summary>
+    /// Optional delegate called by <see cref="RefreshStyles"/> on every Forms control before the project's values are
+    /// applied, and after BeforeRefreshStyles was raised on all: remembers what the control itself has on its parts.
+    /// </summary>
+    internal static Action<object>? KeepFormsPartsAction;
+
+    /// <summary>
+    /// Optional delegate called by <see cref="RefreshStyles"/> on every Forms control once the project's values are
+    /// applied, before AfterRefreshStyles is raised on any: writes back what the control itself had on its parts.
+    /// </summary>
+    internal static Action<object>? PutBackFormsPartsAction;
+
+    /// <summary>Optional delegate returning the part a Forms control keeps outside its visual, such as a drop-down.</summary>
+    internal static Func<object, GraphicalUiElement?>? GetFormsPartOutsideFunc;
+
+    /// <summary>
     /// Called by a hot reload after the diff and before <see cref="UpdateFormsStateAction"/>: lets a Forms
     /// control re-apply the Forms-property values (Placeholder, AcceptsReturn, ...) the reload changed or
     /// removed. The function maps an element name to the version the visuals were built from.
@@ -100,7 +122,13 @@ public partial class GraphicalUiElement
     /// <see cref="GumRuntime.ElementSaveExtensions.ApplyAllVariableReferences"/>)
     /// to push those changes to the live visual tree.
     /// </summary>
-    public void RefreshStyles()
+    public void RefreshStyles() => RefreshStylesOf(this);
+
+    /// <summary>
+    /// Runs <see cref="RefreshStyles"/> on all roots as one refresh, so a control and the drop-down it shows
+    /// in another root are saved, restyled and restored together.
+    /// </summary>
+    internal static void RefreshStylesOf(params GraphicalUiElement?[] roots)
     {
         bool didSuspend = false;
         if (!IsAllLayoutSuspended)
@@ -113,13 +141,12 @@ public partial class GraphicalUiElement
         IsReapplyingStyles = true;
         try
         {
-            // Three-pass approach:
             // 1. Save runtime properties (text, caret, scroll position, etc.)
-            SaveFormsRuntimePropertiesRecursive();
-            // 2. Re-apply all states (default + categorical)
-            RefreshStylesRecursive();
+            ForEachRoot(roots, static (root, visited) => root.SaveFormsRuntimePropertiesRecursive(visited));
+            // 2. Re-apply all states (default + categorical), keeping what the controls and the player had on the parts
+            WriteStyles(roots);
             // 3. Restore runtime properties on top
-            RestoreFormsRuntimePropertiesRecursive();
+            ForEachRoot(roots, static (root, visited) => root.RestoreFormsRuntimePropertiesRecursive(visited));
         }
         finally
         {
@@ -132,23 +159,157 @@ public partial class GraphicalUiElement
 
         if (didSuspend)
         {
-            this.UpdateLayout();
+            foreach (GraphicalUiElement? root in roots)
+            {
+                root?.UpdateLayout();
+            }
+            PlaceFormsParts(roots);
         }
     }
+
+    private static void WriteStyles(GraphicalUiElement?[] roots)
+    {
+        bool isOutermost = !_isWritingStyles;
+        // A change handler can take a control off the screen while the values are written, so the kept ones are
+        // remembered here and not looked up again.
+        List<object> kept = new List<object>();
+        _isWritingStyles = true;
+        try
+        {
+            if (isOutermost)
+            {
+                ForEachRoot(roots, (root, visited) => root.KeepFormsPartsRecursive(visited, kept));
+            }
+            ApplyKeepingFormsValues(
+                roots,
+                () => ForEachRoot(roots, static (root, visited) => root.RefreshStylesRecursive(visited)),
+                appliesOnlyChanges: false);
+        }
+        finally
+        {
+            if (isOutermost)
+            {
+                _isWritingStyles = false;
+                PutBackFormsParts(kept);
+            }
+        }
+    }
+
+    // Every control gets its turn, also when a handler of an earlier one throws.
+    private static void PutBackFormsParts(List<object> kept)
+    {
+        ExceptionDispatchInfo? exception = null;
+        foreach (object control in kept)
+        {
+            try
+            {
+                PutBackFormsPartsAction?.Invoke(control);
+            }
+            catch (Exception caught)
+            {
+                exception ??= ExceptionDispatchInfo.Capture(caught);
+            }
+        }
+        exception?.Throw();
+    }
+
+    private static void ForEachRoot(GraphicalUiElement?[] roots, Action<GraphicalUiElement, HashSet<GraphicalUiElement>> pass)
+    {
+        // The parts already handled with the element that contains them, away from their place in the tree.
+        HashSet<GraphicalUiElement> visitedWithOwner = new HashSet<GraphicalUiElement>();
+        foreach (GraphicalUiElement? root in roots)
+        {
+            if (root != null)
+            {
+                pass(root, visitedWithOwner);
+            }
+        }
+    }
+
+    // Collected first, because placing a drop-down again moves it in its root.
+    private static void PlaceFormsParts(GraphicalUiElement?[] roots)
+    {
+        if (PlaceFormsPartsAction == null)
+        {
+            return;
+        }
+
+        List<object> controls = new List<object>();
+        foreach (GraphicalUiElement? root in roots)
+        {
+            root?.CollectFormsControls(controls);
+        }
+        foreach (object control in controls)
+        {
+            PlaceFormsPartsAction(control);
+        }
+    }
+
+    private void CollectFormsControls(List<object> controls)
+    {
+        if (this is InteractiveGue interactive && interactive.FormsControlAsObject is { } control)
+        {
+            controls.Add(control);
+        }
+        for (int i = 0; i < Children.Count; i++)
+        {
+            Children[i].CollectFormsControls(controls);
+        }
+    }
+
+    // What one pass of a refresh visits below this element: its children, and the part of it that its Forms control
+    // keeps outside (a ComboBox's drop-down). Such a part takes its values from this element, so it is visited here and
+    // skipped where it sits. A part that the game took out is not visited. Without
+    // visitedWithOwner (a hot reload) only the children are visited.
+    private void VisitForRefresh(HashSet<GraphicalUiElement>? visitedWithOwner, Action<GraphicalUiElement, HashSet<GraphicalUiElement>?> pass)
+    {
+        for (int i = 0; i < Children.Count; i++)
+        {
+            GraphicalUiElement child = Children[i];
+            if (visitedWithOwner?.Contains(child) != true)
+            {
+                pass(child, visitedWithOwner);
+            }
+        }
+
+        if (visitedWithOwner == null)
+        {
+            return;
+        }
+        if (this is InteractiveGue { FormsControlAsObject: { } control }
+            && GetFormsPartOutsideFunc?.Invoke(control) is { } part
+            && part.ElementGueContainingThis == this && !part.IsBelow(this) && visitedWithOwner.Add(part))
+        {
+            pass(part, visitedWithOwner);
+        }
+    }
+
+    private bool IsBelow(GraphicalUiElement ancestor)
+    {
+        for (GraphicalUiElement? current = Parent; current != null; current = current.Parent)
+        {
+            if (current == ancestor)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // True while a refresh writes the project's values. A refresh that a change handler starts then must not remember
+    // the half-written values; the one it runs in puts the controls' own values back.
+    private static bool _isWritingStyles;
 
     // True from saving what the Forms controls hold until it is restored, in RefreshStyles and in a hot reload.
     internal static bool IsReapplyingStyles;
 
-    internal void SaveFormsRuntimePropertiesRecursive()
+    internal void SaveFormsRuntimePropertiesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner = null)
     {
         if (this is InteractiveGue interactive && interactive.FormsControlAsObject != null)
         {
             SaveFormsRuntimePropertiesAction?.Invoke(interactive.FormsControlAsObject);
         }
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].SaveFormsRuntimePropertiesRecursive();
-        }
+        VisitForRefresh(visitedWithOwner, static (element, visited) => element.SaveFormsRuntimePropertiesRecursive(visited));
     }
 
     internal void ReapplyChangedFormsPropertiesRecursive(Func<string, ElementSave?> oldElement)
@@ -163,25 +324,29 @@ public partial class GraphicalUiElement
         }
     }
 
-    internal void RestoreFormsRuntimePropertiesRecursive()
+    internal void RestoreFormsRuntimePropertiesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner = null)
     {
         if (this is InteractiveGue interactive && interactive.FormsControlAsObject != null)
         {
             UpdateFormsStateAction?.Invoke(interactive.FormsControlAsObject);
         }
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].RestoreFormsRuntimePropertiesRecursive();
-        }
+        VisitForRefresh(visitedWithOwner, static (element, visited) => element.RestoreFormsRuntimePropertiesRecursive(visited));
     }
 
-    private void RefreshStylesRecursive()
+    private void KeepFormsPartsRecursive(HashSet<GraphicalUiElement>? visitedWithOwner, List<object> kept)
+    {
+        if (this is InteractiveGue { FormsControlAsObject: { } control })
+        {
+            kept.Add(control);
+            KeepFormsPartsAction?.Invoke(control);
+        }
+        VisitForRefresh(visitedWithOwner, (element, visited) => element.KeepFormsPartsRecursive(visited, kept));
+    }
+
+    private void RefreshStylesRecursive(HashSet<GraphicalUiElement>? visitedWithOwner)
     {
         // Children first — each child re-applies its own component defaults
-        for (int i = 0; i < Children.Count; i++)
-        {
-            Children[i].RefreshStylesRecursive();
-        }
+        VisitForRefresh(visitedWithOwner, static (element, visited) => element.RefreshStylesRecursive(visited));
 
         // Re-apply this element's default state (includes instance-qualified
         // variables that override child properties)
