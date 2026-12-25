@@ -14,6 +14,10 @@ The following shows a Lottie animation playing in Gum. Source file: [https://lot
 
 The Source File variable controls the lottie animation displayed. This value can be set and changed just like source files on other elements such as a .png on a Sprite.
 
+### Playback
+
+In a game, a LottieAnimation stands still while it or one of its parents is hidden, and continues from the same point when shown again.
+
 ### Lottie Width and Height
 
 Width and Height values can be set on a Lottie file just like any other Gum element. Unlike rasterized objects such as Sprites, LottieAnimations use Vector art so they can be resized and still retain crisp edges and details.

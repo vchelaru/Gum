@@ -301,6 +301,29 @@ container.Alpha = 255;
 
 This lets a Container fade a whole group without the cost of a render target. See [Alpha and Children](../gum-elements/general-properties/alpha.md#alpha-and-children).
 
+### LottieAnimation on SkiaSharp Advances With Update
+
+On SkiaSharp, a LottieAnimation now advances when Gum updates. Before, it followed the clock, so it also played while hidden and in projects that only draw Gum.
+
+If your project draws Gum without updating it, call `Update` before `Draw`. For WPF's `GumSKElement`, see [Playing Animations](../../code/getting-started/setup/adding-initializing-gum/wpf.md#playing-animations).
+
+❌ Old:
+
+```csharp
+// Draw
+GumUI.Draw();
+```
+
+✅ New:
+
+```csharp
+// Draw
+GumUI.Update(totalSecondsSinceStart);
+GumUI.Draw();
+```
+
+LottieAnimations now play the same way on every platform.
+
 ## Text
 
 ### Font Oversampling Ignores FontScale

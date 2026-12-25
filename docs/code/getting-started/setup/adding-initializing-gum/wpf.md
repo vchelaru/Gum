@@ -29,3 +29,24 @@ Next, add SkiaGum.Wpf as a project reference in your game project. Your project 
 You can add `GumSKElement` instances to any page or component. GumSKElement is a view which inherits from `SKElement` so it can be used as a regular Skia canvas, but it also allows adding of Gum runtime elements. To add a `GumSKElement`:
 
 UNDER CONSTRUCTION
+
+## Playing Animations
+
+`GumSKElement` doesn't advance animations by itself. To play .achx, Lottie and state animations, call `AnimateSelf` on its children and redraw it, for example from a timer:
+
+```csharp
+// Initialize
+var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+var timer = new System.Windows.Threading.DispatcherTimer { Interval = System.TimeSpan.FromMilliseconds(16) };
+timer.Tick += (_, _) =>
+{
+    double seconds = stopwatch.Elapsed.TotalSeconds;
+    stopwatch.Restart();
+    foreach (var child in SkiaElement.Children)
+    {
+        child.AnimateSelf(seconds);
+    }
+    SkiaElement.InvalidateSurface();
+};
+timer.Start();
+```
