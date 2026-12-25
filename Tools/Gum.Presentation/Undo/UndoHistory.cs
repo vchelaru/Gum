@@ -53,6 +53,12 @@ public class HistoryAction
     /// </summary>
     public bool FollowsBase { get; set; }
 
+    /// <summary>
+    /// Whether the animation file of <see cref="Element"/> changed on disk since the step was recorded. Undo and redo then
+    /// match its animations one by one (<see cref="AnimationStepReplay"/>) instead of writing the snapshot's.
+    /// </summary>
+    public bool AnimationsChangedOnDisk { get; set; }
+
     /// <summary>This step and its <see cref="Parts"/>.</summary>
     public IEnumerable<HistoryAction> SelfAndParts
     {

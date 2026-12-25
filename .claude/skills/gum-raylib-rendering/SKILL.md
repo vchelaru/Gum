@@ -23,4 +23,8 @@ A host application that bakes Gum's draw output into its own render target and l
 
 **No user-facing docs exist for this yet** — MonoGame has an equivalent gotcha documented (`docs/code/rendering/gumbatch.md`'s "RenderTargets" section, with a corrected `BlendState`); raylib has no counterpart. Tracked in [#4205](https://github.com/vchelaru/Gum/issues/4205).
 
+## Creating a Texture or Font Needs a Context Check
+
+raylib returns an empty texture on a thread without a current OpenGL context, and Gum would cache it. Any new code that creates a texture or font calls `GraphicsContextGuard.ThrowIfNoContext` first (after reading the file, so a missing file stays one). A `catch (Exception)` around a load must let `MissingGraphicsContextException` through; `GraphicsContextGuardTests` covers the existing ones.
+
 **Drawn extents vs the layout box** for cull, scissor-skip and overlap decisions: see the `gum-drawn-bounds` skill.

@@ -10,9 +10,9 @@ internal sealed class StateSaveJson
 {
     public string Name { get; set; } = "";
     private List<VariableSaveJson> _variables = new List<VariableSaveJson>();
-    public List<VariableSaveJson> Variables { get => _variables; set => _variables = value ?? throw JsonNullCollection.For(nameof(Variables)); }
+    public List<VariableSaveJson> Variables { get => _variables; set => _variables = JsonNull.RequireListOfObjects(value, nameof(Variables)); }
     private List<VariableListSaveJson> _variableLists = new List<VariableListSaveJson>();
-    public List<VariableListSaveJson> VariableLists { get => _variableLists; set => _variableLists = value ?? throw JsonNullCollection.For(nameof(VariableLists)); }
+    public List<VariableListSaveJson> VariableLists { get => _variableLists; set => _variableLists = JsonNull.RequireListOfObjects(value, nameof(VariableLists)); }
 }
 
 /// <summary>JSON-serializable shape of a <see cref="StateSaveCategory"/>.</summary>
@@ -22,7 +22,7 @@ internal sealed class StateSaveCategoryJson
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public string? ColorName { get; set; }
     private List<StateSaveJson> _states = new List<StateSaveJson>();
-    public List<StateSaveJson> States { get => _states; set => _states = value ?? throw JsonNullCollection.For(nameof(States)); }
+    public List<StateSaveJson> States { get => _states; set => _states = JsonNull.RequireListOfObjects(value, nameof(States)); }
 }
 
 internal static class StateSaveJsonMapper

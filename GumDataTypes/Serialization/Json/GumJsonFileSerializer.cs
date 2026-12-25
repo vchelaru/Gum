@@ -23,7 +23,7 @@ public static class GumJsonFileSerializer
     /// <summary>Deserializes a <see cref="GumProjectSave"/> from JSON (<c>.gumj</c>) text.</summary>
     public static GumProjectSave DeserializeProject(string json)
     {
-        GumProjectSaveJson dto = JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.GumProjectSaveJson)!;
+        GumProjectSaveJson dto = JsonNull.RequireObject(JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.GumProjectSaveJson));
         return GumProjectSaveJsonMapper.FromJson(dto);
     }
 
@@ -43,7 +43,7 @@ public static class GumJsonFileSerializer
     /// </summary>
     public static T DeserializeElement<T>(string json) where T : ElementSave, new()
     {
-        ElementSaveJson dto = JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.ElementSaveJson)!;
+        ElementSaveJson dto = JsonNull.RequireObject(JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.ElementSaveJson));
         return ElementSaveJsonMapper.FromJson<T>(dto);
     }
 
@@ -57,7 +57,7 @@ public static class GumJsonFileSerializer
     /// <summary>Deserializes a <see cref="Behaviors.BehaviorSave"/> from JSON (<c>.behj</c>) text.</summary>
     public static Behaviors.BehaviorSave DeserializeBehavior(string json)
     {
-        BehaviorSaveJson dto = JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.BehaviorSaveJson)!;
+        BehaviorSaveJson dto = JsonNull.RequireObject(JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.BehaviorSaveJson));
         return BehaviorSaveJsonMapper.FromJson(dto);
     }
 

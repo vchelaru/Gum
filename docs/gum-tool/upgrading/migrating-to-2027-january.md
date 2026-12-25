@@ -333,6 +333,31 @@ With `TextRuntime.UseFontOversampling` on, `OutlineThickness` and `DropshadowBlu
 
 If your `FontCache` holds oversampled sizes of a font with an outline or a shadow, build them again with both multiplied by the zoom. At 2x, `_o1` in the file name becomes `_o2`, and `_ds2` becomes `_ds4`.
 
+## raylib
+
+### Loading on a Thread Without an OpenGL Context Throws
+
+On raylib, creating a texture or font on a thread without a current OpenGL context now throws, whatever `MissingFileBehavior` is. Before, Gum kept an empty texture, so the image stayed missing even when the main thread loaded it later.
+
+Load on the main thread. If the load follows an `await`, call `UseSingleThreadedAsync`.
+
+❌ Old:
+
+```csharp
+// Initialize
+GumUI.Initialize();
+```
+
+✅ New:
+
+```csharp
+// Initialize
+GumUI.Initialize();
+GumUI.UseSingleThreadedAsync();
+```
+
+See [Loading on Another Thread With raylib](../../code/async-programming.md#loading-on-another-thread-with-raylib).
+
 ## States
 
 ### Empty Nullable Variables Set Null
@@ -366,6 +391,24 @@ Text = Parent.Name
 ```
 
 Reading `Parent` as an object lets a row use any of the parent's variables, such as `X = @Parent.X`. See [Reading the Parent](../gum-elements/general-properties/variable-references.md#reading-the-parent).
+
+### A Leading ! Applies to One Value
+
+`!A && B` and `!A || B` are now read as in C#, `(!A) && B` and `(!A) || B`, instead of `!(A && B)` and `!(A || B)`, so such a row can give another value with no error. To keep the old value, add the parentheses.
+
+❌ Old:
+
+```csharp
+Visible = !IsBusy && IsReady
+```
+
+✅ New:
+
+```csharp
+Visible = !(IsBusy && IsReady)
+```
+
+This makes a row give the value C# gives. See [Variable References](../gum-elements/general-properties/variable-references.md).
 
 ## Bundles
 

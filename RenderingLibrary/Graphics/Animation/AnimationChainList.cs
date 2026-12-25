@@ -287,6 +287,13 @@ namespace Gum.Graphics.Animation
                         list.Add(newChain);
 
                     }
+#if RAYLIB
+                    // No OpenGL context on this thread is not a missing file.
+                    catch (global::RenderingLibrary.MissingGraphicsContextException)
+                    {
+                        throw;
+                    }
+#endif
                     catch (Exception e)
                     {
                         animationChainListSave.ToRuntimeErrors.Add(e.ToString());

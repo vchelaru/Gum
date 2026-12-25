@@ -54,3 +54,4 @@ else { Write-Host "FAIL  a test project on no list is reported`n  reported: $($f
 
 if ($failures -gt 0) { Write-Host "`n$failures failed"; exit 1 }
 Write-Host "`nall passed"
+exit 0

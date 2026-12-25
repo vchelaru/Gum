@@ -197,15 +197,24 @@ public class ColorDisplay : DataUiDisplayBase
     private bool _isSyncing;
     private bool _needsFullCommit;
 
+    // Several objects with different colors: the swatch is crossed out and the hex field is blank.
+    private bool _isShowingDifferentColors;
+    private readonly Border _differentColorsMark;
+
+    // Which of R, G and B the pending edit changed.
+    private readonly bool[] _editedChannels = new bool[3];
+
     /// <summary>Builds the editor.</summary>
     public ColorDisplay()
     {
         _label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         _swatch = new Border { Height = 18, CornerRadius = new CornerRadius(2), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
         AvaloniaTreeIcons.FollowBaseFontSize(_swatch, Layoutable.HeightProperty, 18);
+        _differentColorsMark = CreateDifferentColorsMark();
+        _swatch.Child = _differentColorsMark;
 
         _colorPicker = new CompactColorPicker();
-        _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color);
+        _colorPicker.ColorChanged += (_, color) => HandleColorPicked(color, _colorPicker.EditedChannel);
         _colorPicker.AddHandler(PointerReleasedEvent, (_, _) => CommitPendingFull(), RoutingStrategies.Bubble, handledEventsToo: true);
         // A drag that loses the pointer never releases it; the cascade waits for the full commit.
         // Avalonia raises the capture loss on the capturing control and each of its ancestors.
@@ -267,6 +276,19 @@ public class ColorDisplay : DataUiDisplayBase
         Content = panel;
     }
 
+    // An empty swatch with a diagonal line. Its background is opaque, so the button behind it does not look like a color.
+    private static Border CreateDifferentColorsMark() => new Border
+    {
+        IsVisible = false,
+        ClipToBounds = true,
+        Child = new global::Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M 0 1 L 1 0"),
+            Stretch = Stretch.Fill,
+            StrokeThickness = 1,
+        }.WithThemeResource(global::Avalonia.Controls.Shapes.Shape.StrokeProperty, "Frb.Brushes.Foreground.Muted"),
+    }.WithThemeResource(Border.BackgroundProperty, "Frb.Surface01");
+
     // The field's padding and border are fixed pixels while the text follows the zoom, so the zoom-scaled
     // Width alone drops below six hex characters at small zooms. Glyph widths differ per platform font,
     // so the minimum width is the measured width of six of the widest hex digit plus the field's own padding.
@@ -304,6 +326,9 @@ public class ColorDisplay : DataUiDisplayBase
     /// <summary>The color swatch, for tests.</summary>
     internal Border Swatch => _swatch;
 
+    /// <summary>What covers the swatch while the selected objects have different colors, for tests.</summary>
+    internal Border DifferentColorsMark => _differentColorsMark;
+
     /// <summary>The picker in the swatch's flyout, for tests.</summary>
     internal CompactColorPicker ColorPicker => _colorPicker;
 
@@ -329,7 +354,8 @@ public class ColorDisplay : DataUiDisplayBase
                 _current = color;
                 SyncUiFromCurrent(updateHex);
             }
-            else if (InstanceMember.IsIndeterminate)
+            // The full commit still needs the color of a pending edit.
+            else if (InstanceMember.IsIndeterminate && !_needsFullCommit)
             {
                 ShowNoColor(updateHex);
             }
@@ -442,16 +468,33 @@ public class ColorDisplay : DataUiDisplayBase
     }
 
     /// <summary>Takes the picker's color, keeping alpha, as an intermediate write, as dragging does.</summary>
-    internal void HandleColorPicked(Color picked)
+    /// <param name="picked">The picker's color.</param>
+    /// <param name="channel">The channel (0 to 2) that was edited, or null for the whole color.</param>
+    internal void HandleColorPicked(Color picked, int? channel = null)
     {
         // Only a change is a write, or the value would be written and an undo recorded for nothing.
-        if (picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
+        bool isChannelOfDifferentColors = channel != null && _isShowingDifferentColors;
+        if (!_isShowingDifferentColors && picked.R == _current.R && picked.G == _current.G && picked.B == _current.B)
         {
             return;
         }
-        _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
-        SyncUiFromCurrent(updateHex: true, updatePicker: false);
-        Commit(SetPropertyCommitType.Intermediate);
+        for (int i = 0; i < _editedChannels.Length; i++)
+        {
+            _editedChannels[i] |= channel == null || channel == i;
+        }
+        if (isChannelOfDifferentColors)
+        {
+            _current = DrawingColor.FromArgb(_current.A,
+                channel == 0 ? picked.R : _current.R,
+                channel == 1 ? picked.G : _current.G,
+                channel == 2 ? picked.B : _current.B);
+        }
+        else
+        {
+            _current = DrawingColor.FromArgb(_current.A, picked.R, picked.G, picked.B);
+            SyncUiFromCurrent(updateHex: true, updatePicker: false);
+        }
+        CommitEditedChannels(SetPropertyCommitType.Intermediate);
         _needsFullCommit = true;
     }
 
@@ -461,9 +504,30 @@ public class ColorDisplay : DataUiDisplayBase
         if (_needsFullCommit)
         {
             _needsFullCommit = false;
-            Commit(SetPropertyCommitType.Full);
+            CommitEditedChannels(SetPropertyCommitType.Full);
+            Array.Clear(_editedChannels);
         }
     }
+
+    // Selected objects keep their own value of a channel that was not edited.
+    private void CommitEditedChannels(SetPropertyCommitType commitType)
+    {
+        if (InstanceMember is MultiSelectInstanceMember && _editedChannels.Contains(false))
+        {
+            Commit(commitType, new MemberValueEdit(WithEditedChannels));
+        }
+        else
+        {
+            Commit(commitType);
+        }
+    }
+
+    private object? WithEditedChannels(object? current) => current is DrawingColor own
+        ? DrawingColor.FromArgb(own.A,
+            _editedChannels[0] ? _current.R : own.R,
+            _editedChannels[1] ? _current.G : own.G,
+            _editedChannels[2] ? _current.B : own.B)
+        : _current;
 
     /// <summary>Applies the hex field, keeping alpha, as Enter does; invalid text reverts.</summary>
     internal void CommitHexText()
@@ -471,7 +535,7 @@ public class ColorDisplay : DataUiDisplayBase
         if (HexColorParser.TryParse(_hexTextBox.Text, out byte r, out byte g, out byte b))
         {
             DrawingColor newColor = DrawingColor.FromArgb(_current.A, r, g, b);
-            if (newColor != _current)
+            if (newColor != _current || _isShowingDifferentColors)
             {
                 _current = newColor;
                 SyncUiFromCurrent(updateHex: false);
@@ -479,10 +543,10 @@ public class ColorDisplay : DataUiDisplayBase
             }
         }
 
-        SetHexText(HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
+        SetHexText(_isShowingDifferentColors ? string.Empty : HexColorParser.ToHexRgb(_current.R, _current.G, _current.B));
     }
 
-    private void Commit(SetPropertyCommitType commitType)
+    private void Commit(SetPropertyCommitType commitType, MemberValueEdit? edit = null)
     {
         if (SuppressSettingProperty)
         {
@@ -491,15 +555,40 @@ public class ColorDisplay : DataUiDisplayBase
 
         _isSetting = true;
         if (TryGetValueOnUi(out object? value) == ApplyValueResult.Success &&
-            this.TrySetValueOnInstance(value, commitType) == ApplyValueResult.NotSupported)
+            this.TrySetValueOnInstance(edit ?? value, commitType) == ApplyValueResult.NotSupported)
         {
             SetIsEditable(false);
         }
         _isSetting = false;
+        ShowWhetherColorsDiffer(commitType);
+    }
+
+    // An edit can make the colors of the selected objects equal, and Refresh ignores what changes during a write.
+    private void ShowWhetherColorsDiffer(SetPropertyCommitType commitType)
+    {
+        if (!this.TryGetValueOnInstance(out object? value))
+        {
+            return;
+        }
+        if (value is DrawingColor color)
+        {
+            if (_isShowingDifferentColors)
+            {
+                _current = color;
+                SyncUiFromCurrent(updateHex: !_hexTextBox.IsFocused);
+            }
+        }
+        // As in Refresh, a pending edit keeps its color until the full commit.
+        else if (commitType == SetPropertyCommitType.Full && InstanceMember!.IsIndeterminate)
+        {
+            ShowNoColor(updateHex: !_hexTextBox.IsFocused);
+        }
     }
 
     private void SyncUiFromCurrent(bool updateHex, bool updatePicker = true)
     {
+        _isShowingDifferentColors = false;
+        _differentColorsMark.IsVisible = false;
         _swatch.Background = new SolidColorBrush(Color.FromRgb(_current.R, _current.G, _current.B));
         if (updatePicker)
         {
@@ -511,16 +600,28 @@ public class ColorDisplay : DataUiDisplayBase
         }
     }
 
-    // Several objects with different colors: blank, as a new row is.
+    // Several objects with different colors: no color in the swatch or hex field. The picker shows the channels they share.
     private void ShowNoColor(bool updateHex)
     {
+        _isShowingDifferentColors = true;
         _current = default;
         _swatch.Background = null;
-        _colorPicker.Color = Colors.Black;
+        _differentColorsMark.IsVisible = true;
+        _colorPicker.ShowDifferentColors(GetSharedChannels());
         if (updateHex)
         {
             SetHexText(string.Empty);
         }
+    }
+
+    private byte?[] GetSharedChannels()
+    {
+        List<DrawingColor> colors = (InstanceMember as MultiSelectInstanceMember)?.InstanceMembers
+            .Select(member => member.Value).OfType<DrawingColor>().ToList() ?? new List<DrawingColor>();
+        return new[] { Shared(color => color.R), Shared(color => color.G), Shared(color => color.B) };
+
+        byte? Shared(Func<DrawingColor, byte> channel) =>
+            colors.Select(channel).Distinct().Count() == 1 ? channel(colors[0]) : null;
     }
 
     private void SetHexText(string text)

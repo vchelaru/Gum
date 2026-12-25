@@ -112,16 +112,18 @@ public class AnimationTabController
     /// <summary>
     /// Implements <c>PluginBase.FillTopLevelNames</c>: adds one <see cref="TopLevelName"/> per animation of
     /// <paramref name="element"/>. The tab's animations stand for themselves, so the name check can leave out
-    /// the one being renamed (#9774); another element's come from its file.
+    /// the one being renamed (#9774); another element's come from its file, as do those the file got since the
+    /// tab read it.
     /// </summary>
     public void FillTopLevelNames(ElementSave element, List<TopLevelName> names)
     {
+        ElementAnimationsSave? inFile = _animationCollectionViewModelManager.GetElementAnimationsSave(element);
         if (ViewModel is { } viewModel && viewModel.Element == element)
         {
             names.AddRange(viewModel.Animations.Select(animation => new TopLevelName(animation.Name, "Animation", animation)));
-            return;
+            inFile?.Animations.RemoveAll(animation => _recordedAnimations?.Animations.Any(known => known.Name == animation.Name) == true);
         }
-        AnimationTopLevelNames.Add(_animationCollectionViewModelManager.GetElementAnimationsSave(element), names);
+        AnimationTopLevelNames.Add(inFile, names);
     }
 
     /// <summary>
@@ -150,17 +152,18 @@ public class AnimationTabController
     /// snapshot during undo/redo, suppressing the undo-lock that <see cref="HandleDataChange"/> would
     /// otherwise take for the resulting save.
     /// </summary>
-    public void ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
+    public bool ApplyAnimations(ElementSave element, ElementAnimationsSave animations)
     {
         // Suppress undo recording for the write itself and the after-undo tab repaint that follows
         // (HandleAfterUndo clears the flag once the repaint is done).
         _isApplyingUndo = true;
-        _animationCollectionViewModelManager.SaveElementAnimations(element, animations);
+        return _animationCollectionViewModelManager.SaveElementAnimations(element, animations) == AnimationSaveResult.Saved;
     }
 
     /// <summary>
     /// Wired to <c>PluginBase.ReactToFileChanged</c>: live-reloads the tab when the selected element's
-    /// own .ganx sidecar is edited on disk (issue #3410), or that of an element whose animations it plays.
+    /// own .ganx sidecar is edited on disk (issue #3410), or that of an element whose animations it plays. Undo
+    /// hears of every animation file, since it can hold a baseline of an element the tab does not show.
     /// </summary>
     public void HandleFileChanged(FilePath filePath)
     {
@@ -172,20 +175,55 @@ public class AnimationTabController
         if (AnimationTabRefreshLogic.ShouldReloadAnimationsForChangedFile(filePath, selectedElementAnimationFile) ||
             PlaysAnimationFrom(filePath))
         {
-            // Capture the selection before the rebuild replaces every animation/keyframe instance, then
-            // reapply it so the external edit doesn't deselect the user's animation + keyframe (#3410).
-            var selection = AnimationTabRefreshLogic.CaptureAnimationSelection(ViewModel);
+            ReloadTab();
+        }
 
-            // forceReload bypasses CreateViewModel's same-element early-out: the external edit doesn't
-            // change the selection, so without forcing it the stale view model would survive and the
-            // tab would keep showing the pre-edit animations until the element was reselected. Mirrors
-            // the after-undo repaint (#3406).
-            RefreshViewModel(forceReload: true);
-
-            if (ViewModel != null)
+        if (AnimationTabRefreshLogic.IsAnimationFile(filePath))
+        {
+            ElementSave? owner = _projectState.GumProjectSave?.AllElements
+                .FirstOrDefault(element => _animationFilePathService.GetAbsoluteAnimationFileNameFor(element) == filePath);
+            if (owner != null)
             {
-                AnimationTabRefreshLogic.RestoreAnimationSelection(ViewModel, selection);
+                ReadAnimationsChangedOnDisk(owner);
             }
+        }
+    }
+
+    /// <summary>
+    /// Implements <c>IAnimationUndoProvider.ReadAnimationsChangedOnDisk</c>: reloads the tab when it shows the element, and
+    /// tells undo.
+    /// </summary>
+    public void ReadAnimationsChangedOnDisk(ElementSave element)
+    {
+        if (_animationCollectionViewModelManager.TakeDiskChange(element))
+        {
+            if (ViewModel?.Element == element)
+            {
+                ReloadTab();
+            }
+            _undoManager.HandleAnimationsChangedOnDisk(element);
+        }
+    }
+
+    /// <summary>Implements <c>IAnimationUndoProvider.IsAnimationFileUnreadable</c>.</summary>
+    public bool IsAnimationFileUnreadable(ElementSave element) =>
+        _animationCollectionViewModelManager.IsAnimationFileUnreadable(element);
+
+    private void ReloadTab()
+    {
+        // Capture the selection before the rebuild replaces every animation/keyframe instance, then
+        // reapply it so the external edit doesn't deselect the user's animation + keyframe (#3410).
+        var selection = AnimationTabRefreshLogic.CaptureAnimationSelection(ViewModel);
+
+        // forceReload bypasses CreateViewModel's same-element early-out: the external edit doesn't
+        // change the selection, so without forcing it the stale view model would survive and the
+        // tab would keep showing the pre-edit animations until the element was reselected. Mirrors
+        // the after-undo repaint (#3406).
+        RefreshViewModel(forceReload: true);
+
+        if (ViewModel != null)
+        {
+            AnimationTabRefreshLogic.RestoreAnimationSelection(ViewModel, selection);
         }
     }
 
@@ -344,8 +382,25 @@ public class AnimationTabController
         int removedCount = save?.Animations.Sum(animation => animation.Animations.RemoveAll(item => item.SourceObject == instanceName)) ?? 0;
         if (removedCount > 0)
         {
-            _animationCollectionViewModelManager.SaveElementAnimations(element, save!);
+            TellIfNotSaved(element, _animationCollectionViewModelManager.SaveElementAnimations(element, save!));
         }
+    }
+
+    private void TellIfNotSaved(ElementSave element, AnimationSaveResult result)
+    {
+        if (result == AnimationSaveResult.Saved)
+        {
+            return;
+        }
+        (string reason, string advice) = result switch
+        {
+            AnimationSaveResult.CannotOpen => ("cannot be opened. It may be in use by another program", "Try again when it is free."),
+            AnimationSaveResult.ReadableSinceLoad =>
+                ("could not be read before", "It can be read now, and the tab shows what it holds. Make the change again."),
+            _ => ("cannot be read", "Repair or delete the file to edit them again."),
+        };
+        _dialogService.ShowMessage($"The animations of \"{element.Name}\" were not changed because their file {reason}:\n" +
+            $"{_animationFilePathService.GetAbsoluteAnimationFileNameFor(element)}\n\n{advice}");
     }
 
     /// <summary>Implements <c>IAnimationUndoProvider.CanRenameAnimation</c>.</summary>
@@ -493,6 +548,7 @@ public class AnimationTabController
 
         if (AnimationTabRefreshLogic.ShouldReloadViewModel(currentlyReferencedElement, element, forceReload))
         {
+            ElementAnimationsViewModel? replaced = ViewModel;
             if (ViewModel != null)
             {
                 // The replaced view model owns a timer of its own; left playing, it would tick on
@@ -529,8 +585,16 @@ public class AnimationTabController
                     }
                 }
             }
+            if (replaced != null && replaced.Element == element)
+            {
+                replaced.ReplacedBy = ViewModel;
+            }
             _recordedAnimations = ViewModel?.ToSave();
             currentlyReferencedElement = element;
+            if (element != null && _animationCollectionViewModelManager.TakeDiskChange(element))
+            {
+                _undoManager.HandleAnimationsChangedOnDisk(element);
+            }
         }
 
         if (ViewModel == null)
@@ -644,7 +708,14 @@ public class AnimationTabController
         {
             try
             {
-                _animationCollectionViewModelManager.Save(ViewModel!);
+                AnimationSaveResult result = _animationCollectionViewModelManager.Save(ViewModel!);
+                if (result != AnimationSaveResult.Saved)
+                {
+                    // The tab takes the edit back.
+                    ReloadTab();
+                    TellIfNotSaved(ViewModel!.Element, result);
+                    return;
+                }
             }
             catch (Exception exc)
             {

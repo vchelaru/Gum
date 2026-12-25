@@ -62,7 +62,8 @@ public class MoveInRotatedParentTests : BaseTestClass
         projectManager.SetupGet(manager => manager.GumProjectSave).Returns(_project);
         _elementCommands = new ElementCommands(_selectedState.Object, Mock.Of<IGuiCommands>(), Mock.Of<IFileCommands>(),
             Mock.Of<IVariableInCategoryPropagationLogic>(), _wireframe.Object, _pluginManager.Object, projectManager.Object,
-            Mock.Of<IProjectState>(), new InstanceCreationLogic(), new StateCreationLogic(), new ExposedNameSync(), new CategoryVariablePropagator());
+            Mock.Of<IProjectState>(), new InstanceCreationLogic(), new StateCreationLogic(), new ExposedNameSync(), new CategoryVariablePropagator(),
+            new VariableReferenceCascade());
     }
 
     #region Arrow keys

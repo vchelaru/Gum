@@ -123,12 +123,32 @@ public sealed class CodeOutputView : Grid, ICodeOutputTabHost
         setupButtons.Bind(IsVisibleProperty, new Binding(nameof(CodeWindowViewModel.NeedsSetup)));
 
         _grid = new DataUiGrid();
-        _grid.Bind(IsVisibleProperty, new Binding(nameof(CodeWindowViewModel.NeedsSetup)) { Converter = BoolConverters.Not });
+        _grid.Bind(IsVisibleProperty, new MultiBinding
+        {
+            Converter = BoolConverters.And,
+            Bindings =
+            {
+                new Binding(nameof(CodeWindowViewModel.NeedsSetup)) { Converter = BoolConverters.Not },
+                new Binding(nameof(CodeWindowViewModel.HasElementSettingsLoadError)) { Converter = BoolConverters.Not },
+            },
+        });
         _grid.PropertyChange += (_, _) => CodeOutputSettingsPropertyChanged?.Invoke(this, EventArgs.Empty);
 
         Grid settingsBody = new Grid();
         settingsBody.Children.Add(setupButtons);
         settingsBody.Children.Add(_grid);
+        TextBlock elementLoadError = new TextBlock { Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 2) };
+        elementLoadError.Bind(TextBlock.TextProperty, new Binding(nameof(CodeWindowViewModel.ElementSettingsLoadError)));
+        elementLoadError.Bind(IsVisibleProperty, new MultiBinding
+        {
+            Converter = BoolConverters.And,
+            Bindings =
+            {
+                new Binding(nameof(CodeWindowViewModel.NeedsSetup)) { Converter = BoolConverters.Not },
+                new Binding(nameof(CodeWindowViewModel.HasElementSettingsLoadError)),
+            },
+        });
+        settingsBody.Children.Add(elementLoadError);
         // An unreadable ProjectCodeSettings.codsj leaves nothing to edit: setup or a settings edit
         // would save the defaults that stand in for it.
         settingsBody.Bind(IsVisibleProperty, new Binding(nameof(CodeWindowViewModel.HasProjectSettingsLoadError)) { Converter = BoolConverters.Not });

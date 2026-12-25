@@ -1,5 +1,7 @@
 using Gum.DataTypes;
 using Newtonsoft.Json;
+using System;
+using System.IO;
 using ToolsUtilities;
 
 namespace Gum.ProjectServices.CodeGeneration;
@@ -43,6 +45,7 @@ public class CodeOutputElementSettingsManager
     /// when the source has no settings file.
     /// </summary>
     /// <returns>Whether settings were written for the copy.</returns>
+    /// <exception cref="UnreadableCodeSettingsException">The source's file cannot be read.</exception>
     public bool CopySettings(ElementSave source, ElementSave copy)
     {
         FilePath? sourceFile = GetCodeSettingsFilePath(source);
@@ -85,24 +88,56 @@ public class CodeOutputElementSettingsManager
     /// <summary>
     /// Loads element-level code settings from disk, or creates defaults if the file does not exist.
     /// </summary>
-    public CodeOutputElementSettings LoadOrCreateSettingsFor(ElementSave? element)
+    /// <exception cref="UnreadableCodeSettingsException">The file exists but cannot be read.</exception>
+    public CodeOutputElementSettings LoadOrCreateSettingsFor(ElementSave? element) =>
+        TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable)
+            ?? throw new UnreadableCodeSettingsException(unreadable!);
+
+    /// <summary>
+    /// Loads element-level code settings from disk, or creates defaults if the file does not exist. Returns null
+    /// and sets <paramref name="unreadable"/> when the file exists but cannot be read.
+    /// </summary>
+    public CodeOutputElementSettings? TryLoadSettingsFor(ElementSave? element, out UnreadableCodeSettings? unreadable)
     {
-        CodeOutputElementSettings toReturn;
-        var fileName = GetCodeSettingsFilePath(element);
-        if (fileName != null && fileName.Exists())
+        unreadable = null;
+        FilePath? fileName = GetCodeSettingsFilePath(element);
+        if (fileName?.Exists() != true)
         {
-            var contents = System.IO.File.ReadAllText(fileName.FullPath);
-            toReturn = JsonConvert.DeserializeObject<CodeOutputElementSettings>(contents)!;
-            toReturn.NormalizePathSeparators();
-        }
-        else
-        {
-            toReturn = new CodeOutputElementSettings();
             // As of August 3, 2022 we now have basic refactoring support
             // in place (rename, change base type) so we can probably handle
             // regen on change:
-            toReturn.AutoGenerateOnChange = true;
+            return new CodeOutputElementSettings { AutoGenerateOnChange = true };
         }
-        return toReturn;
+
+        CodeOutputElementSettings? settings = Read(fileName, out string? reason);
+        if (settings == null)
+        {
+            unreadable = new UnreadableCodeSettings(element!.Name, fileName, reason!);
+        }
+        return settings;
+    }
+
+    /// <summary>Whether <paramref name="unreadable"/>'s file still exists and still cannot be read.</summary>
+    public static bool IsStillUnreadable(UnreadableCodeSettings unreadable) =>
+        unreadable.FilePath.Exists() && Read(unreadable.FilePath, out _) == null;
+
+    private static CodeOutputElementSettings? Read(FilePath fileName, out string? reason)
+    {
+        reason = null;
+        CodeOutputElementSettings? settings = null;
+        try
+        {
+            settings = JsonConvert.DeserializeObject<CodeOutputElementSettings>(File.ReadAllText(fileName.FullPath));
+            if (settings == null)
+            {
+                reason = "The file holds no settings.";
+            }
+        }
+        catch (Exception exception) when (exception is JsonException || exception is IOException || exception is UnauthorizedAccessException)
+        {
+            reason = exception.Message;
+        }
+        settings?.NormalizePathSeparators();
+        return settings;
     }
 }

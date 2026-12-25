@@ -99,6 +99,24 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
 
     // Changing the element's Namespace back offers the update again and puts the custom file back in step (#9186).
     [Fact]
+    public void Update_NamesAnElementWhoseCodeSettingsCannotBeRead_AndStillUpdatesTheOthers()
+    {
+        string untouched = CustomCode("OldGame", "partial class Icon", fileScoped: true);
+        FilePath icon = WriteFile("Components/Controls/Icon.cs", untouched);
+        WriteFile("Components/Controls/Icon.codsj", "{");
+        FilePath button = WriteFile("Components/Controls/ButtonClose.cs", CustomCode("OldGame", "partial class ButtonClose", fileScoped: true));
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, CreateProjectSettings(), "Root Namespace from OldGame to MyGame");
+
+        File.ReadAllText(icon.FullPath).ShouldBe(untouched);
+        File.ReadAllText(button.FullPath).ShouldContain("namespace MyGame.Components.Controls");
+        _dialogService.Verify(d => d.ShowMessage(It.Is<string>(text => text.Contains("\"Controls/Icon\"") && text.Contains("Icon.codsj")),
+            Title, It.IsAny<MessageDialogStyle?>()), Times.Once);
+    }
+
+    [Fact]
     public void Update_PutsTheCustomFileBack_WhenAnElementsNamespaceIsClearedAndSetAgain()
     {
         string inUi = CustomCode("UI", "partial class ButtonClose", fileScoped: true);

@@ -50,11 +50,12 @@ public interface IVariableReferenceCascade
     /// states, the elements that read this one, and references inside the edited instances' types. The caller
     /// takes <paramref name="valuesBefore"/> with <see cref="VariableReferenceCascade.SnapshotValues"/> before it
     /// edits, and saves <see cref="ReferenceCascadeResult.ChangedElements"/>. <paramref name="beforeInheritingChange"/> gets
-    /// an element before a row it inherits changes it, for a caller that records undo.
+    /// an element before a row it inherits changes it, for a caller that records undo. With <paramref name="areRowsApplied"/>
+    /// the edits are results of the state's own references, which are not applied again.
     /// </summary>
     EditReaction ReactToEdit(ElementSave element, StateSave state, IReadOnlyDictionary<string, object?> valuesBefore,
         IReadOnlyList<EditedMember> edits, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit = true,
-        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange = null);
+        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange = null, bool areRowsApplied = false);
 
     /// <summary>
     /// Applies the rows of <paramref name="state"/> and, for a Default state, the rows <paramref name="element"/> inherits.
@@ -141,12 +142,12 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     /// <inheritdoc/>
     public EditReaction ReactToEdit(ElementSave element, StateSave state, IReadOnlyDictionary<string, object?> valuesBefore,
         IReadOnlyList<EditedMember> edits, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit = true,
-        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange = null)
+        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange = null, bool areRowsApplied = false)
     {
         ObjectFinder.Self.EnableCache();
         try
         {
-            return ReactToEditWithCache(element, state, valuesBefore, edits, liveRootFor, isFullCommit, beforeInheritingChange);
+            return ReactToEditWithCache(element, state, valuesBefore, edits, liveRootFor, isFullCommit, beforeInheritingChange, areRowsApplied);
         }
         finally
         {
@@ -156,7 +157,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
     private EditReaction ReactToEditWithCache(ElementSave element, StateSave state, IReadOnlyDictionary<string, object?> valuesBefore,
         IReadOnlyList<EditedMember> edits, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit,
-        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange)
+        Action<IReadOnlyCollection<ElementSave>>? beforeInheritingChange, bool areRowsApplied)
     {
         GraphicalUiElement? liveRoot = liveRootFor(element);
         HashSet<ElementSave> inheritingChanged = new HashSet<ElementSave>();
@@ -178,7 +179,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             }
         }
         ValueReaders? readers = CreateReaders(element, out int elementCount);
-        IReadOnlyCollection<string> changedByInheritedRows = ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers,
+        IReadOnlyCollection<string> changedByInheritedRows = areRowsApplied ? Array.Empty<string>() : ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers,
             readers == null ? null : FindRowsOutsideLoops(readers, element, state), liveRoot, isFullCommit, beforeInheritingChange: null);
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore,
             edits.Select(item => item.QualifiedName).Concat(changedByInheritedRows));
@@ -253,6 +254,22 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     /// <inheritdoc/>
     public IReadOnlyCollection<string> ApplyRows(ElementSave element, StateSave state, GraphicalUiElement? liveRoot, bool isFullCommit = true) =>
         ApplyRows(element, state, GetInheritedRowsInEffect(element, state), readers: null, onlyOwnRows: null, liveRoot, isFullCommit, beforeInheritingChange: null);
+
+    /// <summary>Applies one row in effect on <paramref name="state"/>, as <see cref="ApplyRows(ElementSave, StateSave, GraphicalUiElement?, bool)"/> applies them all.</summary>
+    internal void ApplyRow(ElementSave element, StateSave state, ReferenceRow row, GraphicalUiElement? liveRoot, bool isFullCommit)
+    {
+        if (state == element.DefaultState && InheritedReferenceRows.IsInherited(element, row))
+        {
+            _inheritedRows.Apply(element, new[] { row }, liveRoot, isFullCommit);
+            return;
+        }
+        ElementSaveExtensions.VariableReferenceAssignmentResult result =
+            ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(row.Instance, row.Line, state, liveRoot);
+        if (!string.IsNullOrEmpty(result.VariableName) && !ElementSaveExtensions.ValueEquality(result.OldValue, result.NewValue))
+        {
+            InheritedReferenceRows.NotifyChanged(element, result.VariableName!, result.OldValue, isFullCommit);
+        }
+    }
 
     private IReadOnlyList<ReferenceRow> GetInheritedRowsInEffect(ElementSave element, StateSave state) =>
         state == element.DefaultState ? _inheritedRows.GetRowsInEffect(element) : Array.Empty<ReferenceRow>();
@@ -336,15 +353,9 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     public static HashSet<string> WithExposedNames(ElementSave element, IEnumerable<string> changedNames)
     {
         HashSet<string> names = new HashSet<string>(changedNames);
-        foreach (VariableSave variable in ObjectFinder.Self.GetBaseElements(element).Prepend(element)
-            .SelectMany(item => item.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>()))
-        {
-            if (!string.IsNullOrEmpty(variable.ExposedAsName) && (names.Contains(variable.Name) || names.Contains(variable.ExposedAsName)))
-            {
-                names.Add(variable.Name);
-                names.Add(variable.ExposedAsName);
-            }
-        }
+        Dictionary<string, string> exposedVariables = VariableReferenceGraph.GetFor(element).ExposedVariables;
+        names.UnionWith(exposedVariables.Where(exposed => names.Contains(exposed.Key)).Select(exposed => exposed.Value).ToList());
+        names.UnionWith(exposedVariables.Where(exposed => names.Contains(exposed.Value)).Select(exposed => exposed.Key).ToList());
         return names;
     }
 
@@ -494,7 +505,11 @@ public class VariableReferenceCascade : IVariableReferenceCascade
             else
             {
                 VariableReferenceGraph graph = VariableReferenceGraph.GetForState(owner, state);
-                onlyRows = FindRowsToApply(graph, WithExposedNames(owner, changedNames),
+                // The inherited rows are applied in the same go, and an own row can read what they write.
+                IEnumerable<string> written = appliesInherited
+                    ? rows.Where(row => InheritedReferenceRows.IsInherited(owner, row)).Select(row => row.WrittenName)
+                    : Enumerable.Empty<string>();
+                onlyRows = FindRowsToApply(graph, WithExposedNames(owner, changedNames.Concat(written)),
                     graph.OrderedRows.Where(row => readers.ReadsThroughType(owner, row, changedInBase)).ToList());
                 onlyRows = new HashSet<ReferenceRow>(readers.WithoutLoops(owner, state, onlyRows));
             }

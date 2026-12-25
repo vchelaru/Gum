@@ -38,7 +38,15 @@ public class NewElementCodeSettingsService
 
     public void HandleElementDuplicate(ElementSave source, ElementSave copy)
     {
-        bool copied = _settingsManager.CopySettings(source, copy);
+        bool copied = false;
+        try
+        {
+            copied = _settingsManager.CopySettings(source, copy);
+        }
+        catch (UnreadableCodeSettingsException exception)
+        {
+            _outputManager.AddError($"\"{copy.Name}\" starts from default code settings. {exception.Message}");
+        }
         _elementWithCopiedSettings = copied ? copy : null;
     }
 

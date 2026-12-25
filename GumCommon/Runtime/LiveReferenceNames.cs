@@ -59,20 +59,22 @@ internal static class LiveReferenceNames
     internal static bool TryResolveAbsoluteValue(GraphicalUiElement? liveRoot, string path, out object? value)
     {
         value = null;
-        if (liveRoot == null || !TryGetAbsoluteSelector(path, path.LastIndexOf('.') + 1, out var selector))
+        if (liveRoot == null || FindAbsoluteValue(liveRoot, path) is not { } found)
         {
             return false;
         }
 
-        var target = FindLiveTarget(liveRoot, path);
-        if (target == null)
-        {
-            return false;
-        }
-
-        value = selector(target);
+        value = found.Selector(found.Target);
         return true;
     }
+
+    /// <summary>
+    /// What <see cref="TryResolveAbsoluteValue"/> reads, for a caller that reads it many times. Null when it finds nothing.
+    /// </summary>
+    internal static (GraphicalUiElement Target, Func<GraphicalUiElement, float> Selector)? FindAbsoluteValue(GraphicalUiElement liveRoot, string path) =>
+        TryGetAbsoluteSelector(path, path.LastIndexOf('.') + 1, out var selector) && FindLiveTarget(liveRoot, path) is { } target
+            ? (target, selector)
+            : null;
 
     internal const string TextureName = "Texture";
 

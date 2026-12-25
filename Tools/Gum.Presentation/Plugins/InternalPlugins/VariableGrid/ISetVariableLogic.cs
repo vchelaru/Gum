@@ -28,6 +28,14 @@ public interface ISetVariableLogic
         InstanceSave? instance, StateSave? currentState, bool refresh, bool recordUndo = true, bool trySave = true, bool isFullCommit = true);
 
     /// <summary>
+    /// Reacts to an edit that wrote into a state directly, such as a canvas drag or an arrow-key nudge: runs the reaction of
+    /// a typed edit for each variable of <paramref name="state"/> that differs from <paramref name="before"/>, one that is no
+    /// longer stored included, and applies the lines that read them once. Saves <paramref name="element"/> and every element
+    /// that follows it. The caller holds the undo lock and the save batch.
+    /// </summary>
+    void ReactToChangedVariables(ElementSave element, StateSave state, StateSave before, bool refresh);
+
+    /// <summary>
     /// Performs the structural refresh a committed change to <paramref name="unqualifiedMember"/>
     /// needs (tree view and/or Variables grid rebuild), or nothing when the change only affects a
     /// value. Called once per edit by the set path, and once per element or behavior a multi-select edit changed.

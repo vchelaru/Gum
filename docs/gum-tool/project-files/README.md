@@ -266,6 +266,18 @@ Some variables hold the name of a component, such as a ListBox's `FrameworkEleme
 
 A behavior's **Default Implementation** names the component that generated code uses for that control. When the project has no component with that name, for example after it was deleted, the control gets no default. The **Errors** tab and `gumcli check` report **GUM0054** as a warning naming the behavior and the component. To resolve it, select the behavior and pick another component or `<None>` in the Variables tab.
 
+## Unreadable Code Settings File (GUM0058)
+
+An element's `.codsj` file is empty or damaged, for example cut off or left with merge conflict markers. The **Errors** tab and `gumcli check` report **GUM0058** as an error naming the file. Until it is fixed:
+
+* Gum does not generate code for the element or for elements that use it.
+* Renaming or deleting the element leaves its code files as they are. After a rename, a message says which custom code file to move by hand.
+* Gum does not look for [orphaned code files](../code-tab/orphaned-code-files.md).
+
+To resolve it, repair the file or restore it from version control. Deleting the file gives the element the default code settings. If you renamed the element, move its custom code file by hand first. Then use **Content** > **Scan for Orphaned Code Files**.
+
+Gum finds these files while it looks for orphaned code files, so it reports nothing when the project has no **Code Project Root**.
+
 ## Visible Sprite or NineSlice With No Texture (GUM0050)
 
 A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. A Sprite inside a component instance is reported as `Row1.Icon` on the element that clears its `Source File` or makes it visible, and only once, on the component, when the component itself has no `Source File`. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.
@@ -306,6 +318,10 @@ An element's animations are saved in a file next to the element file. When that 
 
 An animation keyframe either applies a state of the element or plays another animation. When the state does not exist (**GUM0043**) or the animation does not exist (**GUM0044**), for example after it was renamed, the keyframe does nothing. `gumcli check` reports both as errors naming the animation, the keyframe time, and the missing name. To resolve it, change or delete the keyframe.
 
+## Animation Keyframe Without a Name (GUM0057)
+
+An animation keyframe names the state it applies, the animation it plays, or the event it raises. A keyframe whose name is missing or empty does nothing. This usually comes from an animation file that was edited by hand. `gumcli check` reports **GUM0057** as a warning naming the animation and the keyframe time. To resolve it, delete the keyframe or give it a name in the animation file.
+
 ## Category Name Collision in Generated Code (GUM0045)
 
 Code generation creates an enum and a state property for each category, named after it, plus a class for the element. When a category name produces a name that another category or the class already uses, such as categories named `Mode` and `ModeState`, the generated code does not compile. `gumcli codegen` reports **GUM0045** as an error naming the clash. To resolve it, rename a category.
@@ -313,6 +329,12 @@ Code generation creates an enum and a state property for each category, named af
 ## Forms Component With an Unsupported Base Type (GUM0046)
 
 With Forms code generation, a component must inherit from `Container` or have a Forms behavior. `gumcli codegen` reports **GUM0046** as an error for a component that does neither. To resolve it, change its base type to `Container` or add a Forms behavior.
+
+## Check That Failed (GUM0056)
+
+One of Gum's own error checks stopped unexpectedly on an element or on the project. The row names the check. Any errors that check would have found are missing from the list, and all other checks still ran.
+
+This is a problem in Gum rather than in your project, though a damaged file can cause it. Please [report it](https://github.com/vchelaru/Gum/issues) and include the full error, which is in the **Output** tab or in what `gumcli` prints.
 
 ## Version Control (.gitignore)
 

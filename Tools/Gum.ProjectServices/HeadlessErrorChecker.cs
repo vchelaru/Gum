@@ -113,14 +113,10 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 errors.AddRange(GetErrorsForInternal(standard, project, caseMismatchPaths, fontReferences));
             }
-            errors.AddRange(GetProjectFileCaseMismatchErrors(project, caseMismatchPaths, fontReferences));
-            errors.AddRange(GetFontRangeEntryErrors(project));
-            errors.AddRange(GetMissingComponentBaseTypeErrors(project));
-            errors.AddRange(GetMissingBehaviorFileErrors(project, caseMismatchPaths));
-            errors.AddRange(GetDuplicateReferenceErrors(project));
-            errors.AddRange(GetConflictingBehaviorVariableErrors(project));
-            errors.AddRange(GetMissingDefaultImplementationErrors(project));
-            errors.AddRange(GetOrphanCodeFileErrors(project));
+            RunCheck(errors, ProjectFileNamesCheck, ProjectRowName, () => GetProjectFileCaseMismatchErrors(project, caseMismatchPaths, fontReferences));
+            AddFontRangeAndBaseTypeErrors(errors, project);
+            RunCheck(errors, BehaviorFilesCheck, ProjectRowName, () => GetMissingBehaviorFileErrors(project, caseMismatchPaths));
+            AddReferenceErrors(errors, project);
         }
         finally
         {
@@ -148,20 +144,31 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
     internal IDisposable? UseOwnFinderFor(GumProjectSave project) => UseOwnFinder(project);
 
-    internal List<ErrorResult> GetFontRangeEntryErrorsFor(GumProjectSave project) => GetFontRangeEntryErrors(project);
+    internal const string ProjectFileNamesCheck = "Project file names";
+    internal const string BehaviorFilesCheck = "Behavior files";
 
-    internal List<ErrorResult> GetMissingComponentBaseTypeErrorsFor(GumProjectSave project) => GetMissingComponentBaseTypeErrors(project);
-
-    internal List<ErrorResult> GetDuplicateReferenceErrorsFor(GumProjectSave project) => GetDuplicateReferenceErrors(project);
-
-    internal List<ErrorResult> GetOrphanCodeFileErrorsFor(GumProjectSave project) => GetOrphanCodeFileErrors(project);
-
-    // GUM0005: code files no element accounts for. Only when the caller supplied a provider, since finding
-    // them walks the code output folder.
-    private List<ErrorResult> GetOrphanCodeFileErrors(GumProjectSave project)
+    // The project-wide checks that read no disk, in two groups so the behavior file rows go between them.
+    internal void AddFontRangeAndBaseTypeErrors(List<ErrorResult> errors, GumProjectSave project)
     {
-        OrphanCodeFileScanResult? scan = _orphanCodeFileProvider?.GetOrphans(project);
-        return scan == null ? new List<ErrorResult>() : OrphanCodeFileErrors.Create(scan.Orphans);
+        RunCheck(errors, "Font ranges", ProjectRowName, () => GetFontRangeEntryErrors(project));
+        RunCheck(errors, ComponentBaseTypesCheck, ProjectRowName, () => GetMissingComponentBaseTypeErrors(project));
+    }
+
+    internal void AddReferenceErrors(List<ErrorResult> errors, GumProjectSave project)
+    {
+        RunCheck(errors, DuplicateReferencesCheck, ProjectRowName, () => GetDuplicateReferenceErrors(project));
+        RunCheck(errors, "Behavior variables", ProjectRowName, () => GetConflictingBehaviorVariableErrors(project));
+        RunCheck(errors, "Behavior default components", ProjectRowName, () => GetMissingDefaultImplementationErrors(project));
+        // GUM0005: code files no element accounts for. GUM0058: element settings files the same scan could not read.
+        // Only when the caller supplied a provider, since the scan walks the code output folder.
+        OrphanCodeFileScanResult? scan = null;
+        RunCheck(errors, "Orphaned code files", ProjectRowName, () =>
+        {
+            scan = _orphanCodeFileProvider?.GetOrphans(project);
+            return scan == null ? new List<ErrorResult>() : OrphanCodeFileErrors.Create(scan.Orphans);
+        });
+        RunCheck(errors, "Element code settings", ProjectRowName, () =>
+            scan == null ? Enumerable.Empty<ErrorResult>() : scan.UnreadableSettings.Select(unreadable => unreadable.ToError()));
     }
 
     /// <summary>
@@ -171,43 +178,44 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         ISet<string>? caseMismatchPaths = null, FontReferenceCache? fontReferences = null)
     {
         var errors = new List<ErrorResult>();
+        void Run(string checkName, Func<IEnumerable<ErrorResult>> check) => RunCheck(errors, checkName, element.Name, check);
 
         var asComponent = element as ComponentSave;
         if (asComponent != null)
         {
-            errors.AddRange(GetBehaviorErrorsFor(asComponent, project));
+            Run("Behavior requirements", () => GetBehaviorErrorsFor(asComponent, project));
         }
-        errors.AddRange(GetMissingSourceFileErrorsFor(element, project, caseMismatchPaths));
-        errors.AddRange(GetMissingExternalFileErrorsFor(element, project, caseMismatchPaths, fontReferences));
-        errors.AddRange(GetMissingElementBaseTypeErrorFor(element));
-        errors.AddRange(GetCircularBaseTypeErrorFor(element));
-        errors.AddRange(GetInstanceCycleErrorFor(element));
-        errors.AddRange(GetMissingBaseTypeErrorsFor(element));
-        errors.AddRange(GetParentErrorsFor(element));
-        errors.AddRange(GetExposedParentErrorsFor(element));
-        errors.AddRange(GetValueTypeMismatchErrorsFor(element));
-        errors.AddRange(GetDuplicateNameErrorsFor(element));
-        errors.AddRange(GetParentCycleErrorsFor(element));
-        errors.AddRange(GetScreenAsTypeErrorsFor(element));
-        errors.AddRange(GetUnknownStateValueErrorsFor(element));
-        errors.AddRange(GetMissingInstanceVariableErrorsFor(element));
-        errors.AddRange(GetUnknownVariableTypeErrorsFor(element));
-        errors.AddRange(GetMissingComponentVariableErrorsFor(element));
-        errors.AddRange(GetInvalidVariableTypeErrorsFor(element));
-        errors.AddRange(GetInvalidEnumValueErrorsFor(element));
-        errors.AddRange(GetAchxOriginErrorsFor(element, project));
-        errors.AddRange(GetVariableReferenceConflictErrorsFor(element));
-        errors.AddRange(GetDuplicateDirectRowErrorsFor(element));
-        errors.AddRange(GetUnresolvableVariableReferenceErrorsFor(element));
-        errors.AddRange(GetCircularVariableReferenceErrorsFor(element));
-        errors.AddRange(GetCrossElementCircularVariableReferenceErrorsFor(element));
-        errors.AddRange(GetSelfReferentialCategoryStateErrorsFor(element));
-        errors.AddRange(GetTextOutsideFontRangeErrorsFor(element, project));
-        errors.AddRange(GetMissingTextureErrorsFor(element));
+        Run("Element file", () => GetMissingSourceFileErrorsFor(element, project, caseMismatchPaths));
+        Run(ReferencedFilesCheck, () => GetMissingExternalFileErrorsFor(element, project, caseMismatchPaths, fontReferences));
+        Run("Element base type", () => GetMissingElementBaseTypeErrorFor(element));
+        Run("Circular base types", () => GetCircularBaseTypeErrorFor(element));
+        Run("Component containing itself", () => GetInstanceCycleErrorFor(element));
+        Run("Instance types", () => GetMissingBaseTypeErrorsFor(element));
+        Run("Parents", () => GetParentErrorsFor(element));
+        Run("Exposed parents", () => GetExposedParentErrorsFor(element));
+        Run("Value types", () => GetValueTypeMismatchErrorsFor(element));
+        Run("Duplicate names", () => GetDuplicateNameErrorsFor(element));
+        Run("Parent loops", () => GetParentCycleErrorsFor(element));
+        Run("Screens used as types", () => GetScreenAsTypeErrorsFor(element));
+        Run("State values", () => GetUnknownStateValueErrorsFor(element));
+        Run("Variables of missing instances", () => GetMissingInstanceVariableErrorsFor(element));
+        Run("Unknown variable types", () => GetUnknownVariableTypeErrorsFor(element));
+        Run("Component variables", () => GetMissingComponentVariableErrorsFor(element));
+        Run("Variable types", () => GetInvalidVariableTypeErrorsFor(element));
+        Run("Enum values", () => GetInvalidEnumValueErrorsFor(element));
+        Run("Animation chain origins", () => GetAchxOriginErrorsFor(element, project));
+        Run("Variable reference conflicts", () => GetVariableReferenceConflictErrorsFor(element));
+        Run("Variable reference rows", () => GetDuplicateDirectRowErrorsFor(element));
+        Run("Variable reference targets", () => GetUnresolvableVariableReferenceErrorsFor(element));
+        Run("Circular variable references", () => GetCircularVariableReferenceErrorsFor(element));
+        Run("Circular variable references between elements", () => GetCrossElementCircularVariableReferenceErrorsFor(element));
+        Run("Category states", () => GetSelfReferentialCategoryStateErrorsFor(element));
+        Run("Text font ranges", () => GetTextOutsideFontRangeErrorsFor(element, project));
+        Run("Missing textures", () => GetMissingTextureErrorsFor(element));
 
         foreach (var source in _additionalErrorSources)
         {
-            errors.AddRange(source.GetErrors(element, project));
+            Run(source.GetType().Name, () => source.GetErrors(element, project));
         }
 
         return errors;
@@ -972,9 +980,9 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             if (problem == null)
             {
-                string qualifiedElementName = match.Groups[1].Value;
+                string qualifiedElementName = ElementSaveExtensions.DecodeOwnerName(match.Groups[1].Value);
                 string elementName = qualifiedElementName.Substring(qualifiedElementName.IndexOf('/') + 1);
-                string variablePath = match.Groups[2].Value.TrimStart('.');
+                string variablePath = ElementSaveExtensions.DecodeOwnerName(match.Groups[2].Value.TrimStart('.'));
                 ElementSave? referencedElement = ObjectFinder.Self.GetElementSave(elementName);
                 if (referencedElement == null || referencedElement.IsSourceFileMissing)
                 {
@@ -1992,7 +2000,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     : $"The font range for \"{entry.FontFamily}\"";
                 errors.Add(new ErrorResult
                 {
-                    ElementName = "(project)",
+                    ElementName = ProjectRowName,
                     Code = "GUM0011",
                     Severity = ErrorSeverity.Warning,
                     Message = $"{owner} is \"{entry.Ranges}\", which is not a valid range. The BMFont generator " +
@@ -2011,7 +2019,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             errors.Add(new ErrorResult
             {
-                ElementName = "(project)",
+                ElementName = ProjectRowName,
                 Code = "GUM0010",
                 Severity = ErrorSeverity.Warning,
                 Message = $"The font range entry for \"{entry.FontFamily}\" matches no font in the project, so it " +

@@ -96,8 +96,37 @@ public class EditorContextTests
             x => x.VariableSet(selectedElement, null, "Points", It.IsAny<object>(), true), Times.Never());
     }
 
+    [Fact]
+    public void DoEndOfSettingValuesLogic_InACategoryState_ReactsOnThatState()
+    {
+        ComponentSave card = new ComponentSave { Name = "Card" };
+        card.States.Add(new StateSave { Name = "Default", ParentContainer = card });
+        StateSave wide = new StateSave { Name = "Wide", ParentContainer = card };
+        wide.SetValue("X", 30f, "float");
+        StateSaveCategory sizes = new StateSaveCategory { Name = "Sizes" };
+        sizes.States.Add(wide);
+        card.Categories.Add(sizes);
+        Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
+        selectedState.Setup(x => x.SelectedElement).Returns(card);
+        selectedState.Setup(x => x.SelectedStateSave).Returns(wide);
+        selectedState.Setup(x => x.SelectedStateCategorySave).Returns(sizes);
+        selectedState.Setup(x => x.SelectedInstances).Returns(new List<InstanceSave>());
+        Mock<IWireframeObjectManager> wireframeObjectManager = new Mock<IWireframeObjectManager>();
+        wireframeObjectManager.Setup(x => x.GetRepresentation(card)).Returns(new GraphicalUiElement());
+        Mock<ISetVariableLogic> setVariableLogic = new Mock<ISetVariableLogic>();
+        EditorContext context = CreateContext(selectedState, wireframeObjectManager, new Mock<IPluginManager>(), new Mock<IFileCommands>(),
+            setVariableLogic.Object);
+        context.GrabbedState.HandlePush();
+        wide.SetValue("X", 65f, "float");
+
+        context.DoEndOfSettingValuesLogic();
+
+        setVariableLogic.Verify(x => x.ReactToChangedVariables(card, wide,
+            It.Is<StateSave>(before => Equals(before.GetValue("X"), 30f)), true), Times.Once);
+    }
+
     private static EditorContext CreateContext(Mock<ISelectedState> selectedState, Mock<IWireframeObjectManager> wireframeObjectManager,
-        Mock<IPluginManager> pluginManager, Mock<IFileCommands> fileCommands)
+        Mock<IPluginManager> pluginManager, Mock<IFileCommands> fileCommands, ISetVariableLogic? setVariableLogic = null)
     {
         return new EditorContext(
             selectedState.Object,
@@ -105,7 +134,7 @@ public class EditorContextTests
             Mock.Of<IElementCommands>(),
             Mock.Of<IGuiCommands>(),
             fileCommands.Object,
-            Mock.Of<ISetVariableLogic>(),
+            setVariableLogic ?? Mock.Of<ISetVariableLogic>(),
             Mock.Of<IUndoManager>(),
             Mock.Of<IVariableInCategoryPropagationLogic>(),
             Mock.Of<IHotkeyManager>(),

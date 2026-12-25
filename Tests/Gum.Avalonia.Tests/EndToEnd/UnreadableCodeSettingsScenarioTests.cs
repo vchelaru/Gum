@@ -95,6 +95,33 @@ public class UnreadableCodeSettingsScenarioTests
         File.ReadAllText(SettingsFile(code)).ShouldBe(Unparsable);
     }
 
+    /// <summary>The selected element's own .codsj: the error takes the place of its rows until the file is fixed (#9871).</summary>
+    [AvaloniaFact]
+    public void UnparsableElementSettingsFile_ShowsTheErrorInsteadOfTheRows_UntilItIsFixedOnDisk()
+    {
+        using CodeTabHarness code = new CodeTabHarness(folder => File.WriteAllText(Path.Combine(folder, "ProjectCodeSettings.codsj"),
+            """{ "CodeProjectRoot": "Code/", "RootNamespace": "FromDisk", "Version": 1 }"""));
+        ComponentSave card = code.Project.AddComponent("Card");
+        ComponentSave other = code.Project.AddComponent("Other");
+        code.Tree.SaveAll();
+        code.Select(other);
+        string settingsFile = Path.Combine(code.Project.ProjectFolder, "Components", "Card.codsj");
+        File.WriteAllText(settingsFile, "{");
+
+        code.Select(card);
+        code.Input.Layout();
+        code.Grid.IsEffectivelyVisible.ShouldBeFalse();
+        code.View.GenerateButton.IsEffectivelyVisible.ShouldBeFalse();
+        ShownTexts(code).ShouldContain(text => text.Contains("Card.codsj"));
+
+        File.WriteAllText(settingsFile, """{ "GenerationBehavior": 1, "Namespace": "Fixed" }""");
+        TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new FilePath(settingsFile));
+        code.Input.Layout();
+        code.Grid.IsEffectivelyVisible.ShouldBeTrue();
+        code.View.GenerateButton.IsEffectivelyVisible.ShouldBeTrue();
+        ShownTexts(code).ShouldNotContain(text => text.Contains("Card.codsj"));
+    }
+
     [AvaloniaFact]
     public void FixingTheFileOnDisk_ReloadsIt_AndTheTabBecomesEditable()
     {

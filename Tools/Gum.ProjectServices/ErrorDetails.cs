@@ -318,6 +318,19 @@ public class KeyframeMissingAnimationDetails : ErrorDetails
     public string MissingAnimationName { get; set; } = "";
 }
 
+/// <summary>GUM0057: an animation keyframe names no state, animation or event.</summary>
+public class NamelessKeyframeDetails : ErrorDetails
+{
+    /// <summary>The animation that has the keyframe.</summary>
+    public string AnimationName { get; set; } = "";
+
+    /// <summary>The keyframe's time, in seconds.</summary>
+    public float Time { get; set; }
+
+    /// <summary>What the keyframe should name: <c>state</c>, <c>animation</c> or <c>event</c>.</summary>
+    public string Kind { get; set; } = "";
+}
+
 /// <summary>GUM0005: a code file on disk that no element accounts for.</summary>
 public class OrphanCodeFileDetails : ErrorDetails
 {
@@ -332,6 +345,16 @@ public class OrphanCodeFileDetails : ErrorDetails
     /// settings change rather than orphaned by a deleted element.
     /// </summary>
     public bool ElementExists { get; set; }
+}
+
+/// <summary>GUM0058: an element's code settings file (.codsj) that cannot be read.</summary>
+public class UnreadableCodeSettingsDetails : ErrorDetails
+{
+    /// <summary>The full path of the file.</summary>
+    public string FilePath { get; set; } = "";
+
+    /// <summary>Why it could not be read.</summary>
+    public string Reason { get; set; } = "";
 }
 
 /// <summary>GUM0050: a visible Sprite or NineSlice that has no texture.</summary>
@@ -368,4 +391,14 @@ public class DesignTokenFileDetails : ErrorDetails
 
     /// <summary>The line of the problem in the file; null when the file is missing.</summary>
     public int? Line { get; set; }
+}
+
+/// <summary>GUM0056: a check stopped on an unexpected exception, so its results are missing.</summary>
+public class FailedCheckDetails : ErrorDetails
+{
+    /// <summary>The check that failed, such as <c>Parents</c>.</summary>
+    public string CheckName { get; set; } = "";
+
+    /// <summary>The type of the exception, such as <c>NullReferenceException</c>.</summary>
+    public string ExceptionType { get; set; } = "";
 }

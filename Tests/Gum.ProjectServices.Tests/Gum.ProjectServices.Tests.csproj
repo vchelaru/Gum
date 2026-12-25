@@ -49,9 +49,11 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
+    <Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\GeneratedCodeCompiler.cs" Link="Shared\GeneratedCodeCompiler.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
     <Compile Include="..\Shared\FreezeGuard.cs" Link="Shared\FreezeGuard.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />

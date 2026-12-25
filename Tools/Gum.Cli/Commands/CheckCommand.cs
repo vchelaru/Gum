@@ -92,6 +92,9 @@ public static class CheckCommand
         return allErrors.Any(e => e.Severity == ErrorSeverity.Error) ? 1 : 0;
     }
 
+    /// <summary>More sources for <see cref="CreateChecker"/>, for a test that needs a check to fail.</summary>
+    internal static IReadOnlyList<IAdditionalErrorSource> ExtraErrorSources { get; set; } = [];
+
     /// <summary>
     /// The checker <c>check</c> runs, which <c>edit</c> also runs before and after its changes, reading element
     /// animations through <paramref name="animationsProvider"/>. <paramref name="warnMissingTextures"/> adds the
@@ -100,11 +103,12 @@ public static class CheckCommand
     internal static HeadlessErrorChecker CreateChecker(IElementAnimationsProvider animationsProvider, bool warnMissingTextures = false) =>
         new HeadlessErrorChecker(
             new DefaultTypeResolver(),
-            new IAdditionalErrorSource[] { new AnimationKeyframeErrorSource(animationsProvider) },
+            [new AnimationKeyframeErrorSource(animationsProvider), .. ExtraErrorSources],
             new HeadlessOrphanCodeFileProvider(Console.Error))
         {
             ReportsLeftoverInstanceVariables = true,
-            ReportsMissingTextures = warnMissingTextures
+            ReportsMissingTextures = warnMissingTextures,
+            LogFailedCheck = (description, exception) => Console.Error.WriteLine($"{description}: {exception}")
         };
 
     /// <summary>

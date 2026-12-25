@@ -4,6 +4,7 @@ using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.ProjectServices;
+using Gum.Tests.Shared;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 
@@ -680,8 +681,7 @@ public class PackCommandTests : BaseTestClass
             }
             """;
         string assemblyPath = Path.Combine(projectDir, "Game.dll");
-        using FileStream assemblyStream = File.Create(assemblyPath);
-        Microsoft.CodeAnalysis.Emit.EmitResult emit = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+        GeneratedCodeCompiler.Emit(Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
                 "Game",
                 new[] { Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source) },
                 new[]
@@ -690,10 +690,9 @@ public class PackCommandTests : BaseTestClass
                     Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll")),
                     Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(GumElementRootAttribute).Assembly.Location),
                 },
-                new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary))
-            .Emit(assemblyStream);
-        emit.Success.ShouldBeTrue(string.Join(Environment.NewLine, emit.Diagnostics));
-        assemblyStream.Dispose();
+                new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary)),
+            out byte[] assembly).ShouldBeEmpty();
+        File.WriteAllBytes(assemblyPath, assembly);
         string bundlePath = Path.Combine(projectDir, "out.gumpkg");
 
         CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", bundlePath,
@@ -767,6 +766,22 @@ public class PackCommandTests : BaseTestClass
         entries.Keys.ShouldNotContain("Components/DebugComp.gucx");
         entries.Keys.ShouldNotContain("Components/DebugChild.gucx");
         entries.Keys.ShouldNotContain("Textures/only.png");
+    }
+
+    [Fact]
+    public void Pack_with_skip_debug_only_and_unreadable_code_settings_names_the_file_and_writes_no_bundle()
+    {
+        string projectPath = CreateDebugOnlyProject("DebugUnreadable");
+        string projectDirectory = Path.GetDirectoryName(projectPath)!;
+        File.WriteAllText(Path.Combine(projectDirectory, "Components", "DebugComp.codsj"), "");
+        string bundlePath = Path.Combine(projectDirectory, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", bundlePath, "--skip-debug-only");
+
+        result.ExitCode.ShouldBe(2);
+        result.StandardError.ShouldContain("error: The code settings file");
+        result.StandardError.ShouldContain("DebugComp.codsj");
+        File.Exists(bundlePath).ShouldBeFalse();
     }
 
     [Fact]

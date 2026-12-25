@@ -298,6 +298,11 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         // references inside the edited instances' types.
         EditReaction reaction;
         IReadOnlyCollection<ElementSave> changedDependents;
+        LayoutReferences? layoutLines = FindShownLayoutLines(parentElement, stateSave);
+        if (liveRoot != null)
+        {
+            layoutLines?.BeforeEvaluation(liveRoot);
+        }
         using (ToolLog.Begin("ReactToEdit", count: parentElement.Instances.Count))
         using (_wireframeObjectManager.LayoutWithoutSnapping())
         {
@@ -310,6 +315,13 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
         ScanCount += reaction.BehaviorLinesScanned + reaction.Cascade.ElementsScanned;
         bool didSetDeepReference = reaction.DidSetDeepReference;
+
+        // The reaction read the layout from before the edit.
+        if (layoutLines != null && SettleLayoutReferences(parentElement, stateSave, layoutLines, reaction.ChangedNames, isFullCommit) is { } settled)
+        {
+            changedDependents = changedDependents.Union(settled.Cascade.ChangedElements).ToList();
+            didSetDeepReference |= settled.DidSetDeepReference;
+        }
 
         if (containsReferencesEdit)
         {
@@ -342,6 +354,80 @@ public class VariableReferenceLogic : IVariableReferenceLogic
                 _wireframeCommands.Refresh(forceLayout: true);
             }
         }
+    }
+
+    /// <inheritdoc/>
+    public string[] SettleLayoutReferences(ElementSave element)
+    {
+        StateSave? state = FindShownState(element);
+        return state == null || LayoutReferences.Find(element, state) is not { } lines
+            ? Array.Empty<string>()
+            : SettleOnCanvas(element, state, lines, changedNames: null, isFullCommit: true).ToArray();
+    }
+
+    private LayoutReferences? FindShownLayoutLines(ElementSave element, StateSave state) =>
+        LayoutReferences.Find(element, state) is { } lines && _wireframeObjectManager.IsShowing(element, state) ? lines : null;
+
+    // Settles the state's lines that read the layout, then updates what reads their results. Null when nothing changed.
+    // changedNames: what the edit changed in the state, or null when that is not known.
+    private EditReaction? SettleLayoutReferences(ElementSave element, StateSave state, LayoutReferences lines,
+        IReadOnlyCollection<string>? changedNames, bool isFullCommit)
+    {
+        Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
+        IReadOnlyCollection<string> changed = SettleOnCanvas(element, state, lines, changedNames, isFullCommit);
+        if (changed.Count == 0)
+        {
+            return null;
+        }
+        List<EditedMember> edits = changed
+            .Select(name => new EditedMember(element.GetInstance(VariableSave.GetSourceObject(name) ?? ""), VariableSave.GetRootName(name), name, KeepsValue: true))
+            .ToList();
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
+        return _cascade.ReactToEdit(element, state, valuesBefore, edits, _wireframeObjectManager.GetRepresentation, isFullCommit,
+            inheriting => _undoManager?.Value.IncludeDependentElements(inheriting), areRowsApplied: true);
+    }
+
+    private IReadOnlyCollection<string> SettleOnCanvas(ElementSave element, StateSave state, LayoutReferences lines,
+        IReadOnlyCollection<string>? changedNames, bool isFullCommit)
+    {
+        using IDisposable unsnapped = _wireframeObjectManager.LayoutWithoutSnapping();
+        if (changedNames == null || !TryShowOnCanvas(element, state, changedNames.Where(name => !lines.Writes(name))))
+        {
+            _wireframeObjectManager.RefreshAll(forceLayout: true);
+        }
+        return lines.Settle(() => _wireframeObjectManager.GetRepresentation(element), isFullCommit);
+    }
+
+    // Puts a position, size or rotation on the canvas, which is much faster than a rebuild. False when something else changed
+    // that the canvas does not show yet, or a category state on top can hide the value.
+    private bool TryShowOnCanvas(ElementSave element, StateSave state, IEnumerable<string> names)
+    {
+        if (_wireframeObjectManager.GetRepresentation(element) is not { } root ||
+            (state == element.DefaultState && BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(element).Count > 0))
+        {
+            return false;
+        }
+        foreach (string name in names)
+        {
+            string? instanceName = VariableSave.GetSourceObject(name);
+            string member = VariableSave.GetRootName(name);
+            GraphicalUiElement? visual = instanceName == null ? root : root.GetGraphicalUiElementByName(instanceName);
+            object? value = state.GetValue(name);
+            if (visual == null || value == null)
+            {
+                return false;
+            }
+            if (visual.TryGetPropertyExact(member, out object? shown) && VariableReferenceCascade.IsSameValue(shown, value))
+            {
+                continue;
+            }
+            if (member is not ("X" or "Y" or "Width" or "Height" or "Rotation"))
+            {
+                return false;
+            }
+            visual.SetProperty(member, value);
+        }
+        return true;
     }
 
     // The elements to re-apply when the outermost batch ends; null outside a batch.
@@ -388,7 +474,20 @@ public class VariableReferenceLogic : IVariableReferenceLogic
                 element, beforeEdit, _cascade, _wireframeObjectManager.GetRepresentation,
                 users => _undoManager?.Value.IncludeDependentElements(users)));
         }
+
+        // An instance that came, left or moved can move the others, as in a stack.
+        if (FindShownState(element) is { } shown && LayoutReferences.Find(element, shown) is { } lines &&
+            SettleLayoutReferences(element, shown, lines, changedNames: null, isFullCommit: true) is { } settled)
+        {
+            foreach (ElementSave changed in settled.Cascade.ChangedElements.Prepend(element).Distinct())
+            {
+                _fileCommands.TryAutoSaveElement(changed);
+            }
+        }
     }
+
+    private StateSave? FindShownState(ElementSave element) =>
+        element.AllStates.FirstOrDefault(state => _wireframeObjectManager.IsShowing(element, state));
 
     /// <inheritdoc/>
     public void ApplyPastedReferences(ElementSave element, IEnumerable<StateSave> states, IReadOnlyCollection<InstanceSave>? pastedInstances = null)

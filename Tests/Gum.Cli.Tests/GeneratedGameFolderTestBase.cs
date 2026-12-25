@@ -1,8 +1,5 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Emit;
 using Shouldly;
 using System.Text.RegularExpressions;
 
@@ -118,26 +115,6 @@ public abstract class GeneratedGameFolderTestBase : BaseTestClass
             .ToDictionary(file => Path.GetRelativePath(folder, file).Replace('\\', '/'), File.ReadAllBytes);
 
     /// <summary>Compiles every .cs under the game folder the way the game's build would; returns the errors.</summary>
-    protected List<string> Compile()
-    {
-        CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-        List<SyntaxTree> trees = Directory.GetFiles(TempDirectory, "*.cs", SearchOption.AllDirectories)
-            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
-            .ToList();
-
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "BeginnerGame_" + Guid.NewGuid().ToString("N"),
-            trees,
-            GeneratedCodeReferences.MonoGame,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Annotations));
-
-        using MemoryStream stream = new MemoryStream();
-        EmitResult result = compilation.Emit(stream);
-        return result.Diagnostics
-            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.ToString())
-            .Take(10)
-            .ToList();
-    }
+    protected List<string> Compile() => GeneratedGameHarness.Compile(TempDirectory);
 
 }

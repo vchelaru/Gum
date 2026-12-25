@@ -17,6 +17,8 @@ namespace Gum.ProjectServices.Editing;
 internal sealed class ValueReaders
 {
     private readonly Dictionary<string, ElementSave?> _elementsByTypeName = new Dictionary<string, ElementSave?>();
+    private readonly Dictionary<ElementSave, Dictionary<string, string>> _exposedVariables =
+        new Dictionary<ElementSave, Dictionary<string, string>>();
     private readonly InheritedReferenceRows _inheritedRows = new InheritedReferenceRows();
     private readonly HashSet<ElementSave> _reached = new HashSet<ElementSave>();
     private readonly HashSet<string> _reachedNames = new HashSet<string>();
@@ -155,7 +157,7 @@ internal sealed class ValueReaders
     {
         StateSave state = owner.DefaultState!;
         return ChangesAnything(changedInBase) || rows.Any(row => row.ElementReads.Count > 0 || ReadsChanged(owner, row, changedInBase) ||
-            (changedInBase.Contains(row.WrittenName) &&
+            (changedInBase.Contains(GetVariableName(owner, row.WrittenName)) &&
                 (state.GetValue(row.WrittenName) is not { } stored || InheritedReferenceRows.Inherits(state, row.WrittenName, stored))));
     }
 
@@ -164,9 +166,23 @@ internal sealed class ValueReaders
         VariableSave.GetRootName(name) is "VariableReferences" or "BaseType" || name.EndsWith("State", StringComparison.Ordinal));
 
     private bool ReadsChanged(ElementSave owner, ReferenceRow row, IReadOnlyCollection<string> changedInBase) =>
-        row.RerunsAfterLayout || row.Reads.Any(read =>
+        row.RerunsAfterLayout || row.Reads.Select(read => GetVariableName(owner, read)).Any(read =>
             (changedInBase.Contains(read) && owner.DefaultState?.GetValue(read) == null) ||
             (FindReadInstance(owner, read) is { } instance && IsReachedType(instance.BaseType)));
+
+    /// <summary>
+    /// The variable <paramref name="name"/> stands for in <paramref name="element"/>: <c>Caption.Width</c> for a name that
+    /// exposes it there or in a base, else the name itself. A derived component can use a base's name for another variable.
+    /// </summary>
+    private string GetVariableName(ElementSave element, string name)
+    {
+        if (!_exposedVariables.TryGetValue(element, out Dictionary<string, string>? variables))
+        {
+            variables = VariableReferenceGraph.GetFor(element).ExposedVariables;
+            _exposedVariables.Add(element, variables);
+        }
+        return variables.TryGetValue(name, out string? variable) ? variable : name;
+    }
 
     /// <summary>The elements of <see cref="InOrder"/> that hold an instance of the changed element at any depth.</summary>
     public IReadOnlyCollection<ElementSave> GetHolders()
@@ -202,20 +218,22 @@ internal sealed class ValueReaders
 
     private bool IsInLoop(ElementSave owner, StateSave state, ReferenceRow start)
     {
+        string written = GetVariableName(owner, start.WrittenName);
         HashSet<(ElementSave, string)> visited = new HashSet<(ElementSave, string)>();
         Stack<(ElementSave Element, string Name)> toVisit = new Stack<(ElementSave Element, string Name)>(GetReads(owner, start));
         while (toVisit.Count > 0)
         {
-            (ElementSave element, string name) = toVisit.Pop();
+            (ElementSave element, string readName) = toVisit.Pop();
+            string name = GetVariableName(element, readName);
             if (!visited.Add((element, name)))
             {
                 continue;
             }
 
             bool isWrittenByRow = false;
-            foreach ((StateSave rowState, ReferenceRow row) in GetRows(element).Where(item => item.Row.WrittenName == name))
+            foreach ((StateSave rowState, ReferenceRow row) in GetRows(element).Where(item => GetVariableName(element, item.Row.WrittenName) == name))
             {
-                if (element == owner && rowState == state && name == start.WrittenName)
+                if (element == owner && rowState == state && name == written)
                 {
                     return true;
                 }
@@ -231,10 +249,6 @@ internal sealed class ValueReaders
             if (isWrittenByRow || stored is { SetsValue: true, Value: not null })
             {
                 continue;
-            }
-            if (element.DefaultState?.Variables.FirstOrDefault(variable => variable.ExposedAsName == name) is { } exposed)
-            {
-                toVisit.Push((element, exposed.Name));
             }
             int dot = name.IndexOf('.');
             if (dot > 0 && FindType(element.GetInstance(name.Substring(0, dot))?.BaseType) is { } type)
@@ -282,31 +296,20 @@ internal sealed class ValueReaders
         {
             yield return (owner, read);
         }
-        foreach (string qualifiedName in row.ElementReads)
+        foreach ((string qualifiedName, string name) in VariableReferenceGraph.GetElementPathReads(row.Line))
         {
-            if (ObjectFinder.Self.GetElementSave(qualifiedName.Substring(qualifiedName.IndexOf('/') + 1)) is not { } element)
+            if (ObjectFinder.Self.GetElementSave(qualifiedName.Substring(qualifiedName.IndexOf('/') + 1)) is { } element)
             {
-                continue;
-            }
-            string prefix = qualifiedName + ".";
-            for (int start = row.Line.IndexOf(prefix, StringComparison.Ordinal); start >= 0;
-                start = row.Line.IndexOf(prefix, start + 1, StringComparison.Ordinal))
-            {
-                string name = new string(row.Line.Skip(start + prefix.Length)
-                    .TakeWhile(character => char.IsLetterOrDigit(character) || character is '_' or '.').ToArray());
                 yield return (element, name);
             }
         }
     }
 
-    // Caption for Caption.Width, and for the owner's own variable CaptionWidth that exposes Caption.Width.
-    private static InstanceSave? FindReadInstance(ElementSave owner, string read)
+    // Caption for Caption.Width.
+    private static InstanceSave? FindReadInstance(ElementSave owner, string variableName)
     {
-        int dot = read.IndexOf('.');
-        string? instanceName = dot > 0
-            ? read.Substring(0, dot)
-            : owner.DefaultState?.Variables.FirstOrDefault(variable => variable.ExposedAsName == read)?.SourceObject;
-        return instanceName == null ? null : owner.GetInstance(instanceName);
+        int dot = variableName.IndexOf('.');
+        return dot > 0 ? owner.GetInstance(variableName.Substring(0, dot)) : null;
     }
 
     private bool IsReachedType(string? typeName) => FindType(typeName) is { } type && _reached.Contains(type);

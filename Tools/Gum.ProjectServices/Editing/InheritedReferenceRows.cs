@@ -179,8 +179,8 @@ internal sealed class InheritedReferenceRows
     public static bool Inherits(StateSave state, string name, object value) =>
         ElementSaveExtensions.ValueEquality(state.GetValueRecursive(name, ignoreOwnValue: true), value);
 
-    // As ElementSaveExtensions.ApplyVariableReferences reports it.
-    private static void NotifyChanged(ElementSave element, string name, object? oldValue, bool isFullCommit) =>
+    /// <summary>Reports a changed value as <see cref="ElementSaveExtensions.ApplyVariableReferences(ElementSave, StateSave, GraphicalUiElement, bool, bool, ICollection{ReferenceRow})"/> does.</summary>
+    public static void NotifyChanged(ElementSave element, string name, object? oldValue, bool isFullCommit) =>
         ElementSaveExtensions.VariableChangedThroughReference?.Invoke(element, null, name.Substring(name.IndexOf('.') + 1), oldValue, isFullCommit);
 
     // Whether the element stores a value that can make one of the rows give another result than in the base. It answers yes

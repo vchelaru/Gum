@@ -683,8 +683,16 @@ public partial class GraphicalUiElement
         }
     }
 
+    // Set while a caller evaluates this element's own rows itself, one at a time, so a layout does not run them all.
+    internal bool IsLiveLayoutPaused { get; set; }
+
     private void EvaluateLiveLayoutRows()
     {
+        if (IsLiveLayoutPaused)
+        {
+            return;
+        }
+
         // Read first: it primes _hasLiveLayoutRows for code that builds an element itself.
         VariableReferenceGraph? graph = GetReferenceGraph();
         ElementSave? element = ElementSave;

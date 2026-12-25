@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using StateAnimationPlugin.Managers;
 using StateAnimationPlugin.ViewModels;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ToolsUtilities;
@@ -28,14 +29,12 @@ public static class AnimationTabRefreshLogic
     public static bool ShouldReloadAnimationsForChangedFile(FilePath changedFile,
         FilePath? selectedElementAnimationFile)
     {
-        if (changedFile.Extension != ElementAnimationsSave.FileExtension &&
-            changedFile.Extension != ElementAnimationsSave.JsonFileExtension)
-        {
-            return false;
-        }
-
-        return selectedElementAnimationFile != null && changedFile == selectedElementAnimationFile;
+        return IsAnimationFile(changedFile) && selectedElementAnimationFile != null && changedFile == selectedElementAnimationFile;
     }
+
+    /// <summary>Whether <paramref name="file"/> is an animation sidecar (<c>.ganx</c> or <c>.ganj</c>).</summary>
+    public static bool IsAnimationFile(FilePath file) =>
+        file.Extension == ElementAnimationsSave.FileExtension || file.Extension == ElementAnimationsSave.JsonFileExtension;
 
     /// <summary>
     /// Applies a state rename to <paramref name="viewModel"/>'s keyframe references and then
@@ -160,6 +159,39 @@ public static class AnimationTabRefreshLogic
             && first.EventName == second.EventName
             && first.Time == second.Time;
     }
+
+    /// <summary>
+    /// The animation in <paramref name="reloaded"/> that <paramref name="animation"/> of <paramref name="before"/> became, or
+    /// null. Matches by name, and by contents where a name is used twice; never by position.
+    /// </summary>
+    public static AnimationViewModel? FindAnimation(IEnumerable<AnimationViewModel> before,
+        IEnumerable<AnimationViewModel> reloaded, AnimationViewModel animation) =>
+        FindSame(before, reloaded, animation, (first, second) => first.Name == second.Name, HaveSameContents);
+
+    /// <summary>As <see cref="FindAnimation"/>, for a keyframe: matches by what it shows and its time.</summary>
+    public static AnimatedKeyframeViewModel? FindKeyframe(IEnumerable<AnimatedKeyframeViewModel> before,
+        IEnumerable<AnimatedKeyframeViewModel> reloaded, AnimatedKeyframeViewModel keyframe) =>
+        FindSame(before, reloaded, keyframe, AreSameKeyframe, HaveSameContents);
+
+    private static T? FindSame<T>(IEnumerable<T> before, IEnumerable<T> reloaded, T item,
+        Func<T, T, bool> isSameName, Func<T, T, bool> hasSameContents) where T : class
+    {
+        List<T> named = reloaded.Where(other => isSameName(item, other)).ToList();
+        if (named.Count == 1 && before.Count(other => isSameName(item, other)) == 1)
+        {
+            return named[0];
+        }
+        List<T> same = named.Where(other => hasSameContents(item, other)).ToList();
+        List<T> sameBefore = before.Where(other => isSameName(item, other) && hasSameContents(item, other)).ToList();
+        return same.Count == sameBefore.Count ? same[sameBefore.IndexOf(item)] : null;
+    }
+
+    private static bool HaveSameContents(AnimationViewModel first, AnimationViewModel second) =>
+        first.Loops == second.Loops && first.Keyframes.Count == second.Keyframes.Count &&
+        first.Keyframes.Zip(second.Keyframes).All(pair => AreSameKeyframe(pair.First, pair.Second) && HaveSameContents(pair.First, pair.Second));
+
+    private static bool HaveSameContents(AnimatedKeyframeViewModel first, AnimatedKeyframeViewModel second) =>
+        first.InterpolationType == second.InterpolationType && first.Easing == second.Easing;
 
     /// <summary>
     /// Builds the state names shown in each keyframe's state ComboBox: every state on the element,

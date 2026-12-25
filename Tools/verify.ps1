@@ -2,8 +2,9 @@
 .SYNOPSIS
 Focused pre-push check: runs only the test classes this branch added or changed (which also builds
 the projects they depend on), builds any changed source project no changed test covers (a changed .cs
-or .projitems also builds every csproj that links or imports it, directly or through a .props), and prints
-per-step status, errors, test summaries, and warnings on lines this branch changed (only projects
+or .projitems also builds every csproj that links or imports it, directly or through a .props), runs the
+guard tests that read the changed files' source (Architecture folder of a test project), and prints
+per-step status, errors, test summaries, the log path and last lines of a failed step, and warnings on lines this branch changed (only projects
 that actually recompiled report warnings; an up-to-date project is skipped by MSBuild). CI runs the
 full matrix; this is the fast loop, not a copy of CI.
 
@@ -15,7 +16,7 @@ Treat these repo-relative files as the changed set (every line changed) instead 
 Comma-joined paths are split; a path that does not exist exits 1.
 
 .PARAMETER ListOnly
-Print the test and build steps the changed files resolve to, then exit without running them.
+Print the test, guard and build steps the changed files resolve to, then exit without running them.
 
 .EXAMPLE
 pwsh Tools/verify.ps1
@@ -175,6 +176,7 @@ $failed = $false
 $warningsOnChangedLines = [System.Collections.Generic.HashSet[string]]::new()
 
 . (Join-Path $PSScriptRoot 'Invoke-Dotnet.ps1')
+. (Join-Path $PSScriptRoot 'FailedStepLog.ps1')
 
 function Invoke-Step {
     param([string]$Name, [string[]]$Command, [int]$TimeoutSeconds = 600)
@@ -211,7 +213,10 @@ function Invoke-Step {
         }
     }
 
-    if ($exit -ne 0) { $script:failed = $true }
+    if ($exit -ne 0) {
+        $script:failed = $true
+        Write-FailedStepLog -Command $Command -Output $output -Exit $exit
+    }
 }
 
 if ($testFilters.Count -eq 0 -and $sourceProjects.Count -eq 0 -and $indirectProjects.Count -eq 0 -and $unbuilt.Count -eq 0) {
@@ -271,12 +276,74 @@ function Get-BuildTarget([string]$project) {
 }
 $buildTargets = @($sourceProjects | ForEach-Object { Get-BuildTarget $_ } | Sort-Object -Unique)
 
+# Guard tests read source files instead of calling them, so a change can break one without touching its
+# class. They live in the Architecture folder of a test project. Which folders a guard reads comes from
+# the guard's own text: every string literal that starts with a top-level folder, or that is a folder
+# under Tests/ (which then narrows "Tests"). The solution-name line is left out because it only finds
+# the repo root. A guard that names no folder of this repo (a computed path) reads everything.
+$topFolders = @(git ls-tree -d --name-only HEAD)
+$testFolders = @(git ls-tree -d --name-only HEAD Tests/ | ForEach-Object { $_ -replace '^Tests/', '' })
+function Get-GuardFolders([string]$guard) {
+    $code = (Get-Content -LiteralPath $guard | Where-Object { $_ -notmatch '^\s*(//|/?\*)' -and $_ -notmatch '\.slnx?"' }) -join "`n"
+    $names = @([regex]::Matches($code, '"(?<n>[\w.]+)(/[^"]*)?"') | ForEach-Object { $_.Groups['n'].Value } | Sort-Object -Unique)
+    $inTests = @($names | Where-Object { $testFolders -ccontains $_ })
+    $names | Where-Object { $topFolders -ccontains $_ -and -not ($_ -ceq 'Tests' -and $inTests.Count -gt 0) }
+    $inTests | ForEach-Object { "Tests/$_" }
+}
+function Test-GuardReads([string[]]$folders, [string]$file) {
+    if (-not $folders) { return $true }
+    return $file -match '\.(cs|csproj)$' -and [bool]($folders | Where-Object { $file.StartsWith("$_/") } | Select-Object -First 1)
+}
+
+# True when a project references Gum.Presentation, the shared tool logic, directly or through another.
+function Test-UsesToolLogic([string]$csproj, [System.Collections.Generic.HashSet[string]]$seen) {
+    if ((Split-Path -Leaf $csproj) -eq 'Gum.Presentation.csproj') { return $true }
+    if (-not (Test-Path -LiteralPath $csproj) -or -not $seen.Add($csproj)) { return $false }
+    foreach ($m in [regex]::Matches((Get-Content -Raw -LiteralPath $csproj), '<ProjectReference\s+Include="(?<p>[^"]+)"')) {
+        $reference = Resolve-MsBuildPath $m.Groups['p'].Value (Split-Path -Parent $csproj)
+        if ($reference -and (Test-UsesToolLogic $reference $seen)) { return $true }
+    }
+    return $false
+}
+
+# A first build of a test project takes about a minute. The tool's test project is built for its guards
+# regardless; a runtime test project only when this run builds it anyway or it was built here before.
+function Test-SkipGuards([string]$project) {
+    if ($testFilters.ContainsKey($project) -or $sourceProjects.Contains($project)) { return $false }
+    $bin = Join-Path (Split-Path -Parent $project) 'bin'
+    $assembly = [System.IO.Path]::GetFileNameWithoutExtension($project) + '.dll'
+    if (Get-ChildItem -Path $bin -Filter $assembly -Recurse -Depth 3 -File -ErrorAction SilentlyContinue | Select-Object -First 1) { return $false }
+    return -not (Test-UsesToolLogic $project ([System.Collections.Generic.HashSet[string]]::new()))
+}
+
+$guardFilters = @{}
+foreach ($guard in @(git ls-files --cached --others --exclude-standard -- '*/Architecture/*Tests.cs' | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo $_)) })) {
+    $guardPath = Join-Path $repo $guard
+    $folders = @(Get-GuardFolders $guardPath)
+    if (-not ($changedFiles | Where-Object { Test-GuardReads $folders $_ } | Select-Object -First 1)) { continue }
+    $classes = @(Get-DeclaredClasses $guardPath)
+    foreach ($project in Find-Projects $guard | Where-Object { (Test-IsTestProject $_) -and -not (Test-IsWpfOnly $_) }) {
+        if (Test-SkipGuards $project) {
+            $names = ($classes | ForEach-Object { "$([System.IO.Path]::GetFileNameWithoutExtension($project)):$($_.Class)" }) -join ','
+            Write-Host "skipped      guard $guard`: its project was never built here, unverified. Run it with: pwsh Tools/fast-test.ps1 $names"
+            $unverified.Add("$guard (project not built)")
+            continue
+        }
+        if (-not $guardFilters.ContainsKey($project)) { $guardFilters[$project] = @() }
+        $guardFilters[$project] += @($classes | ForEach-Object { Get-ClassFilterTerms $_.Namespace $_.Class })
+    }
+}
+
 if ($ListOnly) {
     foreach ($project in $testFilters.Keys | Sort-Object) { Write-Host "test         $($project.Substring($repo.Length + 1))  $(($testFilters[$project] | Sort-Object -Unique) -join '|')" }
+    foreach ($project in $guardFilters.Keys | Sort-Object) { Write-Host "guard        $($project.Substring($repo.Length + 1))  $(($guardFilters[$project] | Sort-Object -Unique) -join '|')" }
     foreach ($project in $buildTargets) { Write-Host "build        $($project.Substring($repo.Length + 1))" }
     foreach ($entry in $unbuilt) { Write-Host "NOT BUILT    $entry" }
     exit 0
 }
+
+# One test run per project: its guards join its changed classes.
+foreach ($project in $guardFilters.Keys) { $testFilters[$project] = @($testFilters[$project] | Where-Object { $_ }) + $guardFilters[$project] }
 
 foreach ($project in $testFilters.Keys | Sort-Object) {
     $relativeProject = $project.Substring($repo.Length + 1)

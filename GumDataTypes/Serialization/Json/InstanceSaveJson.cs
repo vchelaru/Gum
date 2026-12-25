@@ -22,7 +22,7 @@ internal class InstanceSaveJson
 internal sealed class BehaviorInstanceSaveJson : InstanceSaveJson
 {
     private List<BehaviorReferenceJson> _behaviors = new List<BehaviorReferenceJson>();
-    public List<BehaviorReferenceJson> Behaviors { get => _behaviors; set => _behaviors = value ?? throw JsonNullCollection.For(nameof(Behaviors)); }
+    public List<BehaviorReferenceJson> Behaviors { get => _behaviors; set => _behaviors = JsonNull.RequireListOfObjects(value, nameof(Behaviors)); }
 }
 
 internal static class InstanceSaveJsonMapper
