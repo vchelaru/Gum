@@ -125,8 +125,8 @@ public class NamedChildrenCoverageTests : BaseTestClass
     /// <summary>
     /// A child removed for good leaves the control as a restart would show it: the same as one whose Visual never had
     /// the child, and with no input handler left on it. The exceptions are the children a control stays on, so that game code
-    /// keeps working until the next save: the panels that hold content are skipped here, and a text it stays on must
-    /// still read as before.
+    /// keeps working until the next save: the panels that hold content are skipped here, and a member that throws
+    /// without the child must still read as before.
     /// </summary>
     [Fact]
     public void Control_AfterAReloadRemovedAChild_IsLikeOneBuiltWithoutIt()
@@ -182,14 +182,20 @@ public class NamedChildrenCoverageTests : BaseTestClass
                 }
 
                 Dictionary<string, string> expected = Describe(restarted);
-                if (StaysOnRemovedText(reloaded, removed))
+                Dictionary<string, string> actual = Describe(reloaded);
+#if FULL_DIAGNOSTICS
+                List<string> staysInUse = expected.Keys.Where(key => expected[key].StartsWith("throwing ")).ToList();
+#else
+                // The getters return null here instead of throwing, so a control that wrongly stays on a child looks the
+                // same as one that should. PR CI builds with FULL_DIAGNOSTICS and checks that.
+                List<string> staysInUse = expected.Keys
+                    .Where(key => expected[key] == "null" && before.TryGetValue(key, out string? old) && actual.GetValueOrDefault(key) == old).ToList();
+#endif
+                foreach (string key in staysInUse.Where(before.ContainsKey))
                 {
-                    foreach (string property in new[] { "Text", "Header" }.Where(before.ContainsKey))
-                    {
-                        expected[property] = before[property];
-                    }
+                    expected[key] = before[key];
                 }
-                differences.AddRange(Describe(reloaded)
+                differences.AddRange(actual
                     .Where(entry => expected.TryGetValue(entry.Key, out string? value) && value != entry.Value)
                     .Select(entry => $"{type.Name} without {name}: {entry.Key} is {entry.Value}, expected {expected[entry.Key]}"));
                 differences.AddRange(removed.Where(child => HandlersOf(child, reloaded).Any())
@@ -213,10 +219,6 @@ public class NamedChildrenCoverageTests : BaseTestClass
         }
         return removed;
     }
-
-    private static bool StaysOnRemovedText(FrameworkElement control, List<GraphicalUiElement> removed) =>
-        removed.Any(child => KeptChildren(control, child)
-            .Any(kept => kept.Child.RenderableComponent is RenderingLibrary.Graphics.IText));
 
     // A member that throws is part of the description. Leaving it out would skip the comparison only in builds with
     // FULL_DIAGNOSTICS, where a getter throws for a missing child that it otherwise returns null for.
@@ -340,11 +342,7 @@ public class NamedChildrenCoverageTests : BaseTestClass
         return constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray());
     }
 
-    private static List<(FieldInfo Field, GraphicalUiElement Child)> KeptChildren(FrameworkElement control) =>
-        KeptChildren(control, control.Visual).Where(kept => kept.Child != control.Visual).ToList();
-
-    // The fields of the control that hold the ancestor or a visual inside it.
-    private static List<(FieldInfo Field, GraphicalUiElement Child)> KeptChildren(FrameworkElement control, GraphicalUiElement? ancestor)
+    private static List<(FieldInfo Field, GraphicalUiElement Child)> KeptChildren(FrameworkElement control)
     {
         List<(FieldInfo, GraphicalUiElement)> kept = new List<(FieldInfo, GraphicalUiElement)>();
         for (Type? type = control.GetType(); type != null && type != typeof(object); type = type.BaseType)
@@ -354,7 +352,7 @@ public class NamedChildrenCoverageTests : BaseTestClass
             {
                 foreach (GraphicalUiElement child in VisualsIn(field.GetValue(control)))
                 {
-                    if (IsInside(child, ancestor))
+                    if (child != control.Visual && IsInside(child, control.Visual))
                     {
                         kept.Add((field, child));
                     }
