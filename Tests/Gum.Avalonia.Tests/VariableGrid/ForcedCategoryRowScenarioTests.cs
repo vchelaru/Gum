@@ -64,12 +64,12 @@ public class ForcedCategoryRowScenarioTests
         grid.Member("X").IsReadOnly.ShouldBeFalse();
     }
 
-    // The base is disabled, so Disabled shows whatever the instance's default stores; a state storing one shows its own (#9717).
+    // The control picks its state from IsEnabled whatever the instance's default stores (#9717, #9747); a selected state storing one shows its own.
     [AvaloniaTheory]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]
-    [InlineData(false, false, false)]
-    public void InstanceStoringACategoryState_ExposedVariableTheCategorySets_RowIsReadOnlyWhenTheBaseDecides(
+    [InlineData(false, false, true)]
+    public void InstanceStoringACategoryState_ExposedVariableTheCategorySets_RowIsReadOnlyWhenTheControlDecides(
         bool isBaseDisabled, bool isStoredInSelectedState, bool isReadOnly)
     {
         using VariableGridHarness grid = new VariableGridHarness();

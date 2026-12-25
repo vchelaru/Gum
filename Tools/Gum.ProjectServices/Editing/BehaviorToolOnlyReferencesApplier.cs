@@ -438,10 +438,10 @@ public static class BehaviorToolOnlyReferencesApplier
     /// instances, at any depth. A category state set explicitly for the instance by any state in effect wins and is
     /// left out: the element's Default and bases with <paramref name="selectedState"/> on top, the Default and bases of
     /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
-    /// There are two exceptions, where the canvas shows what a game does. A Forms value set for the instance or on its
-    /// component (<c>IsEnabled = false</c>, or true again) wins over the stored state, as the control applies its own state
-    /// last (#9717, #9747), unless a non-default <paramref name="selectedState"/> stores it: a game applies that one after
-    /// creating the control. For a tab or page, its tab control always decides; the tabs inside a tab control's own component are
+    /// There are two exceptions, where the canvas shows what a game does. The control's Forms values, set or at their
+    /// defaults, win over a state stored in a Default state, as the control applies its own state last (#9717, #9747). A state
+    /// that a non-default <paramref name="selectedState"/> stores is applied after creating the control and shows, unless the
+    /// same state also changes a Forms value the line reads. For a tab or page, its tab control always decides; the tabs inside a tab control's own component are
     /// covered too.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
@@ -461,6 +461,7 @@ public static class BehaviorToolOnlyReferencesApplier
             ? selectedState.Variables
             : Enumerable.Empty<VariableSave>();
         CollectFormsDefaultCategoryStates(instances, GetValuesInEffect(element, onTop), GetNamesSetBy(element, onTop),
+            new Lazy<ValuesInEffect>(() => GetValuesInEffect(element, Enumerable.Empty<VariableSave>())),
             GetTabPlaces(element, selectedState), outputPrefix: "", result, new CanvasPass(), depth: 0, isDeep);
         return result;
     }
@@ -633,6 +634,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="instances">The instances to visit, all of one owner.</param>
     /// <param name="ownerValues">Every value in effect inside the owner (<see cref="GetValuesInEffect"/>).</param>
     /// <param name="setBySelectedState">The names in <paramref name="ownerValues"/> that a selected non-default state sets.</param>
+    /// <param name="valuesBefore">The values in effect inside the owner without the selected state.</param>
     /// <param name="tabs">Where the owner's tabs are.</param>
     /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
     /// <param name="result">Gets one value per instance category-state line.</param>
@@ -640,7 +642,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
     /// <param name="isDeep">Whether to visit the instances inside those too.</param>
     private static void CollectFormsDefaultCategoryStates(IEnumerable<InstanceSave> instances, ValuesInEffect ownerValues,
-        HashSet<string> setBySelectedState, TabPlaces tabs, string outputPrefix, StateSave result, CanvasPass pass, int depth, bool isDeep)
+        HashSet<string> setBySelectedState, Lazy<ValuesInEffect> valuesBefore, TabPlaces tabs, string outputPrefix, StateSave result,
+        CanvasPass pass, int depth, bool isDeep)
     {
         if (depth > 16)
         {
@@ -688,15 +691,19 @@ public static class BehaviorToolOnlyReferencesApplier
                         stored = null;
                         isSetBySelected = false;
                     }
-                    if (isSetBySelected ||
-                        (stored != null && !ReplacesStoredState(component, left, right, category, ownerValues, instance.Name + ".")))
+                    bool isReplacedBySelected = isSetBySelected && IsAppliedAfterStoredValues(component, left, category) &&
+                        ReadIdentifiers(right).Any(name => setBySelectedState.Contains($"{instance.Name}.{name}") &&
+                            ownerValues.IsSetBesideStored(ownerName, $"{instance.Name}.{name}") &&
+                            IsChanged(name, component, instance.Name + ".", valuesBefore.Value, ownerValues, fallback));
+                    if ((isSetBySelected && !isReplacedBySelected) ||
+                        (!isSetBySelected && stored != null && !ReplacesStoredState(component, left, right, category, ownerValues, instance.Name + ".")))
                     {
                         continue;
                     }
 
                     if (EvaluateLine(left, right, instance, ownerState, fallback, tabs, pass)?.Value is string stateName)
                     {
-                        if (stored != null && stateName == GetDeclaredDefault(component, right) as string &&
+                        if (stored != null && !isReplacedBySelected && stateName == GetDeclaredDefault(component, right) as string &&
                             ReadIdentifiers(right).Any(name => ownerValues.IsUncertain($"{instance.Name}.{name}")))
                         {
                             continue;
@@ -732,13 +739,30 @@ public static class BehaviorToolOnlyReferencesApplier
                         .Where(item => setInsideBySelectedState.Contains(item.ExposedAsName!) && item.GetRootName() != CategoryAppliedOnEachLayout + "State")
                         .Select(item => item.Name).ToList());
                 }
-                ValuesInEffect valuesInside = setByOwner.Count == 0 && setThroughExposures.Count == 0
-                    ? pass.GetValuesInEffect(component)
-                    : GetValuesInEffect(component, setByOwner) with { SetThroughExposures = setThroughExposures };
-                CollectFormsDefaultCategoryStates(component.Instances, valuesInside, setInsideBySelectedState,
+                ValuesInEffect valuesInside = GetValuesInside(component, setByOwner, setThroughExposures, pass);
+                Lazy<ValuesInEffect> valuesInsideBefore = new Lazy<ValuesInEffect>(() => GetValuesInside(component,
+                    GetValuesOf(instance, valuesBefore.Value.Applied), valuesBefore.Value.GetNamesSetThroughExposures(instance), pass));
+                CollectFormsDefaultCategoryStates(component.Instances, valuesInside, setInsideBySelectedState, valuesInsideBefore,
                     tabsInside, instancePath + ".", result, pass, depth + 1, isDeep);
             }
         }
+    }
+
+    private static ValuesInEffect GetValuesInside(ComponentSave component, List<VariableSave> setByOwner, HashSet<string> setThroughExposures,
+        CanvasPass pass) =>
+        setByOwner.Count == 0 && setThroughExposures.Count == 0
+            ? pass.GetValuesInEffect(component)
+            : GetValuesInEffect(component, setByOwner) with { SetThroughExposures = setThroughExposures };
+
+    /// <summary>
+    /// Whether <paramref name="property"/> of a control has another value in <paramref name="after"/> than in
+    /// <paramref name="before"/>. A game's setter does nothing for the value the control already has.
+    /// </summary>
+    private static bool IsChanged(string property, ComponentSave component, string prefix, ValuesInEffect before, ValuesInEffect after,
+        Func<string, object?> fallback)
+    {
+        object? GetValue(ValuesInEffect values) => FindSetValue(values.State, prefix + property) ?? GetValueOnComponent(component, property) ?? fallback(property);
+        return GetValue(before)?.ToString() != GetValue(after)?.ToString();
     }
 
     /// <summary>
@@ -752,15 +776,16 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>
     /// Whether a game's control replaces the category state stored for an instance of <paramref name="component"/> as it applies
-    /// its own state last. It does not when no Forms property the line reads is set (the stored state is then the author
-    /// choosing that look). A category only a setter applies is up to <see cref="FormsSetterStates"/>. What the owner sets for the instance is in <paramref name="ownerValues"/>,
-    /// with names starting with <paramref name="prefix"/>.
+    /// its own state last. A state a component's category state stores for a control inside it (a Slider's for its thumb) stays
+    /// when no Forms property the line reads is set. A category only a setter applies is up to <see cref="FormsSetterStates"/>.
+    /// What the owner sets for the instance is in <paramref name="ownerValues"/>, with names starting with <paramref name="prefix"/>.
     /// </summary>
     private static bool ReplacesStoredState(ComponentSave component, string left, string right,
         StateSaveCategory category, ValuesInEffect ownerValues, string prefix)
     {
         return IsAppliedAfterStoredValues(component, left, category) && ReadIdentifiers(right).Any(name =>
-            ownerValues.State.Variables.Any(item => item.Name == prefix + name && item.Value != null) || GetValueOnComponent(component, name) != null);
+            ownerValues.State.Variables.Any(item => item.Name == prefix + name && item.Value != null) ||
+            GetValueOnComponent(component, name) != null || ownerValues.IsStoredDirectly(prefix + left));
     }
 
     /// <summary>The lines of <paramref name="component"/> that pick a state only a property setter applies.</summary>
@@ -1435,6 +1460,27 @@ public static class BehaviorToolOnlyReferencesApplier
         /// <summary>Whether <paramref name="name"/> is set by anything but a state picked on top.</summary>
         public bool IsStoredWithoutPick(string name) =>
             FindLast(Defaults, name) != null || FindLast(PickedByDefaults, name) != null || FindLast(OnTop, name) != null;
+
+        /// <summary>Whether the value of <paramref name="name"/> comes from a Default state or the owner, not from a category state picked here.</summary>
+        public bool IsStoredDirectly(string name) =>
+            FindLast(OnTop, name) != null || (FindLast(Defaults, name) != null &&
+                !Applied.Skip(Defaults.Count).Any(item => item.Name == name && item.SetsValue && item.Value != null));
+
+        /// <summary>
+        /// Whether a game sets <paramref name="property"/> after the category state <paramref name="storedName"/>: the state picked on
+        /// top that stores it, or the owner itself, sets both, and a state's plain variables come after its category states.
+        /// </summary>
+        public bool IsSetBesideStored(string storedName, string property)
+        {
+            if (FindLast(OnTop, storedName) != null)
+            {
+                return FindLast(OnTop, property) != null;
+            }
+            return State.ParentContainer is ElementSave element && InheritedCategories.GetCategories(element).Any(category =>
+                FindLast(OnTop, category.Name + "State") is string picked &&
+                category.States.FirstOrDefault(item => item.Name == picked)?.Variables is { } variables &&
+                FindLast(variables, storedName) != null && (FindLast(variables, property) ?? FindLast(OnTop, property)) != null);
+        }
 
         private bool IsSetByOwner(string exposedName) =>
             SetThroughExposures.Contains(exposedName) || FindLast(OnTop, exposedName) != null;

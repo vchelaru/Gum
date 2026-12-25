@@ -80,9 +80,66 @@ public sealed record StoredCategoryStateCase(string Control, string Category, st
         // The state the screen picks replaces one the row picks itself, which has already disabled the control.
         new("Button", "ButtonCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", ReplacedPick: false),
         new("TextBox", "TextBoxCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", ReplacedPick: false),
+        // The selected state stores the category state and changes the property, which is set after it.
+        new("Button", "ButtonCategory", "IsEnabled", "Disabled", IsNested: true, RowState: "Highlighted", RowStateSets: ("IsEnabled", false), IsSelected: true),
+        new("CheckBox", "CheckBoxCategory", "IsEnabled", "EnabledOn", IsNested: true, RowState: "HighlightedOff", RowStateSets: ("IsChecked", true), IsSelected: true),
+        // The control is disabled already, so the state's own value changes nothing.
+        new("Button", "ButtonCategory", "IsEnabled", "Highlighted", Instance: false, IsNested: true, RowState: "Highlighted",
+            RowStateSets: ("IsEnabled", false), IsSelected: true),
+        // Nothing sets the property: its default still picks the state.
+        new("Button", "ButtonCategory", "IsEnabled", "Enabled", Stored: "Highlighted"),
+        new("Button", "ButtonCategory", "IsEnabled", "Enabled", Stored: "Highlighted", IsNested: true),
+        new("CheckBox", "CheckBoxCategory", "IsChecked", "EnabledOff", Stored: "EnabledOn"),
+        new("ScrollViewer", "ScrollBarVisibility", "VerticalScrollBarVisibility", "NoScrollBar", Stored: "VerticalScrollVisible"),
     };
 
     public static IEnumerable<object[]> Indexes() => Enumerable.Range(0, All.Length).Select(index => new object[] { index });
+
+    /// <summary>
+    /// Every combination of what a <paramref name="control"/> with an <c>IsEnabled</c> line is given: by its component, by the
+    /// owner of Box, and by the state the screen puts Row1 in. The expected state is the one a game shows.
+    /// </summary>
+    public static IEnumerable<StoredCategoryStateCase> GetIsEnabledCombinations(string control, string category)
+    {
+        object?[] values = { null, false, true };
+        string?[] states = { null, "Highlighted" };
+        foreach (object? onComponent in values)
+        {
+            foreach (object? onInstance in values)
+            {
+                foreach (string? stored in states)
+                {
+                    yield return new StoredCategoryStateCase(control, category, "IsEnabled", GetEnabledState(onInstance ?? onComponent),
+                        onComponent, onInstance, stored);
+                    foreach (string? rowState in states)
+                    {
+                        foreach (object? rowStateSets in values)
+                        {
+                            foreach ((bool isSelected, bool isThroughMiddle) in new[] { (false, false), (false, true), (true, false), (true, true) })
+                            {
+                                object before = onInstance ?? onComponent ?? true;
+                                // The selected state comes after the control's own, and setting the value the control has does nothing.
+                                bool keepsRowState = isSelected && rowState != null && (rowStateSets ?? before).Equals(before);
+                                yield return new StoredCategoryStateCase(control, category, "IsEnabled",
+                                    keepsRowState ? rowState! : GetEnabledState(rowStateSets ?? before), onComponent, onInstance, stored,
+                                    IsNested: true, RowState: rowState, IsSelected: isSelected, IsThroughMiddle: isThroughMiddle,
+                                    RowStateSets: rowStateSets == null ? null : ("IsEnabled", rowStateSets));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the canvas shows <see cref="RowState"/> where a game shows the control's own state: a component's category state
+    /// stores it, and nothing sets the property. The canvas keeps it because a Slider's states store its thumb's state this way.
+    /// </summary>
+    public bool KeepsRowStateOnCanvas => RowState != null && !IsSelected && Base == null && Instance == null && RowStateSets == null &&
+        (Stored != null || !IsThroughMiddle);
+
+    private static string GetEnabledState(object? isEnabled) => isEnabled is false ? "Disabled" : "Enabled";
 
     /// <summary>
     /// Adds the screen to <paramref name="project"/>, and sets <see cref="Base"/> on <paramref name="control"/>.
