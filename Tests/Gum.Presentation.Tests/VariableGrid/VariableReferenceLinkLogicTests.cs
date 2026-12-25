@@ -74,6 +74,23 @@ public class VariableReferenceLinkLogicTests : BaseTestClass
         _selectedState.VerifySet(state => state.SelectedInstance = _primary);
     }
 
+    [Theory]
+    [InlineData("my-card")]
+    [InlineData("My Card")]
+    [InlineData("2nd")]
+    public void GetLink_ShouldSelectTheElement_WhenItsNameIsNoIdentifier(string name)
+    {
+        ComponentSave card = new ComponentSave { Name = name };
+        ObjectFinder.Self.GumProjectSave!.Components.Add(card);
+
+        DetailTextLink? link = _sut.GetLink($"Components/{name}.X", _button);
+
+        link.ShouldNotBeNull();
+        link.Text.ShouldBe($"Components/{name}.X");
+        link.Navigate();
+        _selectedState.VerifySet(state => state.SelectedElement = card);
+    }
+
     [Fact]
     public void GetLink_ShouldFocusTheVariableRow_WhenTheElementIsInASubfolder()
     {

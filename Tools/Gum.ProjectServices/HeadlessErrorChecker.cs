@@ -979,9 +979,9 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             if (problem == null)
             {
-                string qualifiedElementName = match.Groups[1].Value;
+                string qualifiedElementName = ElementSaveExtensions.DecodeOwnerName(match.Groups[1].Value);
                 string elementName = qualifiedElementName.Substring(qualifiedElementName.IndexOf('/') + 1);
-                string variablePath = match.Groups[2].Value.TrimStart('.');
+                string variablePath = ElementSaveExtensions.DecodeOwnerName(match.Groups[2].Value.TrimStart('.'));
                 ElementSave? referencedElement = ObjectFinder.Self.GetElementSave(elementName);
                 if (referencedElement == null || referencedElement.IsSourceFileMissing)
                 {

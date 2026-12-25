@@ -1855,7 +1855,8 @@ namespace GumRuntime
         /// identifier (such as <c>gum-logo-256</c>) is encoded wherever it appears at a token boundary
         /// followed by <c>.</c>, so the expression parses as a member access instead of a subtraction.
         /// The longest matching name wins, so <c>a-b.Width</c> reads as instance <c>a-b</c> even when an
-        /// instance <c>a</c> exists.</param>
+        /// instance <c>a</c> exists. An element path (<c>Components/my-card.X</c>) is encoded the same way whatever is
+        /// passed here, see <see cref="AppendElementPath"/>.</param>
         /// <param name="resolveOwner">When false the <c>@</c> prefix is left as written and only
         /// <paramref name="instanceNames"/> are encoded.</param>
         public static string ResolveOwnerPrefix(string expression, string? ownerInstanceName, IEnumerable<string>? instanceNames = null, bool resolveOwner = true)
@@ -1878,7 +1879,9 @@ namespace GumRuntime
             }
             bool hasNamesToEncode = namesToEncode != null && namesToEncode.Count > 0;
 
-            if ((!resolveOwner || expression.IndexOf('@') < 0) && !hasNamesToEncode)
+            bool canHaveElementPath = expression.IndexOf('/') >= 0 || expression.IndexOf("global::", StringComparison.Ordinal) >= 0;
+
+            if ((!resolveOwner || expression.IndexOf('@') < 0) && !hasNamesToEncode && !canHaveElementPath)
             {
                 return expression;
             }
@@ -1906,6 +1909,10 @@ namespace GumRuntime
                     {
                         builder.Append(EncodeOwnerName(ownerInstanceName)).Append('.');
                     }
+                }
+                else if (canHaveElementPath && AppendElementPath(expression, i, builder) is int pathEnd && pathEnd > i)
+                {
+                    i = pathEnd - 1;
                 }
                 else if (hasNamesToEncode && TryMatchInstanceName(expression, i, namesToEncode!, out string? matchedName))
                 {
@@ -2086,17 +2093,162 @@ namespace GumRuntime
             return state.GetValueRecursive(owner + "." + LiveReferenceNames.ParentName) as string ?? string.Empty;
         }
 
+        private static readonly string[] ElementFolders =
+        {
+            ElementReference.ComponentSubfolder,
+            ElementReference.ScreenSubfolder,
+            ElementReference.StandardSubfolder
+        };
+
+        // Appends the element path that starts at index (Components/my-card. or global::Components.my-card.) with each name
+        // that is not an identifier encoded, and returns where it ends, or index when none starts there. An element without
+        // a member is not a value, so everything up to the first dot is the element's name: a dash there never subtracts.
+        // After that dot a dash belongs to a name only when the element has an instance of that name, as for the names of
+        // this element's own instances; Components/A.X-B.X subtracts.
+        private static int AppendElementPath(string expression, int index, System.Text.StringBuilder builder)
+        {
+            // A slash before it divides: Width/Components/Card.X.
+            if (index > 0 && expression[index - 1] != '/' && IsPathChar(expression[index - 1]))
+            {
+                return index;
+            }
+
+            const string globalPrefix = "global::";
+            bool isGlobal = string.CompareOrdinal(expression, index, globalPrefix, 0, globalPrefix.Length) == 0;
+            int folderStart = isGlobal ? index + globalPrefix.Length : index;
+            int nameStart = -1;
+            foreach (string folder in ElementFolders)
+            {
+                int folderEnd = folderStart + folder.Length;
+                if (folderEnd < expression.Length && (expression[folderEnd] == '/' || (isGlobal && expression[folderEnd] == '.'))
+                    && string.CompareOrdinal(expression, folderStart, folder, 0, folder.Length) == 0)
+                {
+                    nameStart = folderEnd + 1;
+                    break;
+                }
+            }
+            if (nameStart < 0)
+            {
+                return index;
+            }
+
+            int nameEnd = nameStart;
+            while (nameEnd < expression.Length && (IsElementNameChar(expression[nameEnd]) || expression[nameEnd] == ' ' || expression[nameEnd] == '-'
+                || (expression[nameEnd] >= 128 && !char.IsWhiteSpace(expression[nameEnd]))))
+            {
+                nameEnd++;
+            }
+            if (nameEnd == nameStart || nameEnd >= expression.Length || expression[nameEnd] != '.')
+            {
+                return index;
+            }
+
+            string elementName = expression.Substring(nameStart, nameEnd - nameStart);
+            builder.Append(expression, index, nameStart - index).Append(EncodeElementName(elementName)).Append('.');
+
+            int membersStart = nameEnd + 1;
+            int start = membersStart;
+            while (true)
+            {
+                int end = start;
+                while (end < expression.Length && (char.IsLetterOrDigit(expression[end]) || expression[end] == '_'))
+                {
+                    end++;
+                }
+                bool isIdentifier = end > start && !char.IsDigit(expression[start]);
+                if (isIdentifier && end < expression.Length && expression[end] == '.')
+                {
+                    builder.Append(expression, start, end + 1 - start);
+                    start = end + 1;
+                    continue;
+                }
+                if (end >= expression.Length || expression.IndexOf('.', end) < 0)
+                {
+                    return start;
+                }
+
+                string? instanceName = FindInstanceNameAt(expression, start,
+                    GetElementAt(elementName, expression.Substring(membersStart, start - membersStart)));
+                if (instanceName == null)
+                {
+                    return start;
+                }
+                builder.Append(EncodeOwnerName(instanceName)).Append('.');
+                start += instanceName.Length + 1;
+            }
+        }
+
+        // The type of the instance at instancePath ("" or "Outer.Inner.") in the named element, or null.
+        private static ElementSave? GetElementAt(string elementName, string instancePath)
+        {
+            ElementSave? element = ObjectFinder.Self.GetElementSave(elementName.Replace(FolderPlaceholder, '/'));
+            foreach (string name in instancePath.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                InstanceSave? instance = element == null ? null : ObjectFinder.Self.GetBaseElements(element)
+                    .Append(element).SelectMany(item => item.Instances).FirstOrDefault(item => item.Name == name);
+                element = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+            }
+            return element;
+        }
+
+        // The longest name of an instance of element that is written at index, before a dot, or null.
+        private static string? FindInstanceNameAt(string expression, int index, ElementSave? element)
+        {
+            string? found = null;
+            foreach (string name in GetReferencableInstanceNames(element))
+            {
+                int end = index + name.Length;
+                if (name.Length > (found?.Length ?? 0) && end < expression.Length && expression[end] == '.'
+                    && string.CompareOrdinal(expression, index, name, 0, name.Length) == 0)
+                {
+                    found = name;
+                }
+            }
+            return found;
+        }
+
+        // Stands for the slashes between an element's folders where the path is written as C# (Gum.Expressions).
+        private const char FolderPlaceholder = '\u1234';
+
+        private static bool IsElementNameChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '/';
+
+        /// <summary>
+        /// <see cref="EncodeOwnerName"/> for an element's name, which keeps the slashes between its folders.
+        /// </summary>
+        internal static string EncodeElementName(string name)
+        {
+            bool startsWithDigit = name.Length > 0 && char.IsDigit(name[0]);
+            if (!startsWithDigit && name.All(IsElementNameChar))
+            {
+                return name;
+            }
+            System.Text.StringBuilder builder = new System.Text.StringBuilder(name.Length + 8);
+            for (int i = 0; i < name.Length; i++)
+            {
+                AppendEncoded(builder, name[i], isNameChar: IsElementNameChar(name[i]) && (i > 0 || !startsWithDigit));
+            }
+            return builder.ToString();
+        }
+
+        private static void AppendEncoded(System.Text.StringBuilder builder, char c, bool isNameChar)
+        {
+            if (isNameChar)
+            {
+                builder.Append(c);
+            }
+            else
+            {
+                builder.Append("_x").Append(((int)c).ToString("X4")).Append('_');
+            }
+        }
+
         private static bool TryMatchInstanceName(string expression, int index, List<string> namesLongestFirst, out string? matchedName)
         {
             matchedName = null;
 
-            if (index > 0)
+            if (index > 0 && IsPathChar(expression[index - 1]))
             {
-                char previous = expression[index - 1];
-                if (char.IsLetterOrDigit(previous) || previous == '_' || previous == '.' || previous == ':' || previous == '/')
-                {
-                    return false;
-                }
+                return false;
             }
 
             foreach (string name in namesLongestFirst)
@@ -2160,15 +2312,7 @@ namespace GumRuntime
             for (int i = 0; i < name.Length; i++)
             {
                 char c = name[i];
-                bool isIdentifierChar = c == '_' || (c < 128 && (char.IsLetter(c) || (i > 0 && char.IsDigit(c))));
-                if (isIdentifierChar)
-                {
-                    builder.Append(c);
-                }
-                else
-                {
-                    builder.Append("_x").Append(((int)c).ToString("X4")).Append('_');
-                }
+                AppendEncoded(builder, c, isNameChar: c == '_' || (c < 128 && (char.IsLetter(c) || (i > 0 && char.IsDigit(c)))));
             }
             return builder.ToString();
         }
@@ -2539,15 +2683,14 @@ namespace GumRuntime
                 }
                 else if (value == null && !IsPlainPath(right) && !hasConstant && !NamesElementWithoutFolder(right))
                 {
-                    // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
-                    if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
-                    {
-                        ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot,
-                            $"{DecodeOwnerName(right)} is an expression. Add the Gum.Expressions package and call " +
-                            "GumExpressionService.Initialize() to evaluate it.");
-                    }
+                    ReportNeedsExpressions(referenceString, right, leftVariableName, stateSave, liveRoot);
                     mismatchReported = true;
                 }
+            }
+            else if (CustomEvaluateExpression == null && NeedsExpressions(right))
+            {
+                ReportNeedsExpressions(referenceString, right, leftVariableName, stateSave, liveRoot);
+                mismatchReported = true;
             }
             else
             {
@@ -2737,6 +2880,18 @@ namespace GumRuntime
                 ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot, detail);
             }
             return true;
+        }
+
+        // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
+        private static void ReportNeedsExpressions(string referenceString, string right, string leftVariableName, StateSave stateSave,
+            GraphicalUiElement? liveRoot)
+        {
+            if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
+            {
+                ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot,
+                    $"{DecodeOwnerName(right)} is an expression. Add the Gum.Expressions package and call " +
+                    "GumExpressionService.Initialize() to evaluate it.");
+            }
         }
 
         // The one wording of a reference that was not applied; the caller says why in detail.
@@ -3184,17 +3339,16 @@ namespace GumRuntime
 
         private static object? GetRightSideValue(StateSave stateSave, string right, string? leftSideType, GraphicalUiElement? liveRoot = null)
         {
-            if (right.TrimStart().StartsWith("!"))
-            {
-                var withoutNot = right.TrimStart().Substring(1).Trim();
-                var originalValue = GetRightSideValue(stateSave, withoutNot, leftSideType, liveRoot);
-                if (originalValue is bool boolValue) return !boolValue;
-                return null;
-            }
-
             if(CustomEvaluateExpression != null)
             {
                 return CustomEvaluateExpression(stateSave, right, leftSideType, liveRoot);
+            }
+            else if (IsNegation(right))
+            {
+                // Without the package a ! goes before a plain path; before anything longer (!A && B) it needs the package.
+                return !NeedsExpressions(right) && GetRightSideValue(stateSave, right.TrimStart().Substring(1).Trim(), leftSideType, liveRoot) is bool value
+                    ? !value
+                    : null;
             }
             else
             {
@@ -3325,19 +3479,6 @@ namespace GumRuntime
         /// </summary>
         private static IEnumerable<object> GetAllRightSideValues(StateSave stateSave, string right, string? leftSideType, GraphicalUiElement? liveRoot = null)
         {
-            if (right.TrimStart().StartsWith("!"))
-            {
-                var withoutNot = right.TrimStart().Substring(1).Trim();
-                foreach (var value in GetAllRightSideValues(stateSave, withoutNot, leftSideType, liveRoot))
-                {
-                    if (value is bool boolValue)
-                    {
-                        yield return !boolValue;
-                    }
-                }
-                yield break;
-            }
-
             if (CustomEvaluateExpressionAllBranches != null)
             {
                 foreach (var value in CustomEvaluateExpressionAllBranches(stateSave, right, leftSideType, liveRoot))

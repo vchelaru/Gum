@@ -1449,9 +1449,30 @@ public sealed class VariableReferenceGraph
     }
 
     // A variable path read from another element, such as "Components/Other.B.Width": group 1 the element,
-    // group 2 the variable path after it.
+    // group 2 the variable path after it. For encoded text, see GetElementPathReads.
     private static readonly Regex QualifiedReadRegex = new Regex(
         @"(?<![\w.])(?:global::)?((?:Components|Screens|Standards)/[\w/]+)((?:\.\w+)*)", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The variables <paramref name="line"/> reads from elements it names: <c>Components/my-card</c> and <c>Box.X</c>
+    /// for <c>X = Components/my-card.Box.X</c>.
+    /// </summary>
+    internal static IEnumerable<(string QualifiedElementName, string VariablePath)> GetElementPathReads(string line)
+    {
+        int equalsIndex = line.IndexOf('=');
+        if (equalsIndex < 0 || line.IndexOf('/', equalsIndex) < 0)
+        {
+            yield break;
+        }
+        foreach (Match match in QualifiedReadRegex.Matches(ElementSaveExtensions.ResolveOwnerPrefix(line.Substring(equalsIndex + 1), null)))
+        {
+            if (match.Groups[2].Length > 0)
+            {
+                yield return (ElementSaveExtensions.DecodeOwnerName(match.Groups[1].Value),
+                    ElementSaveExtensions.DecodeOwnerName(match.Groups[2].Value.Substring(1)));
+            }
+        }
+    }
 
     // Rows of a loop through other elements are not ordered by Order, which sees one element. They move
     // from the ordered rows to the cyclic rows, so every apply path leaves them at their stored values.
@@ -1681,17 +1702,10 @@ public sealed class VariableReferenceGraph
             {
                 continue;
             }
-            int equalsIndex = row.Line.IndexOf('=');
-            if (equalsIndex < 0)
+            foreach ((string qualified, string variablePath) in GetElementPathReads(row.Line))
             {
-                continue;
-            }
-            foreach (Match match in QualifiedReadRegex.Matches(row.Line.Substring(equalsIndex + 1)))
-            {
-                string variablePath = match.Groups[2].Value.TrimStart('.');
-                string referencedName = match.Groups[1].Value.Substring(match.Groups[1].Value.IndexOf('/') + 1);
-                if (variablePath.Length > 0
-                    && (screenByName.TryGetValue(referencedName, out int otherElement)
+                string referencedName = qualified.Substring(qualified.IndexOf('/') + 1);
+                if ((screenByName.TryGetValue(referencedName, out int otherElement)
                         || componentByName.TryGetValue(referencedName, out otherElement)
                         || standardByName.TryGetValue(referencedName, out otherElement))
                     && otherElement != element && writers[otherElement].TryGetValue(variablePath, out List<int>? found))
@@ -1826,18 +1840,12 @@ public sealed class VariableReferenceGraph
         {
             reads.Add(new KeyValuePair<ElementSave, string>(owner, read));
         }
-        int equalsIndex = current.Line.IndexOf('=');
-        if (equalsIndex >= 0)
+        foreach ((string qualified, string variablePath) in GetElementPathReads(current.Line))
         {
-            foreach (Match match in QualifiedReadRegex.Matches(current.Line.Substring(equalsIndex + 1)))
+            ElementSave? referenced = ObjectFinder.Self.GetElementSave(qualified.Substring(qualified.IndexOf('/') + 1));
+            if (referenced != null && referenced != owner)
             {
-                string qualified = match.Groups[1].Value;
-                ElementSave? referenced = ObjectFinder.Self.GetElementSave(qualified.Substring(qualified.IndexOf('/') + 1));
-                string variablePath = match.Groups[2].Value.TrimStart('.');
-                if (referenced != null && referenced != owner && variablePath.Length > 0)
-                {
-                    reads.Add(new KeyValuePair<ElementSave, string>(referenced, variablePath));
-                }
+                reads.Add(new KeyValuePair<ElementSave, string>(referenced, variablePath));
             }
         }
 
@@ -1881,10 +1889,11 @@ public sealed class VariableReferenceGraph
     // names are written in.
     private static string StripOwnElementQualifier(string right, ElementSave element)
     {
+        string elementName = ElementSaveExtensions.EncodeElementName(element.Name);
         foreach (string folder in OwnerFolders)
         {
-            right = right.Replace("global::" + folder + element.Name + ".", string.Empty);
-            right = right.Replace(folder + element.Name + ".", string.Empty);
+            right = right.Replace("global::" + folder + elementName + ".", string.Empty);
+            right = right.Replace(folder + elementName + ".", string.Empty);
         }
         return right;
     }
@@ -2102,7 +2111,7 @@ public sealed class VariableReferenceGraph
 
         if (i < text.Length && text[i] == '.' && i + 1 < text.Length && IsIdentifierStart(text[i + 1]))
         {
-            elementReads?.Add(text.Substring(index, i - index));
+            elementReads?.Add(ElementSaveExtensions.DecodeOwnerName(text.Substring(index, i - index)));
             i = ReadPath(text, i + 1);
         }
         return i;

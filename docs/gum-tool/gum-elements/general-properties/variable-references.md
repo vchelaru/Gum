@@ -98,6 +98,13 @@ Elements and Screens inside subfolders can be referenced. The subfolder path is 
 XUnits = Components/ComponentFolder/ComponentInFolder.XUnits
 ```
 
+Everything between the prefix and the first dot is the name of the component, screen or standard, so the name can have spaces or dashes and can start with a digit:
+
+```csharp
+Width = Components/My Card.Width
+Width = Components/my-card.Width - Components/2nd.Width
+```
+
 The _right side_ can be a variable in a Screen, although this isn't too common in practice:
 
 ```csharp
@@ -206,6 +213,15 @@ The `!` operator inverts a `bool` value:
 
 ```csharp
 Visible = !LoadingSpinner.Visible
+```
+
+As in C#, `!` applies only to the value right after it. Use parentheses to invert a longer condition:
+
+```csharp
+// Visible when Spinner is hidden and Panel is shown:
+Visible = !Spinner.Visible && Panel.Visible
+// Visible unless both are shown:
+Visible = !(Spinner.Visible && Panel.Visible)
 ```
 
 ### Math Functions
