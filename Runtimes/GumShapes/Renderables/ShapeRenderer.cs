@@ -87,12 +87,11 @@ public class ShapeRenderer
         BeginBatchCore(view, rasterizerState, shape.Blend, shape.GetEffectiveXnaBlendState(isBakingRenderTarget), statistics, isBakingRenderTarget);
 
     /// <summary>
-    /// Opens the ShapeBatch for textures drawn with Gum's sprite blend (straight or premultiplied, whatever
-    /// <c>Renderer.NormalBlendState</c> is), which differs from the shapes' own. A run opened here has a batch
-    /// key of its own, so no shape draws into it.
+    /// Opens the ShapeBatch for premultiplied textures. A run opened here has a batch key of its own, so no
+    /// shape draws into it.
     /// </summary>
-    internal void BeginTextureBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, BlendState blendState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget) =>
-        BeginBatchCore(view, rasterizerState, Gum.RenderingLibrary.Blend.Normal, blendState, statistics, isBakingRenderTarget);
+    internal void BeginTextureBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget) =>
+        BeginBatchCore(view, rasterizerState, Gum.RenderingLibrary.Blend.Normal, xnaBlendState: null, statistics, isBakingRenderTarget);
 
     private void BeginBatchCore(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, Gum.RenderingLibrary.Blend blend, BlendState? xnaBlendState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget)
     {

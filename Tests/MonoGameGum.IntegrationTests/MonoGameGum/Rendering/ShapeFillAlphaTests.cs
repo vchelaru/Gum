@@ -47,4 +47,28 @@ public class ShapeFillAlphaTests : BaseTestClass
             }
         }
     }
+
+    // Skia draws the same. Apos.Shapes before 0.12 applied the alpha twice (110 here).
+    [Fact]
+    public void FilledRectangle_Additive_AddsItsColorTimesItsAlphaOnce()
+    {
+        using ShapeGameLease game = new();
+        RectangleRuntime rectangle = new();
+        rectangle.X = 10;
+        rectangle.Y = 10;
+        rectangle.Width = 40;
+        rectangle.Height = 20;
+        rectangle.IsFilled = true;
+        rectangle.StrokeWidth = 0;
+        rectangle.FillColor = new XnaColor((byte)240, (byte)240, (byte)240, (byte)128);
+        rectangle.Blend = Gum.RenderingLibrary.Blend.Additive;
+        rectangle.AddToManagers(SystemManagers.Default, null);
+        rectangle.UpdateLayout();
+
+        XnaColor[] pixels = ZoomedCapture.Draw(game.GraphicsDevice, 1, new XnaColor((byte)50, (byte)50, (byte)50, (byte)255));
+
+        rectangle.RemoveFromManagers();
+        // 50 + 240 * 128 / 255.
+        ((int)pixels[(20 * ZoomedCapture.Width) + 30].R).ShouldBeInRange(169, 172);
+    }
 }

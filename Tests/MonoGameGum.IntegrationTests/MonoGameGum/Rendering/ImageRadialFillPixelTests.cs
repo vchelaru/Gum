@@ -92,6 +92,104 @@ public class ImageRadialFillPixelTests : BaseTestClass
         IsDrawn(half, 45, 70).ShouldBeFalse();
     }
 
+    /// <summary>
+    /// The swept part of a see-through image looks the same as the image without a fill, which the
+    /// SpriteBatch draws, whether the texture or the image's own color is see-through.
+    /// </summary>
+    [Theory]
+    [InlineData(TextureKind.Opaque, 255, false)]
+    [InlineData(TextureKind.Opaque, 128, false)]
+    [InlineData(TextureKind.StraightSeeThrough, 255, false)]
+    [InlineData(TextureKind.StraightSeeThrough, 128, false)]
+    [InlineData(TextureKind.StraightSeeThrough, 128, true)]
+    [InlineData(TextureKind.PremultipliedSeeThrough, 255, false)]
+    [InlineData(TextureKind.PremultipliedSeeThrough, 128, false)]
+    public void Radial_SeeThrough_MatchesTheUnfilledImage(TextureKind kind, int imageAlpha, bool isInRenderTarget)
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        XnaColor backdrop = new XnaColor((byte)20, (byte)40, (byte)200, (byte)255);
+
+        XnaColor[] whole = RenderCentered(game.GraphicsDevice, kind, 1, 0, false, imageAlpha, isInRenderTarget, backdrop);
+        XnaColor[] most = RenderCentered(game.GraphicsDevice, kind, .8f, 0, false, imageAlpha, isInRenderTarget, backdrop);
+
+        // Right, bottom-left (whole quarters) and the swept part of the top-left quarter.
+        foreach ((int x, int y) in new[] { (110, 60), (50, 110), (40, 74) })
+        {
+            XnaColor expected = whole[(y * CaptureSize) + x];
+            XnaColor actual = most[(y * CaptureSize) + x];
+            expected.ShouldNotBe(backdrop);
+            string message = $"at ({x}, {y}): expected {expected}, got {actual}";
+            ((int)actual.R).ShouldBeInRange(expected.R - 2, expected.R + 2, message);
+            ((int)actual.G).ShouldBeInRange(expected.G - 2, expected.G + 2, message);
+            ((int)actual.B).ShouldBeInRange(expected.B - 2, expected.B + 2, message);
+        }
+        most[(40 * CaptureSize) + 70].ShouldBe(backdrop);
+    }
+
+    [Fact]
+    public void Radial_SeeThroughInAClippedParent_StopsAtTheParentsEdge()
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+
+        XnaColor[] pixels = RenderCentered(game.GraphicsDevice, TextureKind.StraightSeeThrough, .8f, 0, false, 255, false, XnaColor.Black, clipWidth: 110);
+
+        ((int)pixels[(60 * CaptureSize) + 105].G).ShouldBeInRange(126, 130);
+        ((int)pixels[(110 * CaptureSize) + 50].G).ShouldBeInRange(126, 130);
+        pixels[(60 * CaptureSize) + 115].ShouldBe(XnaColor.Black);
+    }
+
+    /// <summary>The cut along the hand fades over 1.5 pixels at any angle, on turned and flipped images too.</summary>
+    [Theory]
+    [InlineData(TextureKind.Opaque)]
+    [InlineData(TextureKind.StraightSeeThrough)]
+    [InlineData(TextureKind.PremultipliedSeeThrough)]
+    public void Radial_CutAlongTheHand_IsSmooth(TextureKind kind)
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        foreach ((float fillAmount, float rotation, bool isFlipped) in new[]
+        {
+            (.07f, 0f, false), (.2f, 0f, false), (.4f, 0f, false), (.62f, 0f, false), (.9f, 0f, false),
+            (.2f, 25f, false), (.62f, -40f, false), (.2f, 0f, true), (.62f, 0f, true),
+        })
+        {
+            string message = $"fill {fillAmount}, rotation {rotation}, flipped {isFlipped}";
+            XnaColor[] pixels = RenderCentered(game.GraphicsDevice, kind, fillAmount, rotation, isFlipped, 255, false, XnaColor.Black);
+
+            // The hand's screen angle, clockwise from the top. The image is square and turns counterclockwise.
+            double angle = (fillAmount * 2 * Math.PI) - (rotation * Math.PI / 180);
+            double handX = Math.Sin(angle);
+            double handY = -Math.Cos(angle);
+            double solid = kind == TextureKind.Opaque ? 255 : 128;
+            int partial = 0;
+            for (int y = 0; y < CaptureSize; y++)
+            {
+                for (int x = 0; x < CaptureSize; x++)
+                {
+                    double fromCenterX = x + .5 - (CaptureSize / 2);
+                    double fromCenterY = y + .5 - (CaptureSize / 2);
+                    double along = (fromCenterX * handX) + (fromCenterY * handY);
+                    double swept = (fromCenterX * handY) - (fromCenterY * handX);
+                    // Clear of the center, where the sweep's other edge is, and of the image's border.
+                    if (along < 15 || along > 45 || Math.Abs(swept) > 4)
+                    {
+                        continue;
+                    }
+
+                    double coverage = pixels[(y * CaptureSize) + x].G / solid;
+                    // Apos.Shapes fades outward from the edge, eased at both ends.
+                    double ramp = Math.Clamp((swept + 1.5) / 1.5, 0, 1);
+                    double ideal = ramp * ramp * (3 - (2 * ramp));
+                    Math.Abs(coverage - ideal).ShouldBeLessThan(.05, $"{message}, at ({x}, {y}): coverage {coverage}, {swept} px from the hand");
+                    if (coverage > .2 && coverage < .8)
+                    {
+                        partial++;
+                    }
+                }
+            }
+            partial.ShouldBeGreaterThan(10, message);
+        }
+    }
+
     [Fact]
     public void Radial_BetweenShapesAndSprites_KeepsDrawOrder()
     {
@@ -193,16 +291,72 @@ public class ImageRadialFillPixelTests : BaseTestClass
         }
     }
 
-    private static XnaColor[] DrawToCapture(GraphicsDevice gd, SystemManagers managers)
+    private static XnaColor[] DrawToCapture(GraphicsDevice gd, SystemManagers managers, XnaColor? backdrop = null)
     {
         using RenderTarget2D capture = new(gd, CaptureSize, CaptureSize, false, SurfaceFormat.Color,
             DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
         gd.SetRenderTarget(capture);
-        gd.Clear(XnaColor.Black);
+        gd.Clear(backdrop ?? XnaColor.Black);
         managers.Renderer.Draw(managers);
         gd.SetRenderTarget(null);
         XnaColor[] pixels = new XnaColor[CaptureSize * CaptureSize];
         capture.GetData(pixels);
+        return pixels;
+    }
+
+    public enum TextureKind
+    {
+        Opaque,
+        StraightSeeThrough,
+        PremultipliedSeeThrough,
+    }
+
+    public override void Dispose()
+    {
+        global::RenderingLibrary.Graphics.Renderer.UsePremultipliedAlpha = false;
+        base.Dispose();
+    }
+
+    // A 100x100 image centered in the capture: green on its left half, yellow on its right.
+    private static XnaColor[] RenderCentered(GraphicsDevice gd, TextureKind kind, float fillAmount, float rotation,
+        bool isFlipped, int imageAlpha, bool isInRenderTarget, XnaColor backdrop, float clipWidth = CaptureSize)
+    {
+        global::RenderingLibrary.Graphics.Renderer.UsePremultipliedAlpha = kind == TextureKind.PremultipliedSeeThrough;
+        SystemManagers managers = SystemManagers.Default;
+        byte alpha = kind == TextureKind.Opaque ? (byte)255 : (byte)128;
+        byte bright = kind == TextureKind.PremultipliedSeeThrough ? alpha : (byte)255;
+        XnaColor left = new XnaColor((byte)0, bright, (byte)0, alpha);
+        XnaColor right = new XnaColor(bright, bright, (byte)0, alpha);
+        using Texture2D texture = new Texture2D(gd, 2, 1);
+        texture.SetData(new[] { left, right });
+
+        ContainerRuntime root = new() { Width = CaptureSize, Height = CaptureSize, IsRenderTarget = isInRenderTarget, FlipHorizontal = isFlipped };
+        Image image = new();
+        GumSprite sprite = (GumSprite)image.Visual.RenderableComponent!;
+        sprite.Texture = texture;
+        sprite.Alpha = imageAlpha;
+        image.Visual.Width = 100;
+        image.Visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        image.Visual.Height = 100;
+        image.Visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        image.Visual.Anchor(Gum.Wireframe.Anchor.Center);
+        image.Visual.Rotation = rotation;
+        image.FillMode = ImageFillMode.Radial;
+        image.FillAmount = fillAmount;
+        root.AddChild(image.Visual);
+        if (clipWidth < CaptureSize)
+        {
+            // Keeps the image where it is and cuts off the right part of the capture.
+            image.Visual.Anchor(Gum.Wireframe.Anchor.TopLeft);
+            image.Visual.X = 30;
+            image.Visual.Y = 30;
+            root.Width = clipWidth;
+            root.ClipsChildren = true;
+        }
+        root.AddToManagers(managers, null);
+        root.UpdateLayout();
+        XnaColor[] pixels = DrawToCapture(gd, managers, backdrop);
+        root.RemoveFromManagers();
         return pixels;
     }
 

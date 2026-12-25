@@ -15,13 +15,14 @@ using GumSprite = global::RenderingLibrary.Graphics.Sprite;
 /// <summary>
 /// Draws a Forms Image's radial fill with Apos.Shapes: each swept quarter of the sprite is a textured
 /// quad, and the partly swept quarter is cut along the hand by a rotated clip rectangle, which gives
-/// the cut an anti-aliased edge without a render target or a shader of Gum's own.
+/// the cut an anti-aliased edge without a shader of Gum's own. Apos.Shapes takes only premultiplied textures,
+/// so a straight-alpha one is drawn opaque and masked by its own alpha.
 /// </summary>
 internal sealed class RadialImageFillRenderer : IRadialImageFillRenderer
 {
     public static RadialImageFillRenderer Instance { get; } = new RadialImageFillRenderer();
 
-    // Textures draw with Gum's sprite blend, not the shapes' AlphaBlend, so they get a run of their own.
+    // A run of its own, so no shape's blend applies to the textures.
     public string BatchKey => "Apos.Shapes.Texture";
 
     public void StartBatch(ISystemManagers systemManagers)
@@ -30,9 +31,7 @@ internal sealed class RadialImageFillRenderer : IRadialImageFillRenderer
         SystemManagers? managers = systemManagers as SystemManagers;
         RenderableShapeBase.GetBatchViewAndRasterizer(managers, sb, out Matrix? view, out RasterizerState? rasterizerState);
         bool isBaking = managers?.Renderer?.IsBakingRenderTarget ?? false;
-        Gum.BlendState blendState = global::RenderingLibrary.Graphics.Renderer.AdjustBlendStateForRenderTargetBake(
-            global::RenderingLibrary.Graphics.Renderer.NormalBlendState, isBaking);
-        ShapeRenderer.Self.BeginTextureBatch(view, rasterizerState, blendState.ToXNA(), managers?.Renderer?.RenderStateChangeStatistics, isBaking);
+        ShapeRenderer.Self.BeginTextureBatch(view, rasterizerState, managers?.Renderer?.RenderStateChangeStatistics, isBaking);
     }
 
     public void EndBatch(ISystemManagers systemManagers) => ShapeRenderer.Self.EndBatch();
@@ -63,37 +62,58 @@ internal sealed class RadialImageFillRenderer : IRadialImageFillRenderer
 
         ShapeBatch sb = ShapeRenderer.Self.ShapeBatch;
         Span<RadialFillPiece> pieces = stackalloc RadialFillPiece[4];
-        int count = RadialFillGeometry.GetPieces(fillAmount, pieces);
-        for (int i = 0; i < count; i++)
+        pieces = pieces.Slice(0, RadialFillGeometry.GetPieces(fillAmount, pieces));
+
+        if (global::RenderingLibrary.Graphics.Renderer.NormalBlendState.ColorSourceBlend != Gum.Blend.SourceAlpha)
         {
-            RadialFillPiece piece = pieces[i];
-            if (piece.HasCut)
+            DrawPieces(pieces, Color.FromNonPremultiplied(tint.R, tint.G, tint.B, tint.A));
+            return;
+        }
+
+        // The mask keeps the texture's and the tint's alpha and the cut. What it cuts is opaque: over black, the
+        // straight color comes out as it is, and the mask then multiplies it by the alpha once.
+        sb.PushMask();
+        DrawPieces(pieces, new Color(Color.White, tint.A));
+        sb.ApplyMask();
+        sb.FillRectangle(origin + ((axisX * width) + (axisY * height) - new Vector2(width, height)) / 2,
+            new Vector2(width, height), Color.Black, rotation: (float)-radians, aaSize: 0);
+        DrawPieces(stackalloc RadialFillPiece[] { new RadialFillPiece(0, 0, 1, 1, hasCut: false, cutAngleDegrees: 0) },
+            new Color(tint, 255));
+        sb.PopMask();
+
+        void DrawPieces(ReadOnlySpan<RadialFillPiece> pieces, Color color)
+        {
+            for (int i = 0; i < pieces.Length; i++)
             {
-                SetCut(sb, piece.CutAngleDegrees, origin, axisX * width, axisY * height);
-            }
+                RadialFillPiece piece = pieces[i];
+                if (piece.HasCut)
+                {
+                    SetCut(sb, piece.CutAngleDegrees, origin, axisX * width, axisY * height);
+                }
 
-            Vector2 pieceOrigin = origin + (axisX * (piece.Left * width)) + (axisY * (piece.Top * height));
-            Vector2 pieceX = axisX * (piece.Width * width);
-            Vector2 pieceY = axisY * (piece.Height * height);
-            ExtendedMatrix3x2 world = new ExtendedMatrix3x2(pieceX.X, pieceX.Y, pieceY.X, pieceY.Y, pieceOrigin.X, pieceOrigin.Y);
+                Vector2 pieceOrigin = origin + (axisX * (piece.Left * width)) + (axisY * (piece.Top * height));
+                Vector2 pieceX = axisX * (piece.Width * width);
+                Vector2 pieceY = axisY * (piece.Height * height);
+                ExtendedMatrix3x2 world = new ExtendedMatrix3x2(pieceX.X, pieceX.Y, pieceY.X, pieceY.Y, pieceOrigin.X, pieceOrigin.Y);
 
-            // A flipped sprite reads its source mirrored, so a piece on the left reads the source's right.
-            float sourceLeft = flipHorizontal
-                ? source.X + (source.Width * (1 - piece.Left))
-                : source.X + (source.Width * piece.Left);
-            float sourceTop = flipVertical
-                ? source.Y + (source.Height * (1 - piece.Top))
-                : source.Y + (source.Height * piece.Top);
-            ExtendedMatrix3x2 sourceMatrix = new ExtendedMatrix3x2(
-                (flipHorizontal ? -1 : 1) * source.Width * piece.Width, 0,
-                0, (flipVertical ? -1 : 1) * source.Height * piece.Height,
-                sourceLeft, sourceTop);
+                // A flipped sprite reads its source mirrored, so a piece on the left reads the source's right.
+                float sourceLeft = flipHorizontal
+                    ? source.X + (source.Width * (1 - piece.Left))
+                    : source.X + (source.Width * piece.Left);
+                float sourceTop = flipVertical
+                    ? source.Y + (source.Height * (1 - piece.Top))
+                    : source.Y + (source.Height * piece.Top);
+                ExtendedMatrix3x2 sourceMatrix = new ExtendedMatrix3x2(
+                    (flipHorizontal ? -1 : 1) * source.Width * piece.Width, 0,
+                    0, (flipVertical ? -1 : 1) * source.Height * piece.Height,
+                    sourceLeft, sourceTop);
 
-            sb.Draw(texture, world, sourceMatrix, tint);
+                sb.Draw(texture, world, sourceMatrix, color);
 
-            if (piece.HasCut)
-            {
-                sb.SetClipRect(null);
+                if (piece.HasCut)
+                {
+                    sb.SetClipRect(null);
+                }
             }
         }
     }

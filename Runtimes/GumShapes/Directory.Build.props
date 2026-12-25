@@ -46,7 +46,9 @@
 
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>2026.4.5.1</Version>
-    <NoWarn>1591</NoWarn>
+    <!-- NU5104: these stable packages depend on a prerelease Apos.Shapes on purpose (see AposShapesVersion below).
+         Remove it when AposShapesVersion is a stable version again. -->
+    <NoWarn>1591;NU5104</NoWarn>
 
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
@@ -84,8 +86,11 @@
 
       Bumped from 0.10.1 to 0.11.1 for issue #9010 (0.11.0 packs the GL shaders with gzip instead
       of Brotli, which the browser lacks, so shapes draw on MonoGame web).
+
+      Bumped from 0.11.1 to 0.12.1-alpha for issue #9895 (0.12 adds the masks and layers that Lottie
+      playback needs).
     -->
-    <AposShapesVersion>0.11.1</AposShapesVersion>
+    <AposShapesVersion>0.12.1-alpha</AposShapesVersion>
   </PropertyGroup>
 
   <!--
