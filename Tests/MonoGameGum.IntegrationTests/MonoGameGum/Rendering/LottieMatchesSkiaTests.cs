@@ -127,7 +127,7 @@ public class LottieMatchesSkiaTests : BaseTestClass
     {
         using ShapeGameLease game = new ShapeGameLease();
         LottieAnimationRuntime runtime = CreateRuntime(FilePath("HamburgerArrow"), 200);
-        LottieAnimation renderable = (LottieAnimation)runtime.RenderableComponent;
+        LottieAnimation renderable = (LottieAnimation)runtime.RenderableComponent!;
         runtime.AnimateSelf(0.5);
 
         Draw(game.GraphicsDevice, runtime, 200).Dispose();
@@ -148,7 +148,7 @@ public class LottieMatchesSkiaTests : BaseTestClass
     {
         using ShapeGameLease game = new ShapeGameLease();
         LottieAnimationRuntime runtime = CreateRuntime(FilePath("HamburgerArrow"), 200);
-        LottieAnimation renderable = (LottieAnimation)runtime.RenderableComponent;
+        LottieAnimation renderable = (LottieAnimation)runtime.RenderableComponent!;
         runtime.Loops = false;
         runtime.AnimateSelf(1000);
         using SKBitmap last = Draw(game.GraphicsDevice, runtime, 200);
