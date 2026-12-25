@@ -24,6 +24,7 @@ headless Tests/Gum.AssemblyNameGuard.Tests
 headless Tests/MonoGameGum.Tests.V3
 headless Tests/Gum.RepoHygiene.Tests
 headless Tests/Gum.Analyzers.Tests
+headless Tests/Gum.Lottie.Tests
 headless Tests/Gum.NetStandard.Tests
 headless Tests/SilkNetGum.Tests
 headless Tests/KniSkiaGum.Tests

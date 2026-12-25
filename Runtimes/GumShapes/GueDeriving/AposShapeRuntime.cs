@@ -49,6 +49,13 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     public static bool IsSvgRuntimeEnabled { get; set; } = true;
 
     /// <summary>
+    /// Whether the <c>LottieAnimation</c> standard type resolves to this backend's Apos.Shapes-backed
+    /// <see cref="LottieAnimationRuntime"/>. Defaults to <c>true</c>, which is what games want. The Gum tool sets this
+    /// to <c>false</c> for the reason given on <see cref="IsSvgRuntimeEnabled"/>: its Skia plugin draws more of the format.
+    /// </summary>
+    public static bool IsLottieAnimationRuntimeEnabled { get; set; } = true;
+
+    /// <summary>
     /// Registers the Arc, ColoredCircle, Line, and RoundedRectangle runtime types with Gum so that
     /// instances loaded from .gumx project files are instantiated as the corresponding *Runtime classes.
     /// Called automatically by the runtime via the [ModuleInitializer] attribute - applications do not
@@ -169,6 +176,9 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         ElementSaveExtensions.RegisterGueInstantiation(
             "Svg",
             () => IsSvgRuntimeEnabled ? new SvgRuntime() : null!);
+        ElementSaveExtensions.RegisterGueInstantiation(
+            "LottieAnimation",
+            () => IsLottieAnimationRuntimeEnabled ? new LottieAnimationRuntime() : null!);
 
         StandardElementsManager.Self.CustomGetDefaultState =
             CombineGetDefaultState(StandardElementsManager.Self.CustomGetDefaultState);
@@ -224,10 +234,12 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
             // does not implement (see its remarks) - they no-op rather than tint.
             case "Svg" when IsSvgRuntimeEnabled:
                 return StandardElementsManager.GetSvgState();
+            case "LottieAnimation" when IsLottieAnimationRuntimeEnabled:
+                return StandardElementsManager.GetLottieAnimationState();
 
             // Not a shape this runtime knows about - null lets CombineGetDefaultState fall back
             // to whatever resolver was already registered (e.g. the Skia plugin, for
-            // LottieAnimation/Canvas) instead of guessing Container's default state.
+            // Canvas) instead of guessing Container's default state.
             default:
                 return null;
         }

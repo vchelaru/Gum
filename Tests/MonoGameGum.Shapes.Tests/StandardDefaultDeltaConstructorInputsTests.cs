@@ -43,6 +43,7 @@ public class StandardDefaultDeltaConstructorInputsTests
     {
         // Chooses which runtime types get registered, not what a constructor sets.
         "AposShapeRuntime.IsSvgRuntimeEnabled",
+        "AposShapeRuntime.IsLottieAnimationRuntimeEnabled",
         // Marked not functional; nothing reads it.
         "NineSliceRuntime.DefaultSourceFile",
         // Read when a font is built or drawn, not by the constructor. Text font variables are always applied.

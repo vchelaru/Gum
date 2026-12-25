@@ -670,6 +670,24 @@ public partial class CustomSetPropertyOnRenderable
         }
         return false;
     }
+
+    private static bool TrySetPropertyOnAposLottie(LottieAnimation asLottie, GraphicalUiElement graphicalUiElement, string propertyName, object value)
+    {
+        switch (propertyName)
+        {
+            // Through the runtime's own setter, as for SvgRuntime.
+            case "SourceFile" when graphicalUiElement is LottieAnimationRuntime lottieRuntime:
+                lottieRuntime.SourceFile = value as string;
+                return true;
+            case nameof(LottieAnimation.Loops) when value is bool loops:
+                asLottie.Loops = loops;
+                return true;
+            case nameof(LottieAnimation.Blend):
+                asLottie.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value);
+                return true;
+        }
+        return false;
+    }
 #endif
 
     // bool return: whether the assignment was actually handled here, so GraphicalUiElement.SetProperty
@@ -1368,6 +1386,10 @@ public partial class CustomSetPropertyOnRenderable
             {
                 handled = TrySetPropertyOnAposSvg(asSvg, propertyName, value);
             }
+        }
+        else if (containedObjectAsIpso is LottieAnimation asLottie)
+        {
+            handled = TrySetPropertyOnAposLottie(asLottie, graphicalUiElement, propertyName, value);
         }
 #endif
 #if SKIA

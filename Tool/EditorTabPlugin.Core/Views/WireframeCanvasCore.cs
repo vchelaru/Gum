@@ -286,6 +286,8 @@ public sealed class WireframeCanvasCore
             // has already run by the time any of this executes, and the flag is read inside the
             // registered factory at creation time.
             Gum.GueDeriving.AposShapeRuntime.IsSvgRuntimeEnabled = false;
+            // The same goes for LottieAnimation, which the plugin draws with Skottie.
+            Gum.GueDeriving.AposShapeRuntime.IsLottieAnimationRuntimeEnabled = false;
 
             if (!ShapeRenderer.Self.IsInitialized)
             {
