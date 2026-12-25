@@ -48,6 +48,9 @@ public class MainErrorsPlugin : CorePriorityPlugin
     // (#5541), checked once after the commit so the tree's "!" follows without replacing the tab.
     private readonly HashSet<ElementSave> _pendingUnselectedElements;
 
+    /// <summary>The project check that runs partly off the UI thread; null when it runs in one block.</summary>
+    internal BackgroundProjectErrorCheck? BackgroundCheck => _backgroundCheck;
+
     #endregion
 
     [ImportingConstructor]

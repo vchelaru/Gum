@@ -9,6 +9,7 @@ using Gum.Gui.Plugins;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
+using Gum.Plugins.Errors;
 using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
 using Gum.StateAnimation.SaveClasses;
@@ -112,6 +113,9 @@ internal sealed class ToolProjectFixture : IDisposable
     public IUndoManager UndoManager { get; }
 
     public IElementCommands ElementCommands { get; }
+
+    /// <summary>Called when <see cref="Dispose"/> starts to wait for error checks that still read the project folder.</summary>
+    public Action? WaitingForErrorChecks { get; set; }
 
     /// <summary>
     /// Puts a project where the New Project dialog's default name and location point, so the dialog opens refusing them, as it
@@ -285,6 +289,7 @@ internal sealed class ToolProjectFixture : IDisposable
             // A failed test's harness must still hand the dialogs back, or every later one fails too.
             Restore();
         }
+        WaitForErrorChecks(TimeSpan.FromSeconds(5));
         try
         {
             Directory.Delete(ProjectFolder, recursive: true);
@@ -296,6 +301,28 @@ internal sealed class ToolProjectFixture : IDisposable
         if (!loadFinished)
         {
             throw new TimeoutException("A project load started during the test never finished; it will replace a later test's project.");
+        }
+    }
+
+    // A check whose files disappear under it writes its failure to Output during the next test. The workers don't need
+    // the UI thread this blocks, and a check that has not started its worker yet starts over with the new project.
+    private void WaitForErrorChecks(TimeSpan timeout)
+    {
+        Task[] workers = _pluginManager.PluginContainers.Keys.OfType<MainErrorsPlugin>()
+            .SelectMany(plugin => plugin.BackgroundCheck?.RunningWorkers ?? [])
+            .ToArray();
+        if (workers.Length == 0)
+        {
+            return;
+        }
+        WaitingForErrorChecks?.Invoke();
+        try
+        {
+            Task.WaitAll(workers, timeout);
+        }
+        catch (AggregateException)
+        {
+            // A worker that failed is done with the folder too; the check reports the failure itself.
         }
     }
 
