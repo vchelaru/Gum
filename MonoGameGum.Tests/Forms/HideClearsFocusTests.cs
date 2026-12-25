@@ -93,6 +93,19 @@ public class HideClearsFocusTests : BaseTestClass
         InteractiveGue.CurrentInputReceiver.ShouldBeNull();
     }
 
+    [Fact]
+    public void RemoveChild_FocusedControl_ClearsFocusAtNextUpdate()
+    {
+        (StackPanel menu, Button resume, _) = CreateMenu();
+        resume.IsFocused = true;
+
+        menu.RemoveChild(resume);
+        Gum.GumService.Default.Update(new Microsoft.Xna.Framework.GameTime());
+
+        resume.IsFocused.ShouldBeFalse();
+        InteractiveGue.CurrentInputReceiver.ShouldBeNull();
+    }
+
     #endregion
 
     #region Hiding clears focus
