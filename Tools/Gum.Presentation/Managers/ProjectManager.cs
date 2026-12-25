@@ -328,6 +328,8 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
     public void CreateNewProject()
     {
         _gumProjectSave = CreateBlankProject();
+        // An earlier project's load errors must not block saving this one.
+        mHaveErrorsOccurredLoadingProject = false;
         ObjectFinder.Self.GumProjectSave = _gumProjectSave;
 
         StandardElementsManager.Self.PopulateProjectWithDefaultStandards(_gumProjectSave);

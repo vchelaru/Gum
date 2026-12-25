@@ -296,7 +296,7 @@ The FlatRedBall AnimationEditor positions each frame of an `.achx` relative to t
 
 ## Malformed Element File (GUM0038)
 
-An element file that is not valid XML or JSON, for example after a hand edit left a tag unclosed, does not load, while the rest of the project still does. `gumcli check` reports **GUM0038** as an error naming the element and the parser's message, which usually gives the line and column. To resolve it, fix the file in a text editor.
+An element file that is not valid XML or JSON, for example after a hand edit left a tag unclosed, or that has an empty entry Gum cannot use, such as a variable without a name, does not load, while the rest of the project still does. `gumcli check` reports **GUM0038** as an error naming the element and the problem: the empty entry, or the parser's message, which usually gives the line and column. To resolve it, fix the file in a text editor.
 
 ## Element File Load Problem (GUM0039)
 

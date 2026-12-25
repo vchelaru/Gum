@@ -917,23 +917,7 @@ public class GumProjectSave
             {
                 using var reader = new StreamReader(stream);
                 string streamContent = reader.ReadToEnd();
-                if (isJsonFormat)
-                {
-                    gps = GumJsonFileSerializer.DeserializeProject(streamContent);
-                }
-                else
-                {
-                    bool isCompact = IsGumxCompactFormat(streamContent);
-                    var deserializer = isCompact
-                        ? GumFileSerializer.GetGumProjectCompactSerializer()
-                        : FileManager.GetXmlSerializer(typeof(GumProjectSave));
-                    // XmlSerializer returns null only for an xsi:nil root, which Gum never writes.
-                    gps = (GumProjectSave)deserializer.Deserialize(new StringReader(streamContent))!;
-                    if (!isCompact && !streamContent.Contains("<Version>"))
-                    {
-                        gps.Version = (int)GumxVersions.InitialVersion;
-                    }
-                }
+                gps = ReadProject(streamContent, fileName, isJsonFormat);
             }
         }
         else
@@ -948,23 +932,7 @@ public class GumProjectSave
             try
             {
                 string fileContent = File.ReadAllText(existingFileName);
-                if (isJsonFormat)
-                {
-                    gps = GumJsonFileSerializer.DeserializeProject(fileContent);
-                }
-                else
-                {
-                    bool isCompact = IsGumxCompactFormat(fileContent);
-                    var deserializer = isCompact
-                        ? GumFileSerializer.GetGumProjectCompactSerializer()
-                        : FileManager.GetXmlSerializer(typeof(GumProjectSave));
-                    // XmlSerializer returns null only for an xsi:nil root, which Gum never writes.
-                    gps = (GumProjectSave)deserializer.Deserialize(new StringReader(fileContent))!;
-                    if (!isCompact && !fileContent.Contains("<Version>"))
-                    {
-                        gps.Version = (int)GumxVersions.InitialVersion;
-                    }
-                }
+                gps = ReadProject(fileContent, fileName, isJsonFormat);
             }
             catch (FileNotFoundException)
             {
@@ -984,6 +952,32 @@ public class GumProjectSave
 
 
         return gps;
+    }
+
+#if NET5_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Deserializes GumProjectSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "Under NativeAOT, Load throws for XML projects before reaching XmlSerializer (see GetXmlUnsupportedMessage); only the JSON path runs there.")]
+#endif
+    private static GumProjectSave ReadProject(string content, string fileName, bool isJsonFormat)
+    {
+        if (isJsonFormat)
+        {
+            return GumFileSerializer.RequireNamedReferences(GumJsonFileSerializer.DeserializeProject(content), fileName);
+        }
+
+        bool isCompact = IsGumxCompactFormat(content);
+        var deserializer = isCompact
+            ? GumFileSerializer.GetGumProjectCompactSerializer()
+            : FileManager.GetXmlSerializer(typeof(GumProjectSave));
+        GumProjectSave project = GumFileSerializer.RequireNamedReferences(
+            (GumProjectSave?)deserializer.Deserialize(new StringReader(content)), fileName);
+        if (!isCompact && !content.Contains("<Version>"))
+        {
+            project.Version = (int)GumxVersions.InitialVersion;
+        }
+        return project;
     }
 
     /// <summary>

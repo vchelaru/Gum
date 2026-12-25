@@ -44,7 +44,7 @@ public static class GumJsonFileSerializer
     public static T DeserializeElement<T>(string json) where T : ElementSave, new()
     {
         ElementSaveJson dto = JsonNull.RequireObject(JsonSerializer.Deserialize(json, GumJsonSerializerContext.Default.ElementSaveJson));
-        return ElementSaveJsonMapper.FromJson<T>(dto);
+        return GumFileSerializer.RequireUsableEntries(ElementSaveJsonMapper.FromJson<T>(dto), isJsonFormat: true);
     }
 
     /// <summary>Serializes a <see cref="Behaviors.BehaviorSave"/> to its JSON (<c>.behj</c>) text representation.</summary>

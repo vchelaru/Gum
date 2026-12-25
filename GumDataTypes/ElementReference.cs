@@ -224,27 +224,9 @@ namespace Gum.DataTypes
 
             if (projectVersion >= (int)GumProjectSave.GumxVersions.AttributeVersion)
             {
-                var (content, isCompact) = GumFileSerializer.ReadAndDetectFormat(filePath);
-                if (isCompact)
-                {
-                    // Transitional files saved before instance compaction have compact variables
-                    // but instances still as child elements — use the legacy-instances serializer.
-                    bool hasLegacyInstances = content.Contains("<Instance>");
-                    var serializer = hasLegacyInstances
-                        ? GumFileSerializer.GetLegacyInstancesCompactSerializer(typeof(T))
-                        : GumFileSerializer.GetCompactSerializer(typeof(T));
-                    using var reader = new StringReader(content);
-                    // XmlSerializer returns null only for an xsi:nil root, which Gum never writes.
-                    return (T)serializer.Deserialize(reader)!;
-                }
-                else
-                {
-                    using var reader = new StringReader(content);
-                    return FileManager.XmlDeserializeFromStream<T>(
-                        new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(content)));
-                }
+                return GumFileSerializer.DeserializeElementSave<T>(FileManager.FromFileText(filePath), projectVersion);
             }
-            return FileManager.XmlDeserialize<T>(filePath);
+            return GumFileSerializer.RequireUsableEntries(FileManager.XmlDeserialize<T>(filePath), isJsonFormat: false);
         }
 
         public override string ToString()
