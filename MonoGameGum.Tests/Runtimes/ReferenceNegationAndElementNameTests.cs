@@ -130,6 +130,7 @@ public class ReferenceNegationAndElementNameTests : BaseTestClass
 
     [Theory]
     [InlineData("Flag = !Size")]
+    [InlineData("Flag = !Size > 60")]
     [InlineData("Number = !Size ? 1 : 2")]
     [InlineData("Number = Size ? 1 : 2")]
     [InlineData("Flag = !Size && Yes")]
@@ -226,13 +227,116 @@ public class ReferenceNegationAndElementNameTests : BaseTestClass
     [InlineData("X = Components/2nd.X", "Components/2nd")]
     public void Graph_NamesTheElementARowReads(string line, string expected)
     {
-        _reader.DefaultState!.VariableLists.Add(new VariableListSave<string> { Name = "VariableReferences", Type = "string", Value = { line } });
+        AddRow(line);
 
         ReferenceRow row = VariableReferenceGraph.GetFor(_reader).OrderedRows.ShouldHaveSingleItem();
 
         row.ElementReads.ShouldBe(new[] { expected });
         VariableReferenceGraph.GetElementPathReads(line).ShouldBe(new[] { (expected, "X") });
     }
+
+    public enum InstanceEdit { Added, Removed, RenamedTo, RenamedFrom, ElementReplaced }
+
+    // Components/Holder.X-Box.X reads the instance X-Box when Holder has it, else it subtracts Reader's own Box.X.
+    [Theory]
+    [InlineData(InstanceEdit.Added, true)]
+    [InlineData(InstanceEdit.Removed, false)]
+    [InlineData(InstanceEdit.RenamedTo, true)]
+    [InlineData(InstanceEdit.RenamedFrom, false)]
+    [InlineData(InstanceEdit.ElementReplaced, true)]
+    public void Graph_AfterTheOtherElementsInstancesChange_ReadsTheLineAgain(InstanceEdit edit, bool isInstanceAfter)
+    {
+        ComponentSave holder = ObjectFinder.Self.GetComponent("Holder")!;
+        InstanceSave instance = new InstanceSave { Name = edit == InstanceEdit.RenamedTo ? "Other" : "X-Box", BaseType = "A", ParentContainer = holder };
+        if (edit is not (InstanceEdit.Added or InstanceEdit.ElementReplaced))
+        {
+            holder.Instances.Add(instance);
+        }
+        AddInstance(_reader, "Box", 4f);
+        AddRow("X = Components/Holder.X-Box.X");
+        string[] withInstance = Array.Empty<string>();
+        string[] withoutInstance = { "Box.X" };
+        VariableReferenceGraph.GetFor(_reader).OrderedRows.ShouldHaveSingleItem().Reads
+            .ShouldBe(isInstanceAfter ? withoutInstance : withInstance);
+
+        switch (edit)
+        {
+            case InstanceEdit.Added: holder.Instances.Add(instance); break;
+            case InstanceEdit.Removed: holder.Instances.Remove(instance); break;
+            case InstanceEdit.RenamedTo: instance.Name = "X-Box"; break;
+            case InstanceEdit.RenamedFrom: instance.Name = "Other"; break;
+            case InstanceEdit.ElementReplaced:
+                ObjectFinder.Self.GumProjectSave!.Components.Remove(holder);
+                AddInstance(Add("Holder", 16f), "X-Box", 19f);
+                break;
+        }
+
+        VariableReferenceGraph.GetFor(_reader).OrderedRows.ShouldHaveSingleItem().Reads
+            .ShouldBe(isInstanceAfter ? withInstance : withoutInstance);
+    }
+
+    // The check runs on every apply, so a row that cannot name such an instance must not cost one.
+    [Theory]
+    [InlineData("X = Size", false)]
+    [InlineData("X = Box.X", false)]
+    [InlineData("X = @Size * 0.5", false)]
+    [InlineData("X = Size - 1.5f", false)]
+    [InlineData("X = Size-Count", false)]
+    [InlineData("X = Size - Box.X", false)]
+    [InlineData("X = Yes ? Box.X : Size / 2", false)]
+    [InlineData("X = Components/A.X", false)]
+    [InlineData("X = Components/my-card.X", false)]
+    [InlineData("X = Components/Holder.Box.X", false)]
+    [InlineData("X = Components/A.X + Components/B.X", false)]
+    [InlineData("X = Components/A.X - Components/B.X", false)]
+    [InlineData("X = Components/A.X - Box.X", false)]
+    [InlineData("X = Components/A.X - 0.5", false)]
+    [InlineData("X = my-box.X", true)]
+    [InlineData("X = Components/Holder.my-box.X", true)]
+    public void Graph_ComparesInstanceNames_OnlyForARowThatMayNameOneWithADash(string line, bool expected)
+    {
+        AddInstance(_reader, "Box", 4f);
+        AddRow(line);
+
+        VariableReferenceGraph.GetFor(_reader).ChecksInstanceNames.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("X = Components/Holder.new-box.X", "Holder")]
+    [InlineData("X = Components/Derived.new-box.X", "Holder")]
+    [InlineData("X = Components/Outer.Inner.new-box.X", "Holder")]
+    [InlineData("X = new-box.X", "Reader")]
+    public void Graph_AfterTheInstanceARowNamesIsAdded_NoLongerNeedsThePackage(string line, string elementName)
+    {
+        Add("Derived", 0f).BaseType = "Holder";
+        ComponentSave outer = Add("Outer", 0f);
+        outer.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Holder", ParentContainer = outer });
+        AddRow(line);
+        VariableReferenceGraph.GetFor(_reader).OrderedRows.ShouldHaveSingleItem().NeedsExpressions.ShouldBeTrue();
+
+        AddInstance(ObjectFinder.Self.GetElementSave(elementName)!, "new-box", 21f);
+
+        VariableReferenceGraph.GetFor(_reader).OrderedRows.ShouldHaveSingleItem().NeedsExpressions.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("X = Components/Holder.my-box.X")]
+    [InlineData("X = Components/Nope.my-box.X")]
+    public void Graph_WithNoInstanceChanged_IsKept(string line)
+    {
+        AddRow(line);
+
+        VariableReferenceGraph.GetFor(_reader).ShouldBeSameAs(VariableReferenceGraph.GetFor(_reader));
+    }
+
+    private static void AddInstance(ElementSave element, string name, float x)
+    {
+        element.Instances.Add(new InstanceSave { Name = name, BaseType = "A", ParentContainer = element });
+        Set(element, name + ".X", "float", x);
+    }
+
+    private void AddRow(string line) => _reader.DefaultState!.VariableLists.Add(
+        new VariableListSave<string> { Name = "VariableReferences", Type = "string", Value = { line } });
 
     [Fact]
     public void Graph_RowReadingItsOwnElementByAName_ThatIsNoIdentifier_ReadsTheVariable()

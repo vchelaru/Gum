@@ -14,6 +14,7 @@ using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Wireframe;
+using GumRuntime;
 using Moq;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -283,6 +284,65 @@ public class ElementCommandsTests : BaseTestClass
         // A stale/unresolved reference would leave Target.X unset (null) or resolved against
         // Source's pre-drag X (0 + 40 = 40).
         defaultState.GetValue("Target.X").ShouldBe(140f);
+    }
+
+    // Reader was opened once, then edited elsewhere: the row names an instance with a dash only while that instance exists.
+    [Theory]
+    [InlineData("X = Components/Holder.X-Box.X", "Holder", "X-Box", false, 90f)]
+    [InlineData("X = my-box.X", "Reader", "my-box", true, 10f)]
+    public void ModifyVariable_InstanceNamedInARowAddedOrRemovedSinceTheRowWasRead_UpdatesTheRow(string line, string elementName,
+        string instanceName, bool isAdded, float expected)
+    {
+        GumExpressionService.Initialize();
+        GumProjectSave project = new GumProjectSave();
+        ObjectFinder.GumProjectSave = project;
+        StandardElementSave container = new StandardElementSave { Name = "Container" };
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+        project.StandardElements.Add(container);
+        ComponentSave reader = AddComponent("Reader");
+        ComponentSave holder = AddComponent("Holder");
+        holder.DefaultState.Variables.Add(new VariableSave { Name = "X", Value = 100f, Type = "float", SetsValue = true });
+        InstanceSave box = new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = reader };
+        reader.Instances.Add(box);
+        reader.DefaultState.Variables.Add(new VariableSave { Name = "X", Value = 0f, Type = "float", SetsValue = true });
+        reader.DefaultState.Variables.Add(new VariableSave { Name = "Box.X", Value = 0f, Type = "float", SetsValue = true });
+        reader.DefaultState.VariableLists.Add(
+            new VariableListSave<string> { Type = "string", Name = "VariableReferences", Value = { line } });
+        ElementSave edited = ObjectFinder.GetElementSave(elementName)!;
+        InstanceSave dashed = new InstanceSave { Name = instanceName, BaseType = "Container", ParentContainer = edited };
+        if (!isAdded)
+        {
+            edited.Instances.Add(dashed);
+        }
+        VariableReferenceGraph.GetFor(reader);
+        if (isAdded)
+        {
+            edited.Instances.Add(dashed);
+            reader.DefaultState.Variables.Add(new VariableSave { Name = instanceName + ".X", Value = 0f, Type = "float", SetsValue = true });
+        }
+        else
+        {
+            edited.Instances.Remove(dashed);
+        }
+        InstanceSave dragged = isAdded ? dashed : box;
+        GraphicalUiElement root = new GraphicalUiElement(new InvisibleRenderable());
+        GraphicalUiElement draggedGue = new GraphicalUiElement(new InvisibleRenderable()) { Name = dragged.Name, Parent = root };
+        _selectedState.SetupGet(x => x.SelectedElement).Returns(reader);
+        _selectedState.SetupGet(x => x.SelectedStateSave).Returns(reader.DefaultState);
+        _wireframeObjectManager.Setup(x => x.GetRepresentation(dragged, null)).Returns(draggedGue);
+        _wireframeObjectManager.SetupGet(x => x.RootGue).Returns(root);
+
+        _sut.ModifyVariable("X", 10f, dragged);
+
+        reader.DefaultState.GetValue("X").ShouldBe(expected);
+
+        ComponentSave AddComponent(string name)
+        {
+            ComponentSave component = new ComponentSave { Name = name };
+            component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+            project.Components.Add(component);
+            return component;
+        }
     }
 
     [Fact]

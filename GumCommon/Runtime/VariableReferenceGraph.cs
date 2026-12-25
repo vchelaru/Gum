@@ -789,6 +789,8 @@ public sealed class VariableReferenceGraph
         IEnumerable<string> instanceNames = ElementSaveExtensions.GetReferencableInstanceNames(element);
         bool hasInheritedRows = false;
         List<string>? missingInstances = null;
+        bool mayNameOwnInstance = false;
+        List<(string Name, ElementSave? Element)> elementsLookedUp = new List<(string Name, ElementSave? Element)>();
 
         for (int stateIndex = 0; stateIndex < states.Count; stateIndex++)
         {
@@ -859,7 +861,8 @@ public sealed class VariableReferenceGraph
                             right = DesignTokenReferences.ReplaceTokens(right, (_, _) => "0")!;
                         }
 
-                        right = ElementSaveExtensions.ResolveOwnerPrefix(right, sourceObject, instanceNames);
+                        mayNameOwnInstance |= ElementSaveExtensions.MayNameInstanceWithDash(right);
+                        right = ElementSaveExtensions.ResolveOwnerPrefix(right, sourceObject, instanceNames, true, elementsLookedUp);
                         right = StripOwnElementQualifier(right, element);
 
                         List<string> reads = new List<string>();
@@ -943,6 +946,14 @@ public sealed class VariableReferenceGraph
         graph.PickedTargets = targets.ToArray();
         graph._missingInstances = missingInstances;
         graph.RecordSources();
+        if (mayNameOwnInstance)
+        {
+            graph.RecordInstanceNames(null, element);
+        }
+        foreach ((string name, ElementSave? lookedUp) in elementsLookedUp)
+        {
+            graph.RecordInstanceNames(name, lookedUp);
+        }
         return graph;
     }
 
@@ -2223,6 +2234,77 @@ public sealed class VariableReferenceGraph
         }
     }
 
+    // An element whose instance names decided how a row's text was read (Components/Holder.my-box.X is an instance's X or
+    // a subtraction), with each instance's name and type at that time.
+    private sealed class InstanceNameSource
+    {
+        // The name to find the element by, or null for the graph's own element and its bases.
+        public string? LookupName;
+        public ElementSave? Element;
+        public string? BaseType;
+        public string?[] NamesAndTypes = Array.Empty<string?>();
+
+        public bool IsCurrent()
+        {
+            if (LookupName != null && !ReferenceEquals(ObjectFinder.Self.GetElementSave(LookupName), Element))
+            {
+                return false;
+            }
+            if (Element == null)
+            {
+                return true;
+            }
+            List<InstanceSave> instances = Element.Instances;
+            if (Element.BaseType != BaseType || instances.Count * 2 != NamesAndTypes.Length)
+            {
+                return false;
+            }
+            for (int i = 0; i < instances.Count; i++)
+            {
+                if (instances[i].Name != NamesAndTypes[i * 2] || instances[i].BaseType != NamesAndTypes[i * 2 + 1])
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private readonly List<InstanceNameSource> _instanceNameSources = new List<InstanceNameSource>();
+
+    /// <summary>
+    /// Whether <see cref="IsCurrent"/> compares instance names. It runs on every apply, so only a row that may name an
+    /// instance with a dash in its name makes it do so.
+    /// </summary>
+    internal bool ChecksInstanceNames => _instanceNameSources.Count > 0;
+
+    private void RecordInstanceNames(string? lookupName, ElementSave? element)
+    {
+        while (true)
+        {
+            InstanceNameSource source = new InstanceNameSource { LookupName = lookupName, Element = element, BaseType = element?.BaseType };
+            _instanceNameSources.Add(source);
+            if (element == null)
+            {
+                return;
+            }
+            source.NamesAndTypes = new string?[element.Instances.Count * 2];
+            for (int i = 0; i < element.Instances.Count; i++)
+            {
+                source.NamesAndTypes[i * 2] = element.Instances[i].Name;
+                source.NamesAndTypes[i * 2 + 1] = element.Instances[i].BaseType;
+            }
+
+            ElementSave? baseElement = ObjectFinder.Self.GetBaseElement(element);
+            if (baseElement == null)
+            {
+                return;
+            }
+            lookupName = lookupName == null ? null : element.BaseType;
+            element = baseElement;
+        }
+    }
+
     // The instances whose rows were left out because the element did not have them, or null.
     private List<string>? _missingInstances;
 
@@ -2239,6 +2321,14 @@ public sealed class VariableReferenceGraph
         for (int i = 0; _missingInstances != null && i < _missingInstances.Count; i++)
         {
             if (element.GetInstance(_missingInstances[i]) != null)
+            {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < _instanceNameSources.Count; i++)
+        {
+            if (!_instanceNameSources[i].IsCurrent())
             {
                 return false;
             }

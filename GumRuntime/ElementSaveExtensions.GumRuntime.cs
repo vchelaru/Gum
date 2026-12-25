@@ -1859,7 +1859,15 @@ namespace GumRuntime
         /// passed here, see <see cref="AppendElementPath"/>.</param>
         /// <param name="resolveOwner">When false the <c>@</c> prefix is left as written and only
         /// <paramref name="instanceNames"/> are encoded.</param>
-        public static string ResolveOwnerPrefix(string expression, string? ownerInstanceName, IEnumerable<string>? instanceNames = null, bool resolveOwner = true)
+        public static string ResolveOwnerPrefix(string expression, string? ownerInstanceName, IEnumerable<string>? instanceNames = null, bool resolveOwner = true) =>
+            ResolveOwnerPrefix(expression, ownerInstanceName, instanceNames, resolveOwner, null);
+
+        /// <summary>
+        /// Like the overload without <paramref name="elementsLookedUp"/>, which gets each other element whose instance
+        /// names decided how a dash was read, with the name it was looked up by (null when there is no such element).
+        /// </summary>
+        internal static string ResolveOwnerPrefix(string expression, string? ownerInstanceName, IEnumerable<string>? instanceNames,
+            bool resolveOwner, List<(string Name, ElementSave? Element)>? elementsLookedUp)
         {
             List<string>? namesToEncode = null;
             if (instanceNames != null)
@@ -1910,7 +1918,7 @@ namespace GumRuntime
                         builder.Append(EncodeOwnerName(ownerInstanceName)).Append('.');
                     }
                 }
-                else if (canHaveElementPath && AppendElementPath(expression, i, builder) is int pathEnd && pathEnd > i)
+                else if (canHaveElementPath && AppendElementPath(expression, i, builder, elementsLookedUp) is int pathEnd && pathEnd > i)
                 {
                     i = pathEnd - 1;
                 }
@@ -2105,7 +2113,8 @@ namespace GumRuntime
         // a member is not a value, so everything up to the first dot is the element's name: a dash there never subtracts.
         // After that dot a dash belongs to a name only when the element has an instance of that name, as for the names of
         // this element's own instances; Components/A.X-B.X subtracts.
-        private static int AppendElementPath(string expression, int index, System.Text.StringBuilder builder)
+        private static int AppendElementPath(string expression, int index, System.Text.StringBuilder builder,
+            List<(string Name, ElementSave? Element)>? elementsLookedUp)
         {
             // A slash before it divides: Width/Components/Card.X.
             if (index > 0 && expression[index - 1] != '/' && IsPathChar(expression[index - 1]))
@@ -2133,8 +2142,7 @@ namespace GumRuntime
             }
 
             int nameEnd = nameStart;
-            while (nameEnd < expression.Length && (IsElementNameChar(expression[nameEnd]) || expression[nameEnd] == ' ' || expression[nameEnd] == '-'
-                || (expression[nameEnd] >= 128 && !char.IsWhiteSpace(expression[nameEnd]))))
+            while (nameEnd < expression.Length && (expression[nameEnd] == '/' || IsWrittenNameChar(expression[nameEnd])))
             {
                 nameEnd++;
             }
@@ -2162,13 +2170,13 @@ namespace GumRuntime
                     start = end + 1;
                     continue;
                 }
-                if (end >= expression.Length || expression.IndexOf('.', end) < 0)
+                if (GetWrittenNameEnd(expression, start) < 0)
                 {
                     return start;
                 }
 
                 string? instanceName = FindInstanceNameAt(expression, start,
-                    GetElementAt(elementName, expression.Substring(membersStart, start - membersStart)));
+                    GetElementAt(elementName, expression.Substring(membersStart, start - membersStart), elementsLookedUp));
                 if (instanceName == null)
                 {
                     return start;
@@ -2179,14 +2187,21 @@ namespace GumRuntime
         }
 
         // The type of the instance at instancePath ("" or "Outer.Inner.") in the named element, or null.
-        private static ElementSave? GetElementAt(string elementName, string instancePath)
+        private static ElementSave? GetElementAt(string elementName, string instancePath,
+            List<(string Name, ElementSave? Element)>? elementsLookedUp)
         {
-            ElementSave? element = ObjectFinder.Self.GetElementSave(elementName.Replace(FolderPlaceholder, '/'));
+            string writtenName = elementName.Replace(FolderPlaceholder, '/');
+            ElementSave? element = ObjectFinder.Self.GetElementSave(writtenName);
+            elementsLookedUp?.Add((writtenName, element));
             foreach (string name in instancePath.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 InstanceSave? instance = element == null ? null : ObjectFinder.Self.GetBaseElements(element)
                     .Append(element).SelectMany(item => item.Instances).FirstOrDefault(item => item.Name == name);
                 element = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+                if (instance != null)
+                {
+                    elementsLookedUp?.Add((instance.BaseType, element));
+                }
             }
             return element;
         }
@@ -2209,6 +2224,40 @@ namespace GumRuntime
 
         // Stands for the slashes between an element's folders where the path is written as C# (Gum.Expressions).
         private const char FolderPlaceholder = '\u1234';
+
+        // Where the name that starts at start ends, when a member follows it (my-box.X), else -1. In X - Box.X the dash,
+        // with a space on each side, subtracts.
+        private static int GetWrittenNameEnd(string expression, int start)
+        {
+            int end = start;
+            while (end < expression.Length && IsWrittenNameChar(expression[end]))
+            {
+                end++;
+            }
+            bool isBeforeMember = end > start && end + 1 < expression.Length && expression[end] == '.' && !char.IsDigit(expression[end + 1]);
+            return isBeforeMember && expression.IndexOf(" - ", start, end - start, StringComparison.Ordinal) < 0 ? end : -1;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="expression"/> has text that is either the name of one of the element's own instances or a
+        /// subtraction, such as <c>my-box.X</c>. No common row does.
+        /// </summary>
+        internal static bool MayNameInstanceWithDash(string expression)
+        {
+            for (int i = 0; i < expression.Length; i++)
+            {
+                if ((char.IsLetterOrDigit(expression[i]) || expression[i] == '_') && (i == 0 || !IsPathChar(expression[i - 1]))
+                    && GetWrittenNameEnd(expression, i) is int end && end > i && !IsIdentifierName(expression.Substring(i, end - i)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A character of a name as the user writes it, which may have spaces and dashes.
+        private static bool IsWrittenNameChar(char c) =>
+            char.IsLetterOrDigit(c) || c == '_' || c == ' ' || c == '-' || (c >= 128 && !char.IsWhiteSpace(c));
 
         private static bool IsElementNameChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '/';
 

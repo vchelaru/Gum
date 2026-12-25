@@ -222,6 +222,42 @@ public class HotReloadScopedReferenceTests : BaseTestClass
         Describe(project).ShouldBe(FullPass(edit, 10));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ApplyDiff_InstanceAReaderNamesAdded_ReaderShowsItsValue(bool isEditedInPlace)
+    {
+        GumProjectSave running = Reload(BuildReadingInstance(hasInstance: false), null);
+        GraphicalUiElement visual = Get(running, "A").ToGraphicalUiElement();
+
+        GumProjectSave edited = BuildReadingInstance(hasInstance: true);
+        if (isEditedInPlace)
+        {
+            ElementSave styles = Get(running, "Styles");
+            styles.Instances.AddRange(Get(edited, "Styles").Instances);
+            Set(styles, "my-box.Width", 77);
+            edited = running;
+        }
+        ObjectFinder.Self.GumProjectSave = running;
+        GumHotReloadManager.ApplyDiff(new[] { visual }, edited, SystemManagers.Default, running);
+
+        Get(edited, "A").DefaultState!.GetValue("Width").ShouldBe(77f);
+        visual.Width.ShouldBe(77f);
+    }
+
+    private static GumProjectSave BuildReadingInstance(bool hasInstance)
+    {
+        GumProjectSave project = Build(Edit.Nothing, 10);
+        Rows(Get(project, "A"), "Width = Components/Styles.my-box.Width");
+        if (hasInstance)
+        {
+            ElementSave styles = Get(project, "Styles");
+            styles.Instances.Add(new InstanceSave { Name = "my-box", BaseType = "Item", ParentContainer = styles });
+            Set(styles, "my-box.Width", 77);
+        }
+        return project;
+    }
+
     [Fact]
     public void ApplyDiff_OneSourceChanged_AppliesOnlyItAndItsReaders()
     {
