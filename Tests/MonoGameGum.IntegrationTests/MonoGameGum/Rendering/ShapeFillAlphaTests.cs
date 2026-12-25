@@ -48,7 +48,7 @@ public class ShapeFillAlphaTests : BaseTestClass
         }
     }
 
-    // Skia and raylib add color * alpha too. Apos.Shapes before 0.12 applied the alpha twice (110 here).
+    // Skia draws the same. Apos.Shapes before 0.12 applied the alpha twice (110 here).
     [Fact]
     public void FilledRectangle_Additive_AddsItsColorTimesItsAlphaOnce()
     {
