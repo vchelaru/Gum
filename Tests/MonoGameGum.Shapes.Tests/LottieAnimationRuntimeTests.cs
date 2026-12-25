@@ -114,7 +114,9 @@ public class LottieAnimationRuntimeTests : RegistrationIsolatedTest
         LottieAnimationRuntime clone = (LottieAnimationRuntime)runtime.Clone();
 
         clone.AnimateSelf(1);
+        clone.Loops = false;
 
+        runtime.Loops.ShouldBeTrue();
         clone.SourceFile.ShouldBe(runtime.SourceFile);
         RenderableOf(clone).File.ShouldBeSameAs(RenderableOf(runtime).File);
         RenderableOf(clone).Frame.ShouldBe(30);

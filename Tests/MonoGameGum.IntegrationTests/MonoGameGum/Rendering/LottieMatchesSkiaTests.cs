@@ -144,6 +144,22 @@ public class LottieMatchesSkiaTests : BaseTestClass
     }
 
     [Fact]
+    public void Draw_ShouldBuildNothingForAPausedAnimation_WhileItsClonePlays()
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        LottieAnimationRuntime paused = CreateRuntime(FilePath("HamburgerArrow"), 200);
+        paused.AnimateSelf(0.5);
+        LottieAnimationRuntime playing = (LottieAnimationRuntime)paused.Clone();
+        Draw(game.GraphicsDevice, paused, 200).Dispose();
+
+        playing.AnimateSelf(0.2);
+        Draw(game.GraphicsDevice, playing, 200).Dispose();
+        Draw(game.GraphicsDevice, paused, 200).Dispose();
+
+        ((LottieAnimation)paused.RenderableComponent!).RebuiltOutlines.ShouldBe(0);
+    }
+
+    [Fact]
     public void Draw_ShouldBuildNothing_OnceANonLoopingAnimationHasEnded()
     {
         using ShapeGameLease game = new ShapeGameLease();
