@@ -28,3 +28,18 @@
 
 #begin ../../MonoGameGumInCode/MonoGameGumInCode/Content/Grayscale.fx
 /copy:../../MonoGameGumInCode/MonoGameGumInCode/Content/Grayscale.fx;Grayscale.fx
+
+#begin ../../../Tests/Shared/LottieFiles/adrock.json
+/copy:../../../Tests/Shared/LottieFiles/adrock.json;adrock.json
+
+#begin ../../../Tests/Shared/LottieFiles/HamburgerArrow.json
+/copy:../../../Tests/Shared/LottieFiles/HamburgerArrow.json;HamburgerArrow.json
+
+#begin ../../../Tests/Shared/LottieFiles/IconTransitions.json
+/copy:../../../Tests/Shared/LottieFiles/IconTransitions.json;IconTransitions.json
+
+#begin ../../../Tests/Shared/LottieFiles/LottieLogo1.json
+/copy:../../../Tests/Shared/LottieFiles/LottieLogo1.json;LottieLogo1.json
+
+#begin ../../../Tests/Shared/LottieFiles/pr_1734.json
+/copy:../../../Tests/Shared/LottieFiles/pr_1734.json;pr_1734.json

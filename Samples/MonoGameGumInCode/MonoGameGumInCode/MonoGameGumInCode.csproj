@@ -80,6 +80,8 @@
     <None Update="Content\**\*.svg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- LottieScreen plays the files the Lottie tests use (#9895). -->
+    <None Include="..\..\..\Tests\Shared\LottieFiles\*.json" Link="Content\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Content\OutlinedFont\" />

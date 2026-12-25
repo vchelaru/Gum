@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\KniGumInCode\KniGumInCodeCommon\KniGumInCodeGame.cs" Link="KniGumInCodeGame.cs" />
+    <Compile Include="..\MonoGameGumInCode\Screens\LottieScreen.cs" Link="LottieScreen.cs" />
     <Compile Include="..\..\KniGumInCode\KniGumInCode.BlazorGL\Automation\GumAutomationBridge.cs" Link="Automation\GumAutomationBridge.cs" />
     <Compile Include="..\..\..\Tests\Gum.Automation\GumElementLookup.cs" Link="Automation\GumElementLookup.cs" />
   </ItemGroup>
@@ -27,6 +28,7 @@
     <Content Include="..\..\KniGumInCode\KniGumInCodeContent\BearTexture.png" Link="wwwroot\Content\BearTexture.png" />
     <Content Include="..\..\KniGumInCode\KniGumInCodeContent\Frame.png" Link="wwwroot\Content\Frame.png" />
     <Content Include="..\MonoGameGumInCode\Content\Grayscale.fx" Link="wwwroot\Content\Grayscale.fx" />
+    <Content Include="..\..\..\Tests\Shared\LottieFiles\*.json" Link="wwwroot\Content\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

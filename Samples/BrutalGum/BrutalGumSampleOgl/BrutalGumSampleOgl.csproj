@@ -41,6 +41,7 @@
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\InvisibleScreen.cs" Link="Screens\InvisibleScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\ClippingScreen.cs" Link="Screens\ClippingScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\SvgScreen.cs" Link="Screens\SvgScreen.cs" />
+		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\LottieScreen.cs" Link="Screens\LottieScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\RenderTargetScreen.cs" Link="Screens\RenderTargetScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\RenderTargetShaderScreen.cs" Link="Screens\RenderTargetShaderScreen.cs" />
 		<Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\ZoomScreen.cs" Link="Screens\ZoomScreen.cs" />
@@ -53,6 +54,7 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
 		<!-- Shader files for RenderTargetShaderScreen, the same ones SilkNetGumSample copies. -->
+		<None Include="..\..\..\Tests\Shared\LottieFiles\*.json" Link="Content\GumProject\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\SilkNetGum\SilkNetGumSample\resources\**\*.*" Link="resources\%(RecursiveDir)%(Filename)%(Extension)">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>

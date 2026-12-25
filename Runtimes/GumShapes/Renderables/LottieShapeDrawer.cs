@@ -55,7 +55,7 @@ internal sealed class LottieShapeDrawer
         _areClipsMasks = new Stack<bool>();
     }
 
-    /// <summary>How many outlines the last <see cref="Draw"/> had to build.</summary>
+    /// <summary>How many outlines the last <c>Draw</c> had to build.</summary>
     public int RebuiltOutlines { get; private set; }
 
     /// <param name="batch">An open batch, left with the settings it came with.</param>

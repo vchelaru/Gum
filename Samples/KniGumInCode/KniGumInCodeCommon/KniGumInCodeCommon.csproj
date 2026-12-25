@@ -20,6 +20,7 @@
 	
   <ItemGroup>
     <Compile Include="KniGumInCodeGame.cs" />
+    <Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\LottieScreen.cs" Link="Screens\LottieScreen.cs" />
   </ItemGroup>
 	
   <ItemGroup>

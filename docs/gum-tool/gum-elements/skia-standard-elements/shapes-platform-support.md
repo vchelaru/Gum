@@ -11,10 +11,10 @@ MonoGame and KNI projects can use the following shapes:
 * Arc
 * Circle
 * Rectangle
+* Svg
+* [LottieAnimation](lottieanimation.md#platform-support)
 
-The outline (stroke) of Circle and Rectangle, and Rectangle's fill (at square corners), render out of the box. Circle's fill, Rectangle's rounded corners, and the richer effects (gradients, drop shadows, and dashed strokes) are provided by the shape support package (`Gum.Shapes.MonoGame` or `Gum.Shapes.KNI`). Without the package those properties are saved but do not draw.
-
-Other types, such as SVG or Lottie, are not currently supported.
+The outline (stroke) of Circle and Rectangle, and Rectangle's fill (at square corners), render out of the box. Svg, LottieAnimation, Circle's fill, Rectangle's rounded corners, and the richer effects (gradients, drop shadows, and dashed strokes) are provided by the shape support package (`Gum.Shapes.MonoGame` or `Gum.Shapes.KNI`). Without the package those properties are saved but do not draw.
 
 For information on adding the shape support package to your project, see the [Shapes](../../../code/standard-visuals/shapes-apos.shapes.md) page.
 

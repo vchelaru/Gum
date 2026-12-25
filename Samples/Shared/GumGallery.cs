@@ -46,6 +46,7 @@ internal sealed class GumGallery
         ("Sprite", () => new SpriteScreen()),
 #if !RAYLIB
         ("Svg", () => new SvgScreen()),
+        ("Lottie", () => new LottieScreen()),
 #endif
         ("Clip", () => new ClippingScreen()),
         ("Render Target", () => new RenderTargetScreen()),

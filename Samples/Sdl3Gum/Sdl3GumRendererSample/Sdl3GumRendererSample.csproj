@@ -50,6 +50,7 @@
 		<Compile Include="$(_InCode)InvisibleScreen.cs" Link="Screens\InvisibleScreen.cs" />
 		<Compile Include="$(_InCode)ClippingScreen.cs" Link="Screens\ClippingScreen.cs" />
 		<Compile Include="$(_InCode)SvgScreen.cs" Link="Screens\SvgScreen.cs" />
+		<Compile Include="$(_InCode)LottieScreen.cs" Link="Screens\LottieScreen.cs" />
 		<Compile Include="$(_Silk)Screens\*.cs" Link="Screens\%(Filename)%(Extension)" />
 		<Compile Include="..\..\Shared\GumGallery.cs" Link="GumGallery.cs" />
 	</ItemGroup>
@@ -57,6 +58,7 @@
 	<!-- SilkNetGumSample's content, fonts and shaders, copied to the same output-relative paths. -->
 	<ItemGroup>
 		<None Include="$(_Silk)Content\**\*.*" Link="Content\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\..\Tests\Shared\LottieFiles\*.json" Link="Content\GumProject\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="$(_Silk)resources\**\*.*" Link="resources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="$(_Silk)*.ttf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 		<None Include="..\..\..\Gum\Content\Shaders\Outline.slang" Link="resources\Outline.slang" CopyToOutputDirectory="PreserveNewest" />

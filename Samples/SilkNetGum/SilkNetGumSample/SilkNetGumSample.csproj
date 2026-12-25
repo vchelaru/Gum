@@ -78,6 +78,7 @@
 	  <!-- SVG gallery shared from MonoGameGumInCode, gated #if SKIA (#4506). Deliberately NOT
 	       linked into Samples/raylib/GumTest.csproj — raylib has no SVG support (#4505). -->
 	  <Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\SvgScreen.cs" Link="Screens\SvgScreen.cs" />
+	  <Compile Include="..\..\MonoGameGumInCode\MonoGameGumInCode\Screens\LottieScreen.cs" Link="Screens\LottieScreen.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -86,6 +87,7 @@
 	  </None>
 	  <!-- Loose .sksl shader(s) for RenderTargetShaderScreen (#3998), mirroring Samples/raylib's
 	       resources\*.fs copy rule. -->
+	  <None Include="..\..\..\Tests\Shared\LottieFiles\*.json" Link="Content\GumProject\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 	  <None Update="resources\**\*.*">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </None>

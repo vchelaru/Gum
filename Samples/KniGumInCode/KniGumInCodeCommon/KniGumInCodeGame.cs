@@ -51,6 +51,7 @@ public class KniGumInCodeGame : Game
         CreateMixedLayout();
         //CreateTextLayout();
         //CreateInvisibleLayout();
+        //new MonoGameGumInCode.Screens.LottieScreen().AddToRoot();
 
         CreateAddOnStatus();
 
