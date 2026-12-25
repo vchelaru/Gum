@@ -334,6 +334,15 @@ public class ScrollViewer :
         }
     }
 
+    // Reports nothing when the value is still the same.
+    internal void ScrollBackTo(double verticalValue)
+    {
+        if (VerticalScrollBarValue != verticalValue)
+        {
+            VerticalScrollBarValue = verticalValue;
+        }
+    }
+
     public double HorizontalScrollBarValue
     {
         get => horizontalScrollBar?.Value ?? 0;
@@ -2234,6 +2243,21 @@ public class ScrollViewer :
         var state = base.GetDesiredState();
 
         ApplyInteractionState(ScrollViewerCategoryName, ScrollViewerCategoryName + "State", state);
+    }
+
+    internal override void PlaceOwnPartsAgain()
+    {
+        base.PlaceOwnPartsAgain();
+        // The project's values can show a bar this control hides. A hidden bar has nothing to place, and updating
+        // it would lay the clip container out again over what an open submenu sized to its rows.
+        if (verticalScrollBarVisibility != ScrollBarVisibility.Hidden || verticalScrollBar?.IsVisible == true)
+        {
+            UpdateVerticalScrollBarValues();
+        }
+        if (horizontalScrollBarVisibility != ScrollBarVisibility.Hidden || horizontalScrollBar?.IsVisible == true)
+        {
+            UpdateHorizontalScrollBarValues();
+        }
     }
 
     /// <inheritdoc/>

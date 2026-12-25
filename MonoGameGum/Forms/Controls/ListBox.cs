@@ -1906,7 +1906,8 @@ public class ListBox : ItemsControl, IInputReceiver
         // A popup already drawn over every other one, apart from its own followers, stays where it is:
         // taking it out and adding it back would lay out all of its rows twice (#6757, #6762).
         var targetChildren = targetRoot.Children;
-        if (!IsAlreadyOnTop(popup.Visual, targetRoot, ownFollowers))
+        // The same when a refresh places a popup again in its root.
+        if (!(IsPlacingPopupAgain && popup.Visual.Parent == targetRoot) && !IsAlreadyOnTop(popup.Visual, targetRoot, ownFollowers))
         {
             // Detaching hides the popup for a moment, which takes its focus away (#6934). The caller only
             // moved it, so give the focus back.
@@ -1989,7 +1990,7 @@ public class ListBox : ItemsControl, IInputReceiver
                 }
             }
 
-            popup.VerticalScrollBarValue = _scroll;
+            popup.ScrollBackTo(_scroll);
         }
     }
 

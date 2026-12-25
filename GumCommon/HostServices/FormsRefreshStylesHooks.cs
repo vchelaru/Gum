@@ -31,5 +31,9 @@ public static class FormsRefreshStylesHooks
                 frameworkElement.ApplyRuntimeProperties();
             }
         };
+        GraphicalUiElement.KeepFormsPartsAction = formsObject => (formsObject as FrameworkElement)?.KeepOwnParts();
+        GraphicalUiElement.PutBackFormsPartsAction = formsObject => (formsObject as FrameworkElement)?.PutBackOwnParts();
+        GraphicalUiElement.GetFormsPartOutsideFunc = formsObject => (formsObject as FrameworkElement)?.PartOutsideVisual;
+        GraphicalUiElement.PlaceFormsPartsAction = formsObject => (formsObject as FrameworkElement)?.PlaceOwnPartsAgain();
     }
 }

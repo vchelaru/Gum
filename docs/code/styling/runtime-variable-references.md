@@ -195,12 +195,15 @@ These properties are Forms-level backing fields that are not overwritten by Gum 
 
 Some controls hold runtime values that *are* stored on the visual layer and would be overwritten by default state re-application. These are explicitly saved before the refresh and restored afterward:
 
-* TextBox and PasswordBox caret position and selection
-* ComboBox displayed text
+* TextBox and PasswordBox caret position, selection, and scroll offset
+* ComboBox displayed text and its open drop-down
+* Menu and MenuItem open submenus
+* DialogBox page, and whether it is shown or dismissed
 * Slider and ScrollBar `Value` (thumb position)
 * ProgressBar `Value` (width of the fill)
 * ColorPicker `SelectedColor` (indicator positions and textures)
 * ScrollViewer scroll offset (both vertical and horizontal)
+* The position and size a player gave a Window by dragging it, and the sizes a player gave by dragging a Splitter. If the project changes such a value, the project's value is used
 
 ### Text After RefreshStyles
 

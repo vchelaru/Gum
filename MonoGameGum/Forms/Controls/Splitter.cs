@@ -170,7 +170,16 @@ public class Splitter : Gum.Forms.Controls.FrameworkElement
 
         if(changeInPixels != 0)
         {
+            int index = parent.Children.IndexOf(this.Visual);
+            GraphicalUiElement? previous = index > 0 ? parent.Children[index - 1] : null;
+            GraphicalUiElement? next = index < parent.Children.Count - 1 ? parent.Children[index + 1] : null;
+            VisualLayout previousBefore = VisualLayout.Of(previous);
+            VisualLayout nextBefore = VisualLayout.Of(next);
+
             ApplyResizeChangeInPixels(changeInPixels);
+
+            RecordDrag(previous, previousBefore);
+            RecordDrag(next, nextBefore);
         }
 
     }

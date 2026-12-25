@@ -90,7 +90,7 @@ After calling `ApplyAllVariableReferences()` to propagate variable reference cha
 
 ### Three-pass architecture
 
-`RefreshStyles` uses a three-pass approach to preserve runtime state:
+`RefreshStyles` runs these passes, over all of its roots together, to preserve runtime state:
 
 1. **Save** — walks the tree calling `FrameworkElement.SaveRuntimeProperties()` on each
    Forms control. Controls save values that are stored on the visual layer and would be
@@ -100,6 +100,15 @@ After calling `ApplyAllVariableReferences()` to propagate variable reference cha
 3. **Restore** — walks the tree calling `UpdateState()` + `ApplyRuntimeProperties()` on
    each Forms control. This re-applies the current categorical state and restores any
    saved runtime values.
+4. **Place** — after the layout, places again what a control measures from it (caret, open popup).
+
+A control that writes values on its own parts, or lets the player drag something, overrides
+`KeepOwnPartValues` and `PutBackOwnPartValues` (`FrameworkElement`), called directly before and after pass 2, and
+`PlaceOwnPartsAgain`, called in pass 4. A hot reload calls none of them. Hold such a value in a `ValueOverProject<T>`: it
+is put back only while the project's value under it is unchanged, so a change in the project wins.
+`RefreshStylesKeepsPartsTests` compares every part before and after a refresh, so add a
+state there for a new control. A part a control keeps outside its visual (a ComboBox's drop-down) is visited with that
+control only when it returns it from `PartOutsideVisual`; a control the game took off the screen is not refreshed.
 
 The save must happen before ANY state re-application, and the restore must happen AFTER ALL
 state re-application. This prevents parent instance-qualified variables (e.g.,

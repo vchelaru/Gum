@@ -621,20 +621,14 @@ public class ScrollBar : ThumbRangeBase
         UpdateThumbPositionAccordingToValue();
     }
 
-    private void ApplyOrientationStateToVisual()
+    private protected override (string Category, string State)? StateOfOwnValue =>
+        ("OrientationCategory", Orientation == Orientation.Horizontal ? "Horizontal" : "Vertical");
+
+    private protected override void PutBackOwnPartValues()
     {
-        var categoryName = "OrientationCategory";
-
-        string state = string.Empty;
-        if(Orientation == Orientation.Horizontal)
-        {
-            state = "Horizontal";
-        }
-        else
-        {
-            state = "Vertical";
-        }
-
-        Visual.SetProperty(categoryName + "State", state);
+        base.PutBackOwnPartValues();
+        UpdateThumbSize();
     }
+
+    private void ApplyOrientationStateToVisual() => ApplyStateOfOwnValue();
 }

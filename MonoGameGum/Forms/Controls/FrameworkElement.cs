@@ -398,7 +398,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
     void HandleFocusedVisibilityChanged(object? sender, EventArgs args)
     {
-        if (isFocused && Visual?.AbsoluteVisible == false)
+        if (isFocused && !IsPlacingPopupAgain && Visual?.AbsoluteVisible == false)
         {
             IsFocused = false;
         }
@@ -406,7 +406,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
     void HandleFocusedParentChanged(object? sender, GraphicalUiElement.ParentChangedEventArgs args)
     {
-        if (!isFocused) return;
+        if (!isFocused || IsPlacingPopupAgain) return;
         if (Visual?.AbsoluteVisible == false)
         {
             IsFocused = false;
@@ -3330,6 +3330,233 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         AfterRefreshStyles?.Invoke(this, EventArgs.Empty);
     }
 
+    // RefreshStyles writes the project's values over everything, including what this control wrote on its own parts and
+    // what the player moved. A control that writes such values overrides these. A hot reload doesn't call them.
+    // Values game code set on a visual are not kept (#8024, #9792).
+
+    private GraphicalUiElement? _heldVisibility;
+
+    internal void KeepOwnParts() => KeepOwnPartValues();
+
+    internal void PutBackOwnParts()
+    {
+        try
+        {
+            PutBackOwnPartValues();
+        }
+        finally
+        {
+            GraphicalUiElement? held = _heldVisibility;
+            _heldVisibility = null;
+            held?.ReleaseVisibleChanged();
+        }
+    }
+
+    /// <summary>
+    /// Holds VisibleChanged of the one visual whose visibility this control puts back, so hiding it for a moment
+    /// doesn't take its focus. Call from <see cref="KeepOwnPartValues"/>; it ends after <see cref="PutBackOwnPartValues"/>.
+    /// </summary>
+    private protected void HoldVisibility(GraphicalUiElement visual)
+    {
+        _heldVisibility = visual;
+        visual.HoldVisibleChanged();
+    }
+
+    /// <summary>Remembers the values this control wrote, before the project's values go over them.</summary>
+    private protected virtual void KeepOwnPartValues()
+    {
+        _draggedLayout?.Keep();
+        if (StateOfOwnValue is { } own)
+        {
+            _ownState.Keep(Visual.GetAppliedState(own.Category));
+        }
+    }
+
+    /// <summary>
+    /// Writes the remembered values again, after the project's values. A value the project changed since stays
+    /// (<see cref="ValueOverProject{T}"/>).
+    /// </summary>
+    private protected virtual void PutBackOwnPartValues()
+    {
+        // A visual with no element was not written to.
+        if (Visual.ElementSave != null && StateOfOwnValue is { } own && _ownState.IsPutBackOver(Visual.GetAppliedState(own.Category)))
+        {
+            ApplyStateOfOwnValue();
+            Visual.ReassertContainerOverrides(own.Category, own.State);
+        }
+        _draggedLayout?.PutBack();
+    }
+
+    /// <summary>
+    /// The part this control keeps outside its visual, such as the drop-down of a ComboBox. Null for a control
+    /// without one.
+    /// </summary>
+    internal virtual GraphicalUiElement? PartOutsideVisual => null;
+
+    /// <summary>
+    /// The state that draws a value this control holds, such as an orientation. Null for a control without one. The
+    /// states of <see cref="UpdateState"/> don't belong here.
+    /// </summary>
+    private protected virtual (string Category, string State)? StateOfOwnValue => null;
+
+    private ValueOverProject<string?> _ownState;
+
+    private protected void ApplyStateOfOwnValue()
+    {
+        if (StateOfOwnValue is { } own)
+        {
+            _ownState.Written(Visual.GetAppliedState(own.Category), own.State, Visual, own.Category + "State");
+            Visual.SetProperty(own.Category + "State", own.State);
+        }
+    }
+
+    /// <summary>Places again what this control measures from the layout, once that is up to date.</summary>
+    internal virtual void PlaceOwnPartsAgain() { }
+
+#if !FRB
+    // True while a refresh places an open popup again. The popup leaves its root for a moment, which is no reason for
+    // Loaded, for losing focus or for a new place in the draw order.
+    internal static bool IsPlacingPopupAgain { get; private set; }
+
+    private protected static void PlacePopupAgain(GraphicalUiElement popup, Action place)
+    {
+        GraphicalUiElement? root = popup.Parent;
+        int index = root?.Children.IndexOf(popup) ?? -1;
+        bool wasPlacing = IsPlacingPopupAgain;
+        IsPlacingPopupAgain = true;
+        try
+        {
+            place();
+            int newIndex = root?.Children.IndexOf(popup) ?? -1;
+            if (newIndex > -1 && newIndex != index)
+            {
+                root!.Children.Move(newIndex, index);
+            }
+        }
+        finally
+        {
+            IsPlacingPopupAgain = wasPlacing;
+        }
+    }
+#endif
+
+    private DraggedLayout? _draggedLayout;
+
+    /// <summary>Remembers what a drag by the player changed on a visual since <paramref name="before"/>.</summary>
+    private protected void RecordDrag(GraphicalUiElement? visual, VisualLayout before)
+    {
+        if (visual != null)
+        {
+            (_draggedLayout ??= new DraggedLayout()).Record(visual, before);
+        }
+    }
+
+    internal readonly record struct VisualLayout(float X, float Y, float Width, float Height)
+    {
+        public static VisualLayout Of(GraphicalUiElement? visual) => visual == null
+            ? default
+            : new VisualLayout(visual.X, visual.Y, visual.Width, visual.Height);
+    }
+
+    /// <summary>
+    /// A value that a control or the player wrote over the project's. A refresh puts it back only while it is still
+    /// the current one and the project's value under it did not change.
+    /// </summary>
+    private protected struct ValueOverProject<T>
+    {
+        private bool _isWritten;
+        private bool _isKept;
+        // What the value was written over, and what the project gives it. They differ when game code set it in between.
+        private T _before;
+        private object? _project;
+
+        public T Own { get; private set; }
+
+        /// <summary>Call on every write, with the value that was there before and the variable it belongs to.</summary>
+        public void Written(T before, T own, GraphicalUiElement visual, string variableName)
+        {
+            if (!_isWritten || !AreEqual(before, Own))
+            {
+                _before = before;
+                _project = visual.FindProjectValue(variableName);
+            }
+            Own = own;
+            _isWritten = true;
+        }
+
+        public void Keep(T current) => _isKept = _isWritten && AreEqual(current, Own);
+
+        /// <summary>Whether <see cref="Own"/> goes over the value the refresh left.</summary>
+        public bool IsPutBackOver(T refreshed)
+        {
+            if (!_isKept)
+            {
+                return false;
+            }
+            if (!AreEqual(refreshed, Own))
+            {
+                _isWritten = !DidProjectValueChange(refreshed, _before, _project);
+                _before = refreshed;
+                _project = null;
+            }
+            return _isWritten;
+        }
+
+        /// <summary>
+        /// Whether the project now gives another value than it did when a control or the player wrote over it. The
+        /// only place that decides this. <paramref name="refreshed"/> is what the project's values left on the visual,
+        /// <paramref name="writtenOver"/> what was there before the write, and <paramref name="project"/> what
+        /// <see cref="GraphicalUiElement.FindProjectValue"/> found then, null when it found nothing.
+        /// </summary>
+        private static bool DidProjectValueChange(T refreshed, T writtenOver, object? project) =>
+            !AreEqual(refreshed, writtenOver) && !(project is T value && AreEqual(refreshed, value));
+
+        private static bool AreEqual(T first, T second) => EqualityComparer<T>.Default.Equals(first, second);
+    }
+
+    // The position and size values the player dragged. The visuals are held weakly: a Splitter's neighbors can be
+    // replaced while the Splitter stays.
+    private sealed class DraggedLayout
+    {
+        private sealed class Entry
+        {
+            public ValueOverProject<float> X, Y, Width, Height;
+        }
+
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<GraphicalUiElement, Entry> _entries = new();
+
+        public void Record(GraphicalUiElement visual, VisualLayout before)
+        {
+            Entry entry = _entries.GetValue(visual, static _ => new Entry());
+            if (visual.X != before.X) { entry.X.Written(before.X, visual.X, visual, "X"); }
+            if (visual.Y != before.Y) { entry.Y.Written(before.Y, visual.Y, visual, "Y"); }
+            if (visual.Width != before.Width) { entry.Width.Written(before.Width, visual.Width, visual, "Width"); }
+            if (visual.Height != before.Height) { entry.Height.Written(before.Height, visual.Height, visual, "Height"); }
+        }
+
+        public void Keep()
+        {
+            foreach (KeyValuePair<GraphicalUiElement, Entry> pair in _entries)
+            {
+                pair.Value.X.Keep(pair.Key.X);
+                pair.Value.Y.Keep(pair.Key.Y);
+                pair.Value.Width.Keep(pair.Key.Width);
+                pair.Value.Height.Keep(pair.Key.Height);
+            }
+        }
+
+        public void PutBack()
+        {
+            foreach (KeyValuePair<GraphicalUiElement, Entry> pair in _entries)
+            {
+                if (pair.Value.X.IsPutBackOver(pair.Key.X)) { pair.Key.X = pair.Value.X.Own; }
+                if (pair.Value.Y.IsPutBackOver(pair.Key.Y)) { pair.Key.Y = pair.Value.Y.Own; }
+                if (pair.Value.Width.IsPutBackOver(pair.Key.Width)) { pair.Key.Width = pair.Value.Width.Own; }
+                if (pair.Value.Height.IsPutBackOver(pair.Key.Height)) { pair.Key.Height = pair.Value.Height.Own; }
+            }
+        }
+    }
+
     public void UpdateStateRecursively()
     {
         UpdateStateRecursively(this.Visual);
@@ -3547,7 +3774,8 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     /// Applies a state from <see cref="GetDesiredState"/> (optionally with a suffix such as On) to the
     /// category. Visuals made before the Focused states lack them, so when the category has no such state
     /// the matching non-focused one is applied instead (FocusedOn becomes EnabledOn, HighlightedFocused
-    /// becomes Highlighted, DisabledFocused becomes Disabled). <paramref name="statePropertyName"/> is
+    /// becomes Highlighted, DisabledFocused becomes Disabled). A category without
+    /// Highlighted gets the state it has without the cursor. <paramref name="statePropertyName"/> is
     /// the category name plus "State", passed in so the call allocates nothing.
     /// </summary>
     private protected void ApplyInteractionState(string categoryName, string statePropertyName, string stateName)
@@ -3562,6 +3790,18 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             else
             {
                 stateName = stateName.Replace(FocusedStateName, string.Empty);
+            }
+        }
+        // A list has no look for the cursor over it, so it keeps the one it has without the cursor. A state that game
+        // code added and applied stays.
+        if (stateName == HighlightedStateName && category != null && !ContainsState(category, stateName)
+            && Visual.GetAppliedState(categoryName) is null or EnabledStateName or FocusedStateName
+                or DisabledStateName or DisabledFocusedStateName)
+        {
+            string withoutCursor = isFocused ? FocusedStateName : EnabledStateName;
+            if (ContainsState(category, withoutCursor))
+            {
+                stateName = withoutCursor;
             }
         }
         Visual.SetProperty(statePropertyName, stateName);
@@ -3600,6 +3840,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
     private void HandleParentChanged(object? sender, GraphicalUiElement.ParentChangedEventArgs e)
     {
+#if !FRB
+        if (IsPlacingPopupAgain)
+        {
+            return;
+        }
+#endif
         var parentGue = Visual?.Parent as GraphicalUiElement;
         if (parentGue?.EffectiveManagers != null)
         {
