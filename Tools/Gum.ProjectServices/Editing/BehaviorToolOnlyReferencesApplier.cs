@@ -435,14 +435,17 @@ public static class BehaviorToolOnlyReferencesApplier
     /// The category state each Forms control instance in <paramref name="element"/> shows in a running game, where the
     /// control always applies one on creation (<c>ButtonCategoryState = IsEnabled ? ...</c> evaluated with the Forms
     /// defaults gives Enabled). Covers the element's own instances and the instances nested inside its component
-    /// instances, at any depth. A category state set explicitly for the instance by any state in effect wins and is
-    /// left out: the element's Default and bases with <paramref name="selectedState"/> on top, the Default and bases of
-    /// each component on the way down, the category states those select, and what an owner sets for a nested instance.
-    /// There are two exceptions, where the canvas shows what a game does. The control's Forms values, set or at their
-    /// defaults, win over a state stored in a Default state, as the control applies its own state last (#9717, #9747). A state
-    /// that a non-default <paramref name="selectedState"/> stores is applied after creating the control and shows, unless the
-    /// same state also changes a Forms value the line reads. For a tab or page, its tab control always decides; the tabs inside a tab control's own component are
-    /// covered too.
+    /// instances, at any depth. The control's Forms values, set or at their defaults, win over a category state stored in a
+    /// Default state, as the control applies its own state last (#9717, #9747). A stored category state is kept, and left out
+    /// of the result, when:
+    /// <list type="bullet">
+    /// <item>a non-default <paramref name="selectedState"/> stores it, unless the same state also changes a Forms value the
+    /// line reads: a game applies that state after creating the control;</item>
+    /// <item>a category state of the component holding the control stores it (a Slider's for its thumb) and no Forms value
+    /// the line reads is set;</item>
+    /// <item>no control applies the category last: one only a property setter applies, or one of a behavior without a Forms control.</item>
+    /// </list>
+    /// For a tab or page, its tab control always decides; the tabs inside a tab control's own component are covered too.
     /// For the in-memory canvas only; the project data is not touched.
     /// </summary>
     public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState) =>
