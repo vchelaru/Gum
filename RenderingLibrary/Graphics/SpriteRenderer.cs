@@ -301,7 +301,7 @@ public class SpriteRenderer
         // See Tests/MonoGameGum.IntegrationTests/MonoGameGum/Rendering/MatrixRoutingTests.cs.
         var spriteBatchTransformMatrix = GetZoomAndMatrix(layer, camera);
 
-        var samplerState = GetSamplerState(renderStates);
+        var samplerState = GetSamplerState(renderStates.Filtering, renderStates.Wrap);
 
         bool isFullscreen = renderStates.ClipRectangle == null;
 
@@ -569,15 +569,15 @@ public class SpriteRenderer
     }
 
 
-    private Microsoft.Xna.Framework.Graphics.SamplerState GetSamplerState(RenderStateVariables renderStates)
+    private Microsoft.Xna.Framework.Graphics.SamplerState GetSamplerState(bool filtering, bool wrap)
     {
-        if (renderStates.Wrap)
+        if (wrap)
         {
-            return renderStates.Filtering ? linearWrapWithMipBias : pointWrapWithMipBias;
+            return filtering ? linearWrapWithMipBias : pointWrapWithMipBias;
         }
         else
         {
-            return renderStates.Filtering ? linearClampWithMipBias : pointClampWithMipBias;
+            return filtering ? linearClampWithMipBias : pointClampWithMipBias;
         }
     }
 
@@ -585,11 +585,9 @@ public class SpriteRenderer
     /// The sampler a sprite drawn in the current SpriteBatch would get: the batch's filter (the default or
     /// its layer's own), with the sprite's wrap. Custom batches that draw textures use it to match sprites.
     /// </summary>
-    internal SamplerState GetCurrentSamplerState(bool wrap) => GetSamplerState(new RenderStateVariables
-    {
-        Filtering = mSpriteBatch?.CurrentParameters?.SamplerState?.Filter == Microsoft.Xna.Framework.Graphics.TextureFilter.Linear,
-        Wrap = wrap,
-    });
+    internal SamplerState GetCurrentSamplerState(bool wrap) => GetSamplerState(
+        filtering: mSpriteBatch?.CurrentParameters?.SamplerState?.Filter == Microsoft.Xna.Framework.Graphics.TextureFilter.Linear,
+        wrap);
 
     private SamplerState CloneSamplerStateWithMipBias(SamplerState source)
     {
