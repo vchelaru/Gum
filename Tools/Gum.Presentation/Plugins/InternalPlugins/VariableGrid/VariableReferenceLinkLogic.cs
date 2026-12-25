@@ -206,12 +206,14 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     public DetailTextLink? GetLink(string rightSide, ElementSave owner)
     {
         string path = rightSide.Trim();
-        if (!PathPattern.IsMatch(path))
+        // Encoded, a name such as my-card reads as one identifier.
+        string encoded = ElementSaveExtensions.ResolveOwnerPrefix(path, null, ElementSaveExtensions.GetReferencableInstanceNames(owner), resolveOwner: false);
+        if (!PathPattern.IsMatch(encoded))
         {
             return null;
         }
 
-        string[] segments = path.Split('.');
+        string[] segments = ElementSaveExtensions.DecodeOwnerName(encoded).Split('.');
         string first = segments[0];
 
         string variable = segments[segments.Length - 1];

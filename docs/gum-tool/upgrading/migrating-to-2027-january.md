@@ -372,6 +372,24 @@ Text = Parent.Name
 
 Reading `Parent` as an object lets a row use any of the parent's variables, such as `X = @Parent.X`. See [Reading the Parent](../gum-elements/general-properties/variable-references.md#reading-the-parent).
 
+### A Leading ! Applies to One Value
+
+`!A && B` and `!A || B` are now read as in C#, `(!A) && B` and `(!A) || B`, instead of `!(A && B)` and `!(A || B)`, so such a row can give another value with no error. To keep the old value, add the parentheses.
+
+❌ Old:
+
+```csharp
+Visible = !IsBusy && IsReady
+```
+
+✅ New:
+
+```csharp
+Visible = !(IsBusy && IsReady)
+```
+
+This makes a row give the value C# gives. See [Variable References](../gum-elements/general-properties/variable-references.md).
+
 ## Bundles
 
 ### Old .gumpkg Files No Longer Load

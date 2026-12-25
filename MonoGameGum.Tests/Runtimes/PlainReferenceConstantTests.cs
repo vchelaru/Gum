@@ -387,13 +387,13 @@ public class PlainReferenceConstantTests : BaseTestClass
         _errors.ShouldBeEmpty();
     }
 
-    // The ! of a bool row and a constant do not combine; the row behaves as before (kept, and silent, as on main).
+    // The ! of a bool row and a constant do not combine, so the row is an expression.
     [Fact]
-    public void Create_NegationPlusConstant_BehavesAsBefore()
+    public void Create_NegationPlusConstant_IsReported()
     {
         var lay = Build(false, "X = !Source.X + 1", ("Source.X", 120f), ("Target.X", 7f));
 
         lay.Target.X.ShouldBe(7f);
-        _errors.ShouldBeEmpty();
+        _errors.ShouldHaveSingleItem().ShouldContain("is an expression");
     }
 }

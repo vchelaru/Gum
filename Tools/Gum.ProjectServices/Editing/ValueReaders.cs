@@ -296,18 +296,10 @@ internal sealed class ValueReaders
         {
             yield return (owner, read);
         }
-        foreach (string qualifiedName in row.ElementReads)
+        foreach ((string qualifiedName, string name) in VariableReferenceGraph.GetElementPathReads(row.Line))
         {
-            if (ObjectFinder.Self.GetElementSave(qualifiedName.Substring(qualifiedName.IndexOf('/') + 1)) is not { } element)
+            if (ObjectFinder.Self.GetElementSave(qualifiedName.Substring(qualifiedName.IndexOf('/') + 1)) is { } element)
             {
-                continue;
-            }
-            string prefix = qualifiedName + ".";
-            for (int start = row.Line.IndexOf(prefix, StringComparison.Ordinal); start >= 0;
-                start = row.Line.IndexOf(prefix, start + 1, StringComparison.Ordinal))
-            {
-                string name = new string(row.Line.Skip(start + prefix.Length)
-                    .TakeWhile(character => char.IsLetterOrDigit(character) || character is '_' or '.').ToArray());
                 yield return (element, name);
             }
         }

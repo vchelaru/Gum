@@ -20,6 +20,7 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | The row's own instance: `Height = @Width` | Yes | Yes |
 | Another element: `Red = Components/Styles.PrimaryColor.Red` | Yes | Yes |
 | `!` before a `bool` variable: `Visible = !OtherInstance.Visible` | Yes | Yes |
+| `!` in a longer line: `Visible = !A.Visible && B.Visible` | No | Yes |
 | Live update within a component: `Y = Progress` | Yes | Yes |
 | A variable of another type: `Width = OtherInstance.FontSize` | No | Yes, converted |
 | One operator and one number: `MaxHeight = GraphicalUiElement.CanvasHeight - 50` | Yes | Yes |

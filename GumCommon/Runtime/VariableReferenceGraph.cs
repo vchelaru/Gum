@@ -789,6 +789,8 @@ public sealed class VariableReferenceGraph
         IEnumerable<string> instanceNames = ElementSaveExtensions.GetReferencableInstanceNames(element);
         bool hasInheritedRows = false;
         List<string>? missingInstances = null;
+        bool mayNameOwnInstance = false;
+        List<(string Name, ElementSave? Element)> elementsLookedUp = new List<(string Name, ElementSave? Element)>();
 
         for (int stateIndex = 0; stateIndex < states.Count; stateIndex++)
         {
@@ -859,7 +861,8 @@ public sealed class VariableReferenceGraph
                             right = DesignTokenReferences.ReplaceTokens(right, (_, _) => "0")!;
                         }
 
-                        right = ElementSaveExtensions.ResolveOwnerPrefix(right, sourceObject, instanceNames);
+                        mayNameOwnInstance |= ElementSaveExtensions.MayNameInstanceWithDash(right);
+                        right = ElementSaveExtensions.ResolveOwnerPrefix(right, sourceObject, instanceNames, true, elementsLookedUp);
                         right = StripOwnElementQualifier(right, element);
 
                         List<string> reads = new List<string>();
@@ -943,6 +946,14 @@ public sealed class VariableReferenceGraph
         graph.PickedTargets = targets.ToArray();
         graph._missingInstances = missingInstances;
         graph.RecordSources();
+        if (mayNameOwnInstance)
+        {
+            graph.RecordInstanceNames(null, element);
+        }
+        foreach ((string name, ElementSave? lookedUp) in elementsLookedUp)
+        {
+            graph.RecordInstanceNames(name, lookedUp);
+        }
         return graph;
     }
 
@@ -1449,9 +1460,30 @@ public sealed class VariableReferenceGraph
     }
 
     // A variable path read from another element, such as "Components/Other.B.Width": group 1 the element,
-    // group 2 the variable path after it.
+    // group 2 the variable path after it. For encoded text, see GetElementPathReads.
     private static readonly Regex QualifiedReadRegex = new Regex(
         @"(?<![\w.])(?:global::)?((?:Components|Screens|Standards)/[\w/]+)((?:\.\w+)*)", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The variables <paramref name="line"/> reads from elements it names: <c>Components/my-card</c> and <c>Box.X</c>
+    /// for <c>X = Components/my-card.Box.X</c>.
+    /// </summary>
+    internal static IEnumerable<(string QualifiedElementName, string VariablePath)> GetElementPathReads(string line)
+    {
+        int equalsIndex = line.IndexOf('=');
+        if (equalsIndex < 0 || line.IndexOf('/', equalsIndex) < 0)
+        {
+            yield break;
+        }
+        foreach (Match match in QualifiedReadRegex.Matches(ElementSaveExtensions.ResolveOwnerPrefix(line.Substring(equalsIndex + 1), null)))
+        {
+            if (match.Groups[2].Length > 0)
+            {
+                yield return (ElementSaveExtensions.DecodeOwnerName(match.Groups[1].Value),
+                    ElementSaveExtensions.DecodeOwnerName(match.Groups[2].Value.Substring(1)));
+            }
+        }
+    }
 
     // Rows of a loop through other elements are not ordered by Order, which sees one element. They move
     // from the ordered rows to the cyclic rows, so every apply path leaves them at their stored values.
@@ -1681,17 +1713,10 @@ public sealed class VariableReferenceGraph
             {
                 continue;
             }
-            int equalsIndex = row.Line.IndexOf('=');
-            if (equalsIndex < 0)
+            foreach ((string qualified, string variablePath) in GetElementPathReads(row.Line))
             {
-                continue;
-            }
-            foreach (Match match in QualifiedReadRegex.Matches(row.Line.Substring(equalsIndex + 1)))
-            {
-                string variablePath = match.Groups[2].Value.TrimStart('.');
-                string referencedName = match.Groups[1].Value.Substring(match.Groups[1].Value.IndexOf('/') + 1);
-                if (variablePath.Length > 0
-                    && (screenByName.TryGetValue(referencedName, out int otherElement)
+                string referencedName = qualified.Substring(qualified.IndexOf('/') + 1);
+                if ((screenByName.TryGetValue(referencedName, out int otherElement)
                         || componentByName.TryGetValue(referencedName, out otherElement)
                         || standardByName.TryGetValue(referencedName, out otherElement))
                     && otherElement != element && writers[otherElement].TryGetValue(variablePath, out List<int>? found))
@@ -1826,18 +1851,12 @@ public sealed class VariableReferenceGraph
         {
             reads.Add(new KeyValuePair<ElementSave, string>(owner, read));
         }
-        int equalsIndex = current.Line.IndexOf('=');
-        if (equalsIndex >= 0)
+        foreach ((string qualified, string variablePath) in GetElementPathReads(current.Line))
         {
-            foreach (Match match in QualifiedReadRegex.Matches(current.Line.Substring(equalsIndex + 1)))
+            ElementSave? referenced = ObjectFinder.Self.GetElementSave(qualified.Substring(qualified.IndexOf('/') + 1));
+            if (referenced != null && referenced != owner)
             {
-                string qualified = match.Groups[1].Value;
-                ElementSave? referenced = ObjectFinder.Self.GetElementSave(qualified.Substring(qualified.IndexOf('/') + 1));
-                string variablePath = match.Groups[2].Value.TrimStart('.');
-                if (referenced != null && referenced != owner && variablePath.Length > 0)
-                {
-                    reads.Add(new KeyValuePair<ElementSave, string>(referenced, variablePath));
-                }
+                reads.Add(new KeyValuePair<ElementSave, string>(referenced, variablePath));
             }
         }
 
@@ -1881,10 +1900,11 @@ public sealed class VariableReferenceGraph
     // names are written in.
     private static string StripOwnElementQualifier(string right, ElementSave element)
     {
+        string elementName = ElementSaveExtensions.EncodeElementName(element.Name);
         foreach (string folder in OwnerFolders)
         {
-            right = right.Replace("global::" + folder + element.Name + ".", string.Empty);
-            right = right.Replace(folder + element.Name + ".", string.Empty);
+            right = right.Replace("global::" + folder + elementName + ".", string.Empty);
+            right = right.Replace(folder + elementName + ".", string.Empty);
         }
         return right;
     }
@@ -2102,7 +2122,7 @@ public sealed class VariableReferenceGraph
 
         if (i < text.Length && text[i] == '.' && i + 1 < text.Length && IsIdentifierStart(text[i + 1]))
         {
-            elementReads?.Add(text.Substring(index, i - index));
+            elementReads?.Add(ElementSaveExtensions.DecodeOwnerName(text.Substring(index, i - index)));
             i = ReadPath(text, i + 1);
         }
         return i;
@@ -2214,6 +2234,77 @@ public sealed class VariableReferenceGraph
         }
     }
 
+    // An element whose instance names decided how a row's text was read (Components/Holder.my-box.X is an instance's X or
+    // a subtraction), with each instance's name and type at that time.
+    private sealed class InstanceNameSource
+    {
+        // The name to find the element by, or null for the graph's own element and its bases.
+        public string? LookupName;
+        public ElementSave? Element;
+        public string? BaseType;
+        public string?[] NamesAndTypes = Array.Empty<string?>();
+
+        public bool IsCurrent()
+        {
+            if (LookupName != null && !ReferenceEquals(ObjectFinder.Self.GetElementSave(LookupName), Element))
+            {
+                return false;
+            }
+            if (Element == null)
+            {
+                return true;
+            }
+            List<InstanceSave> instances = Element.Instances;
+            if (Element.BaseType != BaseType || instances.Count * 2 != NamesAndTypes.Length)
+            {
+                return false;
+            }
+            for (int i = 0; i < instances.Count; i++)
+            {
+                if (instances[i].Name != NamesAndTypes[i * 2] || instances[i].BaseType != NamesAndTypes[i * 2 + 1])
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private readonly List<InstanceNameSource> _instanceNameSources = new List<InstanceNameSource>();
+
+    /// <summary>
+    /// Whether <see cref="IsCurrent"/> compares instance names. It runs on every apply, so only a row that may name an
+    /// instance with a dash in its name makes it do so.
+    /// </summary>
+    internal bool ChecksInstanceNames => _instanceNameSources.Count > 0;
+
+    private void RecordInstanceNames(string? lookupName, ElementSave? element)
+    {
+        while (true)
+        {
+            InstanceNameSource source = new InstanceNameSource { LookupName = lookupName, Element = element, BaseType = element?.BaseType };
+            _instanceNameSources.Add(source);
+            if (element == null)
+            {
+                return;
+            }
+            source.NamesAndTypes = new string?[element.Instances.Count * 2];
+            for (int i = 0; i < element.Instances.Count; i++)
+            {
+                source.NamesAndTypes[i * 2] = element.Instances[i].Name;
+                source.NamesAndTypes[i * 2 + 1] = element.Instances[i].BaseType;
+            }
+
+            ElementSave? baseElement = ObjectFinder.Self.GetBaseElement(element);
+            if (baseElement == null)
+            {
+                return;
+            }
+            lookupName = lookupName == null ? null : element.BaseType;
+            element = baseElement;
+        }
+    }
+
     // The instances whose rows were left out because the element did not have them, or null.
     private List<string>? _missingInstances;
 
@@ -2230,6 +2321,14 @@ public sealed class VariableReferenceGraph
         for (int i = 0; _missingInstances != null && i < _missingInstances.Count; i++)
         {
             if (element.GetInstance(_missingInstances[i]) != null)
+            {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < _instanceNameSources.Count; i++)
+        {
+            if (!_instanceNameSources[i].IsCurrent())
             {
                 return false;
             }

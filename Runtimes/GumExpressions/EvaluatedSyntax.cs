@@ -20,6 +20,7 @@ public class EvaluatedSyntax
     #region Fields/Properties
 
     private const string DividesByZero = "divides by zero";
+    private const string CannotBeEvaluated = "cannot be evaluated";
     private const string OutOfRange = "gives a number that is out of range";
 
     /// <summary>
@@ -149,6 +150,18 @@ public class EvaluatedSyntax
             foreach (var branch in EnumerateAllBranches(conditional.WhenFalse, stateForUnqualifiedRightSide, fallback, liveRoot))
             {
                 yield return branch;
+            }
+            yield break;
+        }
+
+        if (syntaxNode is PrefixUnaryExpressionSyntax negation && negation.OperatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.ExclamationToken))
+        {
+            foreach (EvaluatedSyntax branch in EnumerateAllBranches(negation.Operand, stateForUnqualifiedRightSide, fallback, liveRoot))
+            {
+                if (branch.Value is bool value)
+                {
+                    yield return FromSyntaxAndValue(syntaxNode, !value);
+                }
             }
             yield break;
         }
@@ -371,6 +384,10 @@ public class EvaluatedSyntax
                     return FromSyntaxAndValue(syntaxNode, branchEvaluated.Value);
                 }
             }
+            else if (conditionEvaluated?.Value != null)
+            {
+                Failure = CannotBeEvaluated;
+            }
             return null;
         }
         else if (syntaxNode is InvocationExpressionSyntax invocation)
@@ -397,6 +414,10 @@ public class EvaluatedSyntax
                 if (operand?.Value is bool b)
                 {
                     return FromSyntaxAndValue(syntaxNode, !b);
+                }
+                if (operand?.Value != null)
+                {
+                    Failure = CannotBeEvaluated;
                 }
             }
             else if (prefixUnary.OperatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.MinusToken)
@@ -531,6 +552,7 @@ public class EvaluatedSyntax
             {
                 return leftBoolAnd && rightBoolAnd;
             }
+            Failure = CannotBeEvaluated;
             return null;
         }
         else if (operatorToken.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.BarBarToken))
@@ -539,6 +561,7 @@ public class EvaluatedSyntax
             {
                 return leftBoolOr || rightBoolOr;
             }
+            Failure = CannotBeEvaluated;
             return null;
         }
 
@@ -592,7 +615,7 @@ public class EvaluatedSyntax
 
         // No C# operator for these operands, e.g. subtracting strings ("A" - "B"). Both operands have
         // values here; a missing one returned null above and stays silent.
-        Failure = "cannot be evaluated";
+        Failure = CannotBeEvaluated;
         return null;
     }
 
@@ -752,6 +775,7 @@ public class EvaluatedSyntax
     {
         // Anything inside a string or char literal is data, not syntax - an element path there
         // belongs to the value the user authored (e.g. "Fonts/Cjk.ttf") and has to survive untouched.
+        lineOfText = GumRuntime.ElementSaveExtensions.ResolveOwnerPrefix(lineOfText, null, resolveOwner: false);
         var builder = new System.Text.StringBuilder(lineOfText.Length);
 
         foreach (var segment in SplitOnLiterals(lineOfText))
@@ -836,7 +860,7 @@ public class EvaluatedSyntax
             convertedText = convertedText.Replace("global::" + subfolder + ".", subfolder + "/");
         }
 
-        return convertedText;
+        return GumRuntime.ElementSaveExtensions.DecodeOwnerName(convertedText);
     }
 
     /// <summary>

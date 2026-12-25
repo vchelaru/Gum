@@ -223,7 +223,7 @@ public static class ReferenceDependencies
         }
 
         List<string> elementReads = new List<string>();
-        VariableReferenceGraph.ScanReads(right, new List<string>(), elementReads);
+        VariableReferenceGraph.ScanReads(ElementSaveExtensions.ResolveOwnerPrefix(right, null), new List<string>(), elementReads);
         return elementReads;
     }
 }
