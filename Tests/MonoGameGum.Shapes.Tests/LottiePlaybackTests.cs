@@ -21,6 +21,7 @@ public class LottiePlaybackTests : TestBase
     // Two seconds long.
     private const string Json = """{"v":"5.5.0","w":200,"h":100,"fr":30,"ip":0,"op":60,"layers":[]}""";
 
+    private readonly bool _wasCaching = LoaderManager.Self.CacheTextures;
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"gum-lottie-{Guid.NewGuid():N}.json");
     private readonly ContainerRuntime _parent = new ContainerRuntime();
     private readonly LottieAnimationRuntime _runtime;
@@ -35,6 +36,7 @@ public class LottiePlaybackTests : TestBase
 
     public override void Dispose()
     {
+        LoaderManager.Self.CacheTextures = _wasCaching;
         File.Delete(_path);
         base.Dispose();
     }
