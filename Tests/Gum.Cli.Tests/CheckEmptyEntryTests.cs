@@ -39,6 +39,27 @@ public class CheckEmptyEntryTests : CheckHandWrittenJsonFileHarness
         run.Entries.ShouldNotContain(entry => entry.Code == "GUM0056");
     }
 
+    // A version 1 project reads its element files through a path of its own.
+    [Fact]
+    public void Check_Version1ElementWithAVariableWithoutAName_IsOneRow()
+    {
+        string project = Path.Combine(TempDirectory, "Old.gumx");
+        File.WriteAllText(project, """
+            <GumProjectSave>
+              <Version>1</Version>
+              <ComponentReference><Name>Holder</Name><ElementType>Component</ElementType></ComponentReference>
+            </GumProjectSave>
+            """);
+        WriteFile(project, "Components", "Holder.gucx", ElementXml("ComponentSave", "Holder", null, DefaultState("<Variable xsi:nil=\"true\" />")));
+
+        CheckRun run = Check(project);
+
+        run.ExitCode.ShouldBe(1);
+        CheckEntry row = run.Entries.Where(entry => entry.Element == "Holder").ShouldHaveSingleItem();
+        row.Code.ShouldBe("GUM0038");
+        row.Message.ShouldContain("Components/Holder.gucx: the state \"Default\" has a Variable without a name");
+    }
+
     [Theory]
     [InlineData("ScreenReference", true)]
     [InlineData("ScreenReference", false)]

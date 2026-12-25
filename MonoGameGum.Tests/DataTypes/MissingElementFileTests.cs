@@ -58,6 +58,28 @@ public class MissingElementFileTests : BaseTestClass
             .Message.ShouldContain("Missing file: Components/Missing.gucx");
     }
 
+    // A game stops at startup, not when the state is first applied (#9876).
+    [Fact]
+    public void ThrowIfFailed_ComponentWithAVariableWithoutAName_ThrowsNamingTheFileAndTheEntry()
+    {
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+        Directory.CreateDirectory(Path.Combine(_directory, "Components"));
+        string gumxPath = Path.Combine(_directory, "Proj.gumx");
+        File.WriteAllText(gumxPath, "<GumProjectSave><Version>2</Version><ComponentReference Name=\"Holder\" /></GumProjectSave>");
+        File.WriteAllText(Path.Combine(_directory, "Components", "Holder.gucx"), """
+            <ComponentSave xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+              <Name>Holder</Name>
+              <State><Name>Default</Name></State>
+              <Category><Name>Look</Name><State><Name>On</Name><Variable xsi:nil="true" /></State></Category>
+            </ComponentSave>
+            """);
+
+        GumProjectSave? project = GumProjectSave.Load(gumxPath, out GumLoadResult loadResult);
+
+        Should.Throw<Exception>(() => loadResult.ThrowIfFailed(project))
+            .Message.ShouldContain("Components/Holder.gucx: the state \"On\" in the category \"Look\" has a Variable without a name");
+    }
+
     // Matches how a missing texture draws nothing: the instance is there, empty, with a container renderable.
     [Fact]
     public void ToGraphicalUiElement_InstanceOfMissingComponent_IsEmptyContainer_WhenConsumeSilently()
