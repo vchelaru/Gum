@@ -21,6 +21,7 @@
 		<ProjectReference Include="..\Gum.ProjectServices\Gum.ProjectServices.csproj" />
 		<ProjectReference Include="..\..\MonoGameGum\MonoGameGum.csproj" />
 		<ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
+		<ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

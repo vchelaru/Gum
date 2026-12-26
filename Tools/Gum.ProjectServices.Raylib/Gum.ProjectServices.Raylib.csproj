@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Gum.ProjectServices\Gum.ProjectServices.csproj" />
     <ProjectReference Include="..\..\Runtimes\RaylibGum\RaylibGum.csproj" />
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.RaylibGum\KernSmith.RaylibGum.csproj" />
   </ItemGroup>
 
 	<ItemGroup>

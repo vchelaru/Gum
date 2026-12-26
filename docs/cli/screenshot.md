@@ -61,7 +61,7 @@ Animation written to: /full/path/to/fadein.gif
 - Works cross-platform. The default `monogame` backend uses DesktopGL, not a Windows-specific rendering path.
 - Any fonts referenced by the element must already exist in the project's `FontCache/` folder. Run [`gumcli fonts`](fonts.md) first if fonts are missing. When the render hits missing fonts, the command ends with one `hint:` line on stderr naming the files and the `gumcli fonts` command to run; the exit code and the PNG are unchanged.
 - Bitmap content (sprites, nine-slices, text) is rasterized into the PNG at the requested resolution.
-- With `--zoom`, text is the project's font scaled up or down. A game that generates its fonts at the zoomed size can look sharper.
+- With `--zoom`, text is the project's font scaled up or down. If the project has [`UseFontOversampling`](edit.md#setprojectproperty) on and `FontGenerator` set to `KernSmith`, text is drawn at its zoomed size and is sharp, as in a game that uses KernSmith.
 - To see positions and sizes as numbers, use [`layout`](layout.md).
 - To compare the two backends' output for every element in a project at once, see [`diff-screenshots`](diff-screenshots.md).
 - Rendering against the default transparent background can make some visual differences (a semi-transparent panel or border, for example) hard to see once the image is opened in isolation. Use `--background` to composite against an opaque color, ideally the same clear color your game actually uses, for a more representative comparison.

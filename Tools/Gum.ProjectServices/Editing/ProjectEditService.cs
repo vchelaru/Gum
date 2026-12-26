@@ -54,6 +54,9 @@ public class ProjectEditResult
     /// </summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 
+    /// <summary>The category states the operations stored. Empty when the edit failed.</summary>
+    public IReadOnlyList<StoredState> StoredStates { get; init; } = Array.Empty<StoredState>();
+
     /// <summary>The elements the operations named, including those they created. Empty when the edit failed.</summary>
     public IReadOnlyCollection<ElementSave> NamedElements { get; init; } = Array.Empty<ElementSave>();
 }
@@ -197,6 +200,7 @@ public partial class ProjectEditService : IProjectEditService
     private ProjectUpgradeReport? _upgradeReport;
     private readonly List<string> _extractionNotes = new List<string>();
     private readonly EditedValueNotes _valueNotes = new EditedValueNotes();
+    private bool _setsOversampling;
 
     public ProjectEditService(
         IElementCreationLogic elementCreation,
@@ -333,6 +337,7 @@ public partial class ProjectEditService : IProjectEditService
         _extractionNotes.Clear();
         _copyNotes.Clear();
         _valueNotes.Clear();
+        _setsOversampling = false;
         _namedElements.Clear();
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
@@ -374,7 +379,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_copyNotes).Concat(_valueNotes.GetLines(project)).ToList(), NamedElements = _namedElements.ToList() };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_copyNotes).Concat(_valueNotes.GetLines(project)).Concat(GetOversamplingNote(project)).ToList(), StoredStates = _valueNotes.GetStoredStates(project), NamedElements = _namedElements.ToList() };
     }
 
     // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,
@@ -820,7 +825,9 @@ public partial class ProjectEditService : IProjectEditService
 
     private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, params EditedMember[] edits)
     {
+        Dictionary<string, object?> editedValues = VariableReferenceCascade.SnapshotValues(state);
         EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, edits, _ => null);
+        _valueNotes.AddReaction(element, state, editedValues, edits);
         SiblingDependentReferences.ApplyEditToDependentElements(element, state, edits, reaction.ChangedNames,
             valuesBefore, _referenceCascade, _ => null);
     }
@@ -1386,7 +1393,11 @@ public partial class ProjectEditService : IProjectEditService
             _upgradeReport = _upgradeReport?.Append(report) ?? report;
         }
         ProjectPropertySetter.Set(project, name, value);
+        _setsOversampling |= name is nameof(GumProjectSave.UseFontOversampling) or nameof(GumProjectSave.FontGenerator);
     }
+
+    private IEnumerable<string> GetOversamplingNote(GumProjectSave project) =>
+        _setsOversampling && FontOversamplingNote.Get(project) is { } note ? new[] { note } : Array.Empty<string>();
 
     #endregion
 

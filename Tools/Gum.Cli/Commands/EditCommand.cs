@@ -26,7 +26,9 @@ public static class EditCommand
     /// <summary>
     /// Creates the <c>edit</c> command definition.
     /// </summary>
-    public static Command Create()
+    /// <param name="findReplacedStates">Finds which of the stored states, in the saved project at a path, a Forms control
+    /// replaces. An argument because it takes a runtime, which Gum.Avalonia.Tests cannot compile in beside this file.</param>
+    public static Command Create(Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
     {
         // Both are optional only so that --schema can run without them; Execute requires them otherwise.
         Argument<string?> projectArgument = new Argument<string?>(
@@ -77,14 +79,15 @@ public static class EditCommand
             }
             else
             {
-                context.ExitCode = Execute(projectPath, operationsPath, json);
+                context.ExitCode = Execute(projectPath, operationsPath, json, findReplacedStates);
             }
         });
 
         return command;
     }
 
-    private static int Execute(string projectPath, string operationsPath, bool json)
+    private static int Execute(string projectPath, string operationsPath, bool json,
+        Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
     {
         string fullPath = Path.GetFullPath(projectPath);
         if (!File.Exists(operationsPath))
@@ -164,6 +167,10 @@ public static class EditCommand
         {
             notesWriter.WriteLine(note);
         }
+        foreach (string note in GetReplacedStateNotes(fullPath, editResult.StoredStates, findReplacedStates))
+        {
+            notesWriter.WriteLine(note);
+        }
         List<string> alsoChanged = changedElements.Except(editResult.NamedElements).Select(element => element.Name).ToList();
         if (alsoChanged.Count > 0)
         {
@@ -175,6 +182,31 @@ public static class EditCommand
         }
         WriteUpgradeReport(editResult.UpgradeReport);
         return 0;
+    }
+
+    private static IEnumerable<string> GetReplacedStateNotes(string projectPath, IReadOnlyList<StoredState> storedStates,
+        Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
+    {
+        // The project is saved, so a failure here does not fail the edit.
+        IReadOnlyList<ReplacedState> replaced;
+        try
+        {
+            replaced = findReplacedStates(projectPath, storedStates);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"warning: Could not check whether the stored states last: {ex.Message}");
+            return Array.Empty<string>();
+        }
+        return replaced
+            .GroupBy(item => (item.Stored.Owner, item.Stored.CategoryName, item.Stored.Value, item.ShownState))
+            .Select(group =>
+            {
+                List<string> names = group.Select(item => item.Stored.VariableName).ToList();
+                return $"{group.Key.Owner}: {string.Join(", ", names)} = {group.Key.Value} has no effect, in a game or in a picture: "
+                    + $"the Forms control sets {group.Key.ShownState} when it loads. "
+                    + $"For a picture of it, use gumcli screenshot --set {names[0]}={group.Key.Value}.";
+            });
     }
 
     // References, inheritance and renames reach elements the operations never name.
