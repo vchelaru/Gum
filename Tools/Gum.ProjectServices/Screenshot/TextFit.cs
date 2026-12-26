@@ -45,10 +45,11 @@ internal static class TextFit
     /// <summary>
     /// The problems of every visible text in <paramref name="element"/>, those inside its component instances included.
     /// </summary>
-    public static List<TextProblem> Find(string elementName, GraphicalUiElement element)
+    public static List<TextProblem> Find(string elementName, GraphicalUiElement element,
+        Func<GraphicalUiElement, LayoutRectangle> getBounds)
     {
         List<TextProblem> problems = new List<TextProblem>();
-        AddProblems(problems, element, elementName, pathPrefix: "", new TextSpill(elementName, element));
+        AddProblems(problems, element, elementName, pathPrefix: "", new TextSpill(elementName, element, getBounds));
         return problems;
     }
 

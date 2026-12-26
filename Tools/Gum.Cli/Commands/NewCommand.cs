@@ -2,6 +2,7 @@ using System;
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Gum.ProjectServices;
 
@@ -37,7 +38,7 @@ public static class NewCommand
         var themeOption = new Option<string?>(
             "--theme",
             "With the 'forms' template, start from a bundled Forms theme (for example Meadow or Bubblegum) instead of the " +
-            "plain Forms controls. 'Standard' is the plain Forms controls. Unknown names list the themes found.");
+            "plain Forms controls. 'Standard' is the plain Forms controls. 'list' prints the names and creates nothing.");
 
         var platformOption = new Option<string?>(
             aliases: new[] { "--platform", "-p" },
@@ -122,8 +123,18 @@ public static class NewCommand
             }
         }
 
+        FormsThemeLocator themeLocator = FormsThemeLocator.CreateDefault(AppContext.BaseDirectory, Directory.GetCurrentDirectory());
+        if (string.Equals(theme, "list", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (string name in themeLocator.GetAvailableThemes().Prepend("Standard"))
+            {
+                Console.WriteLine(name);
+            }
+            return 0;
+        }
+
         INewProjectService service = new NewProjectService(
-            FormsThemeLocator.CreateDefault(AppContext.BaseDirectory, Directory.GetCurrentDirectory()),
+            themeLocator,
             new DotnetRestoreRunner(),
             new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() });
 

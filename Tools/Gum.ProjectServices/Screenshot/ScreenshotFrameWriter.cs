@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Gum.ProjectServices.Screenshot;
@@ -67,12 +68,16 @@ public static class ScreenshotFrameWriter
     /// Draws the element as it is now and returns its pixels: straight-alpha RGBA, top row first, already made
     /// opaque when the request has a background color.
     /// </param>
+    /// <param name="getPolygonPoints">
+    /// The points of an object that draws a polygon, or null for any other object. Each backend has its own polygon.
+    /// </param>
     public static ScreenshotResult Write(
-        ScreenshotRequest request, GraphicalUiElement element, int width, int height, Func<byte[]> renderFrame)
+        ScreenshotRequest request, GraphicalUiElement element, int width, int height,
+        Func<GraphicalUiElement, IReadOnlyList<Vector2>?> getPolygonPoints, Func<byte[]> renderFrame)
     {
         if (request.LayoutOnly)
         {
-            return ScreenshotResult.LaidOut(ElementLayout.Read(request.ElementName, element));
+            return ScreenshotResult.LaidOut(ElementLayout.Read(request.ElementName, element, getPolygonPoints));
         }
 
         int scale = request.Scale;

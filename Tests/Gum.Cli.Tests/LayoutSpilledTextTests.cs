@@ -62,7 +62,7 @@ public class LayoutSpilledTextTests : BaseTestClass
         offCanvas.GetProperty("inFreeRoom").GetBoolean().ShouldBeFalse();
     }
 
-    // Layout doesn't know a Polygon's size, so nothing is said about where a text is on one.
+    // The box around a Polygon's points has empty corners, so a text in that box can be next to the Polygon.
     [Fact]
     public void Polygon_IsNotWhatATextIsDrawnOver()
     {
@@ -72,7 +72,19 @@ public class LayoutSpilledTextTests : BaseTestClass
             .ShouldHaveSingleItem();
 
         problem.GetProperty("inFreeRoom").GetBoolean().ShouldBeTrue();
-        GetProblems(projectPath, "skia", "Shape.Visible=true", "OnShape.Visible=true").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TextLargerThanAPolygonParent_IsListedUntilThePointsAreFarEnoughApart()
+    {
+        string projectPath = CreateProject();
+        string[] shown = { "Shape.Visible=true", "OnShape.Visible=true" };
+
+        JsonElement problem = GetProblems(projectPath, "skia", shown).ShouldHaveSingleItem();
+
+        problem.GetProperty("parent").GetString().ShouldBe("Shape");
+        int needed = problem.GetProperty("neededWidth").GetInt32();
+        GetProblems(projectPath, "skia", shown.Append($"Shape.Points=[[0,0],[{needed},0],[{needed},32],[0,32],[0,0]]").ToArray()).ShouldBeEmpty();
     }
 
     [SkippableTheory]
@@ -116,6 +128,24 @@ public class LayoutSpilledTextTests : BaseTestClass
         GetProblems(projectPath, "skia", grows.Append("Bubble.Words.Y=40").ToArray()).ShouldBeEmpty();
     }
 
+    // The text and its parent grow together, so the row they are in is what can be too small.
+    [Fact]
+    public void TextInAParentThatGrows_IsListedOnceWithTheRowThatDoesNot()
+    {
+        string projectPath = CreateProject();
+        string[] shown = { "Shelf.Visible=true", $"Row.Title.Text={LongText}" };
+
+        JsonElement problem = GetProblems(projectPath, "skia", shown).ShouldHaveSingleItem();
+
+        problem.GetProperty("instance").GetString().ShouldBe("Row.Title");
+        problem.GetProperty("problem").GetString().ShouldBe("largerThanParent");
+        problem.GetProperty("parent").GetString().ShouldBe("Row");
+        int needed = problem.GetProperty("neededHeight").GetInt32();
+        GetProblems(projectPath, "skia", shown.Append($"Row.Height={needed}").Append($"Shelf.Height={needed}").ToArray()).ShouldBeEmpty();
+        // A clipping row scrolls what is in it.
+        GetProblems(projectPath, "skia", shown.Append("Row.ClipsChildren=true").ToArray()).ShouldBeEmpty();
+    }
+
     [Fact]
     public void TypedTextOfATextBox_IsNotListed()
     {
@@ -155,8 +185,8 @@ public class LayoutSpilledTextTests : BaseTestClass
         LayoutTextFitTests.GetProblems(TempDirectory, projectPath, element, backend, sets);
 
     // A 400x300 project. Component Bubble is 100x30, with a centered Text Words of the same size. Screen Menu has a
-    // background, a Bubble, and hidden: a 100x30 Text Label, a component Panel and a Polygon below it, and a Text on the
-    // Polygon.
+    // background, a Bubble, and hidden: a 100x30 Text Label, a component Panel and a Polygon below it, a Text on the
+    // Polygon, and a 100x30 Container Shelf with a Row of the same size, whose Text Title is in a Container that grows with it.
     private string CreateProject()
     {
         string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
@@ -173,6 +203,12 @@ public class LayoutSpilledTextTests : BaseTestClass
               { "op": "setVariables", "element": "Panel", "values": { "Width": 100, "Height": 40 } },
               { "op": "addInstance", "element": "Panel", "name": "Background", "type": "Rectangle", "values": { "Width": 100, "Height": 40 } },
               { "op": "addInstance", "element": "Panel", "name": "Icon", "type": "Rectangle", "values": { "Width": 30, "Height": 30 } },
+              { "op": "addComponent", "name": "Row" },
+              { "op": "setVariables", "element": "Row", "values": { "Width": 100, "Height": 30 } },
+              { "op": "addInstance", "element": "Row", "name": "Words", "type": "Container",
+                "values": { "Width": 0, "WidthUnits": "RelativeToParent", "Height": 0, "HeightUnits": "RelativeToChildren" } },
+              { "op": "addInstance", "element": "Row", "name": "Title", "type": "Text", "parent": "Words",
+                "values": { "Text": "Hi", "Width": 0, "WidthUnits": "RelativeToParent", "Height": 0, "HeightUnits": "RelativeToChildren" } },
               { "op": "addScreen", "name": "Menu" },
               { "op": "addInstance", "element": "Menu", "name": "Background", "type": "Rectangle", "values": { "Width": 400, "Height": 300 } },
               { "op": "addInstance", "element": "Menu", "name": "Bubble", "type": "Bubble", "values": { "X": 20, "Y": 100 } },
@@ -182,7 +218,10 @@ public class LayoutSpilledTextTests : BaseTestClass
               { "op": "addInstance", "element": "Menu", "name": "Below", "type": "Panel", "values": { "X": 200, "Y": 140, "Visible": false } },
               { "op": "addInstance", "element": "Menu", "name": "Shape", "type": "Polygon", "values": { "X": 200, "Y": 140, "Visible": false } },
               { "op": "addInstance", "element": "Menu", "name": "OnShape", "type": "Text", "parent": "Shape",
-                "values": { "Text": "Longer than 32 pixels", "Width": 0, "WidthUnits": "RelativeToChildren", "Visible": false } }
+                "values": { "Text": "Longer than 32 pixels", "Width": 0, "WidthUnits": "RelativeToChildren", "Visible": false } },
+              { "op": "addInstance", "element": "Menu", "name": "Shelf", "type": "Container",
+                "values": { "X": 20, "Width": 100, "Height": 30, "Visible": false } },
+              { "op": "addInstance", "element": "Menu", "name": "Row", "type": "Row", "parent": "Shelf" }
             ] }
             """);
         CliTestHelper edit = CliTestHelper.Run("edit", projectPath, operationsPath);

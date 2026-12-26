@@ -1,6 +1,7 @@
 using Apos.Shapes;
 using KernSmith.Gum;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Renderables;
 using Gum.ProjectServices.Screenshot;
 using Gum.Wireframe;
@@ -11,6 +12,8 @@ using RenderingLibrary;
 using RenderingLibrary.Content;
 using RenderingLibrary.Graphics.Fonts;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace Gum.ProjectServices.MonoGame;
@@ -61,6 +64,9 @@ public class MonoGameScreenshotService : IScreenshotService
             shapeRenderer.WarmupFeatures = previousWarmupFeatures;
         }
     }
+
+    private static IReadOnlyList<System.Numerics.Vector2>? GetPolygonPoints(GraphicalUiElement element) =>
+        element is PolygonRuntime polygon ? Enumerable.Range(0, polygon.PointCount).Select(polygon.GetPointAt).ToList() : null;
 
     private sealed class ScreenshotGame : Game
     {
@@ -149,7 +155,7 @@ public class MonoGameScreenshotService : IScreenshotService
                     GraphicsDevice, width, height, mipMap: false, SurfaceFormat.Color, DepthFormat.None,
                     preferredMultiSampleCount: 0, RenderTargetUsage.PreserveContents);
 
-                Result = ScreenshotFrameWriter.Write(_request, element, width, height, () =>
+                Result = ScreenshotFrameWriter.Write(_request, element, width, height, GetPolygonPoints, () =>
                 {
                     GraphicsDevice.SetRenderTarget(renderTarget);
                     GraphicsDevice.Clear(clearColor);
