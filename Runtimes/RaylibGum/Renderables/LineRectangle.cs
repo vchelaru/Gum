@@ -34,7 +34,7 @@ public class LineRectangle : GradientShapeRenderable
 
     /// <summary>
     /// Stroke width in world-space pixels. Drives <c>DrawRectangleLinesEx</c> when no fill is
-    /// painted, and the four <c>DrawLineEx</c> calls on the rotated path. Default 1.
+    /// painted. Default 1.
     /// </summary>
     public float LinePixelWidth { get; set; } = 1f;
 
@@ -58,9 +58,8 @@ public class LineRectangle : GradientShapeRenderable
     /// <c>DrawRectangle*</c> paths. When &gt; 0, fill and stroke route through raylib's
     /// <c>DrawRectangleRounded</c> / <c>DrawRectangleRoundedLinesEx</c>. raylib's API takes
     /// roundness as a 0..1 fraction of <c>min(Width, Height) / 2</c>, so <see cref="Render"/>
-    /// converts pixels → fraction at draw time. Rounded corners are skipped on the rotated and
-    /// dashed paths (raylib's rounded primitives don't accept either) — those paths fall back
-    /// to the hard-cornered render.
+    /// converts pixels → fraction at draw time. Gradient fills and dashed strokes ignore it and
+    /// draw hard corners.
     /// </summary>
     public float CornerRadius { get; set; }
 
@@ -244,7 +243,6 @@ public class LineRectangle : GradientShapeRenderable
         float h = this.Height;
 
         float rotDeg = this.GetAbsoluteRotation();
-        bool rotated = MathF.Abs(rotDeg) > 0.0001f;
 
         // Raylib's DrawRectangleRounded takes "roundness" as a 0..1 fraction of min(w,h)/2;
         // Gum exposes CornerRadius in pixels. Convert here so callers stay in the same unit
@@ -268,24 +266,12 @@ public class LineRectangle : GradientShapeRenderable
         int roundedSegments = useRounded
             ? Math.Max(8, (int)(CornerRadius * 0.75f))
             : 0;
-        float rotRad = rotDeg * MathF.PI / 180f;
-        float cos = MathF.Cos(rotRad);
-        float sin = MathF.Sin(rotRad);
-
-        // Rotate a local offset around (ox, oy). Gum rotation is CCW, matching visual CCW on screen.
-        Vector2 R(float dx, float dy) =>
-            new Vector2(ox + dx * cos + dy * sin, oy - dx * sin + dy * cos);
-
-        Vector2 tl = R(0, 0);
-        Vector2 tr = R(w, 0);
-        Vector2 br = R(w, h);
-        Vector2 bl = R(0, h);
 
         // Dropshadow pre-pass — runs first so the shape draws over it. raylib has no
         // SKImageFilter.CreateDropShadow equivalent and no shader-free blur primitive, so the
         // blurred edge is approximated by N concentric rectangles of decreasing alpha around a
-        // solid core. Anisotropic blur collapses to max(BlurX, BlurY). Rotation is not applied
-        // to the shadow — same limitation the circle dropshadow has, kept consistent.
+        // solid core. Anisotropic blur collapses to max(BlurX, BlurY). The shadow turns with the
+        // shape about its own top-left; its offset stays in screen space, as on MonoGame.
         if (HasDropshadow && w > 0f && h > 0f)
         {
             float shadowX = ox + DropshadowOffsetX;
@@ -356,20 +342,23 @@ public class LineRectangle : GradientShapeRenderable
                             DrawRectangleV(new Vector2(px, py), new Vector2(w, h), silhouetteColor);
                         }
                     },
-                    new ShadowMaskKey(useRounded ? 2 : 1, hollow, roundness, roundedSegments, LinePixelWidth));
+                    new ShadowMaskKey(useRounded ? 2 : 1, hollow, roundness, roundedSegments, LinePixelWidth),
+                    rotDeg);
             }
             else
             {
                 // blur = 0: hard offset silhouette, no fade.
-                if (useRounded && !rotated)
+                (float shadowDrawX, float shadowDrawY) = BeginTurn(shadowX, shadowY, rotDeg);
+                if (useRounded)
                 {
-                    Rectangle shadowRect = new Rectangle(shadowX, shadowY, w, h);
+                    Rectangle shadowRect = new Rectangle(shadowDrawX, shadowDrawY, w, h);
                     DrawRectangleRounded(shadowRect, roundness, roundedSegments, effectiveDropshadowColor);
                 }
                 else
                 {
-                    DrawRectangleV(new Vector2(shadowX, shadowY), new Vector2(w, h), effectiveDropshadowColor);
+                    DrawRectangleV(new Vector2(shadowDrawX, shadowDrawY), new Vector2(w, h), effectiveDropshadowColor);
                 }
+                EndTurn(rotDeg);
             }
         }
 
@@ -380,6 +369,7 @@ public class LineRectangle : GradientShapeRenderable
         // the raylib Sprite / NineSlice Blend wrap, using the batch-counted BeginBlendMode /
         // EndBlendMode so the draw-call counter stays accurate.
         BeginBlend();
+        (float x, float y) = BeginTurn(ox, oy, rotDeg);
 
         // Fill pass — runs when FillColor is set, or when IsFilled is true with no explicit
         // FillColor (legacy Color slot supplies the fill color). Mirrors Skia's two-slot
@@ -395,8 +385,7 @@ public class LineRectangle : GradientShapeRenderable
                 // the four corners with per-vertex colors (exact for a planar gradient). Radial
                 // uses a triangle fan from the centroid → many perimeter samples for smooth
                 // falloff. Both paths read GradientX1/Y1/X2/Y2/InnerRadius/OuterRadius in
-                // rectangle-local coords (origin = top-left, +X right, +Y down). Rotation
-                // applied via the same R() helper used by the outline path.
+                // rectangle-local coords (origin = top-left, +X right, +Y down).
                 //
                 // Issue #2998 — gradient visibility comes from the gradient STOP alphas, not the
                 // solid fill alpha; DrawGradientGrid
@@ -409,44 +398,30 @@ public class LineRectangle : GradientShapeRenderable
                 }
                 else if (GradientType == GradientType.Linear)
                 {
-                    DrawLinearGradient(tl, tr, bl, w, h);
+                    DrawLinearGradient(new Vector2(x, y), w, h);
                 }
                 else
                 {
                     // Per-vertex-colored grid clipped to the rectangle (a fan from the centroid gives
                     // "X"-shaped spokes; stacked translucent circles accumulate alpha and ignore the bounds).
-                    DrawGradientGrid(R, w, h, RadialColorAt(w, h));
+                    DrawGradientGrid(new Vector2(x, y), w, h, RadialColorAt(w, h));
                 }
             }
-            else if (useRounded && !rotated)
+            else if (useRounded)
             {
-                DrawRectangleRounded(new Rectangle(ox, oy, w, h), roundness, roundedSegments,
+                DrawRectangleRounded(new Rectangle(x, y, w, h), roundness, roundedSegments,
                     fillColor);
             }
             else
             {
-                if (rotated)
-                {
-                    // Rotated solid fill — split the rotated quad into two triangles. Vertex
-                    // order: tl → tr → br and tl → br → bl. raylib uses CCW front-facing under
-                    // default backface culling, and Gum rotation is CCW (sin sign in R()
-                    // mirrors that), so this winding stays visible regardless of rotation
-                    // angle.
-                    DrawTriangle(tl, tr, br, fillColor);
-                    DrawTriangle(tl, br, bl, fillColor);
-                }
-                else
-                {
-                    DrawRectangleV(new Vector2(ox, oy), new Vector2(w, h), fillColor);
-                }
+                DrawRectangleV(new Vector2(x, y), new Vector2(w, h), fillColor);
             }
         }
 
         // Stroke pass — runs when StrokeColor is explicitly set (paired with fill), or when
-        // no fill ran (so the legacy outline path stays the default visible behavior). For the
-        // unrotated, solid case we use DrawRectangleLinesEx which gives a proper inset thick
-        // outline. Rotated or dashed paths fall back to per-edge DrawLineEx so the rotation
-        // composition and dash perimeter-walk apply cleanly.
+        // no fill ran (so the legacy outline path stays the default visible behavior). The solid
+        // case uses DrawRectangleLinesEx which gives a proper inset thick outline. Dashes fall
+        // back to per-edge DrawLineEx.
         //
         // Issue #3183 — gate the stroke pass on a positive LinePixelWidth. The default StrokeColor
         // is non-null (white), so a fill-only shape (IsFilled = true, StrokeWidth = 0) would
@@ -468,44 +443,24 @@ public class LineRectangle : GradientShapeRenderable
                 (StrokeDashLength > 0f && StrokeGapLength > 0f) ||
                 IsDotted;
 
-            // Stroke is inset entirely inside the nominal bounds — outer edge sits at the
-            // (ox, oy, w, h) rectangle. Two different inset strategies depending on which raylib
-            // primitive renders the stroke:
-            //
-            //   - DrawRectangleLinesEx and DrawRectangleRoundedLinesEx already inset internally
-            //     (they compose four inward-drawn rectangles whose outer edges sit at the rect's
-            //     edge). Pass the FULL nominal rect — no manual inset, or the stroke gets
-            //     visibly insetting twice and the cell shrinks as StrokeWidth grows.
-            //   - DrawLineEx (rotated and dashed paths) centers the line on its endpoints, so
-            //     a stroke=8 corner-to-corner line would bleed 4 px outside the nominal bounds.
-            //     Inset the corners by halfStroke before drawing so the outer edge of the stroke
-            //     sits at the nominal bounds.
-            //
-            // Both strategies produce the same visual contract: outer edge at the nominal rect,
+            // The hard-cornered stroke is inset: its outer edge sits at the (x, y, w, h) rectangle,
             // matching Skia's RenderableShapeBase.IsOffsetAppliedForStroke (#2814).
+            //
+            //   - DrawRectangleLinesEx already insets internally, so it gets the full rect.
+            //   - DrawLineEx (dashes) centers the line on its endpoints, so the corners are inset
+            //     by half the stroke.
+            //
+            // DrawRectangleRoundedLinesEx does not inset: its inner edge sits at the rectangle and
+            // the stroke lies outside it.
 
-            if (!rotated && !dashed && useRounded)
+            if (!dashed && useRounded)
             {
-                DrawRectangleRoundedLinesEx(new Rectangle(ox, oy, w, h), roundness,
+                DrawRectangleRoundedLinesEx(new Rectangle(x, y, w, h), roundness,
                     roundedSegments, LinePixelWidth, strokeColor);
-            }
-            else if (!rotated && !dashed)
-            {
-                DrawRectangleLinesEx(new Rectangle(ox, oy, w, h), LinePixelWidth, strokeColor);
             }
             else if (!dashed)
             {
-                // Rotated solid stroke — DrawLineEx centers on endpoints, so use halfStroke-inset
-                // corners rotated into world space.
-                float halfStroke = LinePixelWidth * 0.5f;
-                Vector2 stl = R(halfStroke, halfStroke);
-                Vector2 str = R(w - halfStroke, halfStroke);
-                Vector2 sbr = R(w - halfStroke, h - halfStroke);
-                Vector2 sbl = R(halfStroke, h - halfStroke);
-                DrawLineEx(stl, str, LinePixelWidth, strokeColor);
-                DrawLineEx(str, sbr, LinePixelWidth, strokeColor);
-                DrawLineEx(sbr, sbl, LinePixelWidth, strokeColor);
-                DrawLineEx(sbl, stl, LinePixelWidth, strokeColor);
+                DrawRectangleLinesEx(new Rectangle(x, y, w, h), LinePixelWidth, strokeColor);
             }
             else
             {
@@ -527,10 +482,10 @@ public class LineRectangle : GradientShapeRenderable
                     gapLen = dashLen;
                 }
                 float halfStroke = LinePixelWidth * 0.5f;
-                Vector2 stl = R(halfStroke, halfStroke);
-                Vector2 str = R(w - halfStroke, halfStroke);
-                Vector2 sbr = R(w - halfStroke, h - halfStroke);
-                Vector2 sbl = R(halfStroke, h - halfStroke);
+                Vector2 stl = new Vector2(x + halfStroke, y + halfStroke);
+                Vector2 str = new Vector2(x + (w - halfStroke), y + halfStroke);
+                Vector2 sbr = new Vector2(x + (w - halfStroke), y + (h - halfStroke));
+                Vector2 sbl = new Vector2(x + halfStroke, y + (h - halfStroke));
                 DrawDashedSegment(stl, str, dashLen, gapLen, strokeColor);
                 DrawDashedSegment(str, sbr, dashLen, gapLen, strokeColor);
                 DrawDashedSegment(sbr, sbl, dashLen, gapLen, strokeColor);
@@ -538,8 +493,34 @@ public class LineRectangle : GradientShapeRenderable
             }
         }
 
+        EndTurn(rotDeg);
         EndBlend();
     }
+
+    // raylib's rounded rectangle and rectangle outline take no rotation, so the unrotated shape is drawn in
+    // a turned coordinate space. Returns where the shape's top-left is in that space.
+    private static (float X, float Y) BeginTurn(float left, float top, float rotationDegrees)
+    {
+        if (!IsTurned(rotationDegrees))
+        {
+            return (left, top);
+        }
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(left, top, 0f);
+        // Gum's rotation is counterclockwise on screen.
+        Rlgl.Rotatef(-rotationDegrees, 0f, 0f, 1f);
+        return (0f, 0f);
+    }
+
+    private static void EndTurn(float rotationDegrees)
+    {
+        if (IsTurned(rotationDegrees))
+        {
+            Rlgl.PopMatrix();
+        }
+    }
+
+    private static bool IsTurned(float rotationDegrees) => MathF.Abs(rotationDegrees) > 0.0001f;
 
     private void DrawDashedSegment(Vector2 a, Vector2 b, float dashLen, float gapLen, Color color)
     {
@@ -569,10 +550,9 @@ public class LineRectangle : GradientShapeRenderable
     /// The mesh covers exactly the
     /// rectangle (so it never bleeds outside it) and each pixel is painted once, so translucent
     /// stops do not accumulate alpha the way stacked concentric circles did. Colors interpolate
-    /// straight (unpremultiplied) like Skia's default gradient shader. Vertices go through
-    /// <paramref name="toWorld"/>, so the gradient rotates with the rectangle.
+    /// straight (unpremultiplied) like Skia's default gradient shader.
     /// </summary>
-    private void DrawGradientGrid(Func<float, float, Vector2> toWorld, float w, float h,
+    private void DrawGradientGrid(Vector2 topLeft, float w, float h,
         Func<float, float, Color> colorAt)
     {
         int columns = Math.Clamp((int)MathF.Ceiling(w / 4f), 1, 96);
@@ -591,10 +571,10 @@ public class LineRectangle : GradientShapeRenderable
                 Color c10 = colorAt(x1, y0);
                 Color c11 = colorAt(x1, y1);
                 Color c01 = colorAt(x0, y1);
-                Vector2 p00 = toWorld(x0, y0);
-                Vector2 p10 = toWorld(x1, y0);
-                Vector2 p11 = toWorld(x1, y1);
-                Vector2 p01 = toWorld(x0, y1);
+                Vector2 p00 = topLeft + new Vector2(x0, y0);
+                Vector2 p10 = topLeft + new Vector2(x1, y0);
+                Vector2 p11 = topLeft + new Vector2(x1, y1);
+                Vector2 p01 = topLeft + new Vector2(x0, y1);
                 // CCW front-facing under default culling.
                 EmitVertexColored(p00, c00);
                 EmitVertexColored(p11, c11);
@@ -638,10 +618,8 @@ public class LineRectangle : GradientShapeRenderable
     /// its start and end (t = 0 and t = 1). The blend is planar inside each piece, so per-vertex colors
     /// are exact and the clamp lands on the endpoints (#7307). The vertex count is at most
     /// 3 pieces x 4 triangles x 3 = 36 whatever the rectangle size, and nothing is allocated.
-    /// <paramref name="tl"/>, <paramref name="tr"/> and <paramref name="bl"/> are the rotated
-    /// world positions of the rectangle's corners.
     /// </summary>
-    private void DrawLinearGradient(Vector2 tl, Vector2 tr, Vector2 bl, float w, float h)
+    private void DrawLinearGradient(Vector2 topLeft, float w, float h)
     {
         float x1 = EffectiveGradientX1;
         float y1 = EffectiveGradientY1;
@@ -655,9 +633,6 @@ public class LineRectangle : GradientShapeRenderable
         // A zero length gradient is all Color2, like Skia's clamp.
         float c = lenSq > 0f ? -(x1 * dx + y1 * dy) / lenSq : 1f;
 
-        Vector2 axisX = (tr - tl) / (w > 0f ? w : 1f);
-        Vector2 axisY = (bl - tl) / (h > 0f ? h : 1f);
-
         Span<Vector2> source = stackalloc Vector2[8];
         Span<Vector2> first = stackalloc Vector2[8];
         Span<Vector2> second = stackalloc Vector2[8];
@@ -670,20 +645,20 @@ public class LineRectangle : GradientShapeRenderable
         Rlgl.Begin((int)DrawMode.Triangles);
         if (lenSq <= 0f)
         {
-            vertices += EmitGradientFan(source, 4, tl, axisX, axisY, a, b, c);
+            vertices += EmitGradientFan(source, 4, topLeft, a, b, c);
         }
         else
         {
             // t <= 0
             int count = ClipHalfPlane(source, 4, first, -a, -b, -c);
-            vertices += EmitGradientFan(first, count, tl, axisX, axisY, a, b, c);
+            vertices += EmitGradientFan(first, count, topLeft, a, b, c);
             // 0 <= t <= 1
             count = ClipHalfPlane(source, 4, first, a, b, c);
             count = ClipHalfPlane(first, count, second, -a, -b, 1f - c);
-            vertices += EmitGradientFan(second, count, tl, axisX, axisY, a, b, c);
+            vertices += EmitGradientFan(second, count, topLeft, a, b, c);
             // t >= 1
             count = ClipHalfPlane(source, 4, first, a, b, c - 1f);
-            vertices += EmitGradientFan(first, count, tl, axisX, axisY, a, b, c);
+            vertices += EmitGradientFan(first, count, topLeft, a, b, c);
         }
         Rlgl.End();
         LastLinearGradientVertexCount = vertices;
@@ -713,8 +688,8 @@ public class LineRectangle : GradientShapeRenderable
         return written;
     }
 
-    private int EmitGradientFan(ReadOnlySpan<Vector2> polygon, int count, Vector2 origin,
-        Vector2 axisX, Vector2 axisY, float a, float b, float c)
+    private int EmitGradientFan(ReadOnlySpan<Vector2> polygon, int count, Vector2 topLeft,
+        float a, float b, float c)
     {
         if (count < 3)
         {
@@ -724,19 +699,19 @@ public class LineRectangle : GradientShapeRenderable
         for (int i = 1; i < count - 1; i++)
         {
             // Local order (0, i + 1, i) is front-facing under default culling.
-            EmitGradientVertex(polygon[0], origin, axisX, axisY, a, b, c);
-            EmitGradientVertex(polygon[i + 1], origin, axisX, axisY, a, b, c);
-            EmitGradientVertex(polygon[i], origin, axisX, axisY, a, b, c);
+            EmitGradientVertex(polygon[0], topLeft, a, b, c);
+            EmitGradientVertex(polygon[i + 1], topLeft, a, b, c);
+            EmitGradientVertex(polygon[i], topLeft, a, b, c);
             emitted += 3;
         }
         return emitted;
     }
 
-    private void EmitGradientVertex(Vector2 local, Vector2 origin, Vector2 axisX, Vector2 axisY,
+    private void EmitGradientVertex(Vector2 local, Vector2 topLeft,
         float a, float b, float c)
     {
         Color color = LerpClamped((a * local.X) + (b * local.Y) + c);
-        EmitVertexColored(origin + (axisX * local.X) + (axisY * local.Y), color);
+        EmitVertexColored(topLeft + local, color);
     }
 
     private Color LerpClamped(float t)
