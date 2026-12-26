@@ -123,16 +123,21 @@ public class LayoutTextFitTests : BaseTestClass
         result.StandardError.ShouldContain("--zoom needs the window's size");
     }
 
-    private JsonElement[] GetProblems(string projectPath, string backend, params string[] sets)
+    // Some of these texts are also larger than Item or the canvas, which LayoutSpilledTextTests covers.
+    private JsonElement[] GetProblems(string projectPath, string backend, params string[] sets) =>
+        GetProblems(TempDirectory, projectPath, "Menu", backend, sets)
+            .Where(problem => problem.GetProperty("problem").GetString() is "brokenWord" or "cutOff").ToArray();
+
+    internal static JsonElement[] GetProblems(string workingDirectory, string projectPath, string element, string backend, string[] sets)
     {
-        GumCliProcess result = GumCliProcess.Run(TempDirectory, new[] { "layout", projectPath, "Menu", "--backend", backend, "--json" }
+        GumCliProcess result = GumCliProcess.Run(workingDirectory, new[] { "layout", projectPath, element, "--backend", backend, "--json" }
             .Concat(sets.SelectMany(set => new[] { "--set", set })).ToArray());
         result.ExitCode.ShouldBe(0, result.Transcript);
         using JsonDocument document = JsonDocument.Parse(result.StandardOutput);
         return document.RootElement.GetProperty("layouts")[0].GetProperty("textProblems").Clone().EnumerateArray().ToArray();
     }
 
-    private static void SkipWithoutDisplay(string backend)
+    internal static void SkipWithoutDisplay(string backend)
     {
         // Like the other raylib tests here: raylib's window can hang on the macOS CI machines.
         Skip.If(backend == "raylib" && !OperatingSystem.IsWindows(), "raylib is tested on Windows.");
