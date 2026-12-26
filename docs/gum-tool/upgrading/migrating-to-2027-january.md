@@ -405,6 +405,10 @@ To keep the old look, make the rectangle larger by `StrokeWidth` on each side an
 
 This matches the other platforms, and raylib rectangles without a `CornerRadius`.
 
+### Gradient Fills and Dashed Outlines Follow the Corner Radius
+
+A `RectangleRuntime` with a `CornerRadius` now has round corners when its fill is a gradient or its outline is dashed. Before, those corners were square. Set `CornerRadius` to `0` to keep them square.
+
 ## States
 
 ### Empty Nullable Variables Set Null
