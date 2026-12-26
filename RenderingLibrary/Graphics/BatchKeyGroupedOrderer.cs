@@ -755,8 +755,8 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
     /// say, and the caller treats it as overlapping everything.
     /// </summary>
     /// <remarks>
-    /// A turned renderable draws turned about its absolute top-left, but a shadow offset is added in
-    /// world space, so a drawn point is a world offset plus a turned point, both inside the local
+    /// A turned renderable draws turned about its absolute top-left, but a Line and its shadow draw
+    /// unturned, so a drawn point is at most a world offset plus a turned point, both inside the local
     /// bounds. Either is at most the farthest local corner's distance from the top-left, so the
     /// point lies within twice that distance; the bounds become that square, plus a pixel for the
     /// renderer's snapping.

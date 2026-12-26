@@ -1219,6 +1219,12 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     }
 
     /// <summary>
+    /// The drop shadow's offset on screen: it turns with the shape, as on Skia and as Text's does (#9953).
+    /// </summary>
+    protected Vector2 GetRotatedDropshadowOffset(float rotationRadians) =>
+        RotateAround(new Vector2(DropshadowOffsetX, DropshadowOffsetY), Vector2.Zero, rotationRadians);
+
+    /// <summary>
     /// Rotates <paramref name="point"/> around <paramref name="pivot"/> by
     /// <paramref name="rotationRadians"/>. Shared math used by the dashed-stroke perimeter
     /// walk (RoundedRectangle) and by <see cref="GetGradient"/> when rotating gradient

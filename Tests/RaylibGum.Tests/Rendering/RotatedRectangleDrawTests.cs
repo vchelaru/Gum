@@ -8,8 +8,7 @@ namespace RaylibGum.Tests.Rendering;
 
 /// <summary>
 /// A rotated raylib RectangleRuntime is the unrotated one turned counterclockwise about its position:
-/// its fill draws, its corners stay round, and its dropshadow turns with it. The dropshadow's offset
-/// stays in screen space, as on MonoGame.
+/// its fill draws, its corners stay round, and its dropshadow and the dropshadow's offset turn with it.
 /// </summary>
 public class RotatedRectangleDrawTests : BaseTestClass
 {
@@ -37,19 +36,14 @@ public class RotatedRectangleDrawTests : BaseTestClass
     [InlineData(Style.StrokeBlurredShadow, 14)]
     public void Draw_Rotated_MatchesTheUnrotatedDrawTurned(Style style, float cornerRadius)
     {
-        const float offsetX = 12;
-        const float offsetY = 8;
-
         foreach ((float own, float parent) in new[] { (20f, 0f), (90f, 0f), (-20f, 0f), (0f, 20f), (25f, 20f) })
         {
             double radians = (own + parent) * Math.PI / 180;
             float cos = (float)Math.Cos(radians);
             float sin = (float)Math.Sin(radians);
 
-            // Turning this local offset gives (offsetX, offsetY) on screen.
-            PixelGrid unrotated = Draw(style, cornerRadius, rotation: 0, parentRotation: 0,
-                shadowX: (offsetX * cos) - (offsetY * sin), shadowY: (offsetX * sin) + (offsetY * cos));
-            PixelGrid rotated = Draw(style, cornerRadius, own, parent, offsetX, offsetY);
+            PixelGrid unrotated = Draw(style, cornerRadius, rotation: 0, parentRotation: 0);
+            PixelGrid rotated = Draw(style, cornerRadius, own, parent);
 
             CountDrawn(unrotated).ShouldBeGreaterThan(500);
             CountPixelsUnlikeTheTurned(unrotated, rotated, cos, sin)
@@ -111,8 +105,7 @@ public class RotatedRectangleDrawTests : BaseTestClass
         return count;
     }
 
-    private static PixelGrid Draw(Style style, float cornerRadius, float rotation, float parentRotation,
-        float shadowX, float shadowY) =>
+    private static PixelGrid Draw(Style style, float cornerRadius, float rotation, float parentRotation) =>
         RaylibPixelHarness.Render(CanvasSize, CanvasSize, Backdrop, container =>
         {
             ContainerRuntime parent = new()
@@ -134,8 +127,8 @@ public class RotatedRectangleDrawTests : BaseTestClass
                 HasDropshadow = style is Style.HardShadow or Style.BlurredShadow or Style.StrokeBlurredShadow,
                 DropshadowColor = new Color((byte)255, (byte)0, (byte)0, (byte)255),
                 DropshadowBlur = style == Style.HardShadow ? 0 : 10,
-                DropshadowOffsetX = shadowX,
-                DropshadowOffsetY = shadowY,
+                DropshadowOffsetX = 12,
+                DropshadowOffsetY = 8,
             };
             parent.AddChild(rectangle);
             container.AddChild(parent);
