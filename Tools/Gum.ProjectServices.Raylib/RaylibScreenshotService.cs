@@ -32,6 +32,8 @@ public class RaylibScreenshotService : IScreenshotService
     /// <inheritdoc/>
     public ScreenshotResult TakeScreenshot(ScreenshotRequest request)
     {
+        // raylib logs to stdout, where a layout's JSON goes.
+        Raylib_cs.Raylib.SetTraceLogLevel(request.LayoutOnly ? TraceLogLevel.None : TraceLogLevel.Info);
         Raylib_cs.Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
         Raylib_cs.Raylib.InitWindow(1, 1, "Gum Screenshot");
         try
@@ -61,8 +63,7 @@ public class RaylibScreenshotService : IScreenshotService
             // MonoGameScreenshotService gets this for free because its GraphicsDeviceManager backs
             // straight onto the real backbuffer; raylib always renders into an explicitly-sized
             // off-screen RenderTexture2D below, so nothing else tells the layout engine that size.
-            gumService.CanvasWidth = width;
-            gumService.CanvasHeight = height;
+            (gumService.SystemManagers.Renderer.Camera.Zoom, gumService.CanvasWidth, gumService.CanvasHeight) = request.ResolveView(project);
 
             var element = elementSave.ToGraphicalUiElement(SystemManagers.Default);
             element.AddToManagers(SystemManagers.Default);

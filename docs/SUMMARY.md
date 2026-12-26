@@ -500,6 +500,7 @@
   * [fonts](cli/fonts.md)
   * [pack](cli/pack.md)
   * [screenshot](cli/screenshot.md)
+  * [layout](cli/layout.md)
   * [diff-screenshots](cli/diff-screenshots.md)
   * [svg](cli/svg.md)
 

@@ -57,7 +57,7 @@ public static class ScreenshotFrameWriter
 
     /// <summary>
     /// Renders <paramref name="element"/> through <paramref name="renderFrame"/> and writes the result to the
-    /// request's output path.
+    /// request's output path. A <see cref="ScreenshotRequest.LayoutOnly"/> request gets the layout instead.
     /// </summary>
     /// <param name="request">The request being served.</param>
     /// <param name="element">The loaded, laid-out element.</param>
@@ -70,6 +70,11 @@ public static class ScreenshotFrameWriter
     public static ScreenshotResult Write(
         ScreenshotRequest request, GraphicalUiElement element, int width, int height, Func<byte[]> renderFrame)
     {
+        if (request.LayoutOnly)
+        {
+            return ScreenshotResult.LaidOut(ElementLayout.Read(request.ElementName, element));
+        }
+
         int scale = request.Scale;
         if (request.AnimationName == null)
         {

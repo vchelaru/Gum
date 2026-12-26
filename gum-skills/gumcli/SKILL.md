@@ -17,7 +17,9 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
 1. **Create.** `gumcli new MyProject` makes `MyProject/MyProject.gumj` with all
    the Forms controls. Skip it for an existing project.
 2. **Look.** `gumcli describe MyProject.gumj` lists the elements. Add an element,
-   and `--instance <name>`, to see variables with their types and values.
+   and `--instance <name>`, to see variables with their types and values. `--short`
+   lists only what was set there. `--state ButtonCategory/Pushed` lists what a state
+   sets, and `--state Default` on a screen everything the screen sets.
 3. **Edit.** Write an operations file and run
    `gumcli edit MyProject.gumj ops.json`. Read `gumcli edit --help` first: it has
    a complete example and explains units, anchors, states and copying.
@@ -26,7 +28,10 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
    text can draw in the default font. Then
    `gumcli screenshot MyProject.gumj MyScreen --output out.png`, and look at the
    picture. `--set Play.ButtonCategoryState=Pushed` shows another state without
-   saving it.
+   saving it. Repeat `--size 1280x720` for one picture per window size.
+5. **Measure.** `gumcli layout MyProject.gumj MyScreen` prints where each instance
+   ends up and which ones reach outside the canvas or their parent. It takes
+   `--set` and `--size` too.
 
 `edit` saves nothing when an operation fails or the edit adds an error, so fix
 the file and run it again. Don't edit element files by hand. If you must, run
@@ -57,6 +62,8 @@ of deleted or renamed elements.
   in that state. Give each state of the category its own line.
 - **For your own control, `addBehavior` creates the states.** `ButtonBehavior` adds
   `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
+  `gumcli describe MyProject.gumj SliderBehavior` lists the instances and states a
+  control needs.
 - **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
   so a later size change is one edit.
 
@@ -75,12 +82,13 @@ of deleted or renamed elements.
   state or reference instead.
 - **UI keeps its pixel size in a larger screenshot.** That is normal. A game scales
   it with `GumUI.EnableZoomToWindow()`, see
-  <https://docs.flatredball.com/gum/code/layout/resizing-the-game-window>.
+  <https://docs.flatredball.com/gum/code/layout/resizing-the-game-window>. Add
+  `--zoom` to `screenshot` to see that.
 
 ## Output
 
-- Results go to stdout, banners and progress to stderr. `check`, `describe` and
-  `edit` take `--json`.
+- Results go to stdout, banners and progress to stderr. `check`, `describe`,
+  `edit` and `layout` take `--json`.
 - Exit code `0` is success, `1` is errors found or a failed operation, `2` is a
   project that could not be loaded or bad arguments.
 - `gumcli svg` renders to SVG, and `gumcli pack` bundles a project into one
