@@ -200,7 +200,7 @@ gumcli fonts path/to/MyProject.gumj
 
 ### `gumcli edit <project.gumj> <operations.json> [--json]`
 
-Applies a JSON file of operations (add screens, components, instances and states, set variables, rename, remove) through the same code the Gum tool runs, then saves. Nothing is saved if an operation fails or the edit adds an error. `gumcli edit --schema` prints every operation and its fields. See [edit](https://docs.flatredball.com/gum/cli/edit).
+Applies a JSON file of operations (add screens, components, instances and states, set variables, rename, remove) through the same code the Gum tool runs, then saves. Nothing is saved if an operation fails or the edit adds an error. `setVariables` sets several variables on several instances at once. `gumcli edit --help` shows a complete operations file, and `gumcli edit --schema` prints every operation and its fields. See [edit](https://docs.flatredball.com/gum/cli/edit).
 
 ### `gumcli describe <project.gumj> [<element>] [--instance <name>] [--json]`
 
