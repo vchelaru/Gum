@@ -58,6 +58,8 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("SilkNetGum")]
 [assembly: InternalsVisibleTo("Sdl3Gum")]
 [assembly: InternalsVisibleTo("Sdl3Gum.Tests")]
+[assembly: InternalsVisibleTo("GodotGum")]
+[assembly: InternalsVisibleTo("GodotGum.Tests")]
 [assembly: InternalsVisibleTo("StrideGum")]
 [assembly: InternalsVisibleTo("UnityGum")]
 

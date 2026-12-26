@@ -4,7 +4,7 @@
 
 	<PropertyGroup>
 		<PackageId>Gum.SkiaSharp</PackageId>
-		<Description>SkiaSharp renderer for Gum UI. The Silk.NET, SDL3, Stride, BRUTAL, KNI with Skia and .NET MAUI packages build on it.</Description>
+		<Description>SkiaSharp renderer for Gum UI. The Silk.NET, SDL3, Godot, Stride, BRUTAL, KNI with Skia and .NET MAUI packages build on it.</Description>
 		<PackageTags>gum;ui;skiasharp;skia</PackageTags>
 		<Version>2026.4.5.1</Version>
 		<NoWarn>1591</NoWarn>
@@ -213,6 +213,8 @@
 		<InternalsVisibleTo Include="Gum.Unity" />
 		<InternalsVisibleTo Include="Sdl3Gum" />
 		<InternalsVisibleTo Include="Sdl3Gum.Tests" />
+		<InternalsVisibleTo Include="GodotGum" />
+		<InternalsVisibleTo Include="GodotGum.Tests" />
 	</ItemGroup>
 
 	<Import Project="..\RuntimePackage.Analyzers.props" />

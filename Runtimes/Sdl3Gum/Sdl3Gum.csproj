@@ -29,6 +29,7 @@
 	<ItemGroup>
 		<!-- Gum.Color: SDL has no color type of its own. -->
 		<Compile Include="..\SkiaHost\Color.cs" Link="Color.cs" />
+		<Compile Include="..\SkiaHost\Cursor.MouseEvents.cs" Link="Input\Cursor.MouseEvents.cs" />
 	</ItemGroup>
 
 	<Import Project="..\SkiaPackages.props" />

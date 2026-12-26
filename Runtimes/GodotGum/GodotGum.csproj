@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Gum on Godot 4.7+ (.NET), desktop. Renders through SkiaGum into a SkiaGameRendering texture that
+		GumNode, a control the service adds under the game's node, shows and takes input through.
+	-->
+	<Import Project="..\RuntimePackage.props" />
+
+	<PropertyGroup>
+		<PackageId>Gum.Godot</PackageId>
+		<Description>Game UI framework for Godot in C#. Build menus, HUDs and inventories in code or in a free visual editor.</Description>
+		<PackageTags>gum;ui;gui;game-ui;gamedev;csharp;godot;godot4;skiasharp</PackageTags>
+		<Version>2026.12.21.1</Version>
+		<NoWarn>1591</NoWarn>
+		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+		<GumSkiaHostSymbol>GODOT</GumSkiaHostSymbol>
+		<!-- GumNode is created from code, never loaded from a res:// script path. -->
+		<GodotDisabledSourceGenerators>ScriptPathAttribute</GodotDisabledSourceGenerators>
+	</PropertyGroup>
+
+	<Import Project="..\PackageReadmes\PackageReadme.props" />
+
+	<Import Project="..\SkiaHost.props" />
+	<Import Project="..\SkiaInputHost.props" />
+
+	<!-- Gum.Color compiles into Gum.XnaCompat, as on Stride: with using Gum; and using Godot; Color would otherwise be ambiguous. -->
+	<PropertyGroup>
+		<DefineConstants>$(DefineConstants);GUM_COLOR_OPT_IN</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\SkiaHost\Color.cs" Link="Color.cs" />
+		<Compile Include="..\SkiaHost\Cursor.MouseEvents.cs" Link="Input\Cursor.MouseEvents.cs" />
+	</ItemGroup>
+
+	<Import Project="..\SkiaPackages.props" />
+
+	<ItemGroup>
+		<PackageReference Include="GodotSharp" Version="4.7.2" />
+		<!-- Generates the method table Godot needs to call GumNode's overrides. -->
+		<PackageReference Include="Godot.SourceGenerators" Version="4.7.2" PrivateAssets="all" />
+		<PackageReference Include="SkiaGameRendering.Godot" Version="0.29.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+		<ProjectReference Include="..\SkiaGum\SkiaGum.csproj" />
+	</ItemGroup>
+
+	<Import Project="..\RuntimePackage.Analyzers.props" />
+
+	<!-- Fails a consumer whose AssemblyName is GodotGum, which would overwrite this runtime's dll. See Gum.SilkNet's csproj. -->
+	<ItemGroup>
+		<None Include="build\Gum.Godot.targets" Pack="true" PackagePath="buildTransitive\Gum.Godot.targets" Visible="false" />
+	</ItemGroup>
+
+</Project>

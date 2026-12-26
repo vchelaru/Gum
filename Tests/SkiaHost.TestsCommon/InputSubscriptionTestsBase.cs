@@ -144,6 +144,56 @@ public abstract class InputSubscriptionTestsBase
         }
     }
 
+    // A slow trackpad reports less than one of the 120 units in a notch.
+    [Fact]
+    public void Scroll_BelowOneUnit_AddsUp()
+    {
+        IHostInputRig rig = CreateRig();
+        try
+        {
+            Service.Uninitialize();
+            rig.Initialize();
+
+            for (int i = 0; i < 300; i++)
+            {
+                rig.Scroll(0.005f);
+            }
+            IGumService.Default!.Cursor.Activity(0);
+
+            IGumService.Default.Cursor.ScrollWheelChange.ShouldBe(1);
+        }
+        finally
+        {
+            RestoreAll();
+        }
+    }
+
+    [Fact]
+    public void Scroll_BelowOneNotch_AddsUpOverFrames()
+    {
+        IHostInputRig rig = CreateRig();
+        try
+        {
+            Service.Uninitialize();
+            rig.Initialize();
+            ICursor cursor = IGumService.Default!.Cursor;
+            int ScrollOneFrame(float notches)
+            {
+                rig.Scroll(notches);
+                cursor.Activity(0);
+                return cursor.ScrollWheelChange;
+            }
+
+            int[] changes = { ScrollOneFrame(0.4f), ScrollOneFrame(0.4f), ScrollOneFrame(0.4f), ScrollOneFrame(1.4f), ScrollOneFrame(-0.7f), ScrollOneFrame(-1.2f) };
+
+            changes.ShouldBe(new[] { 0, 0, 1, 1, 0, -1 });
+        }
+        finally
+        {
+            RestoreAll();
+        }
+    }
+
     [Fact]
     public void Uninitialize_DoesNotDisposeACustomKeyboard()
     {

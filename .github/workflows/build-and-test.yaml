@@ -846,6 +846,8 @@ jobs:
       #   - Sdl3Gum.Tests                  (SDL3 + SDL_Renderer runtime: SkiaGum renderer +
       #                                     SDL events fed to HandleEvent; CPU raster
       #                                     SKSurface, no SDL window, headless)
+      #   - GodotGum.Tests                 (Godot runtime: SkiaGum renderer + the values
+      #                                     of Godot events; no Godot needed, headless)
       #   - UnityGum.Tests                 (Unity runtime: SkiaGum renderer + host-
       #                                     pushed input; no Unity needed. #5506)
       #   - StrideGum.Tests                (Gum.Stride runtime: SkiaGum renderer +

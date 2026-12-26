@@ -26,6 +26,7 @@
       "Tests\\StrideGum.GpuTests.D3D12\\StrideGum.GpuTests.D3D12.csproj",
       "Tests\\KniSkiaGum.Tests\\KniSkiaGum.Tests.csproj",
       "Tests\\Sdl3Gum.Tests\\Sdl3Gum.Tests.csproj",
+      "Tests\\GodotGum.Tests\\GodotGum.Tests.csproj",
       "Tests\\Gum.ProjectServices.SkiaGum.Tests\\Gum.ProjectServices.SkiaGum.Tests.csproj",
       "Tests\\Gum.Cli.Tests\\Gum.Cli.Tests.csproj",
       "Tests\\RaylibGum.Tests\\RaylibGum.Tests.csproj",

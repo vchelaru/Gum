@@ -11,13 +11,11 @@ namespace Gum.Input;
 /// <summary>
 /// Keyboard for SDL3. The app owns SDL's event loop and forwards events through <c>GumService.HandleEvent</c>;
 /// key events update the held-key set this keyboard is polled from, and <c>SDL_EVENT_TEXT_INPUT</c> supplies typed text.
-/// <see cref="TablePolledKeyboard{TDeviceKey}"/> derives push/release edges and key repeat from the held set.
+/// <see cref="EventKeyboard{TDeviceKey}"/> derives push/release edges and key repeat from the held set.
 /// Not tied to SDL_Renderer: any SDL3 host can feed it.
 /// </summary>
-public class Keyboard : TablePolledKeyboard<SDL.Scancode>
+public class Keyboard : EventKeyboard<SDL.Scancode>
 {
-    private readonly HashSet<SDL.Scancode> _held = new HashSet<SDL.Scancode>();
-
     /// <summary>Creates a keyboard with no key held. Feed it SDL events with <see cref="HandleSdlEvent"/>.</summary>
     public Keyboard() : base(GumToSdl)
     {
@@ -29,10 +27,10 @@ public class Keyboard : TablePolledKeyboard<SDL.Scancode>
         switch ((SDL.EventType)sdlEvent.Type)
         {
             case SDL.EventType.KeyDown:
-                _held.Add(sdlEvent.Key.Scancode);
+                SetKey(sdlEvent.Key.Scancode, true);
                 break;
             case SDL.EventType.KeyUp:
-                _held.Remove(sdlEvent.Key.Scancode);
+                SetKey(sdlEvent.Key.Scancode, false);
                 break;
             case SDL.EventType.TextInput:
                 string? text = Marshal.PtrToStringUTF8(sdlEvent.Text.Text);
@@ -43,7 +41,7 @@ public class Keyboard : TablePolledKeyboard<SDL.Scancode>
                 break;
             case SDL.EventType.WindowFocusLost:
                 // SDL sends no key-up for keys still held when the window loses focus.
-                _held.Clear();
+                ReleaseKeys();
                 break;
         }
     }
@@ -52,7 +50,7 @@ public class Keyboard : TablePolledKeyboard<SDL.Scancode>
     protected override bool IsDeviceKeyPressed(SDL.Scancode key) => IsKeyPressed(key);
 
     /// <summary>Whether the scancode is held. Virtual so a scripted keyboard can answer the poll.</summary>
-    protected virtual bool IsKeyPressed(SDL.Scancode key) => _held.Contains(key);
+    protected virtual bool IsKeyPressed(SDL.Scancode key) => base.IsDeviceKeyPressed(key);
 
     /// <summary>
     /// Maps Gum keys to SDL scancodes (physical key positions, like XNA's Keys). Keys SDL or Gum do not have in common

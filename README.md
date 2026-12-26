@@ -37,7 +37,7 @@ Add the package for your engine. Each name links to its setup guide:
 | [FNA](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/monogame-kni-fna) | `dotnet add package Gum.FNA` |
 | [Silk.NET](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/silk.net) | `dotnet add package Gum.SilkNet` |
 | [Stride](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum/stride) | `dotnet add package Gum.Stride` |
-| [Unity, SDL3, .NET MAUI and others](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum) | See the guides |
+| [Godot, Unity, SDL3, .NET MAUI and others](https://docs.flatredball.com/gum/code/getting-started/setup/adding-initializing-gum) | See the guides |
 
 Then connect Gum to your game. Most engines use the same three calls:
 

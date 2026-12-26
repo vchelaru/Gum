@@ -32,7 +32,7 @@ public partial class Cursor
     }
 
     // Silk reports a per-event scroll delta in notches; the shared half keeps the running total.
-    private void HandleScroll(IMouse mouse, ScrollWheel wheel) => AddScrollUnits((int)(wheel.Y * ScrollUnitsPerNotch));
+    private void HandleScroll(IMouse mouse, ScrollWheel wheel) => AddScrollUnits(wheel.Y * ScrollUnitsPerNotch);
 
     /// <summary>
     /// Reads the mouse for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it to

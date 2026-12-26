@@ -45,6 +45,10 @@ raylib and Skia render shapes natively. MonoGame's shape rendering comes from th
 
 `Samples/Sdl3Gum/` is the "write your own backend" reference: SDL3's `SDL_Renderer` drawing Sprite and NineSlice over GumCommon alone, from code and from its own small `.gumx`. It is not a feature sample; don't mirror feature screens into it. See [[gum-runtime-systemmanagers-init]].
 
+## Godot sample (GodotGumSample)
+
+`Samples/GodotGum/GodotGumSample` is also the runtime's test inside the engine: `--input-test` sends Godot's own input events and checks Gum, Godot's controls and the game (`AutomatedRun.cs`, run command in its README). Focus, input passing to the game, resizing and drawing are checked only there, because Godot objects need the running engine; `Tests/GodotGum.Tests` covers the rest.
+
 ## Multi-service sample (MultiGumServiceSample)
 
 `Samples/MultiGumServiceSample/` runs two `GumService`s in one MonoGame window, each loading its own `.gumj` from `Content/Game` and `Content/Editor`. Its screens are generated JSON, so edit them in the Gum tool or by script, and run `gumcli check` on both projects afterward.

@@ -28,6 +28,7 @@ macos-3 Tests/Gum.NetStandard.Tests
 macos-3 Tests/SilkNetGum.Tests
 macos-3 Tests/KniSkiaGum.Tests
 macos-3 Tests/Sdl3Gum.Tests
+macos-3 Tests/GodotGum.Tests
 macos-3 Tests/UnityGum.Tests
 macos-3 Tests/StrideGum.Tests
 macos-3 Tests/BrutalGum.OGL.Tests

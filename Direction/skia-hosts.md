@@ -72,6 +72,7 @@ Still open, in order of value: Vulkan in the Stride smoke test if it works windo
 | `UnityGum` | SGR Unity package | Push model: the host pushes input each frame (`GumRenderer`, `GumInput`). Experimental, Unity 6+. |
 | `SilkNetGum` | Its own GL `GRContext` | See "Silk.NET" below. |
 | `Sdl3Gum` | SGR `SkiaGameRendering.Sdl3.Renderer` texture, owned by `GumService` | The game owns SDL's window, renderer and event loop and calls `HandleEvent` per polled event. SDL renderers `direct3d11` and `opengl` only. |
+| `GodotGum` | SGR `SkiaGameRendering.Godot` texture, owned by `GumService` | Gum adds a `CanvasLayer` with one `TextureRect` under the game's node; Godot draws the texture and passes that control the input. Needs the thread model "Safe", where Godot's render thread is the main thread. |
 
 `StrideGum` and `UnityGum` no longer have a CPU path. An unsupported graphics API throws a
 `NotSupportedException` that names it; plain `net10.0` Stride supports Vulkan only. Stride has been built
@@ -87,9 +88,6 @@ same change.
 
 ## Next candidates
 
-- **Godot.** SGR already has the adapter (Vulkan, D3D12, Metal, GL compatibility; render target only, no
-  direct canvas). ADR-0020 scopes Godot in with no scheduled work, to be built when someone asks. When it is
-  built, pair it with one improvement from the table above.
 - Any other engine: start with its row in SGR's README table. If the row is missing, the first job is an SGR
   adapter, not a Gum workaround.
 
@@ -136,3 +134,6 @@ same change.
   `Create`/`EnsureSize` branch. Merging waits for the SGR package; until then the runtime references SGR by source.
 - 2026-12-26: Silk.NET, BRUTAL and raylib take their key table from `GlfwKeyCodes`. Duplication removed: three
   copies of the same 104 entries. `KeyTablePins` checks every entry against the engine's own key names.
+- 2026-12-26: Added `GodotGum` over SGR's `SkiaGameRendering.Godot`. Rule 2: `EventKeyboard<TDeviceKey>` (GumCommon) and
+  `Runtimes/SkiaHost/Cursor.MouseEvents.cs` hold the keys and mouse state of a host whose engine sends events.
+  Duplication removed: Sdl3Gum's own held-key set and mouse fields.

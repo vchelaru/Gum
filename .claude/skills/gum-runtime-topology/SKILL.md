@@ -23,7 +23,7 @@ Gum has **no single "runtime" assembly**. The same `RenderingLibrary.*` / `GumCo
 
 ## Render backends
 
-XNA-family (`MonoGameGum`, `KniGum`, `FnaGum`), `RaylibGum`, `SkiaGum` (+ hosts `SkiaGum.Maui`, `SkiaGum.Wpf`, and the game hosts `SilkNetGum`, `KniSkiaGum`, `StrideGum`, `BrutalGum.*`, `UnityGum`, `Sdl3Gum`), `SokolGum`. For the per-runtime file-sharing/unification pattern see [gum-cross-platform-unification](../gum-cross-platform-unification/SKILL.md).
+XNA-family (`MonoGameGum`, `KniGum`, `FnaGum`), `RaylibGum`, `SkiaGum` (+ hosts `SkiaGum.Maui`, `SkiaGum.Wpf`, and the game hosts `SilkNetGum`, `KniSkiaGum`, `StrideGum`, `BrutalGum.*`, `UnityGum`, `Sdl3Gum`, `GodotGum`), `SokolGum`. For the per-runtime file-sharing/unification pattern see [gum-cross-platform-unification](../gum-cross-platform-unification/SKILL.md).
 
 ### Shapes are NOT MonoGame/Skia-only — no backend is the outlier
 

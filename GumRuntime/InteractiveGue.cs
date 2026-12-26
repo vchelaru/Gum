@@ -2003,6 +2003,20 @@ public static class GueInteractiveExtensionMethods
             InteractiveGue.EndCursorWalk(previousWorldCache);
         }
     }
+
+    /// <summary>
+    /// The element the cursor is over in <paramref name="roots"/>, last root first, or null. For a cursor with no
+    /// button or wheel activity this only hit-tests: it raises no event and changes no control.
+    /// </summary>
+    internal static InteractiveGue? FindVisualOver(IList<GraphicalUiElement> roots, ICursor cursor)
+    {
+        cursor.VisualOver = null;
+        // The cursor has usually moved since the last hit test, which is not the pointer rolling over anything.
+        HandledActions actions = new HandledActions { HandledRollOver = true };
+        DoUiActivityOnRoots(roots, cursor, ref actions);
+        return cursor.VisualOver;
+    }
+
     public static void DoUiActivityRecursively(IList<GraphicalUiElement> gues, ICursor cursor, IInputReceiverKeyboard keyboard, double currentGameTimeInSeconds) =>
         DoUiActivityRecursively(gues, cursor, keyboard, currentGameTimeInSeconds, dispatchToFocusedReceiver: true);
 

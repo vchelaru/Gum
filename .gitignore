@@ -113,3 +113,6 @@ Samples/UnityGum/*.sln
 Samples/UnityGum/*.slnx
 Samples/UnityGum/.vsconfig
 Samples/UnityGum/smoke-result*.txt
+
+# Godot sample project: the editor regenerates this.
+.godot/
