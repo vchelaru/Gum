@@ -163,10 +163,14 @@ public class EditorTemplateTests
     {
         // The code theme sets Colors.TextPrimary, which every stock V3 visual's text reads; the
         // Standard template spells that as Styles.White.
+        // ButtonConfirm and ButtonDeny are the exception: that gray suits the theme's dark controls and is
+        // unreadable on their green and red fills (#9932).
+        string[] whiteTextButtons = { "Editor/ButtonConfirm", "Editor/ButtonDeny" };
         GumProjectSave project = LoadEditor();
 
         List<string> offenders = new();
-        foreach (ElementSave element in project.Components.Cast<ElementSave>().Concat(project.Screens))
+        foreach (ElementSave element in project.Components.Cast<ElementSave>().Concat(project.Screens)
+            .Where(element => !whiteTextButtons.Contains(element.Name)))
         {
             Dictionary<string, string> types = element.Instances.ToDictionary(i => i.Name, i => i.BaseType);
             foreach (StateSave state in element.AllStates)

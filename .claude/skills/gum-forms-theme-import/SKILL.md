@@ -26,6 +26,7 @@ the other themes (`ButtonStandard`→`Button`, `ColorPickerStandard`, `ExpanderS
 the `Dark`/`Light` shades baked from `Primary`, `Danger` and `Success`. Only the controls the code theme restyles differ
 from Standard (outline rectangles, recessed/panel backgrounds, selection, slider thumb width;
 `EditorTemplateTests` pins each), and Text instances use `TextPrimary` where Standard uses `White`.
+`ButtonConfirm` and `ButtonDeny` keep `White`, because that gray is unreadable on green and red.
 Standard's `Behaviors/` (TreeView, SettingsView, ...) ride along in the theme folder.
 
 ## Porting a new theme (#3527): do the landmines up front, not reactively
