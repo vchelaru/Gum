@@ -52,6 +52,8 @@ Every new file must be added to SUMMARY.md with a 2-space indent per nesting lev
 
 Paths in SUMMARY.md are relative to `docs/`.
 
+The platform pages under **Setup** are ordered by what we promote: game engines first, then lower-level libraries, then app frameworks, with niche hosts such as KNI with Skia just above **Other Engines**. Put a new platform in its group instead of at the end, and give the cards in `adding-initializing-gum/README.md` the same order.
+
 ## README.md as Section Landing Pages
 
 A `README.md` inside a folder is the section's landing page. In SUMMARY.md, link it as `folder/README.md`. Sub-pages of that section are indented under it.
