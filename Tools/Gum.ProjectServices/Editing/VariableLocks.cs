@@ -18,6 +18,12 @@ namespace Gum.ProjectServices.Editing;
 public sealed record VariableLock(ReferenceSetter? Setter = null, StateSaveCategory? ForcedCategory = null, InstanceSave? LockedInstance = null,
     InstanceSave? InheritedInstance = null, ElementSave? CategoryOwner = null)
 {
+    /// <summary>
+    /// Whether the stored value can still be cleared (Make Default, <c>clearVariable</c>). A value under a forced category never
+    /// shows, but new states of the category take it, so it can be removed (#9922).
+    /// </summary>
+    public bool AllowsClear => ForcedCategory != null;
+
     /// <summary>What locks the variable, as the end of a sentence that says it can't be set.</summary>
     public string Describe()
     {
@@ -74,8 +80,14 @@ public class VariableLocks
     /// <summary>What locks <paramref name="variableName"/>, or null when it can be edited.</summary>
     /// <param name="variableName">The name on the instance or element, without the instance's name. An exposed variable goes
     /// by its exposed name.</param>
-    public VariableLock? Find(string variableName) =>
-        FindOwn(variableName) ?? GetOthersInRow(variableName).Select(FindOwn).FirstOrDefault(item => item != null);
+    public VariableLock? Find(string variableName) => FindInRow(variableName).FirstOrDefault();
+
+    /// <summary>What keeps <paramref name="variableName"/>'s value from being cleared, or null when it can be.</summary>
+    /// <param name="variableName">The name, as for <see cref="Find"/>.</param>
+    public VariableLock? FindForClear(string variableName) => FindInRow(variableName).FirstOrDefault(item => !item.AllowsClear);
+
+    private IEnumerable<VariableLock> FindInRow(string variableName) =>
+        new[] { variableName }.Concat(GetOthersInRow(variableName)).Select(FindOwn).OfType<VariableLock>();
 
     private VariableLock? FindOwn(string variableName)
     {
