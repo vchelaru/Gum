@@ -211,6 +211,52 @@ public class EditLockedVariableTests : BaseTestClass
         Value(project, "Play.BackAlpha").ShouldBeNull();
     }
 
+    // A state of the screen's own category must keep the variable, so it takes the default state's value.
+    [Fact]
+    public void ClearVariable_OfACoveredInstanceValueInTheScreensOwnCategoryState_TakesTheDefaultStatesValue()
+    {
+        string project = CreateFormsProject();
+        const string big = "\"element\": \"Menu\", \"category\": \"Looks\", \"state\": \"Big\", \"name\": \"Play.BackAlpha\"";
+        CliTestHelper setup = Edit(project, $$"""
+            { "op": "exposeVariable", "element": "{{Button}}", "instance": "Background", "variable": "Alpha", "name": "BackAlpha" },
+            { "op": "addScreen", "name": "Menu" },
+            { "op": "addInstance", "element": "Menu", "name": "Play", "type": "{{Button}}" },
+            { "op": "addCategory", "element": "Menu", "name": "Looks" },
+            { "op": "addState", "element": "Menu", "category": "Looks", "name": "Big" },
+            { "op": "setVariable", "element": "Menu", "name": "Play.BackAlpha", "value": 5 },
+            { "op": "setVariable", {{big}}, "value": 9 },
+            { "op": "setVariable", "element": "{{Button}}", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 200 }
+            """);
+        setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
+
+        CliTestHelper set = Edit(project, $$"""{ "op": "setVariable", {{big}}, "value": 7 }""");
+        CliTestHelper cleared = Edit(project, $$"""{ "op": "clearVariable", {{big}} }""");
+
+        set.ExitCode.ShouldNotBe(0);
+        cleared.ExitCode.ShouldBe(0, cleared.StandardOutput + cleared.StandardError);
+        new ProjectLoader().Load(project).Project!.Screens.Single().Categories.Single().States.Single()
+            .GetValue("Play.BackAlpha").ShouldBe(5);
+        Value(project, "Play.BackAlpha").ShouldBe(5);
+    }
+
+    // The tool shows this text as one row per parameter, which clears the same way (ForcedCategoryShaderRowScenarioTests).
+    [Fact]
+    public void ClearVariable_OfCoveredShaderParameters_RemovesThem()
+    {
+        string project = CreateFormsProject();
+        CliTestHelper setup = Edit(project, $$"""
+            { "op": "addInstance", "element": "{{Button}}", "name": "Box", "type": "Container" },
+            { "op": "setVariable", "element": "{{Button}}", "name": "Box.ShaderParameters", "value": "Thickness=4.0" },
+            { "op": "setVariable", "element": "{{Button}}", "category": "ButtonCategory", "state": "Enabled", "name": "Box.ShaderParameters", "value": "Thickness=9.0" }
+            """);
+        setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
+
+        CliTestHelper cleared = Edit(project, $$"""{ "op": "clearVariable", "element": "{{Button}}", "name": "Box.ShaderParameters" }""");
+
+        cleared.ExitCode.ShouldBe(0, cleared.StandardOutput + cleared.StandardError);
+        ButtonValue(project, "Box.ShaderParameters").ShouldBeNull();
+    }
+
     [Fact]
     public void ClearVariable_OfAValueALineSets_FailsAndNamesTheLine()
     {
