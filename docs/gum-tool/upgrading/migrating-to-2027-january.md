@@ -307,6 +307,10 @@ container.Alpha = 255;
 
 This lets a Container fade a whole group without the cost of a render target. See [Alpha and Children](../gum-elements/general-properties/alpha.md#alpha-and-children).
 
+### Shadows of Outlined Shapes on SkiaSharp Are Full Size
+
+On SkiaSharp, a `RectangleRuntime` or `CircleRuntime` with a fill and an outline now casts a shadow as large as the shape, as on the other runtimes. Before, the shadow was smaller by the outline's width on each side. Shapes without an outline look the same.
+
 ### LottieAnimation on SkiaSharp Advances With Update
 
 On SkiaSharp, a LottieAnimation now advances when Gum updates. Before, it followed the clock, so it also played while hidden and in projects that only draw Gum.

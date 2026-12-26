@@ -40,20 +40,21 @@ public class Circle : RenderableShapeBase
 
     protected override bool DrawsBlurredShadow => true;
 
+    protected override bool IsFillInset => IsFilled && FillRadiusInset > 0f;
+
     public override void DrawBound(SKRect boundingRect, SKCanvas canvas, float absoluteRotation)
     {
         var paint = GetCachedPaint(boundingRect, absoluteRotation);
         var radius = System.Math.Min(boundingRect.Width, boundingRect.Height) / 2.0f;
+        SKPaint? shadowPaint = BeginShadow(canvas, paint);
+        if (shadowPaint != null)
+        {
+            canvas.DrawCircle(boundingRect.MidX, boundingRect.MidY, radius, shadowPaint);
+            EndShadow(canvas, paint);
+        }
         if (IsFilled)
         {
             radius = System.Math.Max(0f, radius - FillRadiusInset);
-        }
-        SKPaint? shadowPaint = GetShadowPaint();
-        if (shadowPaint != null)
-        {
-            SaveAtShadowOffset(canvas);
-            canvas.DrawCircle(boundingRect.MidX, boundingRect.MidY, radius, shadowPaint);
-            canvas.Restore();
         }
         canvas.DrawCircle(boundingRect.MidX, boundingRect.MidY, radius, paint);
     }
