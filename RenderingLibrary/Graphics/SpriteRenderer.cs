@@ -157,17 +157,9 @@ public class SpriteRenderer
     public static bool SnapPositionEvenWhenScaled = true;
 
     /// <summary>
-    /// Added to a draw's origin at fractional scale (see <see cref="ShouldApplyTieBreakBias"/>). An
-    /// edge or texel boundary that lands exactly on a pixel center is resolved by float noise that
-    /// depends on the absolute position and varies along a stretched quad, so a glyph rasterizes
-    /// differently once its block moves and a NineSlice's middle pieces step by a pixel along their
-    /// edges. The bias moves those ties off the exact boundary; it is far smaller than a pixel.
-    /// </summary>
-    private const float TieBreakBiasInScreenPixels = 1f / 64f;
-
-    /// <summary>
-    /// Whether a draw gets <see cref="TieBreakBiasInScreenPixels"/>: every unrotated draw at a
-    /// fractional effective scale, snapped (font glyphs) or not (NineSlice pieces, sprites). At
+    /// Whether a draw gets <see cref="Camera.TieBreakBiasInScreenPixels"/>: every unrotated draw at a
+    /// fractional effective scale, snapped (font glyphs) or not (NineSlice pieces, sprites), whose middle
+    /// pieces would otherwise step by a pixel along their edges. At
     /// integer scale both the origin and the size snap to whole pixels, so there are no ties to break
     /// and the output is unchanged.
     /// </summary>
@@ -971,8 +963,8 @@ public class SpriteRenderer
 
         if (ShouldApplyTieBreakBias(isRotationNearZero, offsetPixel, isIntegerScale))
         {
-            position.X += TieBreakBiasInScreenPixels / CurrentZoom;
-            position.Y += TieBreakBiasInScreenPixels / CurrentZoom;
+            position.X += Camera.TieBreakBiasInScreenPixels / CurrentZoom;
+            position.Y += Camera.TieBreakBiasInScreenPixels / CurrentZoom;
         }
 
         if (DrawCommandObserver != null || DrawObserver != null)
