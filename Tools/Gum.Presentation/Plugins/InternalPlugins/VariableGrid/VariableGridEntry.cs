@@ -133,8 +133,11 @@ public class VariableGridEntry
     /// </summary>
     private readonly bool _isBaseTypeThatMustKeepAValue;
 
-    /// <summary>Whether the row's context menu should offer "Make Default" (false for the Name variable, reference-assigned rows, and the BaseType row of a component or instance).</summary>
-    public bool SupportsMakeDefault { get; }
+    /// <summary>Whether the row's context menu should offer "Make Default" (false for the Name variable, rows whose value can't be cleared, and the BaseType row of a component or instance).</summary>
+    public bool SupportsMakeDefault => _variableName != "Name" && !IsAssignedByReference && !_isBaseTypeThatMustKeepAValue && !IsClearLocked;
+
+    /// <summary>What makes the row read-only, when that is a category state applied on top of the edited one; otherwise null.</summary>
+    public VariableLock? Lock { get; init; }
 
     /// <summary>Whether this row's value comes from a <c>VariableReferences</c> assignment rather than being authored directly.</summary>
     public bool IsAssignedByReference { get; }
@@ -196,7 +199,7 @@ public class VariableGridEntry
     {
         get
         {
-            if (InstanceSave?.Locked == true && RootVariableName != "Locked")
+            if (IsInstanceLocked)
             {
                 return true;
             }
@@ -207,6 +210,11 @@ public class VariableGridEntry
             return false;
         }
     }
+
+    private bool IsInstanceLocked => InstanceSave?.Locked == true && RootVariableName != "Locked";
+
+    // A read-only row can still be cleared when its lock allows that.
+    private bool IsClearLocked => IsReadOnly && (IsInstanceLocked || Lock?.AllowsClear != true);
 
     /// <summary>Whether the variable is absent from the selected state (i.e. inheriting its value rather than authoring one explicitly).</summary>
     public bool IsDefault
@@ -395,8 +403,6 @@ public class VariableGridEntry
 
         _isBaseTypeThatMustKeepAValue = RootVariableName == "BaseType"
             && (instanceSave != null || stateListCategoryContainer is ComponentSave);
-
-        SupportsMakeDefault = variableName != "Name" && !IsAssignedByReference && !_isBaseTypeThatMustKeepAValue && !IsReadOnly;
 
         var alreadyHasSpaces = RootVariableName.Contains(' ');
         DisplayName = alreadyHasSpaces
@@ -921,7 +927,7 @@ public class VariableGridEntry
         // Clearing saves, and so does the reaction to it: one write per file once both are done.
         using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
-        if (_isBaseTypeThatMustKeepAValue || IsReadOnly)
+        if (_isBaseTypeThatMustKeepAValue || IsClearLocked)
         {
             // Reached by a multi-select, where the wrapper does not read SupportsMakeDefault.
             return;

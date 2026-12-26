@@ -94,7 +94,8 @@ public class ElementSaveDisplayer
         Dictionary<string, object>? PropertiesToSetOnDisplayer = null,
         string? ReferenceSource = null,
         string? CategoryColorName = null,
-        IReadOnlyList<CategorySetting>? SetBy = null);
+        IReadOnlyList<CategorySetting>? SetBy = null,
+        VariableLock? Lock = null);
 
     #endregion
 
@@ -381,6 +382,7 @@ public class ElementSaveDisplayer
                 propertyList[i] = property with
                 {
                     IsReadOnly = true,
+                    Lock = new VariableLock(ForcedCategory: category),
                     ToolTipText = $"A \"{category.Name}\" state is always applied on top of this state and sets this variable, " +
                         $"so a value here never shows. Edit it in the \"{category.Name}\" states."
                 };
@@ -828,7 +830,10 @@ public class ElementSaveDisplayer
             _editVariableService,
             _typeManager,
             _clipboardService
-            );
+            )
+        {
+            Lock = propertyData.Lock,
+        };
 
         // Override the display name if specified in PropertyData
         if (!string.IsNullOrEmpty(propertyData.DisplayName))

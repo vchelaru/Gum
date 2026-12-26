@@ -680,7 +680,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             RefuseHiddenVariable(instance, VariableSave.GetRootName(variableName));
         }
-        RefuseLockedVariable(element, instance, state, requestedName, variableName, "set");
+        RefuseLockedVariable(element, instance, state, requestedName, variableName, isClear: false);
         if (category != null && OwnCategorySelector.IsOwnSelector(element, state, variableName))
         {
             throw new EditException($"\"{requestedName}\" picks a state of \"{category.Name}\", so a state of \"{category.Name}\" cannot set it (GUM0003).");
@@ -763,14 +763,15 @@ public partial class ProjectEditService : IProjectEditService
     }
 
     private static void RefuseLockedVariable(ElementSave element, InstanceSave? instance, StateSave state, string requestedName,
-        string variableName, string whatFails)
+        string variableName, bool isClear)
     {
         // An exposed name is the element's own row, which a locked instance leaves editable.
         InstanceSave? editedInstance = VariableSave.GetSourceObject(requestedName) == null ? null : instance;
         string editedName = editedInstance == null ? requestedName : VariableSave.GetRootName(variableName);
-        if (new VariableLocks(element, editedInstance, state).Find(editedName) is { } locked)
+        VariableLocks locks = new VariableLocks(element, editedInstance, state);
+        if ((isClear ? locks.FindForClear(editedName) : locks.Find(editedName)) is { } locked)
         {
-            throw new EditException($"\"{requestedName}\" can't be {whatFails}: {locked.Describe()}");
+            throw new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
         }
     }
 
@@ -1208,7 +1209,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
         }
-        RefuseLockedVariable(element, instance, state, requestedName, variableName, "cleared");
+        RefuseLockedVariable(element, instance, state, requestedName, variableName, isClear: true);
         IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
         if (variable != null)

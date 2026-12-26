@@ -226,7 +226,7 @@ public class CompositeMemberLogic
         // Folding the composite into that batching is a possible future optimization; today the extra
         // refreshes are an accepted, harmless cost.
 
-        if (!composite.IsReadOnly)
+        if (triple.ChannelMembers.All(channel => channel.SupportsMakeDefault))
         {
             composite.AddContextMenuItem("Make Default", (_, _) => HandleMakeDefault(triple.ChannelMembers), ContextMenuIconKeys.ResetToDefault);
         }

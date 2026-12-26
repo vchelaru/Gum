@@ -1577,7 +1577,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         foreach (ShaderParameterInfo parameter in parameters)
         {
             List<InstanceMember> variableMembers = instance != null && stateSave != null && element != null
-                ? CreateShaderParameterVariableMembers(parameter, shaderFile, instance, element, stateSave, textMember.IsReadOnly)
+                ? CreateShaderParameterVariableMembers(parameter, shaderFile, instance, element, stateSave, textMember.Entry)
                 : new List<InstanceMember>();
 
             if (variableMembers.Count > 0)
@@ -1591,11 +1591,14 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             }
 
             // A parameter no variable name can stand for stays on the saved text.
+            // Written through the entry: a read-only text member has no setter, and Make Default can still shorten the text.
             foreach (SyntheticVariableRow row in ShaderParameterRows.Build(
-                new[] { parameter }, () => textMember.Value as string, text => textMember.Value = text))
+                new[] { parameter }, () => textMember.Value as string,
+                text => textMember.Entry.SetValue(textMember.Entry.Instance, text, VariablePropertyCommitType.Full)))
             {
                 InstanceMember member = CreateInstanceMember(row);
                 member.IsReadOnly = textMember.IsReadOnly;
+                member.SupportsMakeDefault = textMember.SupportsMakeDefault;
                 category.Members.Insert(index, member);
                 index++;
             }
@@ -1610,7 +1613,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     /// a float.
     /// </summary>
     private List<InstanceMember> CreateShaderParameterVariableMembers(ShaderParameterInfo parameter, string? shaderFile,
-        InstanceSave instance, ElementSave element, StateSave stateSave, bool isReadOnly)
+        InstanceSave instance, ElementSave element, StateSave stateSave, VariableGridEntry textEntry)
     {
         List<InstanceMember> members = new List<InstanceMember>();
         bool isVector = parameter.Count > 1;
@@ -1632,7 +1635,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             members.Add(CreateShaderParameterVariableMember(
                 new ShaderParameterVariableBinding(parameter, legacyTextName),
                 ShaderVariableNaming.GetVariableName(shaderFile, parameter.Name),
-                parameter.Name, instance, element, stateSave, isReadOnly, setByReference));
+                parameter.Name, instance, element, stateSave, textEntry, setByReference));
             return members;
         }
 
@@ -1647,7 +1650,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             bindings.Add(binding);
             rootNames.Add(ShaderVariableNaming.GetVariableName(shaderFile, parameter.Name, i, parameter.Count));
             components.Add(CreateShaderParameterVariableMember(
-                binding, rootNames[i], ShaderParameterRows.GetComponentRowName(parameter, i), instance, element, stateSave, isReadOnly,
+                binding, rootNames[i], ShaderParameterRows.GetComponentRowName(parameter, i), instance, element, stateSave, textEntry,
                 setByReference, displayName: ShaderParameterRows.GetComponentLabel(i), showDetail: false));
         }
 
@@ -1721,10 +1724,11 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     }
 
     /// <param name="rootName">The instance relative variable name (<c>Outline_Thickness</c>).</param>
+    /// <param name="textEntry">The row of the <c>ShaderParameters</c> text, whose lock the parameter's row shares.</param>
     /// <param name="setByReference">The right side of the reference setting each instance relative variable.</param>
     /// <param name="showDetail">False for a vector component, whose row shows the detail once for every component.</param>
     private InstanceMember CreateShaderParameterVariableMember(ShaderParameterVariableBinding binding, string rootName,
-        string rowName, InstanceSave instance, ElementSave element, StateSave stateSave, bool isReadOnly,
+        string rowName, InstanceSave instance, ElementSave element, StateSave stateSave, VariableGridEntry textEntry,
         Dictionary<string, string> setByReference, string? displayName = null, bool showDetail = true)
     {
         // Like an ordinary row, a reference makes the row read only.
@@ -1733,7 +1737,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             attributes: null,
             converter: null,
             componentType: binding.ValueType,
-            isReadOnly: isReadOnly || isSetByReference,
+            isReadOnly: textEntry.IsReadOnly || isSetByReference,
             isAssignedByReference: isSetByReference,
             isVariable: true,
             stateSave,
@@ -1755,6 +1759,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _typeManager,
             _clipboardService)
         {
+            Lock = textEntry.Lock,
             ShaderBinding = binding,
             GridName = rowName,
             DisplayName = displayName ?? rowName,

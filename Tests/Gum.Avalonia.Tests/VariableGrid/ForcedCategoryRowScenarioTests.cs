@@ -161,6 +161,147 @@ public class ForcedCategoryRowScenarioTests
         grid.Member("Visible").IsReadOnly.ShouldBeFalse();
     }
 
+    // The value under the category never shows, but a new state of the category takes it (#9922).
+    [AvaloniaFact]
+    public void MakeDefault_OnACoveredDefaultValue_RemovesIt_KeepsTheRowReadOnly_AndUndoRestoresIt()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
+        button.GetDefaultStateOrThrow().SetValue("Ring.Visible", false, "bool");
+        grid.Select(button);
+        grid.Select(ring);
+
+        grid.PickRowMenuItem("Visible", grid.RowMenu("Visible").Single(header => header.StartsWith("Make Default")));
+
+        VariableGridHarness.StoredValue(button, "Ring.Visible").ShouldBeNull();
+        VariableGridHarness.StoredValue(grid.ReadSaved(button), "Ring.Visible").ShouldBeNull();
+        grid.Member("Visible").IsReadOnly.ShouldBeTrue();
+        grid.ShowsSetMarker("Visible").ShouldBeFalse();
+
+        grid.Undo();
+        VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Ring.Visible").ShouldBe(false);
+    }
+
+    [AvaloniaFact]
+    public void MakeDefault_OnACoveredColor_RemovesEveryChannel_AndOneUndoRestoresThem()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
+        SetStroke(button.GetDefaultStateOrThrow(), 99);
+        grid.Select(button);
+        grid.Select(ring);
+
+        grid.PickRowMenuItem("StrokeColor", "Make Default");
+
+        StrokeOf(button).ShouldBe(new object?[] { null, null, null });
+        grid.Member("StrokeColor").IsReadOnly.ShouldBeTrue();
+
+        grid.Undo();
+        StrokeOf(grid.SelectedState.SelectedElement!).ShouldBe(new object?[] { 99, 99, 99 });
+    }
+
+    // A line on one channel still locks the whole color, in the tab and in gumcli's check.
+    [AvaloniaFact]
+    public void MakeDefault_OnACoveredColorWithALineOnOneChannel_IsNotOffered()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
+        StateSave state = button.GetDefaultStateOrThrow();
+        SetStroke(state, 99);
+        state.VariableLists.Add(new VariableListSave<string>
+            { Name = "Ring.VariableReferences", Type = "string", Value = new List<string> { "StrokeRed = StrokeWidth" } });
+        grid.Select(button);
+        grid.Select(ring);
+
+        grid.RowMenu("StrokeColor").ShouldNotContain("Make Default");
+        new VariableLocks(button, ring, state).FindForClear("StrokeGreen").ShouldNotBeNull().Setter.ShouldNotBeNull();
+    }
+
+    [AvaloniaFact]
+    public void MakeDefault_OnACoveredValueOfALockedInstance_IsNotOffered_AndChangesNothing()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
+        StateSave state = button.GetDefaultStateOrThrow();
+        state.SetValue("Ring.Visible", false, "bool");
+        ring.Locked = true;
+        grid.Select(button);
+        grid.Select(ring);
+
+        grid.RowMenu("Visible").ShouldNotContain(header => header.StartsWith("Make Default"));
+        grid.Member("Visible").IsDefault = true;
+
+        VariableGridHarness.StoredValue(button, "Ring.Visible").ShouldBe(false);
+        new VariableLocks(button, ring, state).FindForClear("Visible").ShouldNotBeNull().LockedInstance.ShouldBe(ring);
+    }
+
+    // Both buttons store a value their own type's category covers.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MakeDefault_OnTheCoveredExposedValueOfAnInstance_RemovesIt(bool areBothSelected)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, _) = AddButton(grid, ButtonLine);
+        button.GetDefaultStateOrThrow().SetValue("Ring.Visible", true, "bool");
+        button.GetDefaultStateOrThrow().GetVariableSave("Ring.Visible").ExposedAsName = "RingVisible";
+        ScreenSave screen = grid.Project.AddScreen("MenuScreen");
+        InstanceSave one = grid.Project.AddInstance(screen, "One", "Button");
+        InstanceSave two = grid.Project.AddInstance(screen, "Two", "Button");
+        screen.GetDefaultStateOrThrow().SetValue("One.RingVisible", false, "bool");
+        screen.GetDefaultStateOrThrow().SetValue("Two.RingVisible", false, "bool");
+        grid.Select(screen);
+        grid.Select(areBothSelected ? new[] { one, two } : new[] { one });
+
+        grid.PickRowMenuItem("RingVisible", grid.RowMenu("RingVisible").Single(header => header.StartsWith("Make Default")));
+
+        VariableGridHarness.StoredValue(screen, "One.RingVisible").ShouldBeNull();
+        VariableGridHarness.StoredValue(screen, "Two.RingVisible").ShouldBe(areBothSelected ? null : false);
+        grid.Member("RingVisible").IsReadOnly.ShouldBeTrue();
+    }
+
+    // A state of the screen's own category must keep the variable, so it takes the default state's value.
+    [AvaloniaFact]
+    public void MakeDefault_OnACoveredInstanceValueInTheScreensOwnCategoryState_TakesTheDefaultStatesValue()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, _) = AddButton(grid, ButtonLine);
+        button.GetDefaultStateOrThrow().SetValue("Ring.X", 1f, "float");
+        button.GetDefaultStateOrThrow().GetVariableSave("Ring.X").ExposedAsName = "RingX";
+        foreach (StateSave buttonState in button.Categories.Single().States)
+        {
+            buttonState.SetValue("Ring.X", 2f, "float");
+        }
+        ScreenSave screen = grid.Project.AddScreen("MenuScreen");
+        InstanceSave one = grid.Project.AddInstance(screen, "One", "Button");
+        StateSave big = grid.Project.AddState(screen, grid.Project.AddCategory(screen, "Looks"), "Big");
+        screen.GetDefaultStateOrThrow().SetValue("One.RingX", 5f, "float");
+        big.SetValue("One.RingX", 9f, "float");
+        grid.Select(screen);
+        grid.Select(big);
+        grid.Select(one);
+        grid.Member("RingX").IsReadOnly.ShouldBeTrue();
+
+        grid.PickRowMenuItem("RingX", "Make Default");
+
+        VariableGridHarness.StoredValue(screen, "One.RingX", big).ShouldBe(5f);
+        VariableGridHarness.StoredValue(screen, "One.RingX").ShouldBe(5f);
+        grid.Member("RingX").IsReadOnly.ShouldBeTrue();
+    }
+
+    private static readonly string[] StrokeChannels = { "Ring.StrokeRed", "Ring.StrokeGreen", "Ring.StrokeBlue" };
+
+    private static void SetStroke(StateSave state, int value)
+    {
+        foreach (string name in StrokeChannels)
+        {
+            state.SetValue(name, value, "int");
+        }
+    }
+
+    private static object?[] StrokeOf(ElementSave element) =>
+        StrokeChannels.Select(name => VariableGridHarness.StoredValue(element, name)).ToArray();
+
     /// <summary>
     /// A Button component with a Rectangle instance named Ring and a ButtonCategory whose Enabled and Disabled
     /// states both set Ring.Visible and Ring.StrokeRed/Green/Blue. With <paramref name="behaviorLine"/>, a ButtonBehavior
@@ -172,11 +313,7 @@ public class ForcedCategoryRowScenarioTests
         ComponentSave button = grid.Project.AddComponent("Button");
         if (behaviorLine != null)
         {
-            BehaviorSave behavior = new BehaviorSave { Name = "ButtonBehavior" };
-            behavior.FormsProperties.Add(new VariableSave { Type = "bool", Name = "IsEnabled", Value = true });
-            behavior.ToolOnlyVariableReferences.Add(behaviorLine);
-            grid.Project.Project.Behaviors.Add(behavior);
-            button.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ButtonBehavior" });
+            AddButtonBehavior(grid, button, behaviorLine);
         }
         InstanceSave ring = grid.Project.AddInstance(button, "Ring", "Rectangle");
         StateSaveCategory category = grid.Project.AddCategory(button, "ButtonCategory");
@@ -189,5 +326,15 @@ public class ForcedCategoryRowScenarioTests
             state.SetValue("Ring.StrokeBlue", red, "int");
         }
         return (button, ring);
+    }
+
+    /// <summary>Gives <paramref name="component"/> a ButtonBehavior (IsEnabled declared true) that carries <paramref name="line"/>.</summary>
+    internal static void AddButtonBehavior(VariableGridHarness grid, ComponentSave component, string line = ButtonLine)
+    {
+        BehaviorSave behavior = new BehaviorSave { Name = "ButtonBehavior" };
+        behavior.FormsProperties.Add(new VariableSave { Type = "bool", Name = "IsEnabled", Value = true });
+        behavior.ToolOnlyVariableReferences.Add(line);
+        grid.Project.Project.Behaviors.Add(behavior);
+        component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ButtonBehavior" });
     }
 }
