@@ -696,6 +696,13 @@ public partial class CustomSetPropertyOnRenderable
 
     public static bool SetPropertyOnRenderableFunc(IRenderableIpso containedObjectAsIpso, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
+        // A component's own Radius variable is not the Circle's, so it does not resize it (#9955).
+        if (propertyName == "Radius"
+            && graphicalUiElement.TrySetDeclaredCustomVariable(propertyName, value, typeof(Gum.GueDeriving.CircleRuntime)))
+        {
+            return true;
+        }
+
         bool handled = false;
         if(containedObjectAsIpso is Arc asArc)
         {
