@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using KernSmith;
 using KernSmith.Font;
 using KernSmith.Output;
@@ -28,11 +27,21 @@ public static class GumFontGenerator
 #if IOS || ANDROID
     private static readonly Lazy<bool> _isFreeTypeAvailable = new(() => false);
 #else
-    // The library is loaded through the assembly that imports it, so it is looked for where FreeType's own calls look.
-    // Some systems report any library as loaded, so this also asks for a function.
+    // Starts FreeType instead of looking for its library: FreeTypeSharp searches folders of its own, such as x64, which
+    // NativeLibrary.TryLoad does not, and some systems report any library as loaded.
     private static readonly Lazy<bool> _isFreeTypeAvailable = new(() =>
-        NativeLibrary.TryLoad("freetype", typeof(FreeTypeSharp.FT).Assembly, null, out IntPtr freeType)
-        && NativeLibrary.TryGetExport(freeType, "FT_Init_FreeType", out _));
+    {
+        try
+        {
+            using FreeTypeSharp.FreeTypeLibrary library = new();
+            return true;
+        }
+        catch (Exception)
+        {
+            // Which exception depends on the system: the library, the function or the platform can be missing.
+            return false;
+        }
+    });
 #endif
 
     /// <summary>
