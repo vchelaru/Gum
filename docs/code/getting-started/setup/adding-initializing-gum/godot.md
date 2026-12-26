@@ -36,6 +36,8 @@ Godot's default settings work. `Initialize` throws an exception that names the p
 | Linux | `vulkan` | `opengl3` on X11 |
 | macOS | `metal` | not supported |
 
+Gum is tested on each of these on Windows (NVIDIA) and macOS (Apple silicon), and not yet on Linux.
+
 Keep the project setting **Rendering** > **Driver** > **Threads** > **Thread Model** on its default, Safe.
 
 ## Adding Source (Optional)

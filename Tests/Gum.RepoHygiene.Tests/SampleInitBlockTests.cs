@@ -17,7 +17,10 @@ public class SampleInitBlockTests
     };
 
     // Relative path (forward slashes) -> reason it may skip the rule.
-    private static readonly Dictionary<string, string> Allowlist = new();
+    private static readonly Dictionary<string, string> Allowlist = new()
+    {
+        ["Samples/GodotGum/GodotGumSample/AutomatedRun.cs"] = "Initializes again to check that it works; Main.cs has the init block.",
+    };
 
     private static readonly string[] SkippedSegments = { "bin", "obj", "node_modules", ".git" };
 
