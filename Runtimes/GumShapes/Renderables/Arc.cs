@@ -235,11 +235,10 @@ internal class Arc : RenderableShapeBase
         // DrawRing, so dashing flows through the same draw calls as a solid stroke instead of a
         // hand-rolled perimeter walk. This also lifts the old butt-cap-only restriction (#2892) —
         // rounded-end dashed arcs are now supported for free. DashSnap.Off preserves Gum's
-        // historical look (see Circle.RenderInternal for the rationale). The shadow pass
-        // (forcedColor != null) stays un-dashed on purpose: it renders as one continuous arc
-        // behind the dashes, matching Skia.
+        // historical look (see Circle.RenderInternal for the rationale). The shadow is dashed too,
+        // as on Skia (#9963).
         DashStyle dash = default;
-        if (forcedColor == null && StrokeDashLength > 0 && StrokeGapLength > 0 && lineThickness > 0 && radius > 0)
+        if (StrokeDashLength > 0 && StrokeGapLength > 0 && lineThickness > 0 && radius > 0)
         {
             dash = new DashStyle(StrokeDashLength, StrokeGapLength, cap: DashCap.Butt, snap: DashSnap.Off);
         }
