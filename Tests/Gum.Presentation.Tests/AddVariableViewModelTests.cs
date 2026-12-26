@@ -23,6 +23,7 @@ public class AddVariableViewModelTests : BaseTestClass
     private readonly Mock<IFileCommands> _fileCommands;
     private readonly Mock<INameVerifier> _nameVerifier;
     private readonly Mock<IPluginManager> _pluginManager;
+    private readonly Mock<Gum.ProjectServices.Editing.ICustomVariableTypeChanger> _typeChanger = new();
     private readonly AddVariableViewModel _viewModel;
     private readonly ComponentSave _component;
 
@@ -58,7 +59,7 @@ public class AddVariableViewModelTests : BaseTestClass
             _pluginManager.Object,
             new Mock<IRenameLogic>().Object,
             new Gum.ProjectServices.Editing.CustomVariableLogic(new Gum.ProjectServices.Editing.StateVariableSorter()),
-            new Mock<Gum.ProjectServices.Editing.ICustomVariableTypeChanger>().Object);
+            _typeChanger.Object);
 
         GumProjectSave gumProject = new GumProjectSave();
         gumProject.Components.Add(_component);
@@ -142,6 +143,25 @@ public class AddVariableViewModelTests : BaseTestClass
 
         required.Type.ShouldBe("float");
         required.Value.ShouldBe(5f);
+    }
+
+    // A line can use a name the variable is exposed again under, which leaves the type list enabled.
+    [Fact]
+    public void ChangingTheTypeOfAVariableAReferenceUses_IsRefused()
+    {
+        VariableSave variable = new VariableSave { Name = "Score", Type = "int", Value = 5, IsCustomVariable = true };
+        _component.DefaultState.Variables.Add(variable);
+        _typeChanger.Setup(x => x.GetWhyCannotChangeType(_component, variable)).Returns("It is used by a line");
+        _viewModel.Variable = variable;
+        _viewModel.Element = _component;
+        _viewModel.EnteredName = "Points";
+        _viewModel.SelectedItem = "int";
+        _viewModel.ErrorMessage.ShouldBeNull();
+
+        _viewModel.SelectedItem = "float";
+
+        _viewModel.ErrorMessage.ShouldBe("It is used by a line");
+        _viewModel.CanExecuteAffirmative().ShouldBeFalse();
     }
 
     [Fact]
