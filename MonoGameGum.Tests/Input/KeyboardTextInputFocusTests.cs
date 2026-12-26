@@ -53,13 +53,13 @@ public class KeyboardTextInputFocusTests : BaseTestClass
         public void StartTextInput()
         {
             Calls.Add("start");
-            _shared?.Start();
+            _shared?.StartTextInput();
         }
 
         public void StopTextInput()
         {
             Calls.Add("stop");
-            _shared?.Stop();
+            _shared?.StopTextInput();
         }
 
         public void Type(char character) => _onCharacter?.Invoke(character);

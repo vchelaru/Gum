@@ -69,12 +69,37 @@ public abstract class PolledKeyboard : IInputReceiverKeyboard, IDisposable
     /// </summary>
     protected void OnDispose(Action unsubscribe) => _unsubscribe += unsubscribe;
 
+    private readonly FocusedTextInput _focusedTextInput = new();
+
     /// <summary>
-    /// Undoes the host event subscriptions. <c>GumService.Uninitialize</c> and a second
+    /// Set by a host whose window delivers typed text only while its text input is started (SDL3). It then runs only
+    /// while a text control has focus. Null for a host that always delivers typed text.
+    /// </summary>
+    internal IStartableTextInput? StartableTextInput { get; set; }
+
+    /// <inheritdoc/>
+    bool IInputReceiverKeyboard.RequiresShowKeyboardToType => StartableTextInput != null;
+
+    /// <inheritdoc/>
+    void IInputReceiverKeyboard.ShowKeyboard()
+    {
+        if (!_isTextInputStopped)
+        {
+            _focusedTextInput.Show(StartableTextInput);
+        }
+    }
+
+    /// <inheritdoc/>
+    void IInputReceiverKeyboard.HideKeyboard() => _focusedTextInput.Hide();
+
+    /// <summary>
+    /// Undoes the host event subscriptions and stops text input. <c>GumService.Uninitialize</c> and a second
     /// <c>Initialize</c> call this on the keyboard the service created.
     /// </summary>
     public void Dispose()
     {
+        _focusedTextInput.Stop();
+        StartableTextInput = null;
         _unsubscribe?.Invoke();
         _unsubscribe = null;
     }
@@ -124,6 +149,7 @@ public abstract class PolledKeyboard : IInputReceiverKeyboard, IDisposable
             _isTextInputStopped = value;
             if (value)
             {
+                _focusedTextInput.Stop();
                 _charsTyped.Clear();
             }
         }
