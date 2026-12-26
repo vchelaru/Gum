@@ -246,7 +246,8 @@ public static class EditCommand
         ElementCreationLogic elementCreation = new ElementCreationLogic();
         pendingAnimations ??= new PendingAnimationEdits(new FileElementAnimationsProvider());
         ElementNameValidator nameValidator = new ElementNameValidator(pendingAnimations);
-        InstanceAddRules instanceAddRules = new InstanceAddRules(new CircularReferenceManager(ObjectFinder.Self));
+        CircularReferenceManager circularReferences = new CircularReferenceManager(ObjectFinder.Self);
+        InstanceAddRules instanceAddRules = new InstanceAddRules(circularReferences);
         VariableDefinedByTypeLogic variableDefinedByType = new VariableDefinedByTypeLogic();
         InheritanceSync inheritanceSync = new InheritanceSync();
         ExposedNameSync exposedNameSync = new ExposedNameSync();
@@ -276,6 +277,7 @@ public static class EditCommand
             new VariableReferenceCascade(),
             inheritanceSync,
             new BaseTypeChangeLogic(instanceAddRules, new BaseTypeVariableRemover(variableDefinedByType, referenceFinder, overrideRemover, exposedNameSync), inheritanceSync, instanceRemoval),
+            new InstanceCopyLogic(circularReferences),
             new AnimationEditOperations(new AnimationEditLogic(nameValidator), pendingAnimations));
     }
 

@@ -49,7 +49,8 @@ public class ProjectEditResult
 
     /// <summary>
     /// What the operations changed that the user may not expect, one line each: a derived element's own instance
-    /// order changed by a move in its base, and the references an extraction to a component dropped. Empty when the edit failed.
+    /// order changed by a move in its base, the references an extraction to a component dropped, and the names a copy got
+    /// with what it left behind. Empty when the edit failed.
     /// </summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }
@@ -178,6 +179,8 @@ public partial class ProjectEditService : IProjectEditService
     private readonly IVariableReferenceCascade _referenceCascade;
     private readonly IComponentBehaviorLogic _componentBehaviors;
     private readonly IInheritanceSync _inheritanceSync;
+    private readonly IInstanceCopyLogic _instanceCopy;
+    private readonly PastedReferenceFinder _pastedReferences = new PastedReferenceFinder();
     private readonly ReorderEditOperations _reorder;
     private readonly IBaseTypeChangeLogic _baseTypeChange;
     private readonly ContainedTypeRule _containedTypeRule;
@@ -214,6 +217,7 @@ public partial class ProjectEditService : IProjectEditService
         IVariableReferenceCascade referenceCascade,
         IInheritanceSync inheritanceSync,
         IBaseTypeChangeLogic baseTypeChange,
+        IInstanceCopyLogic instanceCopy,
         AnimationEditOperations animationOperations)
     {
         _reorder = new ReorderEditOperations(inheritanceSync, stateRemoval, propagator, nameValidator);
@@ -242,6 +246,7 @@ public partial class ProjectEditService : IProjectEditService
         _componentBehaviors = new ComponentBehaviorLogic(stateCreation, propagator);
         _inheritanceSync = inheritanceSync;
         _baseTypeChange = baseTypeChange;
+        _instanceCopy = instanceCopy;
         _containedTypeRule = new ContainedTypeRule();
         _parentRule = new ParentRule();
         _defaultSlotRule = new DefaultSlotRule();
@@ -263,6 +268,10 @@ public partial class ProjectEditService : IProjectEditService
             ["moveInstance"] = new(Strings("element", "name"), Fields(Str("before"), Str("after"),
                 new EditField("toFront", EditFieldType.Bool), new EditField("toBack", EditFieldType.Bool),
                 new EditField("index", EditFieldType.Integer)), DerivingMovedInstances(_reorder.MoveInstance)),
+            ["copyInstance"] = new(Fields(Str("element"), Instances),
+                Fields(Str("toElement"), NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Anchor, Dock, Margin), CopyInstance),
+            ["moveInstanceToElement"] = new(Fields(Str("element"), Instances, Str("toElement")),
+                Fields(NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Anchor, Dock, Margin), MoveInstanceToElement),
             ["moveState"] = new(Strings("element", "name"), Fields(Str("category"), Str("toCategory"), Str("before"), Str("after"),
                 new EditField("toStart", EditFieldType.Bool), new EditField("toEnd", EditFieldType.Bool)), _reorder.MoveState),
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
@@ -312,6 +321,7 @@ public partial class ProjectEditService : IProjectEditService
         _upgradeReport = null;
         _reorder.ClearNotes();
         _extractionNotes.Clear();
+        _copyNotes.Clear();
         _valueNotes.Clear();
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
@@ -351,7 +361,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_valueNotes.GetLines(project)).ToList() };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_copyNotes).Concat(_valueNotes.GetLines(project)).ToList() };
     }
 
     // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,
@@ -736,10 +746,10 @@ public partial class ProjectEditService : IProjectEditService
         ReactToEdit(element, state, valuesBefore,
             new EditedMember(instance, VariableSave.GetRootName(qualifiedName), qualifiedName, KeepsValue: keepsValue));
 
-    private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, EditedMember edit)
+    private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, params EditedMember[] edits)
     {
-        EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, new[] { edit }, _ => null);
-        SiblingDependentReferences.ApplyEditToDependentElements(element, state, new[] { edit }, reaction.ChangedNames,
+        EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, edits, _ => null);
+        SiblingDependentReferences.ApplyEditToDependentElements(element, state, edits, reaction.ChangedNames,
             valuesBefore, _referenceCascade, _ => null);
     }
 
