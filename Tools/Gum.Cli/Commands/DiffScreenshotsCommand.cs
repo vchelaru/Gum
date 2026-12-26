@@ -125,6 +125,8 @@ public static class DiffScreenshotsCommand
         var payload = new
         {
             hasMismatch = result.HasMismatch,
+            tolerance = result.Tolerance,
+            proximity = result.ProximityRadius,
             outputDirectory = result.OutputDirectory,
             reportPath,
             elements = result.ElementDiffs.Select(d => new
@@ -172,6 +174,7 @@ public static class DiffScreenshotsCommand
         Console.WriteLine();
         Console.WriteLine($"Rendered PNGs: {result.OutputDirectory}");
         Console.WriteLine($"HTML report:   {reportPath}");
+        Console.WriteLine(result.ComparisonDescription);
         int mismatchCount = result.ElementDiffs.Count(d => !d.Matches);
         Console.WriteLine(mismatchCount == 0
             ? $"All {result.ElementDiffs.Count} element(s) matched."

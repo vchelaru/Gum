@@ -3,8 +3,7 @@ using Shouldly;
 namespace Gum.Cli.Tests;
 
 /// <summary>
-/// What <c>gumcli edit</c> prints after saving: the changed elements the edit does not name, and a size's units only when
-/// the number is probably not what was meant.
+/// What <c>gumcli edit</c> prints after saving: the changed elements the edit does not name, and the sizes it changed by an amount.
 /// </summary>
 public class EditReportTests : BaseTestClass
 {
@@ -80,67 +79,29 @@ public class EditReportTests : BaseTestClass
     }
 
     [Theory]
-    // Fills, margins and percents given with their units.
-    [InlineData("RelativeToParent", 0, false)]
-    [InlineData("RelativeToParent", -20, false)]
-    [InlineData("RelativeToChildren", 0, false)]
-    [InlineData("PercentageOfParent", 100, false)]
-    [InlineData("PercentageOfParent", 60, false)]
-    [InlineData("Ratio", 2, false)]
-    // Larger than the parent or the content by a number that looks like pixels.
-    [InlineData("RelativeToParent", 200, true)]
-    [InlineData("RelativeToChildren", 40, true)]
-    public void SizeGivenWithItsUnits_ShowsThemOnlyWhenTheNumberLooksLikePixels(string units, int width, bool isPrinted)
-    {
-        string projectPath = CreateProject(BoxOperations);
-
-        string output = Edit(projectPath,
-            $$"""{ "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Width": {{width}}, "WidthUnits": "{{units}}" } }""").StandardOutput;
-
-        output.Contains($"Menu: Box.Width = {width} (Box.WidthUnits = {units}: ").ShouldBe(isPrinted, output);
-    }
-
-    [Theory]
-    // Only the number, on units an earlier edit chose.
-    [InlineData("PercentageOfParent", "\"Width\": 60", true)]
-    [InlineData("PercentageOfParent", "\"Width\": 100", false)]
-    [InlineData("Ratio", "\"Width\": 200", true)]
-    [InlineData("Ratio", "\"Width\": 1", false)]
-    // Only the units, on the 50 or 100 that was pixels.
-    [InlineData("Absolute", "\"WidthUnits\": \"PercentageOfParent\"", true)]
-    [InlineData("Absolute", "\"WidthUnits\": \"Ratio\"", true)]
-    [InlineData("Absolute", "\"WidthUnits\": \"ScreenPixel\"", false)]
-    [InlineData("Absolute", "\"WidthUnits\": \"PercentageOfParent\"", true, 100)]
-    public void OneHalfOfASize_ShowsTheUnitsUnlessItFills(string unitsBefore, string value, bool isPrinted, int widthBefore = 50)
+    [InlineData("\"Width\": 40, \"WidthUnits\": \"RelativeToChildren\"")]
+    [InlineData("\"Width\": 60")]
+    [InlineData("\"WidthUnits\": \"Ratio\"")]
+    public void SizeSetOutright_IsNotPrinted(string values)
     {
         string projectPath = CreateProject(BoxOperations
-            + $$""", { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Width": {{widthBefore}}, "WidthUnits": "{{unitsBefore}}" } }""");
+            + """, { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Width": 50, "WidthUnits": "PercentageOfParent" } }""");
 
-        string output = Edit(projectPath, $$"""{ "op": "setVariables", "element": "Menu", "instance": "Box", "values": { {{value}} } }""").StandardOutput;
+        string output = Edit(projectPath,
+            $$"""{ "op": "setVariables", "element": "Menu", "instance": "Box", "values": { {{values}} } }""").StandardOutput;
 
-        output.Contains("Menu: Box.Width = ").ShouldBe(isPrinted, output);
+        output.ShouldBe($"No errors found.{Environment.NewLine}Saved {projectPath}");
     }
 
     [Fact]
-    public void SizesInTheSameUnits_ShareOneLinePerElement()
+    public void SizeChangedByAnAmount_IsPrintedWithItsUnits()
     {
-        string projectPath = CreateProject(BoxOperations + """
-            , { "op": "addInstance", "element": "Menu", "name": "Second", "type": "Rectangle" },
-            { "op": "addComponent", "name": "Other" }
-            """);
+        string projectPath = CreateProject(BoxOperations
+            + """, { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Width": 50, "WidthUnits": "PercentageOfParent" } }""");
 
-        string output = Edit(projectPath, """
-            { "op": "setVariables", "element": "Menu", "instance": ["Box", "Second"], "values": { "Width": 40, "WidthUnits": "RelativeToChildren" } },
-            { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Height": 30, "HeightUnits": "RelativeToParent" } },
-            { "op": "setVariables", "element": "Menu", "instance": "Second", "values": { "Height": 20, "HeightUnits": "RelativeToChildren" } },
-            { "op": "setVariables", "element": "Other", "values": { "Width": 50, "WidthUnits": "RelativeToChildren" } }
-            """).StandardOutput;
+        string output = Edit(projectPath, """{ "op": "setVariables", "element": "Menu", "instance": "Box", "add": { "Width": 10 } }""").StandardOutput;
 
-        output.ShouldContain("Menu: 3 sizes in RelativeToChildren (pixels added to the size of its content, 0 fits the content): "
-            + "Box.Width = 40, Second.Width = 40, Second.Height = 20" + Environment.NewLine);
-        output.ShouldContain("Menu: Box.Height = 30 (Box.HeightUnits = RelativeToParent: ");
-        output.ShouldContain("Other: Width = 50 (WidthUnits = RelativeToChildren: ");
-        output.Split("RelativeToChildren").Length.ShouldBe(3, output);
+        output.ShouldContain("Menu: Box.Width 50 -> 60 (Box.WidthUnits = PercentageOfParent: percent of the parent's size, 100 fills the parent)" + Environment.NewLine);
     }
 
     [Fact]

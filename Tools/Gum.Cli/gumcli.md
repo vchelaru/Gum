@@ -192,7 +192,7 @@ gumcli diff-screenshots MyProject.gumj --json
 ```
 
 - Renders each element through both backends into `<output>/A/` (MonoGame) and `<output>/B/` (raylib), then compares the two PNGs
-- A pixel only counts as a real mismatch if no pixel within `--proximity` pixels of it (default `1`) matches within `--tolerance` (default `2`, max per-channel difference), absorbing the few-pixel positional jitter different renderers' antialiasing/rounding produces at edges, without masking pixels that are actually wrong
+- A pixel only counts as a real mismatch if no pixel within `--proximity` pixels of it (default `1`) matches within `--tolerance` (default `2`, max per-channel difference), absorbing the few-pixel positional jitter different renderers' antialiasing/rounding produces at edges, without masking pixels that are actually wrong. The output states both values, and `--tolerance 0 --proximity 0` compares exactly
 - Writes a side-by-side HTML report (`report.html` in the output directory) with MonoGame on the left and raylib on the right, mismatched elements listed first
 - Human-readable output lists each element's match/mismatch status, the mismatched pixel count/percentage, and the bounding box of the mismatched region; `--json` outputs the same data as a JSON document
 - `--output` defaults to a new temp directory when omitted (the path is always printed)

@@ -99,8 +99,9 @@ of deleted or renamed elements.
 ## What goes wrong
 
 - **A size is only pixels when its units are `Absolute`.** `Height` 40 on a
-  `Controls/ButtonStandard` is 40 more than its content. `edit` prints the units
-  when a number looks like pixels but isn't.
+  `Controls/ButtonStandard` is 40 more than its content, and `Width` 60 with
+  `PercentageOfParent` is 60 percent. `describe` shows a size's units, so look
+  before you set a number.
 - **The size of the content includes the children's `X` and `Y`.** For 12 free above and
   below a child at `Y` 12, the parent's `Height` is 12 with `RelativeToChildren`, not 24.
 - **`TextureAddress` `Custom` also sets the texture coordinates.** Put your own

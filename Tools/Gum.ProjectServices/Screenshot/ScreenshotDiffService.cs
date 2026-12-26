@@ -42,7 +42,13 @@ public class ScreenshotDiffService : IScreenshotDiffService
             .Select(element => DiffElement(request, element.Name, outputDirectory))
             .ToList();
 
-        return new ScreenshotDiffResult { ElementDiffs = diffs, OutputDirectory = outputDirectory };
+        return new ScreenshotDiffResult
+        {
+            ElementDiffs = diffs,
+            OutputDirectory = outputDirectory,
+            Tolerance = request.Tolerance,
+            ProximityRadius = request.ProximityRadius,
+        };
     }
 
     private static ElementScreenshotDiff DiffElement(ScreenshotDiffRequest request, string elementName, string outputDirectory)
