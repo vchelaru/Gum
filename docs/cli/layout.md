@@ -54,7 +54,7 @@ A text is listed when:
 - A word continues on the next line.
 - Its height or `MaxNumberOfLines` cuts off its end.
 - It is drawn past its own box. The line says where it goes: out of its parent, off the canvas, or over another instance in the same parent. `into free room` means it covers nothing, which can be intended.
-- It is larger than its parent. This finds a text whose box grows with it, such as in a speech bubble that doesn't grow.
+- It is larger than its parent. This finds a text whose box grows with it, such as in a speech bubble that doesn't grow. When the parent grows too, such as a stack in a list row, the line names the first parent further up that doesn't.
 
 Texts inside component instances are included, such as `HealthBar.NameText`.
 
@@ -63,6 +63,7 @@ These are not listed:
 - A text that only wraps between words.
 - A line that passes its box by no more than the empty space at its bottom, which is common for a label in a low box.
 - A text that is smaller than its parent and was placed outside it.
+- A text in a growing parent inside one that clips, because it scrolls.
 - What a player types in a `TextBox` or `PasswordBox`, because it scrolls.
 
 No line says that a text is over a `Polygon`, because the box around its points can have empty corners.

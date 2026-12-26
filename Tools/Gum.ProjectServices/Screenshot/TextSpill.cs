@@ -17,7 +17,8 @@ namespace Gum.ProjectServices.Screenshot;
 /// <param name="Instance">The path of the text.</param>
 /// <param name="OutsideBox">How far the text is drawn past each edge of its box, or null when it stays in it and is larger
 /// than its parent.</param>
-/// <param name="Parent">The path of its parent, or null when that is the canvas.</param>
+/// <param name="Parent">The path of its parent, or null when that is the canvas. Without <paramref name="OutsideBox"/> it can
+/// be further up, past parents that grow with the text.</param>
 /// <param name="OutsideParent">How far the text is drawn past each edge of its parent, or null when it stays in it.</param>
 /// <param name="OutsideCanvas">How far the text is drawn past each edge of the canvas, or null when it stays in it.</param>
 /// <param name="Over">What the text is drawn over outside its box.</param>
@@ -68,11 +69,10 @@ internal class TextSpill
         GraphicalUiElement parent = item.Parent as GraphicalUiElement ?? _element;
         LayoutRectangle? parentBounds = item == _element ? null : _getBounds(parent);
         bool isParentCanvas = parentBounds == _canvas;
-        string? parentPath = isParentCanvas ? null : parent == _element ? _elementName : ElementLayout.GetPath(parent, _element);
 
         if (WithoutSpacing(drawn.GetOverflow(box), spacing) is { } outsideBox)
         {
-            return new SpilledText(path, outsideBox, parentPath,
+            return new SpilledText(path, outsideBox, GetParentPath(parent, parentBounds),
                 isParentCanvas || parentBounds == null ? null : OnSidesOf(outsideBox, WithoutSpacing(drawn.GetOverflow(parentBounds), spacing)),
                 OnSidesOf(outsideBox, WithoutSpacing(drawn.GetOverflow(_canvas), spacing)),
                 GetCovered(path, item, parent, box, drawn, spacing),
@@ -80,20 +80,51 @@ internal class TextSpill
                 outsideBox.Top + outsideBox.Bottom > 0 ? MathF.Ceiling(drawn.Height) : null);
         }
 
-        // A text that is smaller than its parent and reaches outside it was placed there.
-        if (parentBounds != null && drawn.GetOverflow(parentBounds) is { } overflow
-            && WithoutSpacing(new LayoutOverflow(
-                drawn.Width > parentBounds.Width ? overflow.Left : 0, drawn.Height > parentBounds.Height ? overflow.Top : 0,
-                drawn.Width > parentBounds.Width ? overflow.Right : 0, drawn.Height > parentBounds.Height ? overflow.Bottom : 0),
-                spacing) is { } outside)
+        // A parent that grows with the text never is too small, so the next one up decides.
+        GraphicalUiElement? limit = item == _element ? null : parent;
+        bool isWidthOpen = true;
+        bool isHeightOpen = true;
+        while (limit != null)
         {
-            return new SpilledText(path, null, parentPath, isParentCanvas ? null : outside, isParentCanvas ? outside : null,
-                Array.Empty<string>(),
-                outside.Left + outside.Right > 0 ? MathF.Ceiling(parentBounds.Width + overflow.Left + overflow.Right) : null,
-                outside.Top + outside.Bottom > 0 ? MathF.Ceiling(parentBounds.Height + overflow.Top + overflow.Bottom) : null);
+            if (FindLargerThan(limit, path, drawn, spacing, isWidthOpen, isHeightOpen) is { } larger)
+            {
+                return larger;
+            }
+            isWidthOpen &= GrowsWithChildren(limit.WidthUnits);
+            isHeightOpen &= GrowsWithChildren(limit.HeightUnits);
+            GraphicalUiElement? next = limit == _element ? null : limit.Parent as GraphicalUiElement ?? _element;
+            // What grows inside a clipping parent scrolls there.
+            limit = (isWidthOpen || isHeightOpen) && next?.ClipsChildren != true ? next : null;
         }
         return null;
     }
+
+    private SpilledText? FindLargerThan(GraphicalUiElement parent, string path, LayoutRectangle drawn, float spacing,
+        bool checkWidth, bool checkHeight)
+    {
+        LayoutRectangle bounds = _getBounds(parent);
+        // A text that is smaller than its parent and reaches outside it was placed there.
+        bool isWider = checkWidth && drawn.Width > bounds.Width;
+        bool isHigher = checkHeight && drawn.Height > bounds.Height;
+        if (drawn.GetOverflow(bounds) is not { } overflow
+            || WithoutSpacing(new LayoutOverflow(
+                isWider ? overflow.Left : 0, isHigher ? overflow.Top : 0,
+                isWider ? overflow.Right : 0, isHigher ? overflow.Bottom : 0), spacing) is not { } outside)
+        {
+            return null;
+        }
+        bool isCanvas = bounds == _canvas;
+        return new SpilledText(path, null, GetParentPath(parent, bounds), isCanvas ? null : outside, isCanvas ? outside : null,
+            Array.Empty<string>(),
+            outside.Left + outside.Right > 0 ? MathF.Ceiling(bounds.Width + overflow.Left + overflow.Right) : null,
+            outside.Top + outside.Bottom > 0 ? MathF.Ceiling(bounds.Height + overflow.Top + overflow.Bottom) : null);
+    }
+
+    private string? GetParentPath(GraphicalUiElement parent, LayoutRectangle? bounds) =>
+        bounds == _canvas ? null : parent == _element ? _elementName : ElementLayout.GetPath(parent, _element);
+
+    private static bool GrowsWithChildren(DimensionUnitType units) =>
+        units is DimensionUnitType.RelativeToChildren or DimensionUnitType.RelativeToMaxParentOrChildren;
 
     // Only what the text's own parent holds: anything else is behind or in front of the parent too.
     private List<string> GetCovered(string path, GraphicalUiElement item, GraphicalUiElement parent, LayoutRectangle box,
