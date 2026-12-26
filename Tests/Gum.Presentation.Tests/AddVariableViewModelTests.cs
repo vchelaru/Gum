@@ -150,7 +150,7 @@ public class AddVariableViewModelTests : BaseTestClass
     public void ChangingTheTypeOfAVariableAReferenceUses_IsRefused()
     {
         VariableSave variable = new VariableSave { Name = "Score", Type = "int", Value = 5, IsCustomVariable = true };
-        _component.DefaultState.Variables.Add(variable);
+        _component.DefaultState!.Variables.Add(variable);
         _typeChanger.Setup(x => x.GetWhyCannotChangeType(_component, variable)).Returns("It is used by a line");
         _viewModel.Variable = variable;
         _viewModel.Element = _component;
