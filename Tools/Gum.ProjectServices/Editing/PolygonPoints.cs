@@ -39,13 +39,19 @@ public static class PolygonPoints
         {
             throw new EditException($"\"{displayName}\" takes a list of points, such as [[0, 0], [32, 0], [16, 32], [0, 0]].");
         }
-        List<Vector2> points = value.EnumerateArray().Select(point => new Vector2(point[0].GetSingle(), point[1].GetSingle())).ToList();
+        List<Vector2> points = value.EnumerateArray()
+            .Select(point => new Vector2(GetSingle(point[0], displayName), GetSingle(point[1], displayName))).ToList();
         if (!IsEnough(points.Count))
         {
             throw new EditException($"\"{displayName}\" needs at least {MinimumCount} points. The last one repeats the first to close the outline.");
         }
         return points;
     }
+
+    private static float GetSingle(JsonElement number, string displayName) =>
+        VariableValueConverter.TryGetSingle(number, out float single)
+            ? single
+            : throw new EditException($"{number.GetRawText()} is not a valid float value for \"{displayName}\".");
 
     private static bool IsPoint(JsonElement point) =>
         point.ValueKind == JsonValueKind.Array && point.GetArrayLength() == 2

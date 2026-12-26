@@ -45,7 +45,8 @@ public partial class ProjectEditService
         }
     }
 
-    // The anchor and dock go first, so a value of the same operation can change what they set.
+    // The anchor and dock go first, so a value of the same operation can change what they set. For the same reason
+    // SourceFile and TextureAddress go before the other values.
     private void SetValues(GumProjectSave project, ElementSave element, StateSave state, StateSaveCategory? category,
         string? instanceName, JsonElement operation)
     {
@@ -58,7 +59,7 @@ public partial class ProjectEditService
         {
             SetVariable(project, element, state, category, prefix + aligned.Name, (_, _) => aligned.Value, allowHidden, EditedValueNote.None);
         }
-        foreach (JsonProperty value in GetProperties(operation, Values))
+        foreach (JsonProperty value in GetProperties(operation, Values).OrderBy(value => GetSetOrder(element, prefix + value.Name)))
         {
             string name = prefix + value.Name;
             SetVariable(project, element, state, category, name,
@@ -76,9 +77,10 @@ public partial class ProjectEditService
         (current, current == null ? null : _values.ConvertValue(amount, type, displayName)) switch
         {
             // Without the cast every result would become a double, the type the three have in common.
-            (float number, float added) => (object)(number + added),
+            (float number, float added) when float.IsFinite(number + added) => (object)(number + added),
             (int number, int added) => (object)(number + added),
             (double number, double added) => (object)(number + added),
+            (float, float) => throw new EditException($"\"{displayName}\" gets too large when {amount.GetRawText()} is added."),
             (null, _) => throw new EditException($"\"{displayName}\" has no value to add to. Set it in \"values\"."),
             _ => throw new EditException($"\"{displayName}\" is not a number, so nothing can be added to it.")
         };
@@ -94,7 +96,10 @@ public partial class ProjectEditService
             {
                 throw new EditException($"\"{Margin.Name}\" needs \"{Anchor.Name}\" or \"{Dock.Name}\".");
             }
-            margin = marginValue.GetSingle();
+            if (!VariableValueConverter.TryGetSingle(marginValue, out margin))
+            {
+                throw new EditException($"{marginValue.GetRawText()} is not a valid float value for \"{Margin.Name}\".");
+            }
         }
 
         IReadOnlyList<AlignmentValue> anchored = anchor == null ? Array.Empty<AlignmentValue>() : AlignmentValues.For(anchor.Value, margin);

@@ -102,7 +102,7 @@ public class AnimationEditOperations
     private static float GetTime(JsonElement operation)
     {
         JsonElement value = operation.GetProperty("time");
-        return value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out float time)
+        return VariableValueConverter.TryGetSingle(value, out float time)
             ? time
             : throw new EditException($"time must be a number of seconds, not {value.GetRawText()}.");
     }

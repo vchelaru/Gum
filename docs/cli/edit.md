@@ -106,6 +106,17 @@ A variable that a tool plugin adds to a standard element is accepted once the st
 Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
 
 {% hint style="info" %}
+Setting the other values described here, and refusing an unsupported file type, is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+Some values set others too, as in the tool, and `edit` prints them:
+
+- A `SourceFile` that is an `.achx` or `.achj` animation sets `TextureAddress` to `Custom`.
+- A `TextureAddress` of `Custom` sets `TextureLeft`, `TextureTop`, `TextureWidth` and `TextureHeight` to the part of the image that was showing. Set your own coordinates in the same `setVariables`, or after it.
+
+A `SourceFile` of a type Gum cannot show fails. A `Font` can be a font file, and a full path is stored relative to the project.
+
+{% hint style="info" %}
 Setting `Points` is available in January 2027, or now if building Gum from source.
 {% endhint %}
 

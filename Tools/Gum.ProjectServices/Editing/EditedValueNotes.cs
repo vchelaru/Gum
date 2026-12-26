@@ -10,25 +10,31 @@ namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// What <c>gumcli edit</c> prints about the values it set: the result of each relative change, and the units of each size
-/// that is not in pixels, and a polygon outline left open.
+/// that is not in pixels, a polygon outline left open, and what a texture's values
+/// also set.
 /// </summary>
 internal sealed class EditedValueNotes
 {
     private sealed record EditedValue(ElementSave Element, StateSave State, InstanceSave? Instance, string RootName)
     {
         // A later operation can rename the instance.
-        public string Name => Instance == null ? RootName : $"{Instance.Name}.{RootName}";
+        public string Name => Qualify(RootName);
+
+        public string Qualify(string rootName) => Instance == null ? rootName : $"{Instance.Name}.{rootName}";
     }
 
     // In the order they were first set. The value is what a relative change started from, or null for a plain one.
     private readonly List<EditedValue> _values = new List<EditedValue>();
     private readonly Dictionary<EditedValue, object> _valuesBefore = new Dictionary<EditedValue, object>();
 
+    private readonly Dictionary<EditedValue, IReadOnlyList<FollowingValue>> _followingValues = new Dictionary<EditedValue, IReadOnlyList<FollowingValue>>();
+
     /// <summary>Forgets the values of an earlier operations file.</summary>
     public void Clear()
     {
         _values.Clear();
         _valuesBefore.Clear();
+        _followingValues.Clear();
     }
 
     /// <summary>Records a variable that was set. New units change what the size means, so they record the size.</summary>
@@ -52,6 +58,11 @@ internal sealed class EditedValueNotes
         }
     }
 
+    /// <summary>Records what setting a variable also set, after <see cref="Add"/> recorded the variable.</summary>
+    public void AddFollowing(ElementSave element, StateSave state, InstanceSave? instance, string variableName,
+        IReadOnlyList<FollowingValue> values) =>
+        _followingValues[new EditedValue(element, state, instance, VariableSave.GetRootName(variableName))] = values;
+
     /// <summary>One line per value worth showing, as the project is after every operation.</summary>
     public IEnumerable<string> GetLines(GumProjectSave project)
     {
@@ -61,6 +72,18 @@ internal sealed class EditedValueNotes
             if (value is List<Vector2> points && !PolygonPoints.IsClosed(points))
             {
                 yield return $"{DescribeOwner(edited)}: {edited.Name} is an open outline. To close it, end with the first point.";
+                continue;
+            }
+            if (value != null && _followingValues.TryGetValue(edited, out IReadOnlyList<FollowingValue>? following))
+            {
+                // A later operation can have changed them.
+                List<string> kept = following
+                    .Where(item => Equals(edited.State.GetValueRecursive(edited.Qualify(item.Name)), item.Value))
+                    .Select(item => $"{item.Name} = {Format(item.Value)}").ToList();
+                if (kept.Count > 0)
+                {
+                    yield return $"{DescribeOwner(edited)}: {edited.Name} = {Format(value)} also set {string.Join(", ", kept)}";
+                }
                 continue;
             }
             SizeUnits? units = DimensionUnits.Find(edited.Element, edited.State, edited.Name);
