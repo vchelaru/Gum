@@ -24,6 +24,9 @@ public class AnimationEditOperations
         _pending = pending;
     }
 
+    /// <summary>The animations this run holds, for the operations that remove an element or its instances.</summary>
+    internal PendingAnimationEdits Pending => _pending;
+
     /// <summary>The <c>addAnimation</c> operation.</summary>
     public void AddAnimation(GumProjectSave project, JsonElement operation)
     {

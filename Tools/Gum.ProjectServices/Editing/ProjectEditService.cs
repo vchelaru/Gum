@@ -155,6 +155,7 @@ public partial class ProjectEditService : IProjectEditService
 
     private readonly Dictionary<string, OperationSpec> _operations;
     private readonly IElementCreationLogic _elementCreation;
+    private readonly PendingAnimationEdits _pendingAnimations;
     private readonly IInstanceCreationLogic _instanceCreation;
     private readonly IInstanceAddRules _instanceAddRules;
     private readonly IStateCreationLogic _stateCreation;
@@ -218,6 +219,7 @@ public partial class ProjectEditService : IProjectEditService
     {
         _reorder = new ReorderEditOperations(inheritanceSync, stateRemoval, propagator, nameValidator);
         _elementCreation = elementCreation;
+        _pendingAnimations = animationOperations.Pending;
         _instanceCreation = instanceCreation;
         _instanceAddRules = instanceAddRules;
         _stateCreation = stateCreation;
@@ -331,6 +333,7 @@ public partial class ProjectEditService : IProjectEditService
                 return Fail(ProjectEditFailure.InvalidFile, fileError);
             }
 
+            _editsAnimations = operations.Any(item => AnimationOps.Contains(item.Op));
             if (GetWhyCannotMixRenamesAndAnimations(operations.Select(item => item.Op)) is { } whyNot)
             {
                 return Fail(ProjectEditFailure.OperationFailed, whyNot);
@@ -535,7 +538,9 @@ public partial class ProjectEditService : IProjectEditService
     {
         string name = GetString(operation, "name");
         ValidateNewElementName(name);
-        _elementCreation.AddScreen(project, new ScreenSave { Name = name });
+        ScreenSave screen = new ScreenSave { Name = name };
+        _elementCreation.AddScreen(project, screen);
+        UnlistRemovedSidecar(project, screen);
     }
 
     private void AddComponent(GumProjectSave project, JsonElement operation)
@@ -545,6 +550,7 @@ public partial class ProjectEditService : IProjectEditService
         ComponentSave component = new ComponentSave();
         _elementCreation.PrepareNewComponent(component, name, GetOptionalString(operation, "baseType") ?? "Container");
         _elementCreation.AddComponent(project, component);
+        UnlistRemovedSidecar(project, component);
         _inheritanceSync.ReplaceInheritedInstances(component);
     }
 
@@ -856,6 +862,7 @@ public partial class ProjectEditService : IProjectEditService
         ScreenSave screen = project.Screens.FirstOrDefault(item => item.Name == name)
             ?? throw MissingElement(project, name, "Screen");
         _elementRemoval.RemoveElement(project, screen);
+        RemoveSidecars(screen);
     }
 
     private void RemoveComponent(GumProjectSave project, JsonElement operation)
@@ -864,6 +871,7 @@ public partial class ProjectEditService : IProjectEditService
         ComponentSave component = project.Components.FirstOrDefault(item => item.Name == name)
             ?? throw MissingElement(project, name, "Component");
         _elementRemoval.RemoveElement(project, component);
+        RemoveSidecars(component);
     }
 
     private void RemoveStandard(GumProjectSave project, JsonElement operation)
@@ -1117,11 +1125,16 @@ public partial class ProjectEditService : IProjectEditService
 
         ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, name, replace);
         _elementCreation.AddComponent(project, extraction.Component);
+        UnlistRemovedSidecar(project, extraction.Component);
         if (replace)
         {
             // Runs while the moved instances are still in the element, so their references still resolve.
-            MovedInstanceReferenceDrops drops = _movedReferenceDrop.Find(element, instance, extraction.MovedInstances, animations: null);
+            MovedInstanceReferenceDrops drops = _movedReferenceDrop.Find(element, instance, extraction.MovedInstances, GetAnimations(project, element));
             _movedReferenceDrop.Drop(drops);
+            foreach (string moved in drops.InstancesWithSubAnimations)
+            {
+                RemoveKeyframesPlaying(project, element, moved);
+            }
             _extractionNotes.AddRange(MovedInstanceReference.Describe(drops.Reports, extraction.Component.Name));
             InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction,
                 moved =>
