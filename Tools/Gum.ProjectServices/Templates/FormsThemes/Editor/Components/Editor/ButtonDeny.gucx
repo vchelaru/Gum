@@ -247,13 +247,13 @@
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -268,11 +268,10 @@
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
+          <string>Color = Components/Editor/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -323,132 +322,126 @@
     <State>
       <Name>Highlighted</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
+        <Value xsi:type="xsd:int">73</Value>
       </Variable>
       <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
+        <Value xsi:type="xsd:int">53</Value>
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
+        <Value xsi:type="xsd:int">218</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.PrimaryLight.FillColor</string>
+          <string>Color = Components/Editor/Styles.DangerLight.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
+          <string>Color = Components/Editor/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>Pushed</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">51</Value>
+        <Value xsi:type="xsd:int">34</Value>
       </Variable>
       <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">51</Value>
+        <Value xsi:type="xsd:int">15</Value>
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">51</Value>
+        <Value xsi:type="xsd:int">180</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.PrimaryDark.FillColor</string>
+          <string>Color = Components/Editor/Styles.DangerDark.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
+          <string>Color = Components/Editor/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>HighlightedFocused</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
+        <Value xsi:type="xsd:int">73</Value>
       </Variable>
       <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
+        <Value xsi:type="xsd:int">53</Value>
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
+        <Value xsi:type="xsd:int">218</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.PrimaryLight.FillColor</string>
+          <string>Color = Components/Editor/Styles.DangerLight.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
+          <string>Color = Components/Editor/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -467,13 +460,13 @@
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -488,11 +481,10 @@
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
         <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
+          <string>Color = Components/Editor/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>

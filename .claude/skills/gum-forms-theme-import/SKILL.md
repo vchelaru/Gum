@@ -23,9 +23,10 @@ leaves most controls on the stock V3 look, so the content is a copy of `Template
 (Standard) with `Editor/` prefixed onto every element name and four Standard names changed to match
 the other themes (`ButtonStandard`→`Button`, `ColorPickerStandard`, `ExpanderStandard`,
 `SplitterStandard`). The palette is the code theme's `EditorColors` by name and value, plus
-`PrimaryDark`/`PrimaryLight` baked from `Primary`. Only the controls the code theme restyles differ
+the `Dark`/`Light` shades baked from `Primary`, `Danger` and `Success`. Only the controls the code theme restyles differ
 from Standard (outline rectangles, recessed/panel backgrounds, selection, slider thumb width;
 `EditorTemplateTests` pins each), and Text instances use `TextPrimary` where Standard uses `White`.
+`ButtonConfirm` and `ButtonDeny` keep `White`, because that gray is unreadable on green and red.
 Standard's `Behaviors/` (TreeView, SettingsView, ...) ride along in the theme folder.
 
 ## Porting a new theme (#3527): do the landmines up front, not reactively
