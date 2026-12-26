@@ -115,6 +115,13 @@ namespace RenderingLibrary
         public static float PixelPerfectOffsetX = .0f;
         public static float PixelPerfectOffsetY = .0f;
 
+        /// <summary>
+        /// Added to a draw's origin, in screen pixels, at fractional scale. An edge or texel boundary that lands
+        /// exactly on a pixel center is resolved by float noise, so a glyph would rasterize differently once its
+        /// block moves. The bias moves those ties off the exact boundary; it is far smaller than a pixel.
+        /// </summary>
+        internal const float TieBreakBiasInScreenPixels = 1f / 64f;
+
         public int ClientWidth { get; set; }
 
         public int ClientHeight { get; set; }

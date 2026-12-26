@@ -1350,10 +1350,9 @@ public class Text : IVisible, IRenderableIpso,
         _styledSubstringSplitter.GetStyledSubstrings(lineIndex, startOfLineIndex, lineOfText, InlineVariables);
 
     /// <summary>
-    /// Rounds a position/origin to whole pixels using the configured <see cref="TextPositionRoundingMode"/>
-    /// when the <see cref="EffectiveTextRenderingPositionMode"/> is SnapToPixel; otherwise returns the value unchanged.
-    /// Rounding origin along with position avoids the baseline misalignment / "sizzle" seen on small pixel
-    /// fonts when vertical alignment produces fractional values. Text turned by <see cref="_renderRotation"/>
+    /// Snaps a position with the configured <see cref="TextPositionRoundingMode"/> when the
+    /// <see cref="EffectiveTextRenderingPositionMode"/> is SnapToPixel: to whole canvas units at a whole-number
+    /// zoom, and to the camera's screen pixels at any other. Text turned by <see cref="_renderRotation"/>
     /// snaps only at a whole quarter turn, see the overload taking the rotation.
     /// </summary>
     private Vector2 SnapToPixelIfNeeded(Vector2 value) => SnapToPixelIfNeeded(value, _renderRotation);
@@ -1370,6 +1369,50 @@ public class Text : IVisible, IRenderableIpso,
             return value;
         }
 
+        Camera2D camera = global::RenderingLibrary.Graphics.Renderer.Self.ActiveCamera2D;
+        float zoom = camera.Zoom;
+        if (IsWholeNumber(zoom))
+        {
+            return RoundToWhole(value);
+        }
+
+        Vector2 screenOrigin = camera.Target - camera.Offset / zoom;
+        Vector2 snapped = RoundToWhole((value - screenOrigin) * zoom) / zoom + screenOrigin;
+        // Letters inside the line still start at a fraction of a pixel, which can be exactly half of one.
+        return snapped + new Vector2(global::RenderingLibrary.Camera.TieBreakBiasInScreenPixels / zoom);
+    }
+
+    /// <summary>
+    /// Snaps the distance an aligned line is drawn from its position, so that it stays on the grid
+    /// <see cref="SnapToPixelIfNeeded(Vector2)"/> put the position on. Without this, vertical alignment misaligns
+    /// the baseline of small pixel fonts.
+    /// </summary>
+    private Vector2 SnapOriginIfNeeded(Vector2 origin)
+    {
+        if (EffectiveTextRenderingPositionMode != TextRenderingPositionMode.SnapToPixel || !IsQuarterTurn(_renderRotation))
+        {
+            return origin;
+        }
+
+        float zoom = global::RenderingLibrary.Graphics.Renderer.Self.ActiveCamera2D.Zoom;
+        return IsWholeNumber(zoom) ? RoundToWhole(origin) : RoundToWhole(origin * zoom) / zoom;
+    }
+
+    /// <summary>
+    /// Snaps the distance from a line's top to its baseline to screen pixels at a zoom that is not a whole number.
+    /// The top is already snapped, so the baseline then lands between two pixels and a letter standing on it is as
+    /// many rows tall as its zoomed height rounds to, as on MonoGame, which snaps each glyph's bottom edge.
+    /// </summary>
+    private float SnapBaselineIfNeeded(float baselineFromTop) =>
+        IsWholeNumber(global::RenderingLibrary.Graphics.Renderer.Self.ActiveCamera2D.Zoom)
+            ? baselineFromTop
+            : SnapOriginIfNeeded(new Vector2(0, baselineFromTop)).Y;
+
+    // The zoom is 0 until a first frame is drawn, which counts as whole.
+    private static bool IsWholeNumber(float zoom) => zoom == MathF.Round(zoom);
+
+    private static Vector2 RoundToWhole(Vector2 value)
+    {
         switch (TextPositionRoundingMode)
         {
             case TextPositionRoundingMode.Floor:
@@ -1708,8 +1751,9 @@ public class Text : IVisible, IRenderableIpso,
         }
 
         linePosition = SnapToPixelIfNeeded(linePosition);
-        origin = SnapToPixelIfNeeded(origin);
-        float drawnTop = GetDrawnTop(MeasurementFontScale);
+        origin = SnapOriginIfNeeded(origin);
+        float baselineFromTop = PlacedBaseline * MeasurementFontScale;
+        float drawnTop = GetDrawnTop(MeasurementFontScale) + (SnapBaselineIfNeeded(baselineFromTop) - baselineFromTop);
 
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(fontValue.Texture.Id, out Font shadowFont))
         {
@@ -2055,7 +2099,7 @@ public class Text : IVisible, IRenderableIpso,
         {
             ref StyledRunDraw drawRun = ref runs[s];
             // Push shorter runs down so every run shares the tallest run's baseline.
-            float baselineDelta = maxBaseline - drawRun.BaselineFromTop;
+            float baselineDelta = SnapBaselineIfNeeded(maxBaseline) - SnapBaselineIfNeeded(drawRun.BaselineFromTop);
             advance += drawRun.GapBefore;
 
             var runPosition = new Vector2(lineStartX + advance + drawRun.XOffset, linePosition.Y + baselineDelta + drawRun.YOffset);
@@ -2069,7 +2113,7 @@ public class Text : IVisible, IRenderableIpso,
             }
 
             runPosition = SnapToPixelIfNeeded(runPosition);
-            runOrigin = SnapToPixelIfNeeded(runOrigin);
+            runOrigin = SnapOriginIfNeeded(runOrigin);
             float drawnTop = drawRun.DrawnTop;
 
             // Issue #4057: each run looks up its OWN font's shadow companion (a run may draw with a
@@ -2112,6 +2156,7 @@ public class Text : IVisible, IRenderableIpso,
             drawRun.BaselineFromTop = (runLineHeight - runDescender) * runFontScale;
             drawRun.DrawnTop = 0;
         }
+        drawRun.DrawnTop += SnapBaselineIfNeeded(drawRun.BaselineFromTop) - drawRun.BaselineFromTop;
     }
 
     /// <summary>
