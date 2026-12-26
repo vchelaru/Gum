@@ -330,6 +330,12 @@ GumUI.Draw();
 
 LottieAnimations now play the same way on every platform.
 
+### A Rotated Shape's Drop Shadow Turns With It
+
+On MonoGame, KNI, FNA and raylib, the `DropshadowOffsetX` and `DropshadowOffsetY` of a rotated rectangle or circle now turn with the shape, as they do on Skia and for text. The same goes for an arc on MonoGame, KNI and FNA. Before, the shadow stayed on the same side of the screen.
+
+To keep the old look, change the offsets of each rotated shape. Shapes without rotation look the same.
+
 ## Text
 
 ### Font Oversampling Ignores FontScale
