@@ -240,7 +240,31 @@ internal class Arc : RenderableShapeBase
         DashStyle dash = default;
         if (StrokeDashLength > 0 && StrokeGapLength > 0 && lineThickness > 0 && radius > 0)
         {
-            dash = new DashStyle(StrokeDashLength, StrokeGapLength, cap: DashCap.Butt, snap: DashSnap.Off);
+            float endInset = 0;
+            if (forcedColor != null && antiAliasSize > 0 && System.Math.Abs(SweepAngle) < 360)
+            {
+                float arcLength = (endAngleRadians - startAngleRadians) * radius;
+
+                // The pattern starts at the end angle. An arc that stops in a gap ends with the dash before it, so
+                // the blur doesn't show the start of a dash the arc doesn't have.
+                float gapAtEnd = (arcLength % (StrokeDashLength + StrokeGapLength)) - StrokeDashLength;
+                if (gapAtEnd > 0)
+                {
+                    startAngleRadians += gapAtEnd / radius;
+                    arcLength -= gapAtEnd;
+                }
+
+                // The blur also grows the open ends of the arc by one ramp. Moving them in by half a ramp treats
+                // them like the ends of a dash.
+                endInset = System.Math.Min(antiAliasSize / cameraZoom, arcLength) / 2f;
+                startAngleRadians += endInset / radius;
+                endAngleRadians -= endInset / radius;
+            }
+
+            // Apos fades a flat dash of an arc to a point at its corners. Where the blur has shrunk the shadow's
+            // band to a line, a round end fades evenly.
+            DashCap blurredCap = StrokeWidth <= 2 * DropshadowBlurX ? DashCap.Round : DashCap.Butt;
+            dash = GetDashStyle(antiAliasSize, cameraZoom, ref forcedColor, blurredCap, endInset);
         }
 
         // A rounded end is a DrawArc, a butt end is a DrawRing; both take the same arguments.
