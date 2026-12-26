@@ -379,10 +379,9 @@ public class AnimationTabController
         }
 
         ElementAnimationsSave? save = _animationCollectionViewModelManager.GetElementAnimationsSave(element);
-        int removedCount = save?.Animations.Sum(animation => animation.Animations.RemoveAll(item => item.SourceObject == instanceName)) ?? 0;
-        if (removedCount > 0)
+        if (save != null && ElementAnimationFiles.RemoveKeyframesPlaying(save, instanceName))
         {
-            TellIfNotSaved(element, _animationCollectionViewModelManager.SaveElementAnimations(element, save!));
+            TellIfNotSaved(element, _animationCollectionViewModelManager.SaveElementAnimations(element, save));
         }
     }
 

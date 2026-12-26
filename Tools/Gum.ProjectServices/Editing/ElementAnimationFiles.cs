@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.StateAnimation.SaveClasses;
@@ -194,6 +195,13 @@ public static class ElementAnimationFiles
         return $"\"{oldName}\" can't be renamed to \"{newName}\" because the animation file \"{newPath}\" already exists. " +
             "Rename or delete that file, then try again.";
     }
+
+    /// <summary>
+    /// Removes the keyframes of <paramref name="save"/> that play an animation of the instance named
+    /// <paramref name="instanceName"/>, such as <c>Label.FadeIn</c>. Returns whether there were any.
+    /// </summary>
+    public static bool RemoveKeyframesPlaying(ElementAnimationsSave save, string instanceName) =>
+        save.Animations.Sum(animation => animation.Animations.RemoveAll(item => item.SourceObject == instanceName)) > 0;
 
     /// <summary>
     /// Writes <paramref name="save"/> to <paramref name="path"/>. A save with no animations deletes the file instead,

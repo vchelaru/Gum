@@ -20,6 +20,7 @@ public class PendingAnimationEdits : IElementAnimationsProvider, ITopLevelNameSo
     private readonly IElementAnimationsProvider _onDisk;
     private readonly Action<string, ElementAnimationsSave> _writeSidecar;
     private readonly List<(string Path, byte[]? Content)> _backups = new List<(string, byte[]?)>();
+    private readonly HashSet<FilePath> _removed = new HashSet<FilePath>();
     private readonly Dictionary<ElementSave, ElementAnimationsSave> _edited = new Dictionary<ElementSave, ElementAnimationsSave>();
 
     /// <param name="onDisk">Reads the sidecars the run has not changed.</param>
@@ -34,7 +35,19 @@ public class PendingAnimationEdits : IElementAnimationsProvider, ITopLevelNameSo
 
     /// <inheritdoc/>
     public ElementAnimationsSave? GetAnimationsFor(ElementSave element, GumProjectSave project) =>
-        _edited.TryGetValue(element, out ElementAnimationsSave? edited) ? edited : _onDisk.GetAnimationsFor(element, project);
+        _edited.TryGetValue(element, out ElementAnimationsSave? edited) ? edited
+            : IsRemoved(element, project) ? null
+            : _onDisk.GetAnimationsFor(element, project);
+
+    /// <summary>
+    /// Records that the element that owned the sidecar at <paramref name="path"/> was removed. <see cref="Save"/>
+    /// deletes the file, and a later element of that name starts without animations.
+    /// </summary>
+    public void SidecarRemoved(FilePath path) => _removed.Add(path);
+
+    /// <summary>Whether the sidecar at the path of <paramref name="element"/> belonged to a removed element.</summary>
+    public bool IsRemoved(ElementSave element, GumProjectSave project) =>
+        ElementAnimationFiles.GetPath(element, project) is { } path && _removed.Contains(path);
 
     /// <summary>
     /// The animations of <paramref name="element"/> to change: the content of its sidecar, or an empty set when it has
@@ -47,7 +60,7 @@ public class PendingAnimationEdits : IElementAnimationsProvider, ITopLevelNameSo
             FilePath? path = ElementAnimationFiles.GetPath(element, project);
             try
             {
-                edited = path != null && path.Exists()
+                edited = path != null && path.Exists() && !_removed.Contains(path)
                     ? ElementAnimationsSave.Load(path.FullPath)
                     : new ElementAnimationsSave();
             }
@@ -61,7 +74,8 @@ public class PendingAnimationEdits : IElementAnimationsProvider, ITopLevelNameSo
     }
 
     /// <summary>
-    /// Writes every changed sidecar, deleting one left with no animations. Skips an element the project no longer has.
+    /// Deletes the sidecars of removed elements and writes every changed one, deleting one left with no animations.
+    /// Skips an element the project no longer has.
     /// If a write fails, the sidecars already written are put back and an IOException naming the file is thrown. Keeps what it
     /// replaced so <see cref="Rollback"/> can undo a successful save when a later step fails.
     /// </summary>
@@ -71,6 +85,13 @@ public class PendingAnimationEdits : IElementAnimationsProvider, ITopLevelNameSo
         string? failingPath = null;
         try
         {
+            foreach (FilePath removed in _removed.Where(path => path.Exists()))
+            {
+                failingPath = removed.FullPath;
+                byte[] original = File.ReadAllBytes(failingPath);
+                File.Delete(failingPath);
+                _backups.Add((failingPath, original));
+            }
             foreach ((ElementSave element, ElementAnimationsSave animations) in _edited)
             {
                 if (!project.AllElements.Contains(element))
