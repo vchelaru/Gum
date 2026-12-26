@@ -21,7 +21,11 @@ public enum ListedElementKind
 /// <param name="Name">The element's name, including its folder.</param>
 /// <param name="Kind">Whether it is a Screen, Component, standard element or behavior.</param>
 /// <param name="BaseType">The element's base type, or null when it has none (standards and behaviors never do).</param>
-public record ListedElement(string Name, ListedElementKind Kind, string? BaseType);
+/// <param name="DefaultFor">
+/// The behavior whose default implementation the component is, which makes it the usual pick for that kind of control
+/// (<c>Controls/ButtonStandard</c> for <c>ButtonBehavior</c>), or null.
+/// </param>
+public record ListedElement(string Name, ListedElementKind Kind, string? BaseType, string? DefaultFor = null);
 
 /// <summary>
 /// Finds an element by name among a project's Screens, Components and standard elements, the set
@@ -42,7 +46,10 @@ public static class ProjectElementFinder
     /// </summary>
     public static IReadOnlyList<ListedElement> List(GumProjectSave project) =>
         project.Screens.Select(item => ToListed(item, ListedElementKind.Screen)).OrderBy(item => item.Name)
-            .Concat(project.Components.Select(item => ToListed(item, ListedElementKind.Component)).OrderBy(item => item.Name))
+            .Concat(project.Components.Select(item => ToListed(item, ListedElementKind.Component) with
+            {
+                DefaultFor = project.Behaviors.FirstOrDefault(behavior => behavior.DefaultImplementation == item.Name)?.Name
+            }).OrderBy(item => item.Name))
             .Concat(project.StandardElements.Select(item => ToListed(item, ListedElementKind.Standard)).OrderBy(item => item.Name))
             .Concat(project.BehaviorReferences.Select(item => new ListedElement(item.Name, ListedElementKind.Behavior, null)).OrderBy(item => item.Name))
             .ToList();

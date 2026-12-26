@@ -5,7 +5,9 @@ using System.CommandLine.Invocation;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Gum.DataTypes;
 using Gum.Managers;
 using Gum.ProjectServices;
@@ -19,6 +21,13 @@ namespace Gum.Cli.Commands;
 /// </summary>
 public static class DescribeCommand
 {
+    // One line per value, with quotes and letters of any language left readable.
+    private static readonly JsonSerializerOptions ValueOptions = new JsonSerializerOptions
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
+    };
+
     /// <summary>
     /// Creates the <c>describe</c> command definition.
     /// </summary>
@@ -45,7 +54,7 @@ public static class DescribeCommand
 
         Command command = new Command(
             "describe",
-            "List the variables an element or instance can set, with their types, and the element's states, categories, base type, behaviors, instances, exposed variables and variable references. Without an element, list the project's elements.")
+            "List the variables an element or instance can set, with their types, their current values and where each value comes from, and the element's states, categories, base type, behaviors, instances, exposed variables and variable references. Without an element, list the project's elements.")
         {
             projectArgument,
             elementArgument,
@@ -131,6 +140,10 @@ public static class DescribeCommand
                 writer.WriteString("name", element.Name);
                 writer.WriteString("kind", element.Kind.ToString().ToLowerInvariant());
                 writer.WriteString("baseType", element.BaseType);
+                if (element.DefaultFor != null)
+                {
+                    writer.WriteString("defaultFor", element.DefaultFor);
+                }
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
@@ -154,7 +167,9 @@ public static class DescribeCommand
             text.AppendLine($"{heading}:");
             foreach (ListedElement element in elements.Where(item => item.Kind == kind))
             {
-                text.AppendLine(element.BaseType == null ? $"  {element.Name}" : $"  {element.Name} ({element.BaseType})");
+                string baseType = element.BaseType == null ? "" : $" ({element.BaseType})";
+                string defaultFor = element.DefaultFor == null ? "" : $" - default for {element.DefaultFor}";
+                text.AppendLine($"  {element.Name}{baseType}{defaultFor}");
             }
         }
         return text.ToString().TrimEnd();
@@ -176,6 +191,13 @@ public static class DescribeCommand
                 writer.WriteStartObject();
                 writer.WriteString("name", variable.Name);
                 writer.WriteString("type", variable.Type);
+                writer.WritePropertyName("value");
+                JsonSerializer.Serialize(writer, variable.Value, ValueOptions);
+                writer.WriteString("source", variable.Source);
+                if (variable.Units != null)
+                {
+                    writer.WriteString("units", variable.Units.UnitsName);
+                }
                 if (variable.Values != null)
                 {
                     WriteStrings(writer, "values", variable.Values);
@@ -311,6 +333,23 @@ public static class DescribeCommand
         }
     }
 
+    // Many variables share a list, such as every units variable of an axis, so each list is printed once.
+    private static void AppendAllowedValues(StringBuilder text, IReadOnlyList<DescribedVariable> variables)
+    {
+        List<IGrouping<string, DescribedVariable>> lists = variables
+            .Where(variable => variable.Values != null)
+            .GroupBy(variable => string.Join(", ", variable.Values!))
+            .ToList();
+        if (lists.Count > 0)
+        {
+            text.AppendLine("Allowed values:");
+        }
+        foreach (IGrouping<string, DescribedVariable> list in lists)
+        {
+            text.AppendLine($"  {string.Join(", ", list.Select(variable => variable.Name))}: {list.Key}");
+        }
+    }
+
     private static string ToText(ElementDescription description)
     {
         StringBuilder text = new StringBuilder();
@@ -322,9 +361,14 @@ public static class DescribeCommand
         int width = description.Variables.Count == 0 ? 0 : description.Variables.Max(variable => variable.Name.Length);
         foreach (DescribedVariable variable in description.Variables)
         {
-            string values = variable.Values == null ? "" : $" ({string.Join(", ", variable.Values)})";
-            text.AppendLine($"  {variable.Name.PadRight(width)}  {variable.Type}{values}");
+            string units = variable.Units == null ? "" : $" ({variable.Units.VariableName} = {variable.Units.UnitsName})";
+            string value = variable.Source == null && variable.Value == null
+                ? ""
+                : $" = {JsonSerializer.Serialize(variable.Value, ValueOptions)}{units}";
+            string source = variable.Source == null ? "" : $" [{variable.Source}]";
+            text.AppendLine($"  {variable.Name.PadRight(width)}  {variable.Type}{value}{source}");
         }
+        AppendAllowedValues(text, description.Variables);
         if (description.HiddenByVersion.Count > 0)
         {
             text.AppendLine($"Not available at project version {description.ProjectVersion}:");

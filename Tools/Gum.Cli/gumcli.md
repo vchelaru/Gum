@@ -204,7 +204,7 @@ Applies a JSON file of operations (add screens, components, instances and states
 
 ### `gumcli describe <project.gumj> [<element>] [--instance <name>] [--json]`
 
-Lists the variables `edit`'s `setVariable` accepts for an element or instance, with their types and allowed values, plus the element's states, categories, instances and behaviors. Without an element, lists the project's elements. See [describe](https://docs.flatredball.com/gum/cli/describe).
+Lists the variables `edit`'s `setVariable` accepts for an element or instance, with their types, allowed values, current values and where each value comes from, plus the element's states, categories, instances and behaviors. Without an element, lists the project's elements. See [describe](https://docs.flatredball.com/gum/cli/describe).
 
 ### `gumcli pack <project.gumj> [-o <path>]`
 
