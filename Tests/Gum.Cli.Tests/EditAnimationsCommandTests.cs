@@ -161,6 +161,7 @@ public class EditAnimationsCommandTests : BaseTestClass
     [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "FadeIn", "state": "Visibility/Gone", "time": 0 }""", "Visibility/Gone")]
     [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "Nope", "state": "Pressed", "time": 0 }""", "Nope")]
     [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "FadeIn", "state": "Pressed", "time": -1 }""", "time")]
+    [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "FadeIn", "state": "Pressed", "time": 1e99 }""", "1e99")]
     [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "FadeIn", "state": "Pressed", "time": "soon" }""", "time")]
     [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "FadeIn", "state": "Pressed", "time": 0, "interpolation": "Bouncy" }""", "Bouncy")]
     [InlineData("""{ "op": "addKeyframe", "element": "Popup", "animation": "FadeIn", "state": "Pressed", "time": 0, "easing": "Sideways" }""", "Sideways")]

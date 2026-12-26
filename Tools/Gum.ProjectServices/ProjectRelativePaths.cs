@@ -1,4 +1,5 @@
 using System.IO;
+using RenderingLibrary.Graphics.Fonts;
 using ToolsUtilities;
 
 namespace Gum.ProjectServices;
@@ -15,6 +16,13 @@ public static class ProjectRelativePaths
     /// </summary>
     public static string ToProjectRelative(string path, string? projectDirectory) =>
         FileManager.ToStoredFilePath(path, projectDirectory);
+
+    /// <summary>
+    /// A <c>Font</c> value as the project stores it: a font file as <see cref="ToProjectRelative"/> gives it, and the name
+    /// of an installed font unchanged. <c>StateSave.SetValue</c> does not do this, because Font is not a file variable.
+    /// </summary>
+    public static string ToStoredFont(string font, string? projectDirectory) =>
+        BmfcSave.IsFontFilePath(font) ? ToProjectRelative(font, projectDirectory) : font;
 
     /// <summary>
     /// The engine profile reference as the project stores it: relative to <paramref name="projectDirectory"/> with forward

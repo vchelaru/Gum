@@ -28,4 +28,5 @@ description: Using gumcli to build and check Gum screens and components without 
 
 - **A size is only pixels when its units are `Absolute`.** `Height` 40 on a `Controls/ButtonStandard` is 40 more than its content, because its `HeightUnits` is `RelativeToChildren`. `edit` prints the units of such a size. Set `HeightUnits` to `Absolute` for 40 pixels.
 - **An instance picks a category's state with the variable `<Category>State`**, such as `"LevelState": "Low"`.
+- **`TextureAddress` `Custom` also sets the texture coordinates.** Put your own coordinates in the same `setVariables`, or after it. An earlier operation's are replaced.
 - **Use the ready-made controls.** The project listing marks the usual one of each kind with `default for`, such as `Controls/ButtonStandard`. For a bar that only shows a value, `Elements/PercentBar`.
