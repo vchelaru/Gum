@@ -130,6 +130,39 @@ public class EditVariableTypeTests : BaseTestClass
         GetVariable(projectPath, "Game", "Big.Score").Value.ShouldBe(9);
     }
 
+    // Earlier tool versions left values on another component's exposed name with the old type.
+    [Theory]
+    [InlineData("int", "5", "float", 5)]
+    [InlineData("float", "1.5", "string", 1.5f)]
+    [InlineData("bool", "true", "string", true)]
+    [InlineData("string", "\"Hi\"", "int", "Hi")]
+    public void SetVariableType_KeepsAValueThatAlreadyHasTheNewType(string type, string value, string typeBetween, object expected)
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        Edit(projectPath, $$"""
+            { "op": "addComponent", "name": "Hud" },
+            { "op": "addVariable", "element": "Hud", "name": "Score", "type": "{{type}}" },
+            { "op": "addComponent", "name": "Panel" },
+            { "op": "addInstance", "element": "Panel", "name": "Inner", "type": "Hud" },
+            { "op": "exposeVariable", "element": "Panel", "instance": "Inner", "variable": "Score", "name": "Points" },
+            { "op": "addScreen", "name": "Game" },
+            { "op": "addInstance", "element": "Game", "name": "Side", "type": "Panel" },
+            { "op": "setVariable", "element": "Game", "name": "Side.Points", "value": {{value}} }
+            """);
+        string gamePath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Screens", "Game.gusx");
+        string game = File.ReadAllText(gamePath);
+        Edit(projectPath, $$"""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "{{typeBetween}}" }""");
+        File.WriteAllText(gamePath, game);
+
+        CliTestHelper result = Edit(projectPath, $$"""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "{{type}}" }""");
+
+        result.StandardOutput.ShouldNotContain("Side.Points was cleared");
+        VariableSave stored = GetVariable(projectPath, "Game", "Side.Points");
+        stored.Type.ShouldBe(type);
+        stored.Value.ShouldBe(expected);
+    }
+
     [Fact]
     public void UnexposeVariable_KeepValues_LeavesWhatInstancesSetAndExposingAgainBringsItBack()
     {

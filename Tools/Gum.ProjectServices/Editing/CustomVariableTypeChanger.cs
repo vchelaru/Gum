@@ -105,9 +105,17 @@ public class CustomVariableTypeChanger : ICustomVariableTypeChanger
         return cleared;
     }
 
-    /// <summary><paramref name="value"/> as another custom variable type, or null when that type cannot hold it.</summary>
+    /// <summary>
+    /// <paramref name="value"/> as <paramref name="type"/>, or null when that type cannot hold it. A value that already
+    /// has the type is returned as it is: a stored value can have another type than its variable declares.
+    /// </summary>
     public static object? Convert(object? value, string type)
     {
+        if (value != null && HasType(value, type))
+        {
+            return value;
+        }
+
         CultureInfo culture = CultureInfo.InvariantCulture;
         return (value, type) switch
         {
@@ -120,6 +128,19 @@ public class CustomVariableTypeChanger : ICustomVariableTypeChanger
             (string text, "bool") => bool.TryParse(text, out bool flag) ? flag : null,
             _ => null
         };
+    }
+
+    private static bool HasType(object value, string type)
+    {
+        string name = value switch
+        {
+            float => "float",
+            int => "int",
+            bool => "bool",
+            string => "string",
+            _ => value.GetType().Name
+        };
+        return type == name || type == value.GetType().FullName;
     }
 
     private VariableChangeResponse FindStored(ElementSave element, VariableSave variable) =>

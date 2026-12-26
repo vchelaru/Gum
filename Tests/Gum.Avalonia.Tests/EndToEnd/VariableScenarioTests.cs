@@ -683,6 +683,35 @@ public class VariableScenarioTests
         tree.AssertOracles();
     }
 
+    // Earlier versions left values on another component's exposed name with the old type.
+    [AvaloniaTheory]
+    [InlineData("int", 8, "float", 5f)]
+    [InlineData("float", 1.5f, "int", 5)]
+    [InlineData("bool", true, "string", "true")]
+    [InlineData("string", "Hi", "int", 5)]
+    [Trait("Feature", "VAR-015")]
+    public void ChangingAVariablesType_KeepsAValueThatAlreadyHasTheNewType(string type, object kept, string oldType, object oldValue)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = tree.Project.AddComponent("Button");
+        button.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "Speed", Type = oldType, Value = oldValue, SetsValue = true, IsCustomVariable = true });
+        ComponentSave panel = tree.Project.AddComponent("Panel");
+        tree.Project.AddInstance(panel, "Inner", "Button");
+        panel.GetDefaultStateOrThrow().SetValue("Inner.Speed", oldValue, oldType);
+        panel.GetDefaultStateOrThrow().GetVariableSave("Inner.Speed")!.ExposedAsName = "PanelSpeed";
+        ScreenSave title = tree.Project.AddScreen("Title");
+        tree.Project.AddInstance(title, "Side", "Panel");
+        title.GetDefaultStateOrThrow().SetValue("Side.PanelSpeed", kept, type);
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(button));
+
+        tree.Dialogs.AnswerNext<AddVariableViewModel>(dialog => { dialog.SelectedItem = type; return true; });
+        tree.Grid.PickRowMenuItem("Speed", "Edit Variable \"Speed\"");
+
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Screen(tree, "Title")), "Side.PanelSpeed").ShouldBe(kept);
+    }
+
     /// <summary>
     /// Button with a Label whose Text is exposed as LabelText, used as OkButton in screen Title,
     /// with OkButton selected.
