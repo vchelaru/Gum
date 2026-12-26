@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using Gum.Cli.Tests.EndToEnd;
 using Shouldly;
 using SkiaSharp;
@@ -50,6 +51,28 @@ public class LayoutPolygonTests : BaseTestClass
         outside.GetProperty("outsideCanvas").GetProperty("right").GetInt32().ShouldBe(40);
         // Its parent is 100 wide.
         outside.GetProperty("outsideParent").GetProperty("right").GetInt32().ShouldBe(100);
+    }
+
+    // gumcli edit refuses such a list, so only a file edited by hand has one.
+    [SkippableTheory]
+    [InlineData("monogame")]
+    [InlineData("raylib")]
+    [InlineData("skia")]
+    public void PolygonWithoutPoints_IsEmptyAtItsPosition(string backend)
+    {
+        LayoutTextFitTests.SkipWithoutDisplay(backend);
+        string projectPath = CreateProject();
+        string screenPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Screens", "Menu.gusx");
+        XDocument screen = XDocument.Load(screenPath);
+        screen.Descendants("VariableList").Single(list => list.Element("Name")!.Value == "Ray.Points").Element("Value")!.RemoveNodes();
+        screen.Save(screenPath);
+
+        JsonElement polygon = GetInstance(projectPath, "Ray", backend, "Ray.Visible=true");
+
+        polygon.GetProperty("x").GetInt32().ShouldBe(50);
+        polygon.GetProperty("y").GetInt32().ShouldBe(5);
+        polygon.GetProperty("width").GetInt32().ShouldBe(0);
+        polygon.GetProperty("height").GetInt32().ShouldBe(0);
     }
 
     private JsonElement GetInstance(string projectPath, string name, string backend, params string[] sets)

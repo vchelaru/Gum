@@ -104,13 +104,14 @@ public record LayoutRectangle(float X, float Y, float Width, float Height)
     private static Vector2[] GetCorners(Vector2 offset, Vector2 size) =>
         new[] { offset, offset + new Vector2(size.X, 0), offset + new Vector2(0, size.Y), offset + size };
 
-    // The box around points that are relative to the element's top left corner.
+    // The box around points that are relative to the element's top left corner, or an empty one there without points.
     private static LayoutRectangle Around(GraphicalUiElement element, IReadOnlyList<Vector2> points)
     {
         // Gum rotates around the top left corner, which is what the absolute position is.
         Matrix4x4 rotation = element.GetAbsoluteRotationMatrix();
         Vector2 topLeft = new Vector2(element.AbsoluteLeft, element.AbsoluteTop);
-        List<Vector2> corners = points.Select(point => topLeft + Vector2.Transform(point, rotation)).ToList();
+        List<Vector2> corners = points.Select(point => topLeft + Vector2.Transform(point, rotation))
+            .DefaultIfEmpty(topLeft).ToList();
 
         float left = Round(corners.Min(corner => corner.X));
         float top = Round(corners.Min(corner => corner.Y));
