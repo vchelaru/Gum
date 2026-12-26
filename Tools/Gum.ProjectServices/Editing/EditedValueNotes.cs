@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+
+namespace Gum.ProjectServices.Editing;
+
+/// <summary>
+/// What <c>gumcli edit</c> prints about the values it set: the result of each relative change, and the units of each size
+/// that is not in pixels.
+/// </summary>
+internal sealed class EditedValueNotes
+{
+    private sealed record EditedValue(ElementSave Element, StateSave State, InstanceSave? Instance, string RootName)
+    {
+        // A later operation can rename the instance.
+        public string Name => Instance == null ? RootName : $"{Instance.Name}.{RootName}";
+    }
+
+    // In the order they were first set. The value is what a relative change started from, or null for a plain one.
+    private readonly List<EditedValue> _values = new List<EditedValue>();
+    private readonly Dictionary<EditedValue, object> _valuesBefore = new Dictionary<EditedValue, object>();
+
+    /// <summary>Forgets the values of an earlier operations file.</summary>
+    public void Clear()
+    {
+        _values.Clear();
+        _valuesBefore.Clear();
+    }
+
+    /// <summary>Records a variable that was set. New units change what the size means, so they record the size.</summary>
+    /// <param name="valueBefore">The value a relative change added to, or null when the value was set outright.</param>
+    public void Add(ElementSave element, StateSave state, InstanceSave? instance, string variableName, object? valueBefore)
+    {
+        string rootName = VariableSave.GetRootName(variableName) switch
+        {
+            "WidthUnits" => "Width",
+            "HeightUnits" => "Height",
+            string other => other
+        };
+        EditedValue edited = new EditedValue(element, state, instance, rootName);
+        if (!_values.Contains(edited))
+        {
+            _values.Add(edited);
+        }
+        if (valueBefore != null)
+        {
+            _valuesBefore.TryAdd(edited, valueBefore);
+        }
+    }
+
+    /// <summary>One line per value worth showing, as the project is after every operation.</summary>
+    public IEnumerable<string> GetLines(GumProjectSave project)
+    {
+        foreach (EditedValue edited in _values.Where(item => StillExists(project, item)))
+        {
+            object? value = edited.State.GetValueRecursive(edited.Name);
+            SizeUnits? units = DimensionUnits.Find(edited.Element, edited.State, edited.Name);
+            bool isRelativeChange = _valuesBefore.TryGetValue(edited, out object? before);
+            bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute;
+            if (value == null || (!isRelativeChange && !showsUnits))
+            {
+                continue;
+            }
+
+            string change = isRelativeChange ? $"{Format(before!)} -> {Format(value)}" : $"= {Format(value)}";
+            string meaning = showsUnits && UnitMeanings.Dimensions.TryGetValue(units!.Units, out string? found) ? $": {found}" : "";
+            string measuredIn = showsUnits ? $" ({units!.VariableName} = {units.UnitsName}{meaning})" : "";
+            yield return $"{DescribeOwner(edited)}: {edited.Name} {change}{measuredIn}";
+        }
+    }
+
+    private static bool StillExists(GumProjectSave project, EditedValue edited) =>
+        project.AllElements.Contains(edited.Element)
+        && edited.Element.AllStates.Contains(edited.State)
+        && (edited.Instance == null || edited.Element.Instances.Contains(edited.Instance));
+
+    private static string DescribeOwner(EditedValue edited)
+    {
+        if (edited.State == edited.Element.DefaultState)
+        {
+            return edited.Element.Name;
+        }
+        StateSaveCategory? category = edited.Element.Categories.FirstOrDefault(item => item.States.Contains(edited.State));
+        return $"{edited.Element.Name} [{(category == null ? "" : category.Name + "/")}{edited.State.Name}]";
+    }
+
+    private static string Format(object value) => Convert.ToString(value, CultureInfo.InvariantCulture)!;
+}
