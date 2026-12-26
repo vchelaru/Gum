@@ -73,6 +73,7 @@
 
   <ItemGroup>
     <Compile Include="..\Tests\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
+    <Compile Include="..\Tests\Shared\CrossRuntime\CursorScrollTestsBase.cs" Link="Shared\CrossRuntime\CursorScrollTestsBase.cs" />
     <!-- KniGum-only source (#6522); MonoGameGum does not reference StbImageSharp. -->
     <Compile Include="..\RenderingLibrary\Content\StbTextureDecoder.cs" Link="RenderingLibrary\StbTextureDecoder.cs" />
     <Compile Include="..\Tests\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />

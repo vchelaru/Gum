@@ -89,6 +89,10 @@ public class GumServiceGodotTests : BaseTestClass
     }
 
     [Fact]
+    public void Draw_BeforeInitialize_SaysToInitialize() =>
+        Should.Throw<InvalidOperationException>(() => new GumService().Draw()).Message.ShouldContain("Initialize");
+
+    [Fact]
     public void Draw_AfterTheNodeIsFreed_LeavesTheReleasedCanvasAlone()
     {
         SKCanvas? sharedCanvas = SystemManagers.Default.CanvasOrNull;

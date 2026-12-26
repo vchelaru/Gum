@@ -169,6 +169,29 @@ public abstract class InputSubscriptionTestsBase
     }
 
     [Fact]
+    public void Scroll_WholeNotchAfterASmallScrollBack_IsReported()
+    {
+        IHostInputRig rig = CreateRig();
+        try
+        {
+            Service.Uninitialize();
+            rig.Initialize();
+            ICursor cursor = IGumService.Default!.Cursor;
+
+            rig.Scroll(-0.004f);
+            cursor.Activity(0);
+            rig.Scroll(1);
+            cursor.Activity(0);
+
+            cursor.ScrollWheelChange.ShouldBe(1);
+        }
+        finally
+        {
+            RestoreAll();
+        }
+    }
+
+    [Fact]
     public void Scroll_BelowOneNotch_AddsUpOverFrames()
     {
         IHostInputRig rig = CreateRig();

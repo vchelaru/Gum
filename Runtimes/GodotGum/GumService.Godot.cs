@@ -36,6 +36,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     private bool _ownsSkiaRenderer;
     private GodotProjectFiles? _projectFiles;
     private bool _isImeActive;
+    private bool _hasBeenInitialized;
     private IReadOnlyList<int> _joypads = Array.Empty<int>();
 
     internal Cursor? HostCursor { get; private set; }
@@ -101,6 +102,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
         InitializeWithDevices(null, _canvasSize.Width, _canvasSize.Height, GodotProjectFiles.ToGumPath(gumProjectFile), () =>
             Clipboard = new DelegateClipboard(() => DisplayServer.ClipboardGet(), text => DisplayServer.ClipboardSet(text)),
             visualsVersion);
+        _hasBeenInitialized = true;
 
         return string.IsNullOrEmpty(gumProjectFile) ? null : ObjectFinder.Self.GumProjectSave;
     }
@@ -108,8 +110,11 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     /// <summary>
     /// Initializes Gum over a canvas with no Godot node. For unit tests, which run without the engine.
     /// </summary>
-    internal void InitializeWithoutNode(SKCanvas canvas, int width, int height, string? gumProjectFile = null) =>
+    internal void InitializeWithoutNode(SKCanvas canvas, int width, int height, string? gumProjectFile = null)
+    {
         InitializeWithDevices(canvas, width, height, gumProjectFile, () => { });
+        _hasBeenInitialized = true;
+    }
 
     // The base's Update takes the total time, as every IGumService does. Godot's _Process is given the time since
     // the last frame, so these take that: passing it to the base would break double clicks and key repeat.
@@ -177,8 +182,13 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     /// Draws Gum into its texture, which Godot shows on <see cref="CanvasLayer"/> this frame. Call it from
     /// <c>_Process</c>, after <see cref="Update(double)"/>.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Gum has not been initialized.</exception>
     public override void Draw()
     {
+        if (!_hasBeenInitialized)
+        {
+            throw new InvalidOperationException("GumService has not been initialized. Call GumService.Default.Initialize(this) first.");
+        }
         if (_node == null)
         {
             // Without a node there is a canvas only in unit tests. Freeing the node or Uninitialize releases it.

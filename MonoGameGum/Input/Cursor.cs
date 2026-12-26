@@ -138,7 +138,8 @@ public partial class Cursor : ICursor
 
     /// <summary>
     /// Maps the device position (the mouse, or the first touch, in window pixels) to the position Gum
-    /// hit-tests against. It runs every frame before <see cref="TransformMatrix"/>, on every host.
+    /// hit-tests against. It runs every frame before <see cref="TransformMatrix"/>, on every host, except
+    /// while something of the host's own, such as a Godot control, covers the UI.
     /// Return null when the pointer is not over the UI (for example a ray that misses a 3D quad showing
     /// the UI); <see cref="X"/> and <see cref="Y"/> then move off the canvas so nothing is hovered or pushed.
     /// <see cref="XChange"/> and <see cref="YChange"/> are 0 on the frame the pointer enters or leaves the UI.
@@ -232,9 +233,27 @@ public partial class Cursor : ICursor
     /// </summary>
     /// <remarks>A detent represents a single notch or click of the scroll wheel, typically corresponding to a
     /// value of 120 units. This property is useful for detecting discrete scroll actions in input handling
-    /// scenarios.</remarks>
-    public int ScrollWheelChange =>
-        (_mouseState.ScrollWheelValue - mLastFrameMouseState.ScrollWheelValue) / 120;
+    /// scenarios. Movement below a detent, as trackpads and high-resolution wheels report, adds up over frames
+    /// until it makes one.</remarks>
+    public int ScrollWheelChange { get; private set; }
+
+    const int ScrollUnitsPerDetent = 120;
+
+    // Scrolled units that do not make a detent yet.
+    int _partialDetentUnits;
+
+    void UpdateScrollWheelChange()
+    {
+        int units = _mouseState.ScrollWheelValue - mLastFrameMouseState.ScrollWheelValue;
+        // Scrolling back starts over, so a leftover never takes away from a whole detent the other way.
+        if (Math.Sign(units) == -Math.Sign(_partialDetentUnits))
+        {
+            _partialDetentUnits = 0;
+        }
+        _partialDetentUnits += units;
+        ScrollWheelChange = _partialDetentUnits / ScrollUnitsPerDetent;
+        _partialDetentUnits %= ScrollUnitsPerDetent;
+    }
 
     /// <summary>
     /// The movement rate of the controlling input (usually mouse) on the z axis. 
@@ -764,6 +783,8 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
 
         mLastFrameMouseState = new MouseState();
         _mouseState = new MouseState();
+        ScrollWheelChange = 0;
+        _partialDetentUnits = 0;
 
         // do we want to change X and Y?
     }
@@ -812,6 +833,7 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         {
             LastInputDevice = InputDevice.TouchScreen;
         }
+        UpdateScrollWheelChange();
 
 #if XNALIKE
         _touchCollection = ApplyTouchTransitions(touchCollection);
