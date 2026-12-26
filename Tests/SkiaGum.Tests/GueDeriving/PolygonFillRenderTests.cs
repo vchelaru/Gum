@@ -64,6 +64,24 @@ public class PolygonFillRenderTests : BaseTestClass
         bitmap.GetPixel(98, 80).ShouldBe(Outline);
     }
 
+    // MonoGame and raylib also draw nothing for fewer than two points.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    public void PolygonWithFewerThanTwoPoints_DrawsNothing(int count, bool isFilled)
+    {
+        using SKBitmap bitmap = Render(polygon =>
+        {
+            polygon.SetPoints(LShape.Take(count).ToArray());
+            polygon.IsFilled = isFilled;
+            polygon.StrokeWidth = 8;
+        });
+
+        bitmap.Pixels.ShouldAllBe(pixel => pixel == Backdrop);
+    }
+
     // A closed outline sits inside the shape's edge, like RectangleRuntime and CircleRuntime, whichever
     // way the points wind. The 60x60 square's edges are at x = 40 and x = 100.
     [Theory]

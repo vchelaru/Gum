@@ -207,6 +207,12 @@ public class Polygon : RenderableShapeBase
 
     public override void DrawBound(SKRect boundingRect, SKCanvas canvas, float absoluteRotation)
     {
+        // There is no line to draw, as on MonoGame and raylib.
+        if (Points.Count < 2)
+        {
+            return;
+        }
+
         var paint = GetCachedPaint(boundingRect, absoluteRotation);
 
         // A closed outline sits inside its edge like Rectangle's and Circle's. The bounds arrive moved in by half

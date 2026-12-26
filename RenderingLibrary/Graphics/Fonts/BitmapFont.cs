@@ -1406,7 +1406,7 @@ public class BitmapFont : IDisposable
     /// The screen pixel row a zoomed baseline is drawn on. It is snapped once for the whole line, so all its letters
     /// and runs share a row. The small bias keeps float error from splitting a baseline exactly between two rows.
     /// </summary>
-    private static int GetBaselineRow(float baseline, float zoom) => MathFunctions.RoundToInt(baseline * zoom + 1 / 64f);
+    private static int GetBaselineRow(float baseline, float zoom) => MathFunctions.RoundToInt(baseline * zoom + Camera.TieBreakBiasInScreenPixels);
 
     // Places the letters of a font from an IGlyphFontSource where the text's own font puts the text: on its
     // baseline, with every word starting and ending where it does in the text's own font. Only the spacing
