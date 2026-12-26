@@ -138,7 +138,8 @@ public partial class Cursor : ICursor
 
     /// <summary>
     /// Maps the device position (the mouse, or the first touch, in window pixels) to the position Gum
-    /// hit-tests against. It runs every frame before <see cref="TransformMatrix"/>, on every host.
+    /// hit-tests against. It runs every frame before <see cref="TransformMatrix"/>, on every host, except
+    /// while something of the host's own, such as a Godot control, covers the UI.
     /// Return null when the pointer is not over the UI (for example a ray that misses a 3D quad showing
     /// the UI); <see cref="X"/> and <see cref="Y"/> then move off the canvas so nothing is hovered or pushed.
     /// <see cref="XChange"/> and <see cref="YChange"/> are 0 on the frame the pointer enters or leaves the UI.
