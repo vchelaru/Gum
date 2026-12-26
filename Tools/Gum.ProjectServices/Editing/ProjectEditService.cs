@@ -69,6 +69,12 @@ public enum EditFieldType
     StringArray,
     /// <summary>A JSON whole number.</summary>
     Integer,
+    /// <summary>A JSON number.</summary>
+    Number,
+    /// <summary>A JSON object that maps variable names to values.</summary>
+    Object,
+    /// <summary>A JSON string, or an array of them.</summary>
+    StringOrArray,
 }
 
 /// <summary>
@@ -78,13 +84,16 @@ public enum EditFieldType
 /// <param name="Type">The JSON value the field accepts.</param>
 public record EditField(string Name, EditFieldType Type)
 {
-    /// <summary>The type as the schema prints it: <c>string</c>, <c>bool</c> or <c>any</c>.</summary>
+    /// <summary>The type as the schema prints it, such as <c>string</c> or <c>any</c>.</summary>
     public string TypeName => Type switch
     {
         EditFieldType.String => "string",
         EditFieldType.Bool => "bool",
         EditFieldType.StringArray => "string[]",
         EditFieldType.Integer => "int",
+        EditFieldType.Number => "number",
+        EditFieldType.Object => "object",
+        EditFieldType.StringOrArray => "string | string[]",
         _ => "any",
     };
 }
@@ -179,6 +188,7 @@ public partial class ProjectEditService : IProjectEditService
     private readonly IProjectUpgradeChecker _upgradeChecker = new ProjectUpgradeChecker();
     private ProjectUpgradeReport? _upgradeReport;
     private readonly List<string> _extractionNotes = new List<string>();
+    private readonly EditedValueNotes _valueNotes = new EditedValueNotes();
 
     public ProjectEditService(
         IElementCreationLogic elementCreation,
@@ -242,10 +252,12 @@ public partial class ProjectEditService : IProjectEditService
         {
             ["addScreen"] = new(Strings("name"), None, AddScreen),
             ["addComponent"] = new(Strings("name"), Strings("baseType"), AddComponent),
-            ["addInstance"] = new(Strings("element", "name", "type"), Strings("parent"), DerivingMovedInstances(AddInstance)),
+            ["addInstance"] = new(Strings("element", "name", "type"), Fields(Str("parent"), Values, Anchor, Dock, Margin), DerivingMovedInstances(AddInstance)),
             ["addVariable"] = new(Strings("element", "name", "type"), Fields(new EditField("value", EditFieldType.Any)), AddVariable),
             ["setVariable"] = new(Fields(Str("element"), Str("name"), new EditField("value", EditFieldType.Any)),
                 Fields(Str("state"), Str("category"), AllowHidden), SetVariable, StandardElements: true),
+            ["setVariables"] = new(Strings("element"),
+                Fields(Instances, Values, Add, Anchor, Dock, Margin, Str("state"), Str("category"), AllowHidden), SetVariables, StandardElements: true),
             ["addCategory"] = new(Strings("element", "name"), None, AddCategory, StandardElements: true),
             ["addState"] = new(Strings("element", "name"), Strings("category"), AddState, StandardElements: true),
             ["exposeVariable"] = new(Strings("element", "instance", "variable", "name"), None, ExposeVariable),
@@ -302,6 +314,7 @@ public partial class ProjectEditService : IProjectEditService
         _upgradeReport = null;
         _reorder.ClearNotes();
         _extractionNotes.Clear();
+        _valueNotes.Clear();
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
@@ -341,7 +354,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).ToList() };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_valueNotes.GetLines(project)).ToList() };
     }
 
     // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,
@@ -472,10 +485,38 @@ public partial class ProjectEditService : IProjectEditService
             {
                 return $"{op}'s \"{property.Name}\" must be a whole number.";
             }
-            if (field.Type == EditFieldType.StringArray && (property.Value.ValueKind != JsonValueKind.Array
-                || property.Value.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String)))
+            if (field.Type == EditFieldType.StringArray && !IsStringArray(property.Value))
             {
                 return $"{op}'s \"{property.Name}\" must be an array of strings.";
+            }
+            if (field.Type == EditFieldType.StringOrArray && property.Value.ValueKind != JsonValueKind.String && !IsStringArray(property.Value))
+            {
+                return $"{op}'s \"{property.Name}\" must be a string or an array of strings.";
+            }
+            if (field.Type == EditFieldType.Number && property.Value.ValueKind != JsonValueKind.Number)
+            {
+                return $"{op}'s \"{property.Name}\" must be a number.";
+            }
+            if (field.Type == EditFieldType.Object && property.Value.ValueKind != JsonValueKind.Object)
+            {
+                return $"{op}'s \"{property.Name}\" must be an object of variable names and values.";
+            }
+            // These would apply without changing anything, or change one instance twice.
+            if (field.Type == EditFieldType.Object && !property.Value.EnumerateObject().Any())
+            {
+                return $"{op}'s \"{property.Name}\" is empty.";
+            }
+            if (field.Type == EditFieldType.StringOrArray && property.Value.ValueKind == JsonValueKind.Array)
+            {
+                List<string> names = property.Value.EnumerateArray().Select(item => item.GetString()!).ToList();
+                if (names.Count == 0)
+                {
+                    return $"{op}'s \"{property.Name}\" is empty.";
+                }
+                if (names.GroupBy(name => name).FirstOrDefault(group => group.Count() > 1) is { } repeated)
+                {
+                    return $"{op}'s \"{property.Name}\" lists \"{repeated.Key}\" twice.";
+                }
             }
         }
         foreach (EditField required in spec.Required)
@@ -487,6 +528,9 @@ public partial class ProjectEditService : IProjectEditService
         }
         return null;
     }
+
+    private static bool IsStringArray(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Array && value.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String);
 
     #region Operations
 
@@ -541,6 +585,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             BehaviorToolOnlyReferencesApplier.ApplyToInstance(element, instance, defaultState);
         }
+        SetValues(project, element, element.GetDefaultStateOrThrow(), category: null, name, operation);
     }
 
     private void AddVariable(GumProjectSave project, JsonElement operation)
@@ -573,9 +618,16 @@ public partial class ProjectEditService : IProjectEditService
         ElementSave element = GetElement(project, operation);
         string requestedName = GetString(operation, "name");
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
+        SetVariable(project, element, state, category, requestedName,
+            (variableName, type) => _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName),
+            GetOptionalBool(operation, AllowHidden.Name), EditedValueNote.Units);
+    }
 
+    // getValue takes the stored variable's name and type.
+    private void SetVariable(GumProjectSave project, ElementSave element, StateSave state, StateSaveCategory? category, string requestedName,
+        Func<string, string, object?> getValue, bool allowHidden, EditedValueNote note)
+    {
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
-        bool allowHidden = GetOptionalBool(operation, AllowHidden.Name);
         // An exposed name is the element's own row, which the tool shows.
         if (!allowHidden && instance != null && VariableSave.GetSourceObject(requestedName) != null)
         {
@@ -597,7 +649,7 @@ public partial class ProjectEditService : IProjectEditService
 
         string type = _values.ResolveType(_variableWriter, element, state, variableName)
             ?? throw new EditException($"The type of \"{requestedName}\" could not be found.");
-        object? value = _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName);
+        object? value = getValue(variableName, type);
 
         if (variableName == DefaultSlotRule.VariableName)
         {
@@ -610,6 +662,11 @@ public partial class ProjectEditService : IProjectEditService
 
         IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
+        if (note != EditedValueNote.None)
+        {
+            _valueNotes.Add(element, state, instance, variableName,
+                note == EditedValueNote.Change ? state.GetValueRecursive(variableName) : null);
+        }
         _variableWriter.SetVariable(element, state, variableName, value, instance, fallbackType: type);
         if (category != null)
         {

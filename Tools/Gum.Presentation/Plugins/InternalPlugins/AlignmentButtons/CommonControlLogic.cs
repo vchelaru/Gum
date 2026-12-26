@@ -36,37 +36,16 @@ public class CommonControlLogic
 
     static bool InheritsFromText(InstanceSave instance) =>
         ObjectFinder.Self.GetRootStandardElementSave(instance)?.Name == "Text";
-    public void SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment alignment, PositionUnitType xUnits, float value = 0f)
+
+    /// <summary>Writes what an anchor or dock sets.</summary>
+    public void SetValues(IEnumerable<AlignmentValue> values)
     {
-        if(value == 0f)
+        foreach (AlignmentValue value in values)
         {
-            // remove the negative
-            value = 0f;
+            // Decided per instance: a mixed selection aligns each Text's text and gives the other
+            // instances no alignment, which they do not use.
+            SetAndCallReact(value.Name, value.Value, value.TypeName, value.IsTextOnly ? InheritsFromText : null);
         }
-        SetAndCallReact("X", value, "float");
-        SetAndCallReact("XOrigin", alignment, "HorizontalAlignment");
-        SetAndCallReact("XUnits", xUnits, typeof(Gum.Managers.PositionUnitType).Name);
-
-        // Decided per instance: a mixed selection aligns each Text's text and gives the other
-        // instances no HorizontalAlignment, which they do not use.
-        SetAndCallReact("HorizontalAlignment", alignment, "HorizontalAlignment", InheritsFromText);
-
-    }
-
-    public void SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment alignment, PositionUnitType yUnits, float value = 0f)
-    {
-        if (value == 0f)
-        {
-            // remove the negative
-            value = 0f;
-        }
-        SetAndCallReact("Y", value, "float");
-        SetAndCallReact("YOrigin", alignment, typeof(global::RenderingLibrary.Graphics.VerticalAlignment).Name);
-        SetAndCallReact("YUnits", yUnits, typeof(PositionUnitType).Name);
-
-        // Decided per instance, as for HorizontalAlignment above.
-        SetAndCallReact("VerticalAlignment", alignment, "VerticalAlignment", InheritsFromText);
-
     }
 
     public void SetAndCallReact(string unqualified, object value, string typeName) =>

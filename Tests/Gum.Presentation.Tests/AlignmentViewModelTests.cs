@@ -6,9 +6,11 @@ using Gum.Managers;
 using Gum.Plugins.AlignmentButtons;
 using Gum.Plugins.InternalPlugins.AlignmentButtons.ViewModels;
 using Gum.Plugins.InternalPlugins.VariableGrid;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
+using Gum.Wireframe;
 using Moq;
 using Shouldly;
 
@@ -118,34 +120,14 @@ public class AlignmentViewModelTests
         viewModel.IsMarginTextVisible.ShouldBeFalse();
     }
 
+    // Negative zero is written to the project file as "-0".
     [Fact]
-    public void NormalizeNegativeZero_ConvertsNegativeZeroToPositiveZero()
+    public void AlignmentValues_WithoutAMargin_AreNeverNegativeZero()
     {
-        float negativeZero = -0f * 2f;
+        IEnumerable<AlignmentValue> values = Enum.GetValues<Dock>().SelectMany(dock => AlignmentValues.For(dock, 0f))
+            .Concat(Enum.GetValues<Anchor>().SelectMany(anchor => AlignmentValues.For(anchor, 0f)));
 
-        negativeZero.ShouldBe(0f);
-        float.IsNegative(negativeZero).ShouldBeTrue();
-
-        float normalized = AlignmentViewModel.NormalizeNegativeZero(negativeZero);
-
-        float.IsNegative(normalized).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void NormalizeNegativeZero_LeavesPositiveZeroAlone()
-    {
-        float normalized = AlignmentViewModel.NormalizeNegativeZero(0f);
-
-        float.IsNegative(normalized).ShouldBeFalse();
-        normalized.ShouldBe(0f);
-    }
-
-    [Fact]
-    public void NormalizeNegativeZero_LeavesNonZeroValuesUnchanged()
-    {
-        AlignmentViewModel.NormalizeNegativeZero(-5f).ShouldBe(-5f);
-        AlignmentViewModel.NormalizeNegativeZero(5f).ShouldBe(5f);
-        AlignmentViewModel.NormalizeNegativeZero(-0.001f).ShouldBe(-0.001f);
+        values.Select(item => item.Value).OfType<float>().ShouldAllBe(value => value == 0f && !float.IsNegative(value));
     }
 
     [Fact]

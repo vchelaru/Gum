@@ -5,7 +5,7 @@ description: The .gumpkg bundle (format, gumcli pack, raw textures, loading). Tr
 
 # .gumpkg Bundles
 
-A `.gumpkg` is one file holding a project's loose files. Code lives in `GumCommon/Bundle/`; `gumcli pack` is `Tools/Gum.Cli/Commands/PackCommand.cs`. See [gum-cli](../gum-cli/SKILL.md) for the command.
+A `.gumpkg` is one file holding a project's loose files. Code lives in `GumCommon/Bundle/`; `gumcli pack` is `Tools/Gum.Cli/Commands/PackCommand.cs`. See [gum-cli-development](../gum-cli-development/SKILL.md) for the command.
 
 ## Shape
 

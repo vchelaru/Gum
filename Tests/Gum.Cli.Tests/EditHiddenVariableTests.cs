@@ -129,6 +129,21 @@ public class EditHiddenVariableTests : BaseTestClass, IClassFixture<PreparedProj
     }
 
     [Fact]
+    public void Edit_SetVariablesWithAHiddenVariable_NeedsAllowHidden()
+    {
+        string projectPath = CreateProject();
+
+        EditFails(projectPath, """
+            { "op": "setVariables", "element": "Menu", "instance": "Play", "values": { "ClipsChildren": true } }
+            """, "Add \"allowHidden\": true to the operation to set it anyway.");
+        EditSucceeds(projectPath, """
+            { "op": "setVariables", "element": "Menu", "instance": "Play", "values": { "ClipsChildren": true }, "allowHidden": true }
+            """);
+
+        GetDefaultValue(projectPath, "Menu", "Play.ClipsChildren").ShouldBe(true);
+    }
+
+    [Fact]
     public void Edit_OfAnotherInstance_KeepsAValueStoredWithAllowHidden()
     {
         string projectPath = CreateProject();
