@@ -19,3 +19,10 @@ public sealed record StoredState(ElementSave Element, StateSave State, string Va
     /// <summary>The name of <see cref="Element"/>, with <see cref="State"/> when it is not the default one.</summary>
     public string Owner => EditedValueNotes.DescribeOwner(Element, State);
 }
+
+/// <summary>
+/// A stored category state that its Forms control replaces.
+/// </summary>
+/// <param name="Stored">The state the project stores.</param>
+/// <param name="ShownState">The state the control ends up in.</param>
+public sealed record ReplacedState(StoredState Stored, string ShownState);

@@ -12,13 +12,6 @@ using System.Linq;
 namespace Gum.ProjectServices.SkiaGum;
 
 /// <summary>
-/// A stored category state that its Forms control replaces.
-/// </summary>
-/// <param name="Stored">The state the project stores.</param>
-/// <param name="ShownState">The state the control ends up in.</param>
-public sealed record ReplacedState(StoredState Stored, string ShownState);
-
-/// <summary>
 /// Finds the stored category states a Forms control replaces with its own when it loads. It builds the elements with their
 /// real controls, as a game does, and reads the state each control ends up in.
 /// </summary>

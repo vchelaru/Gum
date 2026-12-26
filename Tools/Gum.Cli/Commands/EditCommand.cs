@@ -10,7 +10,6 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.Editing;
-using Gum.ProjectServices.SkiaGum;
 using Gum.ProjectServices.Upgrading;
 using Gum.Services;
 using ToolsUtilities;
@@ -27,7 +26,9 @@ public static class EditCommand
     /// <summary>
     /// Creates the <c>edit</c> command definition.
     /// </summary>
-    public static Command Create()
+    /// <param name="findReplacedStates">Finds which of the stored states, in the saved project at a path, a Forms control
+    /// replaces. An argument because it takes a runtime, which Gum.Avalonia.Tests cannot compile in beside this file.</param>
+    public static Command Create(Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
     {
         // Both are optional only so that --schema can run without them; Execute requires them otherwise.
         Argument<string?> projectArgument = new Argument<string?>(
@@ -78,14 +79,15 @@ public static class EditCommand
             }
             else
             {
-                context.ExitCode = Execute(projectPath, operationsPath, json);
+                context.ExitCode = Execute(projectPath, operationsPath, json, findReplacedStates);
             }
         });
 
         return command;
     }
 
-    private static int Execute(string projectPath, string operationsPath, bool json)
+    private static int Execute(string projectPath, string operationsPath, bool json,
+        Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
     {
         string fullPath = Path.GetFullPath(projectPath);
         if (!File.Exists(operationsPath))
@@ -165,7 +167,7 @@ public static class EditCommand
         {
             notesWriter.WriteLine(note);
         }
-        foreach (string note in GetReplacedStateNotes(fullPath, editResult.StoredStates))
+        foreach (string note in GetReplacedStateNotes(fullPath, editResult.StoredStates, findReplacedStates))
         {
             notesWriter.WriteLine(note);
         }
@@ -182,13 +184,14 @@ public static class EditCommand
         return 0;
     }
 
-    private static IEnumerable<string> GetReplacedStateNotes(string projectPath, IReadOnlyList<StoredState> storedStates)
+    private static IEnumerable<string> GetReplacedStateNotes(string projectPath, IReadOnlyList<StoredState> storedStates,
+        Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
     {
         // The project is saved, so a failure here does not fail the edit.
         IReadOnlyList<ReplacedState> replaced;
         try
         {
-            replaced = FormsStateCheck.FindReplaced(projectPath, storedStates);
+            replaced = findReplacedStates(projectPath, storedStates);
         }
         catch (Exception ex)
         {

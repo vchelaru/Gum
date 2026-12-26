@@ -38,7 +38,7 @@ internal static class GumCliEdit
             try
             {
                 string projectFile = Path.Combine(projectFolder, Path.GetFileName(tree.Project.ProjectFilePath));
-                EditCommand.Create().Invoke(new[] { projectFile, operations }).ShouldBe(0, output.ToString());
+                EditCommand.Create((_, _) => []).Invoke(new[] { projectFile, operations }).ShouldBe(0, output.ToString());
             }
             finally
             {
