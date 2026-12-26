@@ -5,7 +5,7 @@ using Gum.DataTypes.Variables;
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
-/// A category state that <c>gumcli edit</c> stored.
+/// A category state that <c>gumcli edit</c> was given to store. A later value can have removed it.
 /// </summary>
 /// <param name="Element">The element that stores it.</param>
 /// <param name="State">The state of <paramref name="Element"/> that stores it.</param>

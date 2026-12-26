@@ -34,6 +34,9 @@ internal sealed class EditedValueNotes
     private readonly HashSet<EditedValue> _numbersSet = new HashSet<EditedValue>();
     private readonly HashSet<EditedValue> _unitsSet = new HashSet<EditedValue>();
 
+    // The names a set variable had until the reaction to a later edit changed or removed it.
+    private readonly Dictionary<EditedValue, string> _namesReplaced = new Dictionary<EditedValue, string>();
+
     private readonly List<string> _cleared = new List<string>();
 
     /// <summary>Forgets the values of an earlier operations file.</summary>
@@ -44,6 +47,7 @@ internal sealed class EditedValueNotes
         _followingValues.Clear();
         _numbersSet.Clear();
         _unitsSet.Clear();
+        _namesReplaced.Clear();
         _cleared.Clear();
     }
 
@@ -74,7 +78,29 @@ internal sealed class EditedValueNotes
     public void AddCleared(ClearedValue cleared, string type) =>
         _cleared.Add($"{DescribeOwner(cleared.Container, cleared.State)}: {cleared.Name} was cleared, because {Format(cleared.Value)} is not a valid {type}.");
 
-    /// <summary>The category states that were set, as the project is after every operation.</summary>
+    /// <summary>
+    /// Records which set variables the reaction to <paramref name="edits"/> changed or removed. An edit of the variable
+    /// itself starts it over.
+    /// </summary>
+    /// <param name="valuesBefore">The values of <paramref name="state"/> after the edits and before the reaction.</param>
+    public void AddReaction(ElementSave element, StateSave state, IReadOnlyDictionary<string, object?> valuesBefore,
+        IReadOnlyList<EditedMember> edits)
+    {
+        foreach (EditedValue edited in _values.Where(item => item.Element == element && item.State == state))
+        {
+            if (edits.Any(item => item.QualifiedName == edited.Name))
+            {
+                _namesReplaced.Remove(edited);
+            }
+            else if (valuesBefore.TryGetValue(edited.Name, out object? before) && before is string name
+                && !Equals(state.GetVariableSave(edited.Name)?.Value, name))
+            {
+                _namesReplaced.TryAdd(edited, name);
+            }
+        }
+    }
+
+    /// <summary>The category states that were set, with the value each was given.</summary>
     public IReadOnlyList<StoredState> GetStoredStates(GumProjectSave project)
     {
         List<StoredState> states = new List<StoredState>();
@@ -82,7 +108,8 @@ internal sealed class EditedValueNotes
         {
             VariableBehindName behind = new VariableBehindName(edited.RootName, edited.Instance);
             ElementSave? typeElement = behind.Instance == null ? edited.Element : ObjectFinder.Self.GetElementSave(behind.Instance);
-            if (typeElement == null || edited.State.GetVariableSave(edited.Name)?.Value is not string value
+            object? given = _namesReplaced.TryGetValue(edited, out string? replaced) ? replaced : edited.State.GetVariableSave(edited.Name)?.Value;
+            if (typeElement == null || given is not string value
                 || !new VariableSave { Name = behind.RootName }.IsState(typeElement, out _, out StateSaveCategory? category) || category == null)
             {
                 continue;

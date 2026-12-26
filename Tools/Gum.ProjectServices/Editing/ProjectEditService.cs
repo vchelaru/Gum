@@ -825,7 +825,9 @@ public partial class ProjectEditService : IProjectEditService
 
     private void ReactToEdit(ElementSave element, StateSave state, Dictionary<string, object?> valuesBefore, params EditedMember[] edits)
     {
+        Dictionary<string, object?> editedValues = VariableReferenceCascade.SnapshotValues(state);
         EditReaction reaction = _referenceCascade.ReactToEdit(element, state, valuesBefore, edits, _ => null);
+        _valueNotes.AddReaction(element, state, editedValues, edits);
         SiblingDependentReferences.ApplyEditToDependentElements(element, state, edits, reaction.ChangedNames,
             valuesBefore, _referenceCascade, _ => null);
     }

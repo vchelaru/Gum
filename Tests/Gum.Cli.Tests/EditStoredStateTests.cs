@@ -10,6 +10,7 @@ namespace Gum.Cli.Tests;
 public class EditStoredStateTests : BaseTestClass, IClassFixture<PreparedProjectFixture>
 {
     private readonly PreparedProjectFixture _projects;
+    private string _projectPath = "";
 
     public EditStoredStateTests(PreparedProjectFixture projects)
     {
@@ -41,6 +42,34 @@ public class EditStoredStateTests : BaseTestClass, IClassFixture<PreparedProject
     }
 
     [Theory]
+    // Any later value of the instance removes the state from the file.
+    [InlineData("""{ "op": "setVariables", "element": "Shop", "instance": "Row", "allowHidden": true, "values": { "ListBoxItemCategoryState": "Selected", "Width": 60 } }""")]
+    [InlineData("""{ "op": "setVariables", "element": "Shop", "instance": "Row", "allowHidden": true, "values": { "Width": 60, "ListBoxItemCategoryState": "Selected" } }""")]
+    [InlineData(SetSelected + ", " + SetWidth)]
+    [InlineData(SetWidth + ", " + SetSelected)]
+    // The control puts its own state in the file.
+    [InlineData(SetSelected + """, { "op": "setVariable", "element": "Shop", "name": "Row.IsEnabled", "value": false }""", "Disabled")]
+    public void StateSetWithAnotherValue_IsReportedInEitherOrder(string operations, string shownState = "Enabled")
+    {
+        GumCliProcess result = Edit(operations);
+
+        result.StandardOutput.ShouldContain("Shop: Row.ListBoxItemCategoryState = Selected"
+            + NoEffect.Replace("sets Enabled", "sets " + shownState) + "Row.ListBoxItemCategoryState=Selected." + Environment.NewLine);
+    }
+
+    [Fact]
+    public void StateFromAnEarlierEdit_GetsNoNoteWhenALaterEditRemovesIt()
+    {
+        Edit(SetSelected);
+
+        Run(_projectPath, SetWidth, exitCode: 0).StandardOutput.ShouldNotContain("has no effect");
+    }
+
+    [Theory]
+    // The last state given is the one the control ends up in.
+    [InlineData(SetSelected + ", " + SetWidth + """, { "op": "setVariable", "element": "Shop", "name": "Row.ListBoxItemCategoryState", "value": "Enabled", "allowHidden": true }""")]
+    // Cleared again.
+    [InlineData(SetSelected + """, { "op": "clearVariable", "element": "Shop", "name": "Row.ListBoxItemCategoryState" }""")]
     // The state the control ends up in anyway.
     [InlineData("""{ "op": "setVariable", "element": "Shop", "name": "Row.ListBoxItemCategoryState", "value": "Enabled", "allowHidden": true }""")]
     // Only a property's setter applies this category, so the stored state stays.
@@ -67,11 +96,15 @@ public class EditStoredStateTests : BaseTestClass, IClassFixture<PreparedProject
         Edit("""{ "op": "setVariable", "element": "Shop", "name": "Row.ClipsChildren", "value": true }""", exitCode: 1)
             .StandardError.ShouldNotContain("--set");
 
+    private const string SetSelected = """{ "op": "setVariable", "element": "Shop", "name": "Row.ListBoxItemCategoryState", "value": "Selected", "allowHidden": true }""";
+
+    private const string SetWidth = """{ "op": "setVariable", "element": "Shop", "name": "Row.Width", "value": 60 }""";
+
     // Its own process, because the check starts a runtime.
     private GumCliProcess Edit(string operations, int exitCode = 0)
     {
-        string projectPath = _projects.Copy("Shop", TempDirectory, "MyProject.gumx", PrepareProject);
-        return Run(projectPath, operations, exitCode);
+        _projectPath = _projects.Copy("Shop", TempDirectory, "MyProject.gumx", PrepareProject);
+        return Run(_projectPath, operations, exitCode);
     }
 
     private void PrepareProject(string projectPath)
