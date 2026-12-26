@@ -233,41 +233,20 @@ public class EditSetVariablesTests : BaseTestClass
     }
 
     [Fact]
-    public void SizeThatIsNotInPixels_IsPrintedWithItsUnits()
+    public void ChangeNote_ShowsTheProjectAfterEveryOperation()
     {
         string projectPath = CreateMenuProject();
 
         CliTestHelper result = Edit(projectPath, """
-            { "op": "addComponent", "name": "Card" },
-            { "op": "setVariable", "element": "Card", "name": "HeightUnits", "value": "RelativeToChildren" },
-            { "op": "addInstance", "element": "Menu", "name": "Info", "type": "Card" },
-            { "op": "setVariable", "element": "Menu", "name": "Info.Height", "value": 40 },
-            { "op": "setVariable", "element": "Menu", "name": "Info.Width", "value": 90 },
-            { "op": "setVariable", "element": "Menu", "name": "Title.WidthUnits", "value": "PercentageOfParent" }
-            """);
-
-        string[] lines = result.StandardOutput.Split('\n').Select(line => line.Trim()).ToArray();
-        lines.ShouldContain("Menu: Info.Height = 40 (Info.HeightUnits = RelativeToChildren: pixels added to the size of its content, 0 fits the content)");
-        // New units give the old number another meaning.
-        lines.ShouldContain(line => line.StartsWith("Menu: Title.Width = ") && line.Contains("(Title.WidthUnits = PercentageOfParent: "));
-        lines.ShouldNotContain(line => line.Contains("Info.Width"));
-    }
-
-    [Fact]
-    public void SizeNote_ShowsTheProjectAfterEveryOperation()
-    {
-        string projectPath = CreateMenuProject();
-
-        CliTestHelper result = Edit(projectPath, """
-            { "op": "setVariables", "element": "Menu", "instance": ["Play", "Quit"], "values": { "HeightUnits": "RelativeToChildren", "Height": 1 } },
+            { "op": "setVariables", "element": "Menu", "instance": ["Play", "Quit"], "values": { "HeightUnits": "RelativeToChildren", "Height": 1 }, "add": { "Height": 2 } },
             { "op": "setVariable", "element": "Menu", "name": "Play.HeightUnits", "value": "Absolute" },
             { "op": "renameInstance", "element": "Menu", "name": "Quit", "newName": "Exit" },
-            { "op": "setVariables", "element": "Menu", "instance": "Title", "values": { "WidthUnits": "Ratio" } },
+            { "op": "setVariables", "element": "Menu", "instance": "Title", "add": { "Width": 5 } },
             { "op": "removeInstance", "element": "Menu", "name": "Title" }
             """);
 
-        result.StandardOutput.ShouldContain("Menu: Exit.Height = 1 (Exit.HeightUnits = RelativeToChildren");
-        result.StandardOutput.ShouldNotContain("Play.Height");
+        result.StandardOutput.ShouldContain("Menu: Exit.Height 1 -> 3 (Exit.HeightUnits = RelativeToChildren");
+        result.StandardOutput.ShouldContain("Menu: Play.Height 1 -> 3" + Environment.NewLine);
         result.StandardOutput.ShouldNotContain("Title.Width");
     }
 

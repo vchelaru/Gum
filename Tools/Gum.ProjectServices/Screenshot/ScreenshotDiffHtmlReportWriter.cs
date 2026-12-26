@@ -48,6 +48,7 @@ public class ScreenshotDiffHtmlReportWriter : IScreenshotDiffHtmlReportWriter
 
         int mismatchCount = result.ElementDiffs.Count(d => !d.Matches);
         html.AppendLine($"<h1>{result.ElementDiffs.Count} element(s), {mismatchCount} mismatched — MonoGame (left) vs raylib (right)</h1>");
+        html.AppendLine($"<p>{result.ComparisonDescription}</p>");
 
         foreach (ElementScreenshotDiff diff in ordered)
         {
