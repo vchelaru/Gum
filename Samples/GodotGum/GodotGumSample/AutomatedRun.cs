@@ -21,6 +21,8 @@ namespace GodotGumSample;
 /// </summary>
 public sealed class AutomatedRun
 {
+    private static GumService GumUI => GumService.Default;
+
     private readonly Main _main;
     private readonly string? _screenshotFolder;
     private readonly string _note;
@@ -73,8 +75,8 @@ public sealed class AutomatedRun
 
         Step("start", () => { }, () => true, "1-start");
 
-        Step("hover a Gum button", () => Move(Center(button)), () => GumService.Default.Cursor.VisualOver == button.Visual, "2-hover");
-        Step("press it", () => Press(Center(button)), () => GumService.Default.Cursor.VisualPushed == button.Visual, "3-pressed");
+        Step("hover a Gum button", () => Move(Center(button)), () => GumUI.Cursor.VisualOver == button.Visual, "2-hover");
+        Step("press it", () => Press(Center(button)), () => GumUI.Cursor.VisualPushed == button.Visual, "3-pressed");
         Step("release it", () => Release(Center(button)), () => button.Text == "Clicked 1");
         Step("press and release within one frame", () => { Press(Center(button)); Release(Center(button)); }, () => button.Text == "Clicked 2");
         Step("the game got no click", () => { }, () => _main.WorldClicks == 0);
@@ -117,12 +119,12 @@ public sealed class AutomatedRun
             clicksBefore = _main.WorldClicks;
             godotButton.Reparent(_main);
             godotButton.GlobalPosition = Center(button) - godotButton.Size / 2;
-            GumService.Default.CanvasLayer!.Layer = -1;
+            GumUI.CanvasLayer!.Layer = -1;
             Click(Center(button));
         }, () => godotClicks == 1 && button.Text == "Clicked 3" && _main.WorldClicks == clicksBefore);
         Step("back behind Gum it doesn't", () =>
         {
-            GumService.Default.CanvasLayer!.Layer = 1;
+            GumUI.CanvasLayer!.Layer = 1;
             Click(Center(button));
         }, () => godotClicks == 1 && button.Text == "Clicked 4" && _main.WorldClicks == clicksBefore);
         Step("put it back", () => godotButton.Reparent(_main.GetNode("GodotPanel")), () => true);
@@ -137,13 +139,32 @@ public sealed class AutomatedRun
             window.ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
         }, () => IsCanvas(700, 400), "8-stretched");
         Step("click while stretched", () => Click(Center(button)), () => button.Text == "Clicked 6");
+
+        Step("load a res:// project, twice", LoadProjectTwice, () => GumUI.Root.Children.Count == 0);
+    }
+
+    // Loading a project changes the folder Gum looks in, which must not break the next res:// path.
+    private void LoadProjectTwice()
+    {
+        const string folder = "res://AutomatedRunProject";
+        Directory.CreateDirectory(ProjectSettings.GlobalizePath(folder));
+        File.WriteAllText(ProjectSettings.GlobalizePath(folder + "/Empty.gumx"), "<GumProjectSave />");
+        try
+        {
+            GumUI.Initialize(_main, folder + "/Empty.gumx");
+            GumUI.Initialize(_main, folder + "/Empty.gumx");
+        }
+        finally
+        {
+            Directory.Delete(ProjectSettings.GlobalizePath(folder), recursive: true);
+        }
     }
 
     private static Key CommandKey => OperatingSystem.IsMacOS() ? Key.Meta : Key.Ctrl;
 
     private static bool IsCanvas(int width, int height) =>
-        GumService.Default.CanvasWidth == width && GumService.Default.CanvasHeight == height
-        && GumService.Default.Root.AbsoluteWidth == width;
+        GumUI.CanvasWidth == width && GumUI.CanvasHeight == height
+        && GumUI.Root.AbsoluteWidth == width;
 
     private void Step(string name, Action act, Func<bool> check, string? screenshot = null) =>
         _steps.Add((name, act, check, screenshot));
@@ -227,7 +248,7 @@ public sealed class AutomatedRun
 
     private static T Find<T>(string name) where T : GumControl
     {
-        Stack<GraphicalUiElement> remaining = new(GumService.Default.Root.Children);
+        Stack<GraphicalUiElement> remaining = new(GumUI.Root.Children);
         while (remaining.Count > 0)
         {
             GraphicalUiElement visual = remaining.Pop();

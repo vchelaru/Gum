@@ -42,7 +42,16 @@ internal sealed class GodotProjectFiles : IDisposable
     private static Stream? OpenPacked(string root, string path)
     {
         string packed = ResourcePrefix + Path.GetRelativePath(root, path).Replace('\\', '/');
-        return FileAccess.FileExists(packed) ? new MemoryStream(FileAccess.GetFileAsBytes(packed)) : null;
+        if (FileAccess.FileExists(packed))
+        {
+            return new MemoryStream(FileAccess.GetFileAsBytes(packed));
+        }
+        if (FileAccess.FileExists(packed + ".import"))
+        {
+            GD.PushError($"Gum can't load {packed}: Godot exported its own version of the file and left the original out. " +
+                "Select the file in Godot, choose \"Keep File (exported as is)\" in the Import dock, and export again.");
+        }
+        return null;
     }
 
     public void Dispose()

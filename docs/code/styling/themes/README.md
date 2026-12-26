@@ -18,7 +18,7 @@ A **theme** is a per-backend NuGet package that restyles every default Gum Forms
 
 `Apply` only changes controls created in code. Controls loaded from a Gum project keep the project's own component visuals. To theme a Gum project, pick the theme when creating it, either in the **New Project** dialog or with `gumcli new --theme <Name>`, which copies the theme's components into the project.
 
-Themes ship one NuGet per rendering backend (for example `Gum.Themes.DarkPro.MonoGame`, `Gum.Themes.DarkPro.Kni`, `Gum.Themes.DarkPro.Raylib`, and `Gum.Themes.DarkPro.Skia`) so each package only carries the assets and references it needs. The `.Skia` package serves every SkiaSharp host: Silk.NET, SDL3, KNI with Skia, BRUTAL, and Stride.
+Themes ship one NuGet per rendering backend (for example `Gum.Themes.DarkPro.MonoGame`, `Gum.Themes.DarkPro.Kni`, `Gum.Themes.DarkPro.Raylib`, and `Gum.Themes.DarkPro.Skia`) so each package only carries the assets and references it needs. The `.Skia` package serves every SkiaSharp host: Silk.NET, SDL3, Godot, KNI with Skia, BRUTAL, and Stride.
 
 {% hint style="warning" %}
 On MonoGame, KNI, and Raylib, all themes install and initialize KernSmith for dynamic font generation, and all themes except `Editor` install and initialize Apos.Shapes for vector art rendering on MonoGame/KNI. The `.Skia` themes need neither package, since SkiaSharp rasterizes fonts and vector art directly. For more information see the [KernSmith](../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation), [Dynamic Generation on SkiaGum](../../files-and-fonts/font-strategies.md#dynamic-generation-on-skiagum), and [Apos.Shapes](../../standard-visuals/shapes-apos.shapes.md) pages.
@@ -750,11 +750,11 @@ All bundled fonts are SIL Open Font License or the Bitstream Vera / DejaVu licen
 
 ## Supported backends
 
-Themes are published for **MonoGame**, **KNI**, **Raylib**, and the SkiaSharp hosts (**Silk.NET**, **SDL3**, **KNI with Skia**, **BRUTAL**, and **Stride**). If you'd like to see a theme published for **FNA** or **Skia** in WPF or .NET MAUI, please open an issue or start a discussion on the [Gum GitHub repo](https://github.com/vchelaru/Gum).
+Themes are published for **MonoGame**, **KNI**, **Raylib**, and the SkiaSharp hosts (**Silk.NET**, **SDL3**, **Godot**, **KNI with Skia**, **BRUTAL**, and **Stride**). If you'd like to see a theme published for **FNA** or **Skia** in WPF or .NET MAUI, please open an issue or start a discussion on the [Gum GitHub repo](https://github.com/vchelaru/Gum).
 
 ## Requirements
 
 * .NET 8.0+
 * MonoGame 3.8+ (for the MonoGame packages), KNI (for the KNI packages), Raylib (for the Raylib packages), or a SkiaSharp host (for the Skia packages)
-* [Gum.MonoGame](https://www.nuget.org/packages/Gum.MonoGame), [Gum.Kni](https://www.nuget.org/packages/Gum.Kni), [Gum.raylib](https://www.nuget.org/packages/Gum.raylib), or a Skia host package: [Gum.SilkNet](https://www.nuget.org/packages/Gum.SilkNet), [Gum.Sdl3](https://www.nuget.org/packages/Gum.Sdl3), [Gum.KniSkia](https://www.nuget.org/packages/Gum.KniSkia), [Gum.Brutal.OGL](https://www.nuget.org/packages/Gum.Brutal.OGL), [Gum.Brutal.Vulkan](https://www.nuget.org/packages/Gum.Brutal.Vulkan), or [Gum.Stride](https://www.nuget.org/packages/Gum.Stride)
+* [Gum.MonoGame](https://www.nuget.org/packages/Gum.MonoGame), [Gum.Kni](https://www.nuget.org/packages/Gum.Kni), [Gum.raylib](https://www.nuget.org/packages/Gum.raylib), or a Skia host package: [Gum.SilkNet](https://www.nuget.org/packages/Gum.SilkNet), [Gum.Sdl3](https://www.nuget.org/packages/Gum.Sdl3), [Gum.Godot](https://www.nuget.org/packages/Gum.Godot), [Gum.KniSkia](https://www.nuget.org/packages/Gum.KniSkia), [Gum.Brutal.OGL](https://www.nuget.org/packages/Gum.Brutal.OGL), [Gum.Brutal.Vulkan](https://www.nuget.org/packages/Gum.Brutal.Vulkan), or [Gum.Stride](https://www.nuget.org/packages/Gum.Stride)
 * [KernSmith.MonoGameGum](https://www.nuget.org/packages/KernSmith.MonoGameGum) or [KernSmith.RaylibGum](https://www.nuget.org/packages/KernSmith.RaylibGum) for the MonoGame/KNI/Raylib packages, optional and only needed for runtime font generation on those backends. The Skia hosts rasterize glyphs through SkiaSharp and need no equivalent package. See [Dynamic Generation on SkiaGum](../../files-and-fonts/font-strategies.md#dynamic-generation-on-skiagum)

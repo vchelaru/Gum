@@ -89,7 +89,7 @@ Assert-Plan 'file in a neutral plugin under Gum/ that Gum.slnx lists still build
 
 Assert-Builds 'file linked by a csproj and by a .props another .props imports builds every project that sees it' `
     'MonoGameGum/Input/CursorExtensions.cs' `
-    @('MonoGameGum/KniGum/KniGum.csproj', 'MonoGameGum/MonoGameGum.csproj','Runtimes/BrutalGum.OGL/BrutalGum.OGL.csproj', 'Runtimes/BrutalGum.Vulkan/BrutalGum.Vulkan.csproj', 'Runtimes/KniSkiaGum/KniSkiaGum.csproj', 'Runtimes/RaylibGum/RaylibGum.csproj',
+    @('MonoGameGum/KniGum/KniGum.csproj', 'MonoGameGum/MonoGameGum.csproj','Runtimes/BrutalGum.OGL/BrutalGum.OGL.csproj', 'Runtimes/BrutalGum.Vulkan/BrutalGum.Vulkan.csproj', 'Runtimes/GodotGum/GodotGum.csproj', 'Runtimes/KniSkiaGum/KniSkiaGum.csproj', 'Runtimes/RaylibGum/RaylibGum.csproj',
       'Runtimes/Sdl3Gum/Sdl3Gum.csproj', 'Runtimes/SilkNetGum/SilkNetGum.csproj', 'Runtimes/StrideGum/StrideGum.csproj',
       'Runtimes/UnityGum/UnityGum.csproj')
 

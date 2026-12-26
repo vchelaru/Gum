@@ -32,7 +32,9 @@ public class SampleSolutionCompletenessTests
 
             foreach (string project in listed.Where(p => File.Exists(p) && IsUnder(p, slnDir)))
             {
-                foreach (XElement reference in XDocument.Load(project).Descendants("ProjectReference"))
+                foreach (XElement reference in XDocument.Load(project).Descendants("ProjectReference")
+                    // Without Include it is an ItemDefinitionGroup default, not a reference.
+                    .Where(element => element.Attribute("Include") != null))
                 {
                     string target = Resolve(Path.GetDirectoryName(project)!, reference.Attribute("Include")!.Value);
                     if (!listed.Contains(target))
