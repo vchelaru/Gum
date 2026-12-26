@@ -118,8 +118,10 @@ internal class VariableValueConverter
         return (channels.Select(channel => prefix + channel).ToList(), IsDefined(alpha, typeElement) ? prefix + alpha : null);
     }
 
-    /// <summary>Reads a hex color for the color row <paramref name="displayName"/>.</summary>
-    /// <param name="alphaName">The color's alpha variable, or null when it has none.</param>
+    /// <summary>
+    /// Reads a hex color for the color row <paramref name="displayName"/>. <paramref name="alphaName"/> is its alpha
+    /// variable, or null when it has none.
+    /// </summary>
     public static HexColorParseResult ParseColor(JsonElement value, string? alphaName, string displayName)
     {
         HexColorParseResult color = value.ValueKind == JsonValueKind.String ? HexColor.Parse(value.GetString()) : default;
