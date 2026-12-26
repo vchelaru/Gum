@@ -237,6 +237,8 @@ public class ZoomedTextScenarioTests
         string fontCache = HashFontCache(canvas);
         Layout[] scaled;
         string writtenLog;
+        List<string> errors = new List<string>();
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += errors.Add;
         using (CapturedToolLog log = new CapturedToolLog())
         {
             try
@@ -263,9 +265,11 @@ public class ZoomedTextScenarioTests
                 canvas.Editor.PercentZoom = 100;
                 canvas.Editor.GlobalFontScale = 1;
                 canvas.Frame();
+                CustomSetPropertyOnRenderable.PropertyAssignmentError -= errors.Add;
             }
             writtenLog = string.Join("\n", log.Lines("scalefont."));
         }
+        errors.ShouldBeEmpty("because a scaled size that is not in the FontCache (KNI finds out by opening the file) is not an error");
         writtenLog.ShouldContain("scalefont.made");
         writtenLog.ShouldNotContain("scalefont.failed");
         ShouldBeSame(LayoutOf(canvas, screen, "Wrapped"), atOne);

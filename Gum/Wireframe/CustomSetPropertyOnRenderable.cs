@@ -2331,6 +2331,13 @@ public partial class CustomSetPropertyOnRenderable
 
             var font = global::RenderingLibrary.Content.LoaderManager.Self.GetDisposable(fontFileName) as BitmapFont;
 
+#if XNALIKE && !FRB
+            if (font != null && Gum.GueDeriving.TextRuntime.IsBakedOnDemand(font))
+            {
+                ((Gum.GueDeriving.TextRuntime)textRuntime).GrowSharedFont(font, BuildCurrentRunBmfcSave(currentFontName));
+            }
+#endif
+
             if (font == null)
             {
                 font = GetFontDisposable(fontFileName);
@@ -2668,6 +2675,7 @@ public partial class CustomSetPropertyOnRenderable
         var loaderManager = global::RenderingLibrary.Content.LoaderManager.Self;
         if (loaderManager.GetDisposable(cacheKey) is BitmapFont cachedFont && !HasDisposedTexture(cachedFont))
         {
+            textRuntime.GrowSharedFont(cachedFont, scaledFont);
             return cachedFont;
         }
 

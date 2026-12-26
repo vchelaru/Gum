@@ -1,9 +1,11 @@
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework.Graphics;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -168,6 +170,90 @@ public class TextRuntimeOnDemandNativeFontTests : BaseTestClass
         finally
         {
             TextRuntime.UseFontOversampling = savedOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
+    // A font made at GlobalFontScale is baked on demand too, and it and the fonts of its runs are shared.
+    [Theory]
+    [InlineData(1f, "", "[IsBold=true]CD[/IsBold]", false)]
+    [InlineData(1.5f, "", "[IsBold=true]CD[/IsBold]", false)]
+    [InlineData(1.5f, "", "[FontSize=30]CD[/FontSize]", false)]
+    [InlineData(1f, "bold base", "[IsBold=true]CD[/IsBold]", false)]
+    [InlineData(1.5f, "bold base", "[IsBold=true]CD[/IsBold]", false)]
+    [InlineData(1f, "", "[IsBold=true]CD[/IsBold]", true)]
+    [InlineData(1.5f, "", "[IsBold=true]CD[/IsBold]", true)]
+    [InlineData(1.5f, "", "[FontSize=30]CD[/FontSize]", true)]
+    public void SharedRunFont_WhenOversampling_HoldsTheCharactersOfEveryText(
+        float globalFontScale, string firstText, string markup, bool changesSameText)
+    {
+        RunOversampled(globalFontScale, () =>
+        {
+            TextRuntime first = new();
+            first.IsBold = firstText == "bold base";
+            first.Text = first.IsBold ? "AB" : markup.Replace("CD", "AB");
+            first.Font = "OnDemandStubF";
+
+            TextRuntime shown = first;
+            if (!changesSameText)
+            {
+                shown = new();
+                shown.Font = "OnDemandStubF";
+            }
+            shown.Text = markup;
+
+            BitmapFont runFont = (BitmapFont)((Text)shown.RenderableComponent!).InlineVariables
+                .First(variable => variable.VariableName == "BitmapFont").Value;
+            runFont.HasCharacter('C').ShouldBeTrue();
+            runFont.HasCharacter('D').ShouldBeTrue();
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SharedBaseFont_AtAnotherGlobalFontScale_HoldsTheCharactersOfEveryText(bool textFirst)
+    {
+        RunOversampled(1.5f, () =>
+        {
+            TextRuntime first = new();
+            first.Text = "AB";
+            first.Font = "OnDemandStubG";
+
+            TextRuntime second = new();
+            if (textFirst)
+            {
+                second.Text = "CD";
+            }
+            second.Font = "OnDemandStubG";
+            second.Text = "CD";
+
+            BitmapFont font = ((Text)second.RenderableComponent!).BitmapFont!;
+            font.ShouldBeSameAs(((Text)first.RenderableComponent!).BitmapFont);
+            font.HasCharacter('C').ShouldBeTrue();
+            font.HasCharacter('D').ShouldBeTrue();
+        });
+    }
+
+    private static void RunOversampled(float globalFontScale, Action test)
+    {
+        bool savedOversampling = TextRuntime.UseFontOversampling;
+        bool savedGrowth = TextRuntime.UseAutomaticFontGrowth;
+        float savedGlobalFontScale = SystemManagers.GlobalFontScale;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        try
+        {
+            TextRuntime.UseFontOversampling = true;
+            TextRuntime.UseAutomaticFontGrowth = false;
+            SystemManagers.GlobalFontScale = globalFontScale;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new RangeRespectingFontCreator();
+            test();
+        }
+        finally
+        {
+            TextRuntime.UseFontOversampling = savedOversampling;
+            TextRuntime.UseAutomaticFontGrowth = savedGrowth;
+            SystemManagers.GlobalFontScale = savedGlobalFontScale;
             CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
         }
     }

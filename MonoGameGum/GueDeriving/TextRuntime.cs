@@ -1057,10 +1057,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 font = CreateOversampledFont(bmfcSave,
                     BakesNativeFontOnDemand ? new HashSet<int>(BmfcSave.ParseCharRanges(source.Ranges)) : null);
             }
-            else if (CustomSetPropertyOnRenderableType.InMemoryFontCreator is IGrowableFontCreator growCreator)
+            else
             {
-                // Another text made it, with only the characters that one shows.
-                GrowOnDemandFont(growCreator, font, bmfcSave, text.RawText ?? string.Empty);
+                GrowSharedFont(font, bmfcSave);
             }
             if (font == null)
             {
@@ -1975,6 +1974,20 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (measurementFont != null && displayFont != null && displayFont != measurementFont)
         {
             GrowOnDemandFont(growCreator, displayFont, null, text);
+        }
+    }
+
+    internal static bool IsBakedOnDemand(BitmapFont font) => _onDemandFontRanges.TryGetValue(font, out _);
+
+    /// <summary>
+    /// Adds this text's characters to a font another text may have made with only its own characters.
+    /// <paramref name="bmfcSave"/> is what the font was made from.
+    /// </summary>
+    internal void GrowSharedFont(BitmapFont font, BmfcSave bmfcSave)
+    {
+        if (CustomSetPropertyOnRenderableType.InMemoryFontCreator is IGrowableFontCreator growCreator)
+        {
+            GrowOnDemandFont(growCreator, font, bmfcSave, ContainedText.RawText ?? string.Empty);
         }
     }
 

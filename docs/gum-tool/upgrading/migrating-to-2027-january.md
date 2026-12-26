@@ -362,6 +362,8 @@ Text at a `GlobalFontScale` other than 1 now uses a font of the scaled size inst
 
 Check your screens at each `GlobalFontScale` your game offers. If your game loads its fonts from `FontCache` without a font creator, add a font for each `FontSize` times `GlobalFontScale` with [gumcli fonts](../../cli/fonts.md). Text without a font of that size is still stretched.
 
+If your code copies `Typeface` from one text to another, copy `Font` and `FontSize` instead. `GlobalFontScale` stretches an assigned `Typeface`, and the copied one is already the scaled size.
+
 See [FontSize, GlobalFontScale and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-globalfontscale-and-fontscale).
 
 ### Oversampled Outlines and Shadow Blur Grow With the Font
