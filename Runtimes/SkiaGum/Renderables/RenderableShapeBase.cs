@@ -31,6 +31,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         clone._shadowPaint = null;
         clone._shadowMaskFilter = null;
         clone._shadowOnlyFilter = null;
+        clone.CachedOutline = null;
         clone._layerPaint = null;
         clone._paintToReuse = null;
         clone.NeedsUpdate = true;
@@ -1051,6 +1052,26 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         }
     }
 
+    /// <summary>
+    /// The shape of an outline that Skia's stroke alone can't draw, kept between draws. It is here so that
+    /// <see cref="Clone"/> and <see cref="Dispose"/> handle it.
+    /// </summary>
+    private protected SKPath? CachedOutline;
+
+    /// <summary>
+    /// Draws a stroke whose shape is already in <paramref name="strokePath"/> (from <c>SKPaint.GetFillPath</c>, with
+    /// the dashes cut into it), with the color, gradient and shadow of <paramref name="strokePaint"/>.
+    /// </summary>
+    protected static void DrawStrokeAsFill(SKCanvas canvas, SKPath strokePath, SKPaint strokePaint)
+    {
+        SKPathEffect? pathEffect = strokePaint.PathEffect;
+        strokePaint.Style = SKPaintStyle.Fill;
+        strokePaint.PathEffect = null;
+        canvas.DrawPath(strokePath, strokePaint);
+        strokePaint.Style = SKPaintStyle.Stroke;
+        strokePaint.PathEffect = pathEffect;
+    }
+
     private float StrokeBoundsInset => IsFilled == false && IsOffsetAppliedForStroke ? StrokeWidth / 2.0f : 0f;
 
     private SKRect GetStrokeAdjustedBounds(SKRect bounds)
@@ -1737,6 +1758,8 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         _shadowPaint = null;
         _layerPaint?.Dispose();
         _layerPaint = null;
+        CachedOutline?.Dispose();
+        CachedOutline = null;
         ClearCachedPaint();
 
         if(this.Children != null)

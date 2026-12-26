@@ -311,6 +311,10 @@ This lets a Container fade a whole group without the cost of a render target. Se
 
 On SkiaSharp, a `RectangleRuntime` or `CircleRuntime` with a fill and an outline now casts a shadow as large as the shape, as on the other runtimes. Before, the shadow was smaller by the outline's width on each side. Shapes without an outline look the same.
 
+### Thick Outlines on SkiaSharp Have Rounded Corners
+
+On SkiaSharp, a `RectangleRuntime` with a `StrokeWidth` of at least twice its `CornerRadius` now has round outer corners, as on the other runtimes. Before, they were square. To keep square corners, set `CornerRadius` to 0.
+
 ### LottieAnimation on SkiaSharp Advances With Update
 
 On SkiaSharp, a LottieAnimation now advances when Gum updates. Before, it followed the clock, so it also played while hidden and in projects that only draw Gum.
