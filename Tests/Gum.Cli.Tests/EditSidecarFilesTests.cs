@@ -158,7 +158,22 @@ public class EditSidecarFilesTests : BaseTestClass
     }
 
     [Fact]
-    public void ExtractToComponent_RemovesTheKeyframesThatPlayAMovedInstance()
+    public void RemoveComponent_WithUnreadableCodeSettings_KeepsThemAndWarns()
+    {
+        string projectPath = CreateProject();
+        string codeSettings = FileOf(projectPath, "Components/Popup.codsj");
+        File.WriteAllText(codeSettings, "<<<<<<<");
+
+        CliTestHelper result = Edit(projectPath, """{ "op": "removeComponent", "name": "Popup" }""");
+
+        File.Exists(codeSettings).ShouldBeTrue();
+        result.StandardError.ShouldContain("The code settings of \"Popup\" were not deleted.");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(""", { "op": "addAnimation", "element": "Menu", "name": "Close" }""")]
+    public void ExtractToComponent_RemovesTheKeyframesThatPlayAMovedInstance(string otherOperation)
     {
         string projectPath = CreateProject();
         Edit(projectPath, """
@@ -176,9 +191,9 @@ public class EditSidecarFilesTests : BaseTestClass
         CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
 
         CliTestHelper result = Edit(projectPath,
-            """{ "op": "extractToComponent", "element": "Menu", "instance": "Panel", "name": "Card", "replace": true }""");
+            """{ "op": "extractToComponent", "element": "Menu", "instance": "Panel", "name": "Card", "replace": true }""" + otherOperation);
 
-        ElementAnimationsSave.Load(animationPath).Animations.Single().Animations.Select(item => item.Name).ShouldBe(new[] { "Outer.Press" });
+        ElementAnimationsSave.Load(animationPath).Animations.Single(item => item.Name == "Open").Animations.Select(item => item.Name).ShouldBe(new[] { "Outer.Press" });
         result.StandardOutput.ShouldContain("animation Open plays Inner.Press");
         CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
     }
