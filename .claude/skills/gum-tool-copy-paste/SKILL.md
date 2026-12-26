@@ -9,6 +9,8 @@ description: Gum copy/paste. Triggers: CopyPasteLogic, ICopyPasteLogic, OnCopy/O
 
 `InstanceCopyLogic` (`Tools/Gum.ProjectServices/Editing/InstanceCopyLogic.cs`) decides what is taken (`Capture`) and adds the copies (`Paste`): names, places, parents, values and reference lines. `CopyPasteLogic` calls it and keeps the selection, undo, dialogs, tree and saves. `gumcli edit` calls it for `copyInstance` and `moveInstanceToElement`, so a change there changes both.
 
+A paste into the source element puts the source's values back in every state (`OtherStates` holds the ones that were not selected). A paste into another element takes only the Default state's values.
+
 ## In-Memory, Not System Clipboard
 
 Gum's copy/paste does **not** use the system clipboard. Copied data lives in `CopyPasteLogic.CopiedData` (an in-memory instance). `MonoGameGum/Clipboard/ClipboardImplementation.cs` is a separate text-only clipboard used elsewhere in the app — not part of this system.

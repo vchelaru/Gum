@@ -14,6 +14,11 @@ using ToolsUtilities;
 
 namespace Gum.ProjectServices.Editing;
 
+/// <summary>A copied state and its category, because two categories can have a state of the same name.</summary>
+/// <param name="State">The state, with only the values of the copied instances.</param>
+/// <param name="CategoryName">The state's category; null for an uncategorized state.</param>
+public record CopiedState(StateSave State, string? CategoryName);
+
 /// <summary>What <see cref="IInstanceCopyLogic.Capture"/> took. Everything but <see cref="Originals"/> is a copy.</summary>
 public class CapturedInstances
 {
@@ -28,6 +33,9 @@ public class CapturedInstances
 
     /// <summary>The category of the first of <see cref="States"/>. Another category can have a state of the same name.</summary>
     public string? FirstStateCategoryName { get; init; }
+
+    /// <summary>The element's states that are not in <see cref="States"/>.</summary>
+    public List<CopiedState> OtherStates { get; init; } = new List<CopiedState>();
 
     /// <summary>The Default states of the elements the source inherits from, the furthest first.</summary>
     public List<StateSave> BaseElementDefaultStates { get; init; } = new List<StateSave>();
@@ -47,6 +55,12 @@ public class InstancePasteRequest
 
     /// <summary>See <see cref="CapturedInstances.FirstStateCategoryName"/>.</summary>
     public string? FirstStateCategoryName { get; init; }
+
+    /// <summary>
+    /// See <see cref="CapturedInstances.OtherStates"/>. Only a paste into the source element takes their values, into the
+    /// same states, and leaves out a state that is gone.
+    /// </summary>
+    public List<CopiedState> OtherStates { get; init; } = new List<CopiedState>();
 
     /// <summary>See <see cref="CapturedInstances.BaseElementDefaultStates"/>.</summary>
     public List<StateSave> BaseElementDefaultStates { get; init; } = new List<StateSave>();
@@ -116,7 +130,7 @@ public interface IInstanceCopyLogic
 {
     /// <summary>Takes copies of <paramref name="instances"/>, their children and their values.</summary>
     /// <param name="element">The element that has the instances, or null for a behavior's.</param>
-    /// <param name="states">The states to take values from; the first is the selected one.</param>
+    /// <param name="states">The selected state, then the Default state when a category's state is selected.</param>
     /// <param name="instances">The instances to copy.</param>
     /// <param name="canTakeChild">Which of their children come along; null for all.</param>
     CapturedInstances Capture(ElementSave? element, IReadOnlyList<StateSave> states, IReadOnlyList<InstanceSave> instances,
@@ -177,13 +191,19 @@ public class InstanceCopyLogic : IInstanceCopyLogic
             FirstStateCategoryName = firstState == null
                 ? null
                 : element?.Categories.FirstOrDefault(item => item.States.Contains(firstState))?.Name,
+            OtherStates = element == null
+                ? new List<CopiedState>()
+                : element.States.Select(item => (State: item, CategoryName: (string?)null))
+                    .Concat(element.Categories.SelectMany(category => category.States.Select(item => (State: item, CategoryName: (string?)category.Name))))
+                    .Where(item => !states.Contains(item.State))
+                    .Select(item => new CopiedState(item.State.Clone(), item.CategoryName)).ToList(),
             BaseElementDefaultStates = Enumerable.Reverse(baseElementsDerivedFirst)
                 .Select(item => item.GetDefaultStateOrThrow().Clone()).ToList(),
             NamesOwnedByReachableStates = namesOwnedByReachableStates,
         };
 
         // Clear out any variables that don't pertain to the captured instances:
-        foreach (StateSave state in captured.States)
+        foreach (StateSave state in captured.States.Concat(captured.OtherStates.Select(item => item.State)))
         {
             state.Variables.RemoveAll(variable => !captured.Instances.Any(item => item.Name == variable.SourceObject));
             state.VariableLists.RemoveAll(list => !captured.Instances.Any(item => item.Name == list.SourceObject));
@@ -407,11 +427,7 @@ public class InstanceCopyLogic : IInstanceCopyLogic
                     target.GetDefaultStateOrThrow();
             }
 
-            PasteVariables(state.Variables, sourceInstance, newInstance, targetState);
-            foreach (VariableListSave sourceList in Enumerable.Reverse(state.VariableLists).Where(item => item.SourceObject == sourceInstance.Name))
-            {
-                PasteList(sourceList.Clone(), newInstance, targetState, newNames);
-            }
+            PasteStateValues(state, sourceInstance, newInstance, targetState, newNames);
 
             string? newParentName = null;
             if (parent.Parent is InstanceSave parentInstance)
@@ -429,6 +445,30 @@ public class InstanceCopyLogic : IInstanceCopyLogic
                 // Parent can only be set in the default state, whichever state these values came from.
                 target.GetDefaultStateOrThrow().SetValue($"{newInstance.Name}.Parent", newParentName, "string");
             }
+        }
+
+        if (target == sourceElement)
+        {
+            foreach (CopiedState other in request.OtherStates)
+            {
+                List<StateSave>? states = other.CategoryName == null
+                    ? target.States
+                    : target.Categories.FirstOrDefault(item => item.Name == other.CategoryName)?.States;
+                if (states?.FirstOrDefault(item => item.Name == other.State.Name) is { } otherTargetState)
+                {
+                    PasteStateValues(other.State, sourceInstance, newInstance, otherTargetState, newNames);
+                }
+            }
+        }
+    }
+
+    private static void PasteStateValues(StateSave state, InstanceSave sourceInstance, InstanceSave newInstance, StateSave targetState,
+        Dictionary<string, string> newNames)
+    {
+        PasteVariables(state.Variables, sourceInstance, newInstance, targetState);
+        foreach (VariableListSave sourceList in Enumerable.Reverse(state.VariableLists).Where(item => item.SourceObject == sourceInstance.Name))
+        {
+            PasteList(sourceList.Clone(), newInstance, targetState, newNames);
         }
     }
 

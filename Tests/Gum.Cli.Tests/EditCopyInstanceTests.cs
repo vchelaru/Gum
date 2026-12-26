@@ -68,18 +68,18 @@ public class EditCopyInstanceTests : BaseTestClass
     }
 
     [Fact]
-    public void CopyInstance_NamesTheValuesOfOtherStatesAndExposedNamesItLeavesOut()
+    public void CopyInstance_KeepsTheValuesOfEveryStateAndNamesWhatItLeavesOut()
     {
         string projectPath = CreateProject();
 
         string output = EditOk(projectPath, """{ "op": "copyInstance", "element": "Card", "instance": "Panel" }""");
 
-        output.ShouldContain("Not copied: Width of \"Panel\" in \"Card\" state Size/Small, Size/Big.");
+        output.ShouldNotContain("state Size/");
         output.ShouldContain("Not copied: the exposed name \"LabelX\" of \"Label.X\". Use exposeVariable");
         output.ShouldContain("Not copied: IsSlot of \"Panel\". Use setInstanceProperty");
         output.ShouldNotContain("has no parent");
         ComponentSave card = Component(projectPath, "Card");
-        card.Categories.Single().States.SelectMany(state => state.Variables).ShouldNotContain(item => item.Name == "Panel1.Width");
+        card.Categories.Single().States.Select(state => state.GetValue("Panel1.Width")).ShouldBe(new object[] { 100f, 400f });
         card.DefaultState!.Variables.Single(item => item.Name == "Label1.X").ExposedAsName.ShouldBeNullOrEmpty();
     }
 
@@ -92,13 +92,31 @@ public class EditCopyInstanceTests : BaseTestClass
             { "op": "copyInstance", "element": "Card", "instance": "Panel", "category": "Size", "state": "Big", "values": { "Height": 70 } }
             """);
 
-        output.ShouldContain("Not copied: Width of \"Panel\" in \"Card\" state Size/Small.");
+        output.ShouldNotContain("state Size/");
         ComponentSave card = Component(projectPath, "Card");
         StateSave big = card.Categories.Single().States.Single(item => item.Name == "Big");
         big.GetValue("Panel1.Width").ShouldBe(400f);
         big.GetValue("Panel1.Height").ShouldBe(70f);
+        card.Categories.Single().States.Single(item => item.Name == "Small").GetValue("Panel1.Width").ShouldBe(100f);
         card.DefaultState!.GetValue("Panel1.Height").ShouldBeNull();
         card.DefaultState.GetValue("Panel1.Width").ShouldBe(200f);
+    }
+
+    [Theory]
+    [InlineData("Card", 200f)]
+    [InlineData("Hud", null)]
+    public void CopyInstance_InAnUncategorizedState_TakesTheDefaultValuesOnlyInTheSameElement(string toElement, float? expected)
+    {
+        string projectPath = CreateProject();
+        EditOk(projectPath, """{ "op": "addState", "element": "Card", "name": "Extra" }""");
+
+        string output = EditOk(projectPath, $$"""
+            { "op": "copyInstance", "element": "Card", "instance": "Panel", "newName": "Copy", "toElement": "{{toElement}}", "state": "Extra" }
+            """);
+
+        ElementSave target = toElement == "Card" ? Component(projectPath, "Card") : Screen(projectPath, "Hud");
+        target.DefaultState!.GetValue("Copy.Width").ShouldBe(expected);
+        output.Contains("Width of \"Panel\" in \"Card\" state Default").ShouldBe(expected == null);
     }
 
     [Fact]
@@ -231,6 +249,7 @@ public class EditCopyInstanceTests : BaseTestClass
             { "op": "addState", "element": "Card", "category": "Size", "name": "Small" },
             { "op": "addState", "element": "Card", "category": "Size", "name": "Big" },
             { "op": "setVariable", "element": "Card", "category": "Size", "state": "Big", "name": "Panel.Width", "value": 400 },
+            { "op": "setVariable", "element": "Card", "category": "Size", "state": "Small", "name": "Panel.Width", "value": 100 },
             { "op": "setVariable", "element": "Card", "category": "Size", "state": "Big", "name": "Label.FontSize", "value": 40 },
             { "op": "addScreen", "name": "Hud" }
             """);

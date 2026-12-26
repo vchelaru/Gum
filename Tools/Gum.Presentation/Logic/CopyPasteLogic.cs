@@ -52,6 +52,11 @@ public class CopiedData
     /// </summary>
     public string? CopiedStateCategoryName = null;
     /// <summary>
+    /// The source element's states that are not in <see cref="CopiedStates"/>, when instances were copied. A paste into the
+    /// same element gives the copy its values in these states too.
+    /// </summary>
+    public List<CopiedState> CopiedOtherStates = new List<CopiedState>();
+    /// <summary>
     /// Cloned default states of the source element's BaseType chain — kept separate
     /// from <see cref="CopiedStates"/> (which holds the source's OWN selected state)
     /// so paste can filter base-level variables that are owned by reachable
@@ -196,6 +201,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         CopiedData.CopiedElement = null;
         CopiedData.CopiedInstancesRecursive.Clear();
         CopiedData.CopiedStates.Clear();
+        CopiedData.CopiedOtherStates.Clear();
         CopiedData.CopiedBaseElementDefaultStates.Clear();
         CopiedData.CopiedNamesOwnedByReachableStates.Clear();
         CopiedData.CopiedCategory = null;
@@ -284,6 +290,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             CopiedData.CopiedInstancesRecursive = captured.Instances;
             CopiedData.CopiedStates = captured.States;
             CopiedData.CopiedStateCategoryName = captured.FirstStateCategoryName;
+            CopiedData.CopiedOtherStates = captured.OtherStates;
             CopiedData.CopiedBaseElementDefaultStates = captured.BaseElementDefaultStates;
             CopiedData.CopiedNamesOwnedByReachableStates = captured.NamesOwnedByReachableStates;
         }
@@ -642,6 +649,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             FirstStateCategoryName = copiedStates.FirstOrDefault() is { } first && first == CopiedData.CopiedStates.FirstOrDefault()
                 ? CopiedData.CopiedStateCategoryName
                 : null,
+            OtherStates = CopiedData.CopiedOtherStates,
             BaseElementDefaultStates = baseElementDefaultStates ?? new List<StateSave>(),
             NamesOwnedByReachableStates = itemsOwnedByReachableStates ?? new HashSet<string>(),
             Target = targetElement,
