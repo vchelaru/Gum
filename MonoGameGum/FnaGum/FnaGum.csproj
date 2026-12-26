@@ -16,7 +16,6 @@
 		<IncludeSymbols>true</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
-		<FnaCoreProject Condition="'$(FnaCoreProject)' == ''">..\..\fna\FNA.Core.csproj</FnaCoreProject>
 
 	</PropertyGroup>
 
@@ -201,7 +200,8 @@
 
 	<ItemGroup>
 		<!-- FnaCoreProject lets a game build Gum against its own FNA checkout instead of the submodule. -->
-		<ProjectReference Include="$(FnaCoreProject)" PrivateAssets="All" />
+		<ProjectReference Include="..\..\fna\FNA.Core.csproj" Condition="'$(FnaCoreProject)' == ''" PrivateAssets="All" />
+		<ProjectReference Include="$(FnaCoreProject)" Condition="'$(FnaCoreProject)' != ''" PrivateAssets="All" />
 		<ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
 	</ItemGroup>
 

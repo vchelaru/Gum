@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <FnaCoreProject Condition="'$(FnaCoreProject)' == ''">..\..\..\fna\FNA.Core.csproj</FnaCoreProject>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>true</IsPackable>
@@ -33,7 +32,8 @@
   <ItemGroup>
     <ProjectReference Include="..\KernSmith.GumCommon\KernSmith.GumCommon.csproj" />
     <ProjectReference Include="..\..\..\MonoGameGum\FnaGum\FnaGum.csproj" />
-    <ProjectReference Include="$(FnaCoreProject)" PrivateAssets="All" />
+    <ProjectReference Include="..\..\..\fna\FNA.Core.csproj" Condition="'$(FnaCoreProject)' == ''" PrivateAssets="All" />
+    <ProjectReference Include="$(FnaCoreProject)" Condition="'$(FnaCoreProject)' != ''" PrivateAssets="All" />
   </ItemGroup>
 
   <Import Project="..\build\KernSmithGum.Pack.props" />
