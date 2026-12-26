@@ -415,6 +415,10 @@ This matches the other platforms, and raylib rectangles without a `CornerRadius`
 
 A `RectangleRuntime` with a `CornerRadius` now has round corners when its fill is a gradient or its outline is dashed. Before, those corners were square. Set `CornerRadius` to `0` to keep them square.
 
+### Outlines Cast an Outline as Shadow
+
+A `RectangleRuntime` or `CircleRuntime` with an outline and no fill now casts the shadow of its outline when `DropshadowBlur` is `0`. Before, that shadow was a filled shape. The shadow of a dashed outline is now dashed, with or without blur.
+
 ## States
 
 ### Empty Nullable Variables Set Null
