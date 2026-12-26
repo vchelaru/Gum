@@ -9,8 +9,8 @@ using Gum.DataTypes.Variables;
 namespace Gum.ProjectServices.Editing;
 
 /// <summary>
-/// What <c>gumcli edit</c> prints about the values it set: the result of each relative change, and the units of each size
-/// that is not in pixels, a polygon outline left open, and what a texture's values
+/// What <c>gumcli edit</c> prints about the values it set: the result of each relative change, the units of each size
+/// that is probably not what was meant, a polygon outline left open, and what a texture's values
 /// also set.
 /// </summary>
 internal sealed class EditedValueNotes
@@ -29,6 +29,10 @@ internal sealed class EditedValueNotes
 
     private readonly Dictionary<EditedValue, IReadOnlyList<FollowingValue>> _followingValues = new Dictionary<EditedValue, IReadOnlyList<FollowingValue>>();
 
+    // Which of a size's two halves the operations gave. Someone who gave both chose what the number means.
+    private readonly HashSet<EditedValue> _numbersSet = new HashSet<EditedValue>();
+    private readonly HashSet<EditedValue> _unitsSet = new HashSet<EditedValue>();
+
     private readonly List<string> _cleared = new List<string>();
 
     /// <summary>Forgets the values of an earlier operations file.</summary>
@@ -37,6 +41,8 @@ internal sealed class EditedValueNotes
         _values.Clear();
         _valuesBefore.Clear();
         _followingValues.Clear();
+        _numbersSet.Clear();
+        _unitsSet.Clear();
         _cleared.Clear();
     }
 
@@ -44,13 +50,10 @@ internal sealed class EditedValueNotes
     /// <param name="valueBefore">The value a relative change added to, or null when the value was set outright.</param>
     public void Add(ElementSave element, StateSave state, InstanceSave? instance, string variableName, object? valueBefore)
     {
-        string rootName = VariableSave.GetRootName(variableName) switch
-        {
-            "WidthUnits" => "Width",
-            "HeightUnits" => "Height",
-            string other => other
-        };
-        EditedValue edited = new EditedValue(element, state, instance, rootName);
+        string rootName = VariableSave.GetRootName(variableName);
+        bool isUnits = rootName is "WidthUnits" or "HeightUnits";
+        EditedValue edited = new EditedValue(element, state, instance, isUnits ? rootName.Substring(0, rootName.Length - "Units".Length) : rootName);
+        (isUnits ? _unitsSet : _numbersSet).Add(edited);
         if (!_values.Contains(edited))
         {
             _values.Add(edited);
@@ -99,9 +102,9 @@ internal sealed class EditedValueNotes
             }
             SizeUnits? units = DimensionUnits.Find(edited.Element, edited.State, edited.Name);
             bool isRelativeChange = _valuesBefore.TryGetValue(edited, out object? before);
-            // 0 pixels more than the content is what fits it, so nobody needs the reminder.
-            bool fitsContent = units?.Units == DimensionUnitType.RelativeToChildren && value is 0f;
-            bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute && !fitsContent;
+            bool showsUnits = units != null && (isRelativeChange
+                ? units.Units != DimensionUnitType.Absolute
+                : value is float number && IsLikelyMistake(number, units.Units, _numbersSet.Contains(edited) && _unitsSet.Contains(edited)));
             if (value == null || (!isRelativeChange && !showsUnits))
             {
                 continue;
@@ -113,6 +116,17 @@ internal sealed class EditedValueNotes
             yield return $"{DescribeOwner(edited)}: {edited.Name} {change}{measuredIn}";
         }
     }
+
+    // The mistake is a number meant as pixels in units that are not, or new units on an old number.
+    private static bool IsLikelyMistake(float value, DimensionUnitType units, bool gaveNumberAndUnits) => units switch
+    {
+        DimensionUnitType.Absolute or DimensionUnitType.ScreenPixel or DimensionUnitType.AbsoluteMultipliedByFontScale => false,
+        // 0 fits or fills, and less leaves a margin.
+        DimensionUnitType.RelativeToParent or DimensionUnitType.RelativeToChildren or DimensionUnitType.RelativeToMaxParentOrChildren => value > 0,
+        DimensionUnitType.Ratio => !gaveNumberAndUnits && value != 1,
+        // The others are a percentage.
+        _ => !gaveNumberAndUnits && value != 100,
+    };
 
     private static bool StillExists(GumProjectSave project, EditedValue edited) =>
         project.AllElements.Contains(edited.Element)

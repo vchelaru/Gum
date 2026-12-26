@@ -30,8 +30,9 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
    picture. `--set Play.ButtonCategoryState=Pushed` shows another state without
    saving it. Repeat `--size 1280x720` for one picture per window size.
 5. **Measure.** `gumcli layout MyProject.gumj MyScreen` prints where each instance
-   ends up and which ones reach outside the canvas or their parent. It takes
-   `--set` and `--size` too.
+   ends up, which ones reach outside the canvas or their parent, and which texts
+   have a broken word or are cut off. Try the longest texts with
+   `--set Item.Title=...`. It takes `--size` and `--zoom` too.
 
 `edit` saves nothing when an operation fails or the edit adds an error, so fix
 the file and run it again. Don't edit element files by hand. If you must, run
@@ -70,12 +71,37 @@ of deleted or renamed elements.
   20 wider, for example, and `multiply` scales it, such as `1.2` for 20% wider.
 - **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
   so a later size change is one edit.
+- **For an icon that grows with its parent, make your own copy of `Elements/Icon`.**
+  The original's picture keeps its size whatever the instance's `Width` is:
+
+  ```json
+  { "op": "duplicateComponent", "name": "Elements/Icon", "newName": "Elements/SizedIcon" },
+  { "op": "setVariables", "element": "Elements/SizedIcon",
+    "values": { "Width": 32, "WidthUnits": "Absolute", "Height": 32, "HeightUnits": "Absolute" } },
+  { "op": "setVariables", "element": "Elements/SizedIcon", "instance": "IconSprite", "dock": "Fill" },
+  { "op": "addInstance", "element": "Slot", "name": "Item", "type": "Elements/SizedIcon", "anchor": "Center",
+    "values": { "IconCategoryState": "Heart", "Width": 85, "WidthUnits": "PercentageOfParent",
+      "Height": 85, "HeightUnits": "PercentageOfParent" } }
+  ```
+
+## Phones
+
+- **Look at the size a player sees.** A phone lays out in points, not in its screen's
+  pixels: `gumcli screenshot MyProject.gumj MyScreen --zoom --size 844x390` is a
+  common phone held sideways. View the picture at 100%.
+- **Starting points, in that picture:** text at least 12 high, things to touch at least
+  44 by 44. In the project, multiply by canvas height / 390, so on a canvas 720 high
+  that is a `FontSize` of 22 and buttons of 80.
+- **Keep the sides free** for the notch and rounded corners, about 50 on each side in
+  that picture. Backgrounds can go to the edge.
 
 ## What goes wrong
 
 - **A size is only pixels when its units are `Absolute`.** `Height` 40 on a
-  `Controls/ButtonStandard` is 40 more than its content. `edit` prints the units of
-  such a size.
+  `Controls/ButtonStandard` is 40 more than its content. `edit` prints the units
+  when a number looks like pixels but isn't.
+- **The size of the content includes the children's `X` and `Y`.** For 12 free above and
+  below a child at `Y` 12, the parent's `Height` is 12 with `RelativeToChildren`, not 24.
 - **`TextureAddress` `Custom` also sets the texture coordinates.** Put your own
   coordinates in the same `setVariables` or after it. Earlier ones are replaced.
 - **Change a custom variable's type with `setVariableType`**, which converts the values

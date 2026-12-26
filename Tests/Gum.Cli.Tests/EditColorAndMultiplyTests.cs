@@ -215,7 +215,7 @@ public class EditColorAndMultiplyTests : BaseTestClass
             .StandardError.ShouldContain("operations[0] (setVariable \"Menu\" \"Title.X\"): setVariable needs \"value\".");
 
     [Fact]
-    public void ZeroThatFitsTheContent_IsNotPrinted()
+    public void ZeroThatFitsTheContentOrFillsTheParent_IsNotPrinted()
     {
         CliTestHelper result = Edit(CreateProject(), """
             { "op": "setVariables", "element": "Menu", "instance": "Play", "values": { "Height": 0, "HeightUnits": "RelativeToChildren" } },
@@ -225,7 +225,7 @@ public class EditColorAndMultiplyTests : BaseTestClass
 
         result.StandardOutput.ShouldNotContain("Play.Height");
         result.StandardOutput.ShouldContain("Menu: Quit.Height = 8 (Quit.HeightUnits = RelativeToChildren");
-        result.StandardOutput.ShouldContain("Menu: Title.Width = 0 (Title.WidthUnits = RelativeToParent");
+        result.StandardOutput.ShouldNotContain("Title.Width");
     }
 
     private string CreateProject()

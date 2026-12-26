@@ -26,7 +26,7 @@ public class ProjectSaver : IProjectSaver
     }
 
     /// <inheritdoc/>
-    public void Save(GumProjectSave project, string projectPath)
+    public IReadOnlyList<ElementSave> Save(GumProjectSave project, string projectPath)
     {
         foreach (ElementSave element in project.Screens.Concat<ElementSave>(project.Components))
         {
@@ -60,17 +60,23 @@ public class ProjectSaver : IProjectSaver
         {
             _fileWatchIgnoreList!.RecordWrittenContent(file);
         }
+        return project.AllElements
+            .Where(element => HasChanged(GetElementFile(element, projectPath), before))
+            .ToList();
     }
 
     /// <inheritdoc/>
-    public HashSet<FilePath> GetElementFiles(GumProjectSave project, string projectPath)
-    {
-        string directory = FileManager.GetDirectory(projectPath);
-        bool isJsonFormat = GumProjectSave.IsJsonFormat(projectPath);
-        return project.AllElements
-            .Select(element => new FilePath(directory + element.Subfolder + "/" + element.Name + "." + element.GetFileExtension(isJsonFormat)))
-            .ToHashSet();
-    }
+    public HashSet<FilePath> GetElementFiles(GumProjectSave project, string projectPath) =>
+        project.AllElements.Select(element => GetElementFile(element, projectPath)).ToHashSet();
+
+    private static FilePath GetElementFile(ElementSave element, string projectPath) =>
+        new FilePath(FileManager.GetDirectory(projectPath) + element.Subfolder + "/" + element.Name + "."
+            + element.GetFileExtension(GumProjectSave.IsJsonFormat(projectPath)));
+
+    // An element whose file is missing from the project is not written.
+    private static bool HasChanged(FilePath file, Dictionary<FilePath, byte[]?> before) =>
+        File.Exists(file.FullPath)
+        && (before[file] is not { } content || !File.ReadAllBytes(file.FullPath).AsSpan().SequenceEqual(content));
 
     // Only a file whose content changed is written again, so one that could not be written is not a second failure.
     private static List<string> Restore(Dictionary<FilePath, byte[]?> before)
