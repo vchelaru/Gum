@@ -74,6 +74,29 @@ public class OutlinedFillShadowTests : BaseTestClass
         actual.Bytes.ShouldBe(expected.Bytes);
     }
 
+    // As on MonoGame and raylib, the fill is added to its shadow, not drawn over it.
+    [Fact]
+    public void Shadow_UnderAnAdditiveFillWithAnOutline_IsAddedToTheFill()
+    {
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(CanvasSize, CanvasSize));
+        Gum.GumService.Default.Initialize(surface.Canvas, CanvasSize, CanvasSize);
+        RectangleRuntime shape = new RectangleRuntime
+        {
+            X = 20, Y = 20, Width = 60, Height = 40, IsFilled = true, FillColor = new SKColor(0, 100, 0),
+            StrokeColor = SKColors.Blue, StrokeWidth = 8, Blend = Gum.RenderingLibrary.Blend.Additive,
+            HasDropshadow = true, DropshadowColor = new SKColor(200, 0, 0), DropshadowOffsetX = 10, DropshadowOffsetY = 0,
+            DropshadowBlur = 0,
+        };
+        Gum.GumService.Default.Root.Children.Add(shape);
+        surface.Canvas.Clear(new SKColor(0, 0, 30));
+
+        Gum.GumService.Default.Draw();
+
+        using SKBitmap bitmap = SKBitmap.FromImage(surface.Snapshot());
+        Gum.GumService.Default.Root.Children.Clear();
+        bitmap.GetPixel(50, 40).ShouldBe(new SKColor(200, 100, 30));
+    }
+
     // The shape is 60 by 40 (a circle 48 by 48) with its top-left at (20, 180).
     private static SKBitmap Draw(ShapeKind kind, FillKind fill, float blur, float rotation, float strokeWidth,
         Action<GraphicalUiElement>? afterFirstDraw = null)
