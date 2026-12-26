@@ -48,7 +48,10 @@ of deleted or renamed elements.
 
 - **Look at the themes before you draw controls from shapes.**
   `gumcli new Look --theme list` prints their names without creating anything, and
-  `gumcli new Look --theme Meadow --demo` adds a demo screen to render.
+  `gumcli new Look --theme Meadow --demo` adds the screen `Meadow/DemoScreenGum` to
+  render. Theme projects use other names than the ones below: `Meadow/Styles`,
+  `Meadow/Icon` and `Meadow/Button` for `Styles`, `Elements/Icon` and
+  `Controls/ButtonStandard`.
 - **Use the ready-made controls.** The project listing marks the usual one of each
   kind with `default for`, such as `Controls/ButtonStandard`. For a bar that only
   shows a value, use `Elements/PercentBar`.
@@ -97,7 +100,8 @@ Check these in the picture:
 
 - Blocks line up on one grid. Panels have the same inner margin, and gaps are equal.
 - One button stands out and its text is the easiest to read. Warning colors only warn.
-- A dialog leaves nothing half hidden behind it, and has room around its title and picture.
+- A dialog is in the middle over a neutral dim, with room around its title and picture.
+  What it would cut in half, such as a speech bubble or a number, is hidden or moved.
 - Every number has a label.
 - The background isn't bare, and repeated decorations vary a little.
 - All drawn figures have the same kind of outline.
