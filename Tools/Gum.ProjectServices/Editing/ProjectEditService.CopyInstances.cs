@@ -119,8 +119,7 @@ public partial class ProjectEditService
             Target = target,
             Destination = destination,
             DestinationPath = parentPath?.Contains('.') == true ? parentPath : null,
-            IsDestinationNew = parentPath != null,
-            SelectedInstances = target == source ? listed : new List<InstanceSave>(),
+            IsDestinationNew = destination != null,
             NewNames = GetNewNames(target, listed, operation),
             // The tool pastes the other instances. Here nothing is saved, as when addInstance is refused.
             InstanceRefused = whyNot => throw new EditException($"{whyNot}. Use another \"parent\"."),

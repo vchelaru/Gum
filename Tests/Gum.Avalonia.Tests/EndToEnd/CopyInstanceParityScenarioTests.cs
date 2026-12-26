@@ -82,6 +82,20 @@ public class CopyInstanceParityScenarioTests
         }
     }
 
+    // One state of Other has a line that reads Panel, which gives a value once Panel is there. The other state gets one too.
+    [AvaloniaFact]
+    public void CopyAndPaste_OfWhatACategoryStateReads_GivesTheSameFiles()
+    {
+        using ProjectTreeHarness tree = CreateProject(hasLineThatReadsPanel: true);
+        ProjectFileSnapshot fromCli = RunCli(tree, """{ "op": "copyInstance", "element": "Card", "instance": "Panel", "toElement": "Other" }""");
+
+        Select(tree, "Card", "Panel");
+        tree.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+        PasteInto(tree, "Other", "");
+
+        ShouldMatch(tree, fromCli);
+    }
+
     [AvaloniaTheory]
     [InlineData("Card", "Panel", "Other", "")]
     [InlineData("Card", "Panel,Loose", "Other", "Shelf")]
@@ -168,7 +182,7 @@ public class CopyInstanceParityScenarioTests
     private static void SelectBig(ProjectTreeHarness tree, string name)
     {
         Select(tree, "Card", name);
-        StateSaveCategory size = Component(tree, "Card").Categories.Single();
+        StateSaveCategory size = Component(tree, "Card").Categories.Single(item => item.Name == "Size");
         tree.SelectedState.SelectedStateCategorySave = size;
         tree.SelectedState.SelectedStateSave = size.States.Single(item => item.Name == "Big");
         tree.Input.Layout();
@@ -192,7 +206,7 @@ public class CopyInstanceParityScenarioTests
 
     // Panel holds Label and Follower, which reads Label and Loose. InSlot is in Host's container Inner, and Host reads its place. BigCard inherits Card
     // and has Own; BigOther inherits Other.
-    private static ProjectTreeHarness CreateProject()
+    private static ProjectTreeHarness CreateProject(bool hasLineThatReadsPanel = false)
     {
         ProjectTreeHarness tree = new ProjectTreeHarness();
         ComponentSave box = tree.Project.AddComponent("Box");
@@ -222,6 +236,8 @@ public class CopyInstanceParityScenarioTests
         state.SetValue("Follower.Height", 13f, "float");
         AddLines(state, "Host", "Y = Index * 10");
         state.SetValue("Host.Y", 20f, "float");
+        // Its state has the name of one in Size.
+        tree.Project.AddState(card, tree.Project.AddCategory(card, "Tone"), "Big");
         StateSaveCategory size = tree.Project.AddCategory(card, "Size");
         foreach ((string name, float width) in new[] { ("Small", 100f), ("Big", 400f) })
         {
@@ -238,12 +254,19 @@ public class CopyInstanceParityScenarioTests
         other.GetDefaultStateOrThrow().SetValue("Loose.X", 40f, "float");
         other.GetDefaultStateOrThrow().SetValue("Label.Parent", "Shelf", "string");
         tree.Project.AddInstance(other, "Last", "Container");
+        if (hasLineThatReadsPanel)
+        {
+            StateSaveCategory mode = tree.Project.AddCategory(other, "Mode");
+            AddLines(tree.Project.AddState(other, mode, "On"), "Last", "Width = Panel.Width");
+            tree.Project.AddState(other, mode, "Off");
+        }
 
         IInheritanceSync inheritance = TestAppBuilder.Services.GetRequiredService<IInheritanceSync>();
         ComponentSave bigCard = tree.Project.AddComponent("BigCard", "Card");
         inheritance.ReplaceInheritedInstances(bigCard);
         tree.Project.AddInstance(bigCard, "Own", "Container");
         bigCard.GetDefaultStateOrThrow().SetValue("Own.Y", 5f, "float");
+        bigCard.GetDefaultStateOrThrow().SetValue("Host.X", 6f, "float");
         inheritance.ReplaceInheritedInstances(tree.Project.AddComponent("BigOther", "Other"));
 
         tree.SaveAll();
