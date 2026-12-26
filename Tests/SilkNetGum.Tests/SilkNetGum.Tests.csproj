@@ -42,6 +42,7 @@
 
   <ItemGroup>
     <Compile Include="..\BrutalGum.OGL.Tests\GumColorTests.cs" Link="GumColorTests.cs" />
+    <Compile Include="..\Shared\KeyTablePins.cs" Link="Shared\KeyTablePins.cs" />
   </ItemGroup>
 
   <ItemGroup>
