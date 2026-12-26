@@ -8,10 +8,16 @@
 		<RootNamespace>GodotGumSample</RootNamespace>
 	</PropertyGroup>
 
+	<!-- Godot exports with configurations of its own (ExportDebug, ExportRelease), which Gum's projects don't have.
+	     A default for every ProjectReference, so it also reaches the ones that come with GodotGum. -->
+	<ItemDefinitionGroup Condition="'$(Configuration)' != 'Debug'">
+		<ProjectReference>
+			<AdditionalProperties>Configuration=Release</AdditionalProperties>
+		</ProjectReference>
+	</ItemDefinitionGroup>
+
 	<ItemGroup>
-		<!-- Godot exports with configurations of its own (ExportDebug, ExportRelease), which Gum's projects don't have. -->
-		<ProjectReference Include="..\..\..\Runtimes\GodotGum\GodotGum.csproj" SetConfiguration="Configuration=Release" Condition="'$(Configuration)' != 'Debug'" />
-		<ProjectReference Include="..\..\..\Runtimes\GodotGum\GodotGum.csproj" Condition="'$(Configuration)' == 'Debug'" />
+		<ProjectReference Include="..\..\..\Runtimes\GodotGum\GodotGum.csproj" />
 	</ItemGroup>
 
 </Project>

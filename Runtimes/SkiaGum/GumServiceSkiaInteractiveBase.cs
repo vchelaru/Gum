@@ -78,7 +78,7 @@ public abstract class GumServiceSkiaInteractiveBase : GumServiceSkiaBase
     /// </summary>
     /// <param name="totalSeconds">Total elapsed time in seconds since startup.</param>
     /// <param name="roots">The roots to animate and pump Forms input for.</param>
-    public virtual void Update(double totalSeconds, IEnumerable<GraphicalUiElement> roots) =>
+    public void Update(double totalSeconds, IEnumerable<GraphicalUiElement> roots) =>
         UpdateRoots(totalSeconds, roots);
 
     /// <summary>

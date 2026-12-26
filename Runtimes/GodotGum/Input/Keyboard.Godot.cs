@@ -17,6 +17,10 @@ public class Keyboard : EventKeyboard<(Key Key, KeyLocation Location)>
     // keyboard layout changed in between.
     private readonly Dictionary<(Key, KeyLocation), (Key, KeyLocation)> _pressedAs = new();
 
+    // A key pressed and released between two frames still reads as down for one.
+    private readonly HashSet<(Key, KeyLocation)> _pressedSincePoll = new();
+    private readonly HashSet<(Key, KeyLocation)> _pressedBeforePoll = new();
+
     /// <summary>Creates a keyboard with no key held.</summary>
     public Keyboard() : base(GumToGodot)
     {
@@ -30,8 +34,11 @@ public class Keyboard : EventKeyboard<(Key Key, KeyLocation Location)>
         {
             // The layout's key, as Godot's own shortcuts use, so Ctrl+A is the key labeled A.
             (Key, KeyLocation) key = ToTableKey(keycode != Key.None ? keycode : physicalKeycode, location);
-            _pressedAs[physical] = key;
-            SetKey(key, true);
+            if (_pressedAs.TryAdd(physical, key))
+            {
+                SetKey(key, true);
+                _pressedSincePoll.Add(key);
+            }
 
             if (unicode != 0 && Rune.IsValid((int)unicode))
             {
@@ -48,8 +55,21 @@ public class Keyboard : EventKeyboard<(Key Key, KeyLocation Location)>
     internal void ReleaseAll()
     {
         _pressedAs.Clear();
+        _pressedSincePoll.Clear();
         ReleaseKeys();
     }
+
+    /// <inheritdoc/>
+    protected override void BeginPoll()
+    {
+        _pressedBeforePoll.Clear();
+        _pressedBeforePoll.UnionWith(_pressedSincePoll);
+        _pressedSincePoll.Clear();
+    }
+
+    /// <inheritdoc/>
+    protected override bool IsDeviceKeyPressed((Key Key, KeyLocation Location) deviceKey) =>
+        base.IsDeviceKeyPressed(deviceKey) || _pressedBeforePoll.Contains(deviceKey);
 
     /// <summary>
     /// Whether a focused Gum control keeps a key from the game. A text box takes everything but the function keys.

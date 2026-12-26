@@ -34,6 +34,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     private (int Width, int Height) _canvasSize;
     private double _totalSeconds;
     private bool _ownsSkiaRenderer;
+    private GodotProjectFiles? _projectFiles;
     private IReadOnlyList<int> _joypads = Array.Empty<int>();
 
     internal Cursor? HostCursor { get; private set; }
@@ -51,7 +52,9 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     /// own canvas layer as a child of <paramref name="host"/>, so it goes away with that node.
     /// </summary>
     /// <param name="host">A node in the scene tree, usually the one calling this from <c>_Ready</c>.</param>
-    /// <param name="gumProjectFile">An optional .gumx project file to load.</param>
+    /// <param name="gumProjectFile">
+    /// An optional .gumx or .gumpkg project file to load, as a <c>res://</c> path or relative to the project's folder.
+    /// </param>
     /// <exception cref="NotSupportedException">
     /// The project uses the rendering thread model "Separate", or a rendering driver SkiaGameRendering cannot draw on.
     /// </exception>
@@ -90,8 +93,11 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
         CanvasLayer.AddChild(_node);
         host.AddChild(CanvasLayer);
 
+        // Loading a project moves Gum's folder to the project's, so a second Initialize starts over from res://.
+        _projectFiles?.Dispose();
+        _projectFiles = new GodotProjectFiles();
         _canvasSize = GetWindowSize();
-        InitializeWithDevices(null, _canvasSize.Width, _canvasSize.Height, gumProjectFile, () =>
+        InitializeWithDevices(null, _canvasSize.Width, _canvasSize.Height, GodotProjectFiles.ToGumPath(gumProjectFile), () =>
             Clipboard = new DelegateClipboard(() => DisplayServer.ClipboardGet(), text => DisplayServer.ClipboardSet(text)),
             visualsVersion);
 
@@ -104,31 +110,51 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     internal void InitializeWithoutNode(SKCanvas canvas, int width, int height, string? gumProjectFile = null) =>
         InitializeWithDevices(canvas, width, height, gumProjectFile, () => { });
 
+    // The base's Update takes the total time, as every IGumService does. Godot's _Process is given the time since
+    // the last frame, so these take that: passing it to the base would break double clicks and key repeat.
+
     /// <summary>
     /// Runs Gum's input, animation and layout for one frame. Call it from <c>_Process</c>, before <see cref="Draw"/>.
     /// </summary>
     /// <param name="delta">The seconds since the last frame, as Godot passes to <c>_Process</c>.</param>
-    public override void Update(double delta)
+    public new void Update(double delta)
     {
-        BeginUpdate(delta);
+        BeginUpdate(_totalSeconds + delta);
         base.Update(_totalSeconds);
+        _node?.SyncFocus();
+    }
+
+    /// <summary>Runs one frame for one root instead of <c>Root</c>. See <see cref="Update(double)"/>.</summary>
+    /// <param name="delta">The seconds since the last frame, as Godot passes to <c>_Process</c>.</param>
+    /// <param name="root">The root to animate and pump Forms input for.</param>
+    public new void Update(double delta, GraphicalUiElement root)
+    {
+        BeginUpdate(_totalSeconds + delta);
+        base.Update(_totalSeconds, root);
         _node?.SyncFocus();
     }
 
     /// <summary>Runs one frame for the given roots instead of <c>Root</c>. See <see cref="Update(double)"/>.</summary>
     /// <param name="delta">The seconds since the last frame, as Godot passes to <c>_Process</c>.</param>
     /// <param name="roots">The roots to animate and pump Forms input for.</param>
-    public override void Update(double delta, IEnumerable<GraphicalUiElement> roots)
+    public new void Update(double delta, IEnumerable<GraphicalUiElement> roots)
     {
-        BeginUpdate(delta);
+        BeginUpdate(_totalSeconds + delta);
         base.Update(_totalSeconds, roots);
         _node?.SyncFocus();
     }
 
-    private void BeginUpdate(double delta)
+    // Code that knows only IGumService passes the total time, as on every other runtime.
+    void IGumService.Update(double totalSeconds)
     {
-        // Gum counts total seconds.
-        _totalSeconds += delta;
+        BeginUpdate(totalSeconds);
+        base.Update(_totalSeconds);
+        _node?.SyncFocus();
+    }
+
+    private void BeginUpdate(double totalSeconds)
+    {
+        _totalSeconds = totalSeconds;
         if (_node != null)
         {
             _joypads = Godot.Input.GetConnectedJoypads();
@@ -190,6 +216,8 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     public override void Uninitialize()
     {
         base.Uninitialize();
+        _projectFiles?.Dispose();
+        _projectFiles = null;
         ReleaseNode();
         HostCursor = null;
         HostKeyboard = null;

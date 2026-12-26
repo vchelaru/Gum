@@ -11,7 +11,7 @@ public partial class Cursor
     /// <summary>Shows a mouse cursor shape while the pointer is over Gum. Null when no Godot node shows Gum.</summary>
     internal Action<Godot.Control.CursorShape>? SetCursorShape { get; set; }
 
-    internal bool IsAnyButtonDown => IsAnyMouseButtonDown;
+    internal bool IsAnyButtonDown => _eventButtons != MouseButtonFlags.None;
 
     /// <summary>
     /// Moves the mouse to a position on Gum's canvas. <paramref name="isCovered"/> is true where a Godot control
@@ -23,11 +23,23 @@ public partial class Cursor
     /// <summary>Applies a press or release of a Godot mouse button. Buttons Gum does not use are ignored.</summary>
     internal void HandleButton(Godot.MouseButton button, bool isDown)
     {
-        switch (button)
+        MouseButtonFlags flag = button switch
         {
-            case Godot.MouseButton.Left: SetMouseButton(MouseButtonFlags.Left, isDown); break;
-            case Godot.MouseButton.Right: SetMouseButton(MouseButtonFlags.Right, isDown); break;
-            case Godot.MouseButton.Middle: SetMouseButton(MouseButtonFlags.Middle, isDown); break;
+            Godot.MouseButton.Left => MouseButtonFlags.Left,
+            Godot.MouseButton.Right => MouseButtonFlags.Right,
+            Godot.MouseButton.Middle => MouseButtonFlags.Middle,
+            _ => MouseButtonFlags.None,
+        };
+        SetMouseButton(flag, isDown);
+
+        // Queues the change, so a press and release between two frames still click.
+        if (isDown)
+        {
+            RecordMouseButtonsDown(flag, _eventX, _eventY);
+        }
+        else
+        {
+            RecordMouseButtonsUp(flag, _eventX, _eventY);
         }
     }
 
@@ -35,7 +47,11 @@ public partial class Cursor
     internal void HandleScroll(double notches) => AddScrollUnits(notches * ScrollUnitsPerNotch);
 
     /// <summary>Releases every button, for a window that lost focus.</summary>
-    internal void ReleaseAll() => ReleaseMouseButtons();
+    internal void ReleaseAll()
+    {
+        ReleaseMouseButtons();
+        _buttonTransitions.Clear();
+    }
 
     partial void ApplyHostCustomCursor(Cursors? value) => SetCursorShape?.Invoke(value switch
     {

@@ -10,28 +10,14 @@ public partial class Cursor
     private int _eventY;
     private MouseButtonFlags _eventButtons;
 
-    private bool IsAnyMouseButtonDown => _eventButtons != MouseButtonFlags.None;
-
     private void MoveMouse(int x, int y)
     {
         _eventX = x;
         _eventY = y;
     }
 
-    // Also queues the change, so a press and release between two frames still clicks.
-    private void SetMouseButton(MouseButtonFlags button, bool isDown)
-    {
-        if (isDown)
-        {
-            _eventButtons |= button;
-            RecordMouseButtonsDown(button, _eventX, _eventY);
-        }
-        else
-        {
-            _eventButtons &= ~button;
-            RecordMouseButtonsUp(button, _eventX, _eventY);
-        }
-    }
+    private void SetMouseButton(MouseButtonFlags button, bool isDown) =>
+        _eventButtons = isDown ? _eventButtons | button : _eventButtons & ~button;
 
     // For a window that lost focus: the engine may not report a release that happens outside it.
     private void ReleaseMouseButtons() => _eventButtons = MouseButtonFlags.None;

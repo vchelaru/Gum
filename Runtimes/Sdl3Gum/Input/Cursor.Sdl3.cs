@@ -8,16 +8,10 @@ using System.Collections.Generic;
 
 namespace Gum.Input;
 
-// SDL3 cursor: mouse state comes from the SDL events the app forwards through GumService.HandleEvent, in the
+// SDL3 cursor: mouse state (kept by Cursor.MouseEvents.cs) comes from the SDL events the app forwards through GumService.HandleEvent, in the
 // coordinates the host converted them to (render pixels for SDL_Renderer). Not tied to SDL_Renderer.
 public partial class Cursor
 {
-    private int _sdlX;
-    private int _sdlY;
-    private bool _sdlLeft;
-    private bool _sdlMiddle;
-    private bool _sdlRight;
-
     // Set by a host with a real SDL window, so the resize cursors call into SDL. Off in unit tests.
     internal bool UsesSdlSystemCursors { get; set; }
 
@@ -29,19 +23,17 @@ public partial class Cursor
         switch ((SDL.EventType)sdlEvent.Type)
         {
             case SDL.EventType.MouseMotion:
-                _sdlX = (int)sdlEvent.Motion.X;
-                _sdlY = (int)sdlEvent.Motion.Y;
+                MoveMouse((int)sdlEvent.Motion.X, (int)sdlEvent.Motion.Y);
                 break;
             case SDL.EventType.MouseButtonDown:
             case SDL.EventType.MouseButtonUp:
                 bool isDown = (SDL.EventType)sdlEvent.Type == SDL.EventType.MouseButtonDown;
-                _sdlX = (int)sdlEvent.Button.X;
-                _sdlY = (int)sdlEvent.Button.Y;
+                MoveMouse((int)sdlEvent.Button.X, (int)sdlEvent.Button.Y);
                 switch (sdlEvent.Button.Button)
                 {
-                    case 1: _sdlLeft = isDown; break;
-                    case 2: _sdlMiddle = isDown; break;
-                    case 3: _sdlRight = isDown; break;
+                    case 1: SetMouseButton(MouseButtonFlags.Left, isDown); break;
+                    case 2: SetMouseButton(MouseButtonFlags.Middle, isDown); break;
+                    case 3: SetMouseButton(MouseButtonFlags.Right, isDown); break;
                 }
                 break;
             case SDL.EventType.MouseWheel:
@@ -52,20 +44,10 @@ public partial class Cursor
                 break;
             case SDL.EventType.WindowFocusLost:
                 // SDL may not send a button-up for a button released outside the window.
-                _sdlLeft = _sdlMiddle = _sdlRight = false;
+                ReleaseMouseButtons();
                 break;
         }
     }
-
-    protected virtual MouseState GetMouseState() => new MouseState
-    {
-        X = _sdlX,
-        Y = _sdlY,
-        LeftButton = _sdlLeft ? ButtonState.Pressed : ButtonState.Released,
-        MiddleButton = _sdlMiddle ? ButtonState.Pressed : ButtonState.Released,
-        RightButton = _sdlRight ? ButtonState.Pressed : ButtonState.Released,
-        ScrollWheelValue = ScrollWheelValue,
-    };
 
     partial void ApplyHostCustomCursor(Cursors? value)
     {

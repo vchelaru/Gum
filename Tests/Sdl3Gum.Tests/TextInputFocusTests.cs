@@ -75,4 +75,37 @@ public class TextInputFocusTests : SkiaHostTestBase
 
         _calls.ShouldBe(new[] { "start", "stop" });
     }
+
+    [Fact]
+    public void ClickOutside_ClearsFocusOfATextBoxOnly()
+    {
+        Cursor cursor = new Cursor();
+        ICursor originalCursor = FormsUtilities.Cursor!;
+        FormsUtilities.SetCursor(cursor);
+        try
+        {
+            CheckBox checkBox = new CheckBox { Y = 100 };
+            checkBox.AddToRoot();
+
+            ClickOutside(checkBox, cursor, 1);
+            checkBox.IsFocused.ShouldBeTrue();
+
+            ClickOutside(_textBox, cursor, 2);
+            _textBox.IsFocused.ShouldBeFalse();
+        }
+        finally
+        {
+            FormsUtilities.SetCursor(originalCursor);
+        }
+    }
+
+    private static void ClickOutside(FrameworkElement control, Cursor cursor, double time)
+    {
+        control.IsFocused = true;
+        GumService.Default.Update(time);
+        cursor.HandleSdlEvent(SdlEvents.Button(1, true, 600, 500));
+        GumService.Default.Update(time + 0.016);
+        cursor.HandleSdlEvent(SdlEvents.Button(1, false, 600, 500));
+        GumService.Default.Update(time + 0.032);
+    }
 }
