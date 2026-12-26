@@ -113,6 +113,7 @@ public partial class ProjectEditService
             Instances = captured.Instances,
             States = captured.States,
             FirstStateCategoryName = captured.FirstStateCategoryName,
+            OtherStates = captured.OtherStates,
             BaseElementDefaultStates = captured.BaseElementDefaultStates,
             NamesOwnedByReachableStates = captured.NamesOwnedByReachableStates,
             Target = target,
@@ -189,15 +190,15 @@ public partial class ProjectEditService
     private static string DescribeNewNames(InstancePasteResult result) =>
         string.Join(", ", result.NewNames.Select(pair => pair.Key == pair.Value ? $"\"{pair.Key}\"" : $"\"{pair.Key}\" as \"{pair.Value}\""));
 
-    // What the tool leaves behind without a word: the other states' values, exposed names, IsSlot and events.
+    // What the tool leaves behind without a word: values of states the target does not have, exposed names, IsSlot and events.
     private static List<string> FindNotCopied(ElementSave source, ElementSave target, CapturedInstances captured)
     {
         List<string> notCopied = new List<string>();
-        // Another element only takes the values of the Default state.
-        HashSet<(string? Category, string State)> takenStates = captured.States
-            .Select((state, index) => (Category: index == 0 ? captured.FirstStateCategoryName : null, State: state.Name))
-            .Where(item => target == source || item == (null, source.GetDefaultStateOrThrow().Name))
-            .ToHashSet();
+        // Another element only takes the values of the Default state, which an uncategorized "state" is copied without.
+        bool takesDefault = captured.States.Any(item => item.Name == source.GetDefaultStateOrThrow().Name);
+        bool IsTaken(ElementSave owner, StateSave state) => owner == source
+            ? target == source || (takesDefault && state == owner.DefaultState)
+            : state == owner.DefaultState;
         List<ElementSave> owners = new List<ElementSave> { source };
         owners.AddRange(ObjectFinder.Self.GetBaseElements(source).Where(item => item is not StandardElementSave));
 
@@ -207,7 +208,7 @@ public partial class ProjectEditService
             {
                 // The states of a category set the same variables, so they share a line.
                 foreach (IGrouping<string, string> states in GetStatesWithCategory(owner)
-                    .Where(item => owner == source ? !takenStates.Contains((item.Category, item.State.Name)) : item.State != owner.DefaultState)
+                    .Where(item => !IsTaken(owner, item.State))
                     .GroupBy(item => DescribeValues(item.State, instance), item => (item.Category == null ? "" : item.Category + "/") + item.State.Name)
                     .Where(group => group.Key != ""))
                 {
