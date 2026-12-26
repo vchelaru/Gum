@@ -1,10 +1,13 @@
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.ProjectServices.Screenshot;
 using Gum.Wireframe;
 using Raylib_cs;
 using RenderingLibrary;
 using RenderingLibrary.Content;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Gum.ProjectServices.Raylib;
 
@@ -29,6 +32,9 @@ namespace Gum.ProjectServices.Raylib;
 /// </remarks>
 public class RaylibScreenshotService : IScreenshotService
 {
+    private static IReadOnlyList<System.Numerics.Vector2>? GetPolygonPoints(GraphicalUiElement element) =>
+        element is PolygonRuntime polygon ? Enumerable.Range(0, polygon.PointCount).Select(polygon.GetPointAt).ToList() : null;
+
     /// <inheritdoc/>
     public ScreenshotResult TakeScreenshot(ScreenshotRequest request)
     {
@@ -79,7 +85,7 @@ public class RaylibScreenshotService : IScreenshotService
             RenderTexture2D renderTexture = Raylib_cs.Raylib.LoadRenderTexture(width, height);
             try
             {
-                return ScreenshotFrameWriter.Write(request, element, width, height, () =>
+                return ScreenshotFrameWriter.Write(request, element, width, height, GetPolygonPoints, () =>
                 {
                     Raylib_cs.Raylib.BeginTextureMode(renderTexture);
                     Raylib_cs.Raylib.ClearBackground(clearColor);

@@ -62,7 +62,7 @@ public class LayoutSpilledTextTests : BaseTestClass
         offCanvas.GetProperty("inFreeRoom").GetBoolean().ShouldBeFalse();
     }
 
-    // Layout doesn't know a Polygon's size, so nothing is said about where a text is on one.
+    // The box around a Polygon's points has empty corners, so a text in that box can be next to the Polygon.
     [Fact]
     public void Polygon_IsNotWhatATextIsDrawnOver()
     {
@@ -72,7 +72,19 @@ public class LayoutSpilledTextTests : BaseTestClass
             .ShouldHaveSingleItem();
 
         problem.GetProperty("inFreeRoom").GetBoolean().ShouldBeTrue();
-        GetProblems(projectPath, "skia", "Shape.Visible=true", "OnShape.Visible=true").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TextLargerThanAPolygonParent_IsListedUntilThePointsAreFarEnoughApart()
+    {
+        string projectPath = CreateProject();
+        string[] shown = { "Shape.Visible=true", "OnShape.Visible=true" };
+
+        JsonElement problem = GetProblems(projectPath, "skia", shown).ShouldHaveSingleItem();
+
+        problem.GetProperty("parent").GetString().ShouldBe("Shape");
+        int needed = problem.GetProperty("neededWidth").GetInt32();
+        GetProblems(projectPath, "skia", shown.Append($"Shape.Points=[[0,0],[{needed},0],[{needed},32],[0,32],[0,0]]").ToArray()).ShouldBeEmpty();
     }
 
     [SkippableTheory]

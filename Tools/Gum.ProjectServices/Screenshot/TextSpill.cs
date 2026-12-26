@@ -39,13 +39,15 @@ internal class TextSpill
 {
     private readonly string _elementName;
     private readonly GraphicalUiElement _element;
+    private readonly Func<GraphicalUiElement, LayoutRectangle> _getBounds;
     private readonly LayoutRectangle _canvas;
     private readonly List<(string Path, GraphicalUiElement Item)> _drawn;
 
-    public TextSpill(string elementName, GraphicalUiElement element)
+    public TextSpill(string elementName, GraphicalUiElement element, Func<GraphicalUiElement, LayoutRectangle> getBounds)
     {
         _elementName = elementName;
         _element = element;
+        _getBounds = getBounds;
         _canvas = new LayoutRectangle(0, 0, GraphicalUiElement.CanvasWidth, GraphicalUiElement.CanvasHeight);
         _drawn = new List<(string, GraphicalUiElement)>();
         AddDrawn(element, pathPrefix: "");
@@ -60,12 +62,11 @@ internal class TextSpill
         {
             return null;
         }
-        LayoutRectangle box = LayoutRectangle.Of(item);
+        LayoutRectangle box = _getBounds(item);
         LayoutRectangle drawn = GetDrawn(item, text);
         float spacing = GetLineSpacing(text);
         GraphicalUiElement parent = item.Parent as GraphicalUiElement ?? _element;
-        // Layout doesn't know a Polygon's size.
-        LayoutRectangle? parentBounds = item == _element || IsStandard(parent, StandardElementTypes.Polygon) ? null : LayoutRectangle.Of(parent);
+        LayoutRectangle? parentBounds = item == _element ? null : _getBounds(parent);
         bool isParentCanvas = parentBounds == _canvas;
         string? parentPath = isParentCanvas ? null : parent == _element ? _elementName : ElementLayout.GetPath(parent, _element);
 
@@ -104,7 +105,7 @@ internal class TextSpill
             .Where(other =>
             {
                 LayoutRectangle bounds = other.Item.RenderableComponent is IFormsText otherText
-                    ? GetDrawn(other.Item, otherText) : LayoutRectangle.Of(other.Item);
+                    ? GetDrawn(other.Item, otherText) : _getBounds(other.Item);
                 // What the box is already on, such as a background, is not covered by the spilling.
                 return Overlaps(bounds, drawn, spacing) && !Overlaps(bounds, box, 0);
             })
@@ -122,6 +123,7 @@ internal class TextSpill
             {
                 continue;
             }
+            // A Polygon can be nowhere near a text that is in the box around its points.
             if (item.AbsoluteVisible && !IsStandard(item, StandardElementTypes.Container) && !IsStandard(item, StandardElementTypes.Polygon))
             {
                 _drawn.Add((pathPrefix + instance.Name, item));

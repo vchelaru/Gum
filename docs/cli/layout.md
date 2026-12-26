@@ -47,7 +47,7 @@ Texts that don't fit:
   Sign.Label: 40 past the right of "Sign", which needs a width of 200
 ```
 
-Positions are in pixels from the canvas's top left corner. A rotated instance shows the box around it. Being outside is not an error, because it can be intended, so the exit code stays `0`.
+Positions are in pixels from the canvas's top left corner. A rotated instance shows the box around it, and a `Polygon` the box around its points. Being outside is not an error, because it can be intended, so the exit code stays `0`.
 
 A text is listed when:
 
@@ -65,7 +65,7 @@ These are not listed:
 - A text that is smaller than its parent and was placed outside it.
 - What a player types in a `TextBox` or `PasswordBox`, because it scrolls.
 
-A `Polygon`'s real size isn't known here, so no line says that a text is over one or out of one.
+No line says that a text is over a `Polygon`, because the box around its points can have empty corners.
 
 With `--json`, `layouts` has one entry per size. Each instance has `name`, `type`, `parent`, `visible` and, when visible, `x`, `y`, `width` and `height`. `outsideCanvas` and `outsideParent` are there only when it reaches outside, with the distance past each edge. `parent` is `null` for an instance directly in the element. `textProblems` lists the texts that don't fit, with `problem` as `brokenWord`, `cutOff`, `spillsOut` or `largerThanParent`. The last two have `outsideBox`, `outsideParent` and `outsideCanvas` when the text is past those edges, `over` with the covered instances, `inFreeRoom`, and `neededWidth` or `neededHeight`: what the box needs, or for `largerThanParent` the parent. With `--zoom`, `window` has the given size.
 
