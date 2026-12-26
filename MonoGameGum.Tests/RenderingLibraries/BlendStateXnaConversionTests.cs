@@ -30,6 +30,28 @@ public class BlendStateXnaConversionTests : BaseTestClass
     }
 
     [Fact]
+    public void ToXNA_WritesEverySample_ForACustomState()
+    {
+        Gum.BlendState.ReplaceAlpha.ToXNA().MultiSampleMask.ShouldBe(-1);
+        new Gum.BlendState("Custom", Gum.Blend.One, Gum.Blend.One).ToXNA().MultiSampleMask.ShouldBe(-1);
+    }
+
+    [Fact]
+    public void ToXna_KeepsTheName_ForEveryBlendValue()
+    {
+        foreach (Gum.BlendFunction value in System.Enum.GetValues<Gum.BlendFunction>())
+        {
+            value.ToXna().ToString().ShouldBe(value.ToString());
+            value.ToXna().ToGum().ShouldBe(value);
+        }
+        foreach (Gum.Blend value in System.Enum.GetValues<Gum.Blend>())
+        {
+            value.ToXna().ToString().ShouldBe(value.ToString());
+            value.ToXna().ToGum().ShouldBe(value);
+        }
+    }
+
+    [Fact]
     public void ToXNA_ReturnsTheXnaPreset_ForAPresetState()
     {
         Gum.BlendState.AlphaBlend.ToXNA().ShouldBeSameAs(XnaBlendState.AlphaBlend);

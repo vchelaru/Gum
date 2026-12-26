@@ -73,7 +73,8 @@ namespace Gum
 
         public Color BlendFactor { get; set; }
 
-        public int MultiSampleMask { get; set; }
+        // All samples, XNA's default. FNA passes this to the graphics API, where 0 draws nothing on D3D11.
+        public int MultiSampleMask { get; set; } = -1;
 
         public bool IndependentBlendEnable { get; set; }
 
