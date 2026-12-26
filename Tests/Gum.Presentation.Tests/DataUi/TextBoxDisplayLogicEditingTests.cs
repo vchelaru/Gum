@@ -102,6 +102,26 @@ public class TextBoxDisplayLogicEditingTests
     }
 
     [Theory]
+    [InlineData("10*1.2", 12)]
+    [InlineData("18*1.2", 21)]
+    [InlineData("10/4", 2)]
+    [InlineData("-10/4", -2)]
+    [InlineData("100*1.15", 115)]
+    public void HandleEnterKey_DropsTheFractionOfMathInAWholeNumberBox(string typed, int expected)
+    {
+        Target target = new Target { Count = 5 };
+        FakeTextBox textBox = new FakeTextBox();
+        FakeDataUi dataUi = CreateBoundTo(target, textBox, nameof(Target.Count));
+        dataUi.Logic.HandleGotFocus();
+
+        textBox.Text = typed;
+        dataUi.Logic.HandleTextChanged();
+        dataUi.Logic.HandleEnterKey();
+
+        target.Count.ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData("NaN")]
     [InlineData("1e40")]
     [InlineData("-1e40")]
@@ -125,6 +145,7 @@ public class TextBoxDisplayLogicEditingTests
     [Theory]
     [InlineData(nameof(Target.Count), "3000000000")]
     [InlineData(nameof(Target.Count), "1e30")]
+    [InlineData(nameof(Target.Count), "2000000000*1.5")]
     [InlineData(nameof(Target.Alpha), "300")]
     [InlineData(nameof(Target.Ticks), "1e30")]
     public void HandleEnterKey_RefusesANumberTooLargeForAnIntegerType_AndRestoresTheText(string memberName, string typed)
