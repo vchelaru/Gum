@@ -5,7 +5,7 @@ description: Changing gumcli's code and the headless services behind it. Trigger
 
 # GumCli Development
 
-To use gumcli on a project, see [gum-cli](../gum-cli/SKILL.md). It is a short guide for agents that never read this code, so keep internals out of it.
+To use gumcli on a project, see [gum-skills/gumcli](../../../gum-skills/gumcli/SKILL.md). Users who never see this code get that guide, so keep internals out of it.
 
 ## What It Is
 

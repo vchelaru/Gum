@@ -1,92 +1,87 @@
 ---
 name: gumcli
-description: Driving the gumcli command-line tool to scaffold, edit, describe, generate code, validate, and screenshot a Gum project (.gumj or .gumx). Triggers: gumcli, gumcli edit, gumcli describe, codegen, gumcli check, screenshot, svg, verifying generated UI, edit-validate-verify loop.
+description: Building, changing and checking a Gum project's UI with the gumcli command-line tool, without the Gum editor. Triggers: gumcli, gumcli edit, describe, an operations file, setVariables, check, codegen, screenshot, svg, making or changing a screen or component in a .gumj or .gumx project.
 ---
 
 # gumcli
 
-`gumcli` is a cross-platform .NET tool for working with Gum projects **without**
-the editor. It is the primary way an AI assistant acts on a Gum project and
-verifies its own work: machine-readable output on stdout, meaningful exit codes,
-fully headless. Full reference: <https://docs.flatredball.com/gum/cli>.
+`gumcli` works on Gum projects without the editor. Install it with
+`dotnet tool install -g GumCli`. Every command that takes a project accepts a
+`.gumj` (JSON, what `gumcli new` creates) or `.gumx` (XML) file.
 
-Every command takes a `.gumj` (JSON, what `gumcli new` creates) or `.gumx` (XML)
-project file.
+`gumcli <command> --help` is the reference for your version. The online one is
+<https://docs.flatredball.com/gum/cli>.
 
-## Install
+## The loop
 
-```
-dotnet tool install -g GumCli
-```
+1. **Create.** `gumcli new MyProject` makes `MyProject/MyProject.gumj` with all
+   the Forms controls. Skip it for an existing project.
+2. **Look.** `gumcli describe MyProject.gumj` lists the elements. Add an element,
+   and `--instance <name>`, to see variables with their types and values.
+3. **Edit.** Write an operations file and run
+   `gumcli edit MyProject.gumj ops.json`. Read `gumcli edit --help` first: it has
+   a complete example and explains units, anchors, states and copying.
+   `gumcli edit --schema` lists every operation.
+4. **Render.** `gumcli fonts MyProject.gumj` generates missing fonts. Without it,
+   text can draw in the default font. Then
+   `gumcli screenshot MyProject.gumj MyScreen --output out.png`, and look at the
+   picture. `--set Play.ButtonCategoryState=Pushed` shows another state without
+   saving it.
 
-## The edit → validate → verify loop
+`edit` saves nothing when an operation fails or the edit adds an error, so fix
+the file and run it again. Don't edit element files by hand. If you must, run
+`gumcli check MyProject.gumj` afterwards, because Gum drops a misspelled element
+name without an error (see **gum-file-format**).
 
-After **any** change to a Gum project, run this loop. Skipping validation is the
-most common way agent-authored UI breaks silently.
+If the game uses generated code, run `gumcli codegen-init MyProject.gumj` once,
+then `gumcli codegen MyProject.gumj` after each edit. `--prune` deletes the files
+of deleted or renamed elements.
 
-### 1. Edit with `edit`, not by hand
+## Before you build
 
-```
-gumcli describe MyProject.gumj             # the project's elements
-gumcli describe MyProject.gumj MyScreen    # variables, instances, states with types
-gumcli edit MyProject.gumj ops.json        # nothing is saved if an operation fails
-gumcli edit --schema --json                # the operations file format
-```
+- **Use the ready-made controls.** The project listing marks the usual one of each
+  kind with `default for`, such as `Controls/ButtonStandard`. For a bar that only
+  shows a value, use `Elements/PercentBar`.
+- **Put your colors in the `Styles` component** that comes with the Forms controls,
+  and link to them. Changing one there then changes it everywhere:
 
-Prefer `edit` over writing element files by hand: it runs the same code as the
-Gum tool, so a misspelled variable fails instead of writing a file Gum cannot
-use. `describe` gives the exact names, types and allowed values `setVariable`
-accepts, and reads an element back after an edit.
+  ```json
+  { "op": "addInstance", "element": "Styles", "name": "PanelColor", "type": "Rectangle", "parent": "Colors",
+    "values": { "IsFilled": true, "FillRed": 44, "FillGreen": 54, "FillBlue": 86 } },
+  { "op": "setVariableReferences", "element": "MenuButton", "instance": "Background",
+    "category": "ButtonCategory", "state": "Enabled",
+    "lines": ["FillColor = Components/Styles.PanelColor.FillColor"] }
+  ```
 
-### 2. Generate code (project + codegen mode only)
+  A Text uses `Color` on the left. `lines` replaces all the lines the instance has
+  in that state. Give each state of the category its own line.
+- **For your own control, `addBehavior` creates the states.** `ButtonBehavior` adds
+  `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
+- **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
+  so a later size change is one edit.
 
-```
-gumcli codegen-init  MyProject.gumj     # once: writes code-gen settings
-gumcli codegen       MyProject.gumj     # after any element edit: emits typed C#
-```
+## What goes wrong
 
-Regenerate after editing elements so the generated classes match the project.
-`--prune` deletes generated files left behind by deleted or renamed elements.
+- **A size is only pixels when its units are `Absolute`.** `Height` 40 on a
+  `Controls/ButtonStandard` is 40 more than its content. `edit` prints the units of
+  such a size.
+- **`TextureAddress` `Custom` also sets the texture coordinates.** Put your own
+  coordinates in the same `setVariables` or after it. Earlier ones are replaced.
+- **Scaled images look blocky**, because `TextureFilter` starts as `Point`. Unless it
+  is pixel art, set it with
+  `{ "op": "setProjectProperty", "name": "TextureFilter", "value": "Linear" }`.
+- **`allowHidden` is only for a variable that a component hides from its instances.**
+  It does not unlock one that a state or a variable reference sets. Change that
+  state or reference instead.
+- **UI keeps its pixel size in a larger screenshot.** That is normal. A game scales
+  it with `GumUI.EnableZoomToWindow()`, see
+  <https://docs.flatredball.com/gum/code/layout/resizing-the-game-window>.
 
-### 3. Validate — always
+## Output
 
-```
-gumcli check MyProject.gumj            # human-readable
-gumcli check MyProject.gumj --json     # machine-readable
-```
-
-`check` catches the mistakes that are easy to make and invisible otherwise —
-most importantly **misspelled element names that Gum drops without error**
-(see **gum-file-format**). Exit code `0` = clean, `1` = errors found, `2` =
-project could not be loaded / bad arguments. Branch on the exit code; do not
-parse prose. Run `check` after every hand edit before trusting the file.
-
-### 4. Verify visually
-
-Compiling is not proof the UI looks right. Render it and inspect:
-
-```
-gumcli screenshot MyProject.gumj ScreenOrComponentName --output out.png
-gumcli svg        MyProject.gumj ScreenOrComponentName --output out.svg
-```
-
-Open the image to confirm layout matches intent. With a multimodal model, the
-assistant can look at the PNG directly.
-
-## Other commands
-
-| Command | Purpose |
-|---------|---------|
-| `gumcli new <path> [--template forms\|empty]` | Scaffold a new project. `forms` (default) includes the built-in Forms controls. |
-| `gumcli fonts <project.gumj>` | Generate missing bitmap font files (`.fnt`+`.png`). |
-| `gumcli pack <project.gumj>` | Bundle a project into a single `.gumpkg` file. |
-
-`gumcli --help` lists every command.
-
-## Notes
-
-- **stdout is data, stderr is chatter.** Consume results (`--json`, paths) from
-  stdout; banners and progress go to stderr.
-- Pair `gumcli` with the MCP documentation server so the assistant can look up a
-  property while it drives the project. See
-  <https://docs.flatredball.com/gum/ai/gumcli-for-agents>.
+- Results go to stdout, banners and progress to stderr. `check`, `describe` and
+  `edit` take `--json`.
+- Exit code `0` is success, `1` is errors found or a failed operation, `2` is a
+  project that could not be loaded or bad arguments.
+- `gumcli svg` renders to SVG, and `gumcli pack` bundles a project into one
+  `.gumpkg` file. `gumcli --help` lists the rest.

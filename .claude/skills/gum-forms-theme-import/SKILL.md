@@ -282,7 +282,7 @@ exercise real behavior and catch what structural checks can't:
 Beyond those two, still run `gumcli diff-standards` (theme's Standards vs.
 `StandardElementsManager` canonical defaults — should always read "No drift found" for a
 non-default theme), `gumcli check` (structural errors), and `gumcli check-references`
-(unmaterialized `VariableReferences`) — see the `gum-cli` skill. Run before and after a change;
+(unmaterialized `VariableReferences`) — see the `gum-cli-development` skill. Run before and after a change;
 identical output (same pre-existing warnings, nothing new) is the proof a mechanical edit didn't
 regress anything.
 

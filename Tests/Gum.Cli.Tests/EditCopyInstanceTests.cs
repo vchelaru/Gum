@@ -119,6 +119,33 @@ public class EditCopyInstanceTests : BaseTestClass
         output.Contains("Width of \"Panel\" in \"Card\" state Default").ShouldBe(expected == null);
     }
 
+    [Theory]
+    [InlineData("Card")]
+    [InlineData("Hud")]
+    public void CopyInstance_InACategoryStateNamedDefault_DoesNotPutItsValuesInTheDefaultState(string toElement)
+    {
+        string projectPath = CreateProject();
+        EditOk(projectPath, """
+            { "op": "addCategory", "element": "Card", "name": "One" },
+            { "op": "addState", "element": "Card", "category": "One", "name": "Default" },
+            { "op": "setVariable", "element": "Card", "category": "One", "state": "Default", "name": "Panel.Height", "value": 999 }
+            """);
+
+        string output = EditOk(projectPath, $$"""
+            { "op": "copyInstance", "element": "Card", "instance": "Panel", "newName": "Copy", "toElement": "{{toElement}}", "category": "One", "state": "Default" }
+            """);
+
+        bool isSameElement = toElement == "Card";
+        ElementSave target = isSameElement ? Component(projectPath, "Card") : Screen(projectPath, "Hud");
+        target.DefaultState!.GetValue("Copy.Width").ShouldBe(200f);
+        target.DefaultState.GetValue("Copy.Height").ShouldBeNull();
+        output.Contains("Not copied: Height of \"Panel\" in \"Card\" state One/Default.").ShouldBe(!isSameElement);
+        if (isSameElement)
+        {
+            target.Categories.Single(item => item.Name == "One").States.Single().GetValue("Copy.Height").ShouldBe(999f);
+        }
+    }
+
     [Fact]
     public void CopyInstance_OfAnInheritedInstance_NamesTheValuesInTheStatesOfTheBase()
     {
