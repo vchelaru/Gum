@@ -900,18 +900,8 @@ public abstract class TextBoxBase :
             {
                 var xChange = MainCursor.XChange / global::RenderingLibrary.ISystemManagers.Default.Renderer.Camera.Zoom;
 
-                var stringLength = GetDrawnWidth(DisplayedText ?? string.Empty);
-
-                var minimumShift = System.Math.Min(
-                    edgeToTextPadding,
-                    textComponent.Parent.Width - stringLength - edgeToTextPadding);
-
-                var maximumShift = edgeToTextPadding;
-                var newTextValue = System.Math.Min(
-                    textComponent.X + xChange,
-                    maximumShift);
-
-                newTextValue = System.Math.Max(newTextValue, minimumShift);
+                var newTextValue = System.Math.Max(textComponent.X + xChange, GetMinimumTextX());
+                newTextValue = System.Math.Min(newTextValue, _textRestingX);
 
                 var amountToShift = newTextValue - textComponent.X;
                 textComponent.X += amountToShift;
@@ -2660,15 +2650,15 @@ public abstract class TextBoxBase :
                 ShiftCaretXByPixels(shiftAmount);
             }
 
-            // Snap-back: never let the text drift right past its resting position
-            // (set by the visual template). Without this the asymmetric overflow
-            // shifts above accumulate — e.g. typing past the right edge scrolls
-            // text left, then deleting back to a short string leaves a sticky
-            // negative-then-overcorrected X. The clamp pulls caret/text together
-            // so the caret stays the same number of pixels into the text. See #2683.
-            if (this.textComponent.X > _textRestingX)
+            // Snap-back: the shifts above only bring the caret into view and never undo a scroll the text
+            // no longer needs, such as one left after deleting most of a long line. Without this the text
+            // could also drift right past its resting position (set by the visual template). See #2683.
+            float textX = textComponent.X < _textRestingX
+                ? System.Math.Max(textComponent.X, GetMinimumTextX())
+                : _textRestingX;
+            float clampShift = textX - this.textComponent.X;
+            if (clampShift != 0)
             {
-                float clampShift = _textRestingX - this.textComponent.X;
                 this.textComponent.X += clampShift;
                 ShiftCaretXByPixels(clampShift);
             }
@@ -2711,6 +2701,29 @@ public abstract class TextBoxBase :
                 this.caretComponent.Y += shiftAmount;
             }
         }
+    }
+
+    /// <summary>
+    /// The furthest left the text scrolls: its resting place when the longest line and the caret after it
+    /// fit in the container, otherwise the X that puts the end of that line just inside the right edge.
+    /// </summary>
+    private float GetMinimumTextX()
+    {
+        float scroll = textComponent.X - _textRestingX;
+        if (caretComponent.EffectiveParentGue is not { } container)
+        {
+            return _textRestingX;
+        }
+
+        float contentWidth = 0;
+        foreach (string line in coreTextObject.WrappedText)
+        {
+            contentWidth = System.Math.Max(contentWidth, GetDrawnWidth(line));
+        }
+
+        float restingInset = textComponent.GetAbsoluteLeft() - scroll - container.GetAbsoluteLeft();
+        float overflow = restingInset + contentWidth + caretComponent.AbsoluteWidth - container.AbsoluteWidth;
+        return overflow > 0 ? _textRestingX - overflow - edgeToTextPadding : _textRestingX;
     }
 
     protected void UpdatePlaceholderVisibility()

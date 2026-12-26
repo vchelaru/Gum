@@ -1,5 +1,6 @@
 ﻿using Gum.Forms.Controls;
 using Gum.Forms.Data;
+using Gum.Input;
 using Gum.Localization;
 using Gum.Mvvm;
 using Gum.Wireframe;
@@ -500,6 +501,80 @@ public class TextBoxTests : BaseTestClass
 
         visual.TextInstance.X.ShouldBe(restingTextX,
             "because once the content fits again with the caret at index 0, the text X should return to its at-rest value rather than hold the scroll-left offset from earlier");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeletingScrolledText_ShouldShowAllText_WhenRemainingTextFits(bool acceptsReturn)
+    {
+        TextBox textBox = new() { AcceptsReturn = acceptsReturn };
+        textBox.IsFocused = true;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        float restingTextX = visual.TextInstance.X;
+        for (int i = 0; i < 60; i++)
+        {
+            textBox.HandleCharEntered('a');
+        }
+        visual.TextInstance.X.ShouldBeLessThan(restingTextX, "sanity: the text has to be scrolled first");
+
+        for (int i = 0; i < 57; i++)
+        {
+            textBox.HandleBackspace();
+        }
+
+        textBox.Text.ShouldBe("aaa");
+        visual.TextInstance.X.ShouldBe(restingTextX, "because the three letters left fit in the box");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Hi")]
+    public void TouchDrag_ShouldNotScrollText_WhenTextFits(string text)
+    {
+        TextBox textBox = new() { Text = text };
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        float restingTextX = visual.TextInstance.X;
+
+        DragWithTouch(textBox, xChange: -20);
+
+        visual.TextInstance.X.ShouldBe(restingTextX);
+    }
+
+    [Fact]
+    public void TouchDrag_ShouldStopAtEndOfText_WhenTextOverflows()
+    {
+        TextBox textBox = new() { Text = new string('a', 60) };
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        float restingTextX = visual.TextInstance.X;
+        GraphicalUiElement container = (GraphicalUiElement)visual.TextInstance.Parent!;
+
+        DragWithTouch(textBox, xChange: -10000);
+
+        float gapAfterText = container.AbsoluteRight - visual.TextInstance.AbsoluteRight;
+        gapAfterText.ShouldBeInRange(0, 10, "because the drag stops once the end of the text shows");
+
+        DragWithTouch(textBox, xChange: 10000);
+        visual.TextInstance.X.ShouldBe(restingTextX);
+    }
+
+    private static void DragWithTouch(TextBox textBox, int xChange)
+    {
+        Mock<ICursor> cursor = new();
+        cursor.Setup(c => c.LastInputDevice).Returns(InputDevice.TouchScreen);
+        cursor.Setup(c => c.WindowPushed).Returns(textBox.Visual);
+        cursor.Setup(c => c.PrimaryDown).Returns(true);
+        cursor.Setup(c => c.XChange).Returns(xChange);
+        ICursor? original = FrameworkElement.MainCursor;
+        FrameworkElement.MainCursor = cursor.Object;
+        try
+        {
+            textBox.Visual.TryCallDragging();
+        }
+        finally
+        {
+            FrameworkElement.MainCursor = original;
+        }
     }
 
     [Fact]
