@@ -15,6 +15,14 @@ The tool's canvas does not use that path. With the project's `UseFontOversamplin
 
 Landmine: a font is never rebuilt while the zoom is changing. One rebuild costs tens of milliseconds, so rebuilding during a zoom stalls frames. Any gradual resize, zooming in or out, keeps the text's current font for the whole transition, so it never creates a run of "middle" fonts; once the zoom settles it rebuilds once to the settled size, up or down. A Font or FontSize change is not a zoom step: it rebuilds once at the current zoom, even mid-zoom. For a zoom-in whose end is known, build the end size before the zoom starts with the public `RegenerateOversampledFont(endZoom)`. `TextRuntime.UpdateAutomaticFontOversampling(float)` enforces this with a time-based settle (`OversamplingSettleDelay`, read through the `OversamplingClock` test seam); a frame-count settle would rebuild between wheel notches.
 
+## GlobalFontScale is a font size
+
+The normal font is made at `FontSize * GlobalFontScale` (`CustomSetPropertyOnRenderable.GetOrCreateScaledFont`, or `GetOrCreateBakedFont` on raylib). `Text.GlobalFontScaleInFont` says how much of the scale that font holds: all of it, or 1 when no such font was found and it is stretched. Each `[FontSize]` or style run keeps its own on `InlineVariable`. Skia sizes its text by the scale anyway, and FRB1 always stretches.
+
+- Never multiply by `SystemManagers.GlobalFontScale` in text code. A font's metrics take `NominalFontScale`; a length in plain pixels (`LetterSpacing`, shadow offset) takes `PixelScale`. Oversampling starts from `TextRuntime.LayoutFontSize`, or the drawn and measured fonts disagree.
+- Changing the static notifies nobody. `UpdateLayout` asks `IGlobalFontScaleText` whether the font is for another scale. A font assigned straight to `BitmapFont`, `Font` or `Typeface` is never replaced.
+- In the tool, `FontService` would write the scaled font into the project, so `CanvasScaledFontMaker` makes it in memory, cached under a key that is not the file's.
+
 ## Oversampled font failures
 
 What `TextRuntime` remembers matches what the creator said (`_oversampleFailures`). **Throws** (KernSmith, for a family that is not registered or installed): the whole family, reported once. **Returns null**: only that exact font, style and size, reported once, because a creator that serves pre-made sizes can lack one and have others. FontCache (not on raylib) is still checked once per exact font even when the family failed. Assigning `InMemoryFontCreator` clears everything; there is no timer. With no creator, a missing size is silent and FontCache is checked again after a second. Accepted gap: a creator that throws for one size only blocks the family.

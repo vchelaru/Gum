@@ -922,7 +922,8 @@ public partial class GraphicalUiElement
         // UpdateLayout() (what callers and the font-performance docs use on resume) must load the
         // font so the element sizes from the real glyphs instead of the fallback font. isFontDirty
         // is cleared first so the font assignment's own (suppressed) re-entrant layout can't re-load.
-        if (isFontDirty)
+        // GlobalFontScale is part of the font's size and changing it triggers nothing, so it is picked up here.
+        if (isFontDirty || mContainedObjectAsIpso is IGlobalFontScaleText { IsFontForOtherGlobalFontScale: true })
         {
             isFontDirty = false;
             bool wasSuppressingLayoutFromFontChange = SuppressLayoutFromFontChange;

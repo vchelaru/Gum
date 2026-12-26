@@ -227,6 +227,104 @@ public class ZoomedTextScenarioTests
         DifferingPixels(off, canvas.PixelsIn(canvas.WindowPointOf(0, 0), 600, 500)).ShouldBeGreaterThan(500);
     });
 
+    // The canvas text scale works like a font size (#9431), as in a game, but the project gets no font of that size.
+    [Fact]
+    public void TextScale_ShowsTheTextOfThatFontSize_AndWritesNoFont() => OnCanvas(canvas =>
+    {
+        ScreenSave screen = AddTexts(canvas);
+        TurnOversampling(canvas, on: true);
+        Layout atOne = LayoutOf(canvas, screen, "Wrapped");
+        string fontCache = HashFontCache(canvas);
+        Layout[] scaled;
+        string writtenLog;
+        List<string> errors = new List<string>();
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += errors.Add;
+        using (CapturedToolLog log = new CapturedToolLog())
+        {
+            try
+            {
+                canvas.Input.Click(canvas.FontScaleIncreaseButton);
+                canvas.Frame();
+                canvas.Editor.GlobalFontScale.ShouldBe(1.25f);
+                WaitForZoomFonts(canvas);
+                HashFontCache(canvas).ShouldBe(fontCache, "a scale is a view setting, so the project gets no fonts for it");
+                scaled = TextNames.Select(name => LayoutOf(canvas, screen, name)).ToArray();
+                foreach (string name in TextNames)
+                {
+                    LettersOf(canvas, screen, name).ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.001f);
+                }
+
+                canvas.Editor.PercentZoom = 200;
+                WaitForZoomFonts(canvas);
+                TextNames.SelectMany(name => LayoutOf(canvas, screen, name).Lines).ShouldBe(scaled.SelectMany(layout => layout.Lines));
+                LettersOf(canvas, screen, "Wrapped").ShouldAllBe(letter => Math.Abs(letter.FontPixelsPerScreenPixel - 1) < 0.01f);
+                HashFontCache(canvas).ShouldBe(fontCache);
+            }
+            finally
+            {
+                canvas.Editor.PercentZoom = 100;
+                canvas.Editor.GlobalFontScale = 1;
+                canvas.Frame();
+                CustomSetPropertyOnRenderable.PropertyAssignmentError -= errors.Add;
+            }
+            writtenLog = string.Join("\n", log.Lines("scalefont."));
+        }
+        errors.ShouldBeEmpty("because a scaled size that is not in the FontCache (KNI finds out by opening the file) is not an error");
+        writtenLog.ShouldContain("scalefont.made");
+        writtenLog.ShouldNotContain("scalefont.failed");
+        ShouldBeSame(LayoutOf(canvas, screen, "Wrapped"), atOne);
+
+        // The same texts with a 1.25 times larger FontSize.
+        foreach (string name in TextNames)
+        {
+            float fontSize = name == "AutoSized" ? 20 : 18;
+            screen.DefaultState!.SetValue($"{name}.FontSize", fontSize * 1.25f, "float");
+        }
+        screen.DefaultState!.SetValue("Tagged.Text", "Plain [IsBold=true]bold words[/IsBold] and [FontSize=32.5]larger[/FontSize] ones that wrap", "string");
+        canvas.Wireframe.RefreshAll(forceLayout: true);
+        canvas.Frame();
+        for (int i = 0; i < TextNames.Length; i++)
+        {
+            ShouldBeSame(scaled[i], LayoutOf(canvas, screen, TextNames[i]));
+        }
+
+        static void ShouldBeSame(Layout actual, Layout expected)
+        {
+            actual.Lines.ShouldBe(expected.Lines);
+            (actual with { Lines = expected.Lines }).ShouldBe(expected);
+        }
+    });
+
+    [Fact]
+    public void TextScale_WithABmFontProject_StretchesTheText() => OnCanvas(canvas =>
+    {
+        Assert.SkipUnless(FontGeneratorResolver.Resolve(FontGeneratorType.BmFont) == FontGeneratorType.BmFont, "bmfont.exe runs only on Windows.");
+        ScreenSave screen = AddTexts(canvas);
+        canvas.Project.Project.FontGenerator = FontGeneratorType.BmFont;
+        canvas.Wireframe.RefreshAll(forceLayout: true);
+        canvas.Frame();
+        string fontCache = HashFontCache(canvas);
+        float lineHeight = LineHeight();
+        try
+        {
+            canvas.Editor.GlobalFontScale = 1.5f;
+            canvas.Frame();
+
+            LineHeight().ShouldBe(lineHeight * 1.5f, tolerance: 0.01f);
+            HashFontCache(canvas).ShouldBe(fontCache);
+        }
+        finally
+        {
+            canvas.Editor.GlobalFontScale = 1;
+        }
+
+        float LineHeight()
+        {
+            Layout layout = LayoutOf(canvas, screen, "AutoSized");
+            return layout.TextHeight / layout.Lines.Length;
+        }
+    });
+
     [Fact]
     public void WithABmFontProject_TheSettingChangesNothing() => OnCanvas(canvas =>
     {

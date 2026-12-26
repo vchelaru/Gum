@@ -21,6 +21,18 @@ namespace RenderingLibrary.Graphics
     }
 
     /// <summary>
+    /// A text whose font is picked from its font properties and <c>GlobalFontScale</c>.
+    /// </summary>
+    internal interface IGlobalFontScaleText
+    {
+        /// <summary>
+        /// Whether the font was picked for another <c>GlobalFontScale</c> than the current one, so the next layout has
+        /// to pick it again. False for a font that was assigned directly.
+        /// </summary>
+        bool IsFontForOtherGlobalFontScale { get; }
+    }
+
+    /// <summary>
     /// An <see cref="IAnimatable"/> whose per-frame work is gated by an AnimationChain playback flag,
     /// so GraphicalUiElement.AnimateSelf can skip it while the flag is off. An IAnimatable that does
     /// not implement this is ticked every frame.

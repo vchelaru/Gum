@@ -2186,7 +2186,7 @@ public partial class CustomSetPropertyOnRenderable
                 textRuntime.UseFontSmoothing, textRuntime.IsItalic, textRuntime.IsBold,
                 textRuntime.UseCustomFont, baseHasDropshadow);
 
-            ApplyFontVariables(asText, expandedResults);
+            ApplyFontVariables(asText, textRuntime, expandedResults);
         }
     }
 
@@ -2199,7 +2199,7 @@ public partial class CustomSetPropertyOnRenderable
     /// <c>Raylib_cs.Font</c> (or, with no creator, falls back to scaling the base atlas) while the
     /// XNA-family backends produce a <c>BitmapFont</c>.
     /// </summary>
-    private static void ApplyFontVariables(Text asText, List<FoundTag> results)
+    private static void ApplyFontVariables(Text asText, GraphicalUiElement textRuntime, List<FoundTag> results)
     {
         BbCodeFontStacks.FillInTextOrder(results, allTags);
 
@@ -2216,10 +2216,11 @@ public partial class CustomSetPropertyOnRenderable
             // The run's value: a resolved Raylib_cs.Font (crisp), or - for a [FontSize] tag with no font
             // creator wired - the raw pixel size as a float (ResolveRunFont then scales the base atlas).
             object? castedValue = null;
+            float globalFontScaleInFont = 1;
             string convertedName = "BitmapFont"; // shared historical run-marker name (see ResolvedFont note).
             if (fontStacks.Apply(tag.Name, tag.Argument, isOpening, out bool pushed))
             {
-                castedValue = GetAndCreateFontIfNecessary();
+                castedValue = GetAndCreateFontIfNecessary(out globalFontScaleInFont);
 #if RAYLIB
                 if (CanonicalTagName(tag.Name) == "FontSize")
                 {
@@ -2247,7 +2248,8 @@ public partial class CustomSetPropertyOnRenderable
                 {
                     StartIndex = tag.StartStrippedIndex,
                     VariableName = convertedName,
-                    Value = castedValue
+                    Value = castedValue,
+                    GlobalFontScaleInFont = globalFontScaleInFont
                 };
 
                 asText.InlineVariables.Add(inlineVariable);
@@ -2270,8 +2272,11 @@ public partial class CustomSetPropertyOnRenderable
         // creator is available or creation fails - the caller then leaves the range at the base font (no
         // run) or, for a [FontSize] tag, falls back to scaling the base atlas (Raylib only). The Raylib body
         // preserves the Dispose-then-AddDisposable cache-heal from the former TryGetOrCreateFontAtSize.
-        ResolvedFont? GetAndCreateFontIfNecessary()
+        // The run's size is multiplied by the part of GlobalFontScale the base font holds, as FontSize is; when that
+        // size cannot be made the run gets its plain size and globalFontScaleInFont is 1.
+        ResolvedFont? GetAndCreateFontIfNecessary(out float globalFontScaleInFont)
         {
+            globalFontScaleInFont = 1;
             // A TextRuntime with no Font or CustomFontFile (e.g. AssignFontInConstructor = false) has no
             // family to resolve a run font from, so the range stays at the base font.
             string? currentFontName = fontStacks.FontName.Peek();
@@ -2281,9 +2286,57 @@ public partial class CustomSetPropertyOnRenderable
             }
 
 #if !RAYLIB
+#if XNALIKE && !FRB
+            if (asText.GlobalFontScaleInFont != 1 && !fontStacks.UseCustomFont.Peek()
+                && GetOrCreateScaledFont((Gum.GueDeriving.TextRuntime)textRuntime, BuildCurrentRunBmfcSave(currentFontName),
+                    asText.GlobalFontScaleInFont) is BitmapFont scaledFont)
+            {
+                if (FontService != null)
+                {
+                    // The project still needs the file of the font the tag asks for.
+                    GetOrCreateUnscaledFont(currentFontName);
+                }
+                globalFontScaleInFont = asText.GlobalFontScaleInFont;
+                return scaledFont;
+            }
+#endif
+            return GetOrCreateUnscaledFont(currentFontName);
+#else
+            // Raylib can only produce a crisp font for the current stack state via a wired IRaylibFontCreator
+            // (it cannot `new BitmapFont(file)` the way the XNA path does). The Raylib path always uses the
+            // FontCache key/creator - it does not branch on fontStacks.UseCustomFont (matching the pre-#3624
+            // behavior, where custom fonts were not re-generated per inline run).
+            if (InMemoryFontCreator == null || fontStacks.FontSize.Peek() <= 0)
+            {
+                return null;
+            }
+
+            if (asText.GlobalFontScaleInFont != 1 && GetOrCreateRunFont(currentFontName, asText.GlobalFontScaleInFont) is Raylib_cs.Font scaledFont)
+            {
+                globalFontScaleInFont = asText.GlobalFontScaleInFont;
+                return scaledFont;
+            }
+            return GetOrCreateRunFont(currentFontName, globalFontScale: 1);
+#endif
+        }
+
+        BmfcSave BuildCurrentRunBmfcSave(string fontName) => BuildInlineRunBmfcSave(
+            fontStacks.FontSize.Peek(), fontStacks.OutlineThickness.Peek(), fontStacks.UseFontSmoothing.Peek(),
+            fontStacks.IsItalic.Peek(), fontStacks.IsBold.Peek(), BmfcSave.IsFontFilePath(fontName) ? fontName : null, fontName);
+
+#if !RAYLIB
+        BitmapFont? GetOrCreateUnscaledFont(string currentFontName)
+        {
             var fontFileName = GetFontFileName(currentFontName);
 
             var font = global::RenderingLibrary.Content.LoaderManager.Self.GetDisposable(fontFileName) as BitmapFont;
+
+#if XNALIKE && !FRB
+            if (font != null && Gum.GueDeriving.TextRuntime.IsBakedOnDemand(font))
+            {
+                ((Gum.GueDeriving.TextRuntime)textRuntime).GrowSharedFont(font, BuildCurrentRunBmfcSave(currentFontName));
+            }
+#endif
 
             if (font == null)
             {
@@ -2298,13 +2351,7 @@ public partial class CustomSetPropertyOnRenderable
                 {
                     try
                     {
-                        string? bbFontFile = BmfcSave.IsFontFilePath(currentFontName) ? currentFontName : null;
-
-                        BmfcSave bmfcSave = BuildInlineRunBmfcSave(
-                            fontStacks.FontSize.Peek(), fontStacks.OutlineThickness.Peek(), fontStacks.UseFontSmoothing.Peek(),
-                            fontStacks.IsItalic.Peek(), fontStacks.IsBold.Peek(), bbFontFile, currentFontName);
-
-                        font = InMemoryFontCreator.TryCreateFont(bmfcSave);
+                        font = InMemoryFontCreator.TryCreateFont(BuildCurrentRunBmfcSave(currentFontName));
                         if (font != null)
                         {
                             // #3530: Replace so re-adding an already-occupied key heals it instead of throwing.
@@ -2344,37 +2391,10 @@ public partial class CustomSetPropertyOnRenderable
                         // user could have typed anything in there, so who knows if this will succeed. Therefore, try/catch:
                         try
                         {
-                            string? bbFontFileForDisk = BmfcSave.IsFontFilePath(currentFontName) ? currentFontName : null;
-
-                            BmfcSave bmfcSave = new BmfcSave();
-                            bmfcSave.FontSize = fontStacks.FontSize.Peek();
-                            bmfcSave.OutlineThickness = fontStacks.OutlineThickness.Peek();
-                            bmfcSave.UseSmoothing = fontStacks.UseFontSmoothing.Peek();
-                            bmfcSave.IsItalic = fontStacks.IsItalic.Peek();
-                            bmfcSave.IsBold = fontStacks.IsBold.Peek();
-                            ApplyCurrentDropshadowTo(bmfcSave);
-                            ApplyFontCacheNaming(bmfcSave, bbFontFileForDisk);
-
-                            if (bbFontFileForDisk != null)
-                            {
-                                bmfcSave.FontFile = ResolveFontFilePath(bbFontFileForDisk);
-                                bmfcSave.FontName = System.IO.Path.GetFileNameWithoutExtension(bbFontFileForDisk);
-                            }
-                            else
-                            {
-                                bmfcSave.FontName = currentFontName;
-                            }
-#if !FRB
                             // BBCode inline font creation: when BBCode tags like [FontSize=24] reference a font
                             // that doesn't exist, create it on demand. This parallels the font creation in
                             // UpdateToFontValues — both use FontService.CreateFontIfNecessary with the same pattern.
-                            var gumProject = ObjectFinder.Self.GumProjectSave;
-                            ApplyProjectFontRanges(bmfcSave, gumProject, bbFontFileForDisk ?? currentFontName);
-                            bmfcSave.SpacingHorizontal = gumProject?.FontSpacingHorizontal ?? 1;
-                            bmfcSave.SpacingVertical = gumProject?.FontSpacingVertical ?? 1;
-#endif
-
-                            isFontBeingGenerated = FontService.CreateFontIfNecessary(bmfcSave) == FontFileStatus.Generating;
+                            isFontBeingGenerated = FontService.CreateFontIfNecessary(BuildCurrentRunBmfcSave(currentFontName)) == FontFileStatus.Generating;
                         }
                         catch (Exception ex)
                         {
@@ -2418,47 +2438,21 @@ public partial class CustomSetPropertyOnRenderable
             if (font != null && font != Text.DefaultBitmapFont && !fontStacks.UseCustomFont.Peek()
                 && ResolvedFontSources is { } sources && !sources.TryGetValue(font, out _))
             {
-                sources.Add(font, BuildInlineRunBmfcSave(
-                    fontStacks.FontSize.Peek(), fontStacks.OutlineThickness.Peek(), fontStacks.UseFontSmoothing.Peek(),
-                    fontStacks.IsItalic.Peek(), fontStacks.IsBold.Peek(),
-                    BmfcSave.IsFontFilePath(currentFontName) ? currentFontName : null, currentFontName));
+                sources.Add(font, BuildCurrentRunBmfcSave(currentFontName));
             }
 
             return font;
+        }
 #else
-            // Raylib can only produce a crisp font for the current stack state via a wired IRaylibFontCreator
-            // (it cannot `new BitmapFont(file)` the way the XNA path does). The Raylib path always uses the
-            // FontCache key/creator - it does not branch on fontStacks.UseCustomFont (matching the pre-#3624
-            // behavior, where custom fonts were not re-generated per inline run).
-            if (InMemoryFontCreator == null || fontStacks.FontSize.Peek() <= 0)
-            {
-                return null;
-            }
-
+        Raylib_cs.Font? GetOrCreateRunFont(string fontName, float globalFontScale)
+        {
             var loaderManager = global::RenderingLibrary.Content.LoaderManager.Self;
 
             try
             {
-                string fontName = currentFontName;
-                string? bbCodeFontFilePath = BmfcSave.IsFontFilePath(fontName) ? fontName : null;
-
-                string fontCacheName = BmfcSave.GetFontCacheFileNameFor(
-                    fontStacks.FontSize.Peek(),
-                    fontName,
-                    fontStacks.OutlineThickness.Peek(),
-                    fontStacks.UseFontSmoothing.Peek(),
-                    fontStacks.IsItalic.Peek(),
-                    fontStacks.IsBold.Peek(),
-                    bbCodeFontFilePath,
-                    fontStacks.HasDropshadow.Peek(),
-                    currentDropshadowOffsetX,
-                    currentDropshadowOffsetY,
-                    currentDropshadowBlur,
-                    currentDropshadowRed,
-                    currentDropshadowGreen,
-                    currentDropshadowBlue,
-                    currentDropshadowAlpha,
-                    ProjectHashesFontCacheNames);
+                BmfcSave? scaledFont = globalFontScale == 1 ? null
+                    : BuildCurrentRunBmfcSave(fontName).AtSize(fontStacks.FontSize.Peek() * globalFontScale);
+                string fontCacheName = scaledFont?.FontCacheFileName ?? GetCurrentRunFontCacheFileName(fontName);
                 string fullFileName = ToolsUtilities.FileManager.Standardize(fontCacheName, preserveCase: true, makeAbsolute: true);
 
                 // Reuse an already-generated font (its Raylib_cs.Font wraps an unmanaged GPU texture, so
@@ -2469,11 +2463,7 @@ public partial class CustomSetPropertyOnRenderable
                     return cachedManagedFont.Font;
                 }
 
-                BmfcSave bmfcSave = BuildInlineRunBmfcSave(
-                    fontStacks.FontSize.Peek(), fontStacks.OutlineThickness.Peek(), fontStacks.UseFontSmoothing.Peek(),
-                    fontStacks.IsItalic.Peek(), fontStacks.IsBold.Peek(), bbCodeFontFilePath, fontName);
-
-                Raylib_cs.Font? createdFont = InMemoryFontCreator.TryCreateFont(bmfcSave);
+                Raylib_cs.Font? createdFont = InMemoryFontCreator!.TryCreateFont(scaledFont ?? BuildCurrentRunBmfcSave(fontName));
                 if (createdFont.HasValue && createdFont.Value.BaseSize != 0)
                 {
                     // Dispose first so a poisoned empty slot (see the base path) can't make AddDisposable
@@ -2489,12 +2479,30 @@ public partial class CustomSetPropertyOnRenderable
                 // Fall through to null - the caller uses the base font / base-atlas scale fallback -
                 // but surface the failure instead of leaving it completely silent.
                 RaisePropertyAssignmentError(
-                    $"Error creating in-memory font '{currentFontName}' via {InMemoryFontCreator.GetType().Name}:\n{ex}");
+                    $"Error creating in-memory font '{fontName}' via {InMemoryFontCreator!.GetType().Name}:\n{ex}");
             }
 
             return null;
-#endif
         }
+#endif
+
+        string GetCurrentRunFontCacheFileName(string fontName) => BmfcSave.GetFontCacheFileNameFor(
+            fontStacks.FontSize.Peek(),
+            fontName,
+            fontStacks.OutlineThickness.Peek(),
+            fontStacks.UseFontSmoothing.Peek(),
+            fontStacks.IsItalic.Peek(),
+            fontStacks.IsBold.Peek(),
+            BmfcSave.IsFontFilePath(fontName) ? fontName : null,
+            fontStacks.HasDropshadow.Peek(),
+            currentDropshadowOffsetX,
+            currentDropshadowOffsetY,
+            currentDropshadowBlur,
+            currentDropshadowRed,
+            currentDropshadowGreen,
+            currentDropshadowBlue,
+            currentDropshadowAlpha,
+            ProjectHashesFontCacheNames);
 
 #if !RAYLIB
         string GetFontFileName(string fontName)
@@ -2506,26 +2514,7 @@ public partial class CustomSetPropertyOnRenderable
             }
             else
             {
-                string? bbCodeFontFilePath = BmfcSave.IsFontFilePath(fontName) ? fontName : null;
-
-                fontFileNameName = global::RenderingLibrary.Graphics.Fonts.BmfcSave.GetFontCacheFileNameFor(
-                    fontStacks.FontSize.Peek(),
-                    fontName,
-                    fontStacks.OutlineThickness.Peek(),
-                    fontStacks.UseFontSmoothing.Peek(),
-                    fontStacks.IsItalic.Peek(),
-                    fontStacks.IsBold.Peek(),
-                    bbCodeFontFilePath,
-                    fontStacks.HasDropshadow.Peek(),
-                    currentDropshadowOffsetX,
-                    currentDropshadowOffsetY,
-                    currentDropshadowBlur,
-                    currentDropshadowRed,
-                    currentDropshadowGreen,
-                    currentDropshadowBlue,
-                    currentDropshadowAlpha,
-                    ProjectHashesFontCacheNames);
-
+                fontFileNameName = GetCurrentRunFontCacheFileName(fontName);
             }
 
             var fullFileName = ToolsUtilities.FileManager.RemoveDotDotSlash(ToolsUtilities.FileManager.Standardize(fontFileNameName, preserveCase: true, makeAbsolute: true));
@@ -2632,9 +2621,10 @@ public partial class CustomSetPropertyOnRenderable
     // True while every tier has failed for this signature and its file is still missing. The font may have been
     // generated since (the tool saves the project before it writes the .fnt, and hot reload copies it in later), so
     // a file that exists now gets a fresh attempt.
-    private static bool IsKnownUnresolvable(string fullFileName)
+    private static bool IsKnownUnresolvable(string fullFileName, string? key = null)
     {
-        if (!_knownUnresolvableFontKeys.Contains(fullFileName))
+        key ??= fullFileName;
+        if (!_knownUnresolvableFontKeys.Contains(key))
         {
             return false;
         }
@@ -2644,7 +2634,7 @@ public partial class CustomSetPropertyOnRenderable
             return true;
         }
 
-        _knownUnresolvableFontKeys.Remove(fullFileName);
+        _knownUnresolvableFontKeys.Remove(key);
         return false;
     }
 
@@ -2656,6 +2646,93 @@ public partial class CustomSetPropertyOnRenderable
     /// font a missing font falls back to have no entry.
     /// </summary>
     internal static System.Runtime.CompilerServices.ConditionalWeakTable<BitmapFont, BmfcSave>? ResolvedFontSources = new();
+
+#if XNALIKE && !FRB
+    /// <summary>
+    /// Makes a font for <c>GlobalFontScale</c> in memory in a host whose <see cref="FontService"/> writes fonts into the
+    /// project, where a size no element asks for must not appear. The tool's canvas sets it. Returns null when it cannot
+    /// make the font, after reporting that.
+    /// </summary>
+    internal static Func<BmfcSave, BitmapFont?>? ScaledFontMaker;
+
+    /// <summary>
+    /// The font <paramref name="normalFont"/> describes at its size times <c>GlobalFontScale</c>, as a text of that
+    /// FontSize would get. Null when the scale changes nothing or no such font can be found; the text then stretches
+    /// its normal font. <see cref="FontService"/> is not asked, since it would write the font into the project.
+    /// </summary>
+    private static BitmapFont? GetOrCreateScaledFont(Gum.GueDeriving.TextRuntime textRuntime, BmfcSave normalFont, float globalFontScale)
+    {
+        if (globalFontScale == 1 || normalFont.FontSize * globalFontScale < 1)
+        {
+            return null;
+        }
+
+        BmfcSave scaledFont = normalFont.AtSize(normalFont.FontSize * globalFontScale);
+        string fullFileName = ToolsUtilities.FileManager.Standardize(scaledFont.FontCacheFileName, preserveCase: true, makeAbsolute: true);
+        // A font that exists only in memory must not make the tool believe the project has the file.
+        string cacheKey = FontService == null ? fullFileName : fullFileName + "|GlobalFontScale";
+
+        var loaderManager = global::RenderingLibrary.Content.LoaderManager.Self;
+        if (loaderManager.GetDisposable(cacheKey) is BitmapFont cachedFont && !HasDisposedTexture(cachedFont))
+        {
+            textRuntime.GrowSharedFont(cachedFont, scaledFont);
+            return cachedFont;
+        }
+
+        BitmapFont? font = null;
+#if !KNI
+        if (!FontFileExists(fullFileName))
+#endif
+        {
+            font = GetFontDisposable(scaledFont.FontCacheFileName);
+        }
+        if (font == null)
+        {
+            HashSet<int>? onDemandRanges = Gum.GueDeriving.TextRuntime.BakesNativeFontOnDemand
+                ? new HashSet<int>(BmfcSave.ParseCharRanges(scaledFont.Ranges)) : null;
+            font = textRuntime.CreateOversampledFont(scaledFont.Clone(), onDemandRanges) ?? ScaledFontMaker?.Invoke(scaledFont);
+            if (font == null)
+            {
+                return null;
+            }
+            loaderManager.AddDisposable(cacheKey, font, global::RenderingLibrary.Content.LoaderManager.ExistingContentBehavior.Replace);
+        }
+        if (ResolvedFontSources is { } sources && !sources.TryGetValue(font, out _))
+        {
+            sources.Add(font, scaledFont);
+        }
+        return font;
+    }
+#endif
+
+    /// <summary>
+    /// The font of a text's own font properties at the current <c>GlobalFontScale</c>.
+    /// <paramref name="globalFontScaleInFont"/> is the scale its size holds, 1 when it has to be stretched.
+    /// </summary>
+#if FRB
+    private static BitmapFont? GetOrCreateBakedFont(GraphicalUiElement textRuntime,
+#else
+    private static BitmapFont? GetOrCreateBakedFont(Gum.GueDeriving.TextRuntime textRuntime,
+#endif
+        global::RenderingLibrary.Content.LoaderManager loaderManager, string? fontFilePath, out float globalFontScaleInFont)
+    {
+        globalFontScaleInFont = 1;
+#if XNALIKE && !FRB
+        float globalFontScale = SystemManagers.GlobalFontScale;
+        if (globalFontScale != 1
+            && GetOrCreateScaledFont(textRuntime, BuildFontSyncBmfcSave(textRuntime, fontFilePath), globalFontScale) is BitmapFont scaledFont)
+        {
+            if (FontService != null)
+            {
+                // The project still needs the file of the font the text asks for.
+                GetOrCreateBakedFont(textRuntime, loaderManager, fontFilePath);
+            }
+            globalFontScaleInFont = globalFontScale;
+            return scaledFont;
+        }
+#endif
+        return GetOrCreateBakedFont(textRuntime, loaderManager, fontFilePath);
+    }
 
     /// <summary>
     /// Resolves (loading/generating as needed) a <see cref="BitmapFont"/> for <paramref name="fontFilePath"/>
@@ -2875,9 +2952,30 @@ public partial class CustomSetPropertyOnRenderable
     /// cascade, and so <c>UseAutomaticFontGrowth</c> can track either identity.
     /// </summary>
     private static Raylib_cs.Font GetOrCreateBakedFont(Gum.GueDeriving.TextRuntime textRuntime,
-        global::RenderingLibrary.Content.LoaderManager loaderManager, string? fallbackFontFamily, string? fontFilePath)
+        global::RenderingLibrary.Content.LoaderManager loaderManager, string? fallbackFontFamily, string? fontFilePath,
+        out float globalFontScaleInFont)
     {
-        string fontName = textRuntime.GetFontCacheFileName(fontFilePath);
+        float globalFontScale = SystemManagers.GlobalFontScale;
+        if (globalFontScale != 1 && textRuntime.FontSize * globalFontScale >= 1)
+        {
+            globalFontScaleInFont = globalFontScale;
+            Raylib_cs.Font scaledFont = GetOrCreateBakedFont(textRuntime, loaderManager, fallbackFontFamily, fontFilePath, globalFontScale);
+            if (scaledFont.BaseSize != 0)
+            {
+                return scaledFont;
+            }
+        }
+        globalFontScaleInFont = 1;
+        return GetOrCreateBakedFont(textRuntime, loaderManager, fallbackFontFamily, fontFilePath, globalFontScale: 1);
+    }
+
+    // The font at FontSize times globalFontScale, or an empty one when nothing supplies it.
+    private static Raylib_cs.Font GetOrCreateBakedFont(Gum.GueDeriving.TextRuntime textRuntime,
+        global::RenderingLibrary.Content.LoaderManager loaderManager, string? fallbackFontFamily, string? fontFilePath, float globalFontScale)
+    {
+        BmfcSave? scaledFont = globalFontScale == 1 ? null
+            : BuildFontSyncBmfcSave(textRuntime, fontFilePath).AtSize(textRuntime.FontSize * globalFontScale);
+        string fontName = scaledFont?.FontCacheFileName ?? textRuntime.GetFontCacheFileName(fontFilePath);
         string fullFileName = ToolsUtilities.FileManager.Standardize(fontName, preserveCase: true, makeAbsolute: true);
 
         // Cache hit: reuse the already-generated/loaded font rather than regenerating. A Raylib_cs.Font
@@ -2900,7 +2998,9 @@ public partial class CustomSetPropertyOnRenderable
         }
 
         // #4563: every Text sharing a font nothing resolves skips the cascade (and its report) after the first.
-        if (IsKnownUnresolvable(fullFileName))
+        // A scaled size is marked apart, because a text that asks for that size itself has more fallbacks.
+        string unresolvableKey = scaledFont == null ? fullFileName : fullFileName + "|GlobalFontScale";
+        if (IsKnownUnresolvable(fullFileName, unresolvableKey))
         {
             return default;
         }
@@ -2913,7 +3013,7 @@ public partial class CustomSetPropertyOnRenderable
         {
             try
             {
-                BmfcSave bmfcSave = BuildFontSyncBmfcSave(textRuntime, fontFilePath);
+                BmfcSave bmfcSave = scaledFont ?? BuildFontSyncBmfcSave(textRuntime, fontFilePath);
 
                 Raylib_cs.Font? createdFont = InMemoryFontCreator.TryCreateFont(bmfcSave);
                 if (createdFont.HasValue && createdFont.Value.BaseSize != 0)
@@ -2946,7 +3046,7 @@ public partial class CustomSetPropertyOnRenderable
         // Font can be null when only CustomFontFile is set; there is then no family to fall back to.
         if (fontFromGum.BaseSize == 0 && fallbackFontFamily != null)
         {
-            fontFromGum = LoadNativeFallbackFont(textRuntime, loaderManager, fullFileName, fallbackFontFamily);
+            fontFromGum = LoadNativeFallbackFont(textRuntime, loaderManager, fullFileName, fallbackFontFamily, scaledFont);
         }
         // A wired InMemoryFontCreator declining (returning null) is a documented, normal signal --
         // IRaylibFontCreator.TryCreateFont falls through to disk/system-font on purpose, and that
@@ -2956,9 +3056,16 @@ public partial class CustomSetPropertyOnRenderable
         // either - #4553.
         if (fontFromGum.BaseSize == 0)
         {
-            RaisePropertyAssignmentError(
-                $"No usable font could be resolved for '{fontName}' (in-memory creator, disk cache, and system font all failed) - falling back to raylib's default font.");
-            _knownUnresolvableFontKeys.Add(fullFileName);
+            if (scaledFont == null)
+            {
+                RaisePropertyAssignmentError(
+                    $"No usable font could be resolved for '{fontName}' (in-memory creator, disk cache, and system font all failed) - falling back to raylib's default font.");
+            }
+            else if (InMemoryFontCreator != null)
+            {
+                RaisePropertyAssignmentError($"No font could be found for '{fontName}' - stretching the font of the normal size.");
+            }
+            _knownUnresolvableFontKeys.Add(unresolvableKey);
         }
 
         return fontFromGum;
@@ -2970,13 +3077,18 @@ public partial class CustomSetPropertyOnRenderable
     /// is disposed through <see cref="ManagedFont"/> (#6591). A system family loads its bold/italic cut, as on
     /// Skia (#6620). A custom content loader is asked first and its
     /// font is used as it returns it; a name no font file matches still goes through
-    /// <see cref="global::RenderingLibrary.Content.LoaderManager.LoadContent{T}"/>.
+    /// <see cref="global::RenderingLibrary.Content.LoaderManager.LoadContent{T}"/>. With <paramref name="scaledFont"/>,
+    /// the font for another GlobalFontScale, only a font of its exact size counts.
     /// </summary>
     private static Raylib_cs.Font LoadNativeFallbackFont(Gum.GueDeriving.TextRuntime textRuntime,
-        global::RenderingLibrary.Content.LoaderManager loaderManager, string cacheKey, string fontFamily)
+        global::RenderingLibrary.Content.LoaderManager loaderManager, string cacheKey, string fontFamily, BmfcSave? scaledFont = null)
     {
         if (loaderManager.ContentLoader is not global::RenderingLibrary.Content.ContentLoader)
         {
+            if (scaledFont != null)
+            {
+                return default;
+            }
             Raylib_cs.Font customFont = loaderManager.LoadContent<Raylib_cs.Font>(fontFamily);
             if (customFont.BaseSize != 0)
             {
@@ -2984,19 +3096,19 @@ public partial class CustomSetPropertyOnRenderable
             }
         }
 
-        int fontSize = System.Math.Max(1, (int)System.MathF.Round(textRuntime.FontSize));
+        int fontSize = System.Math.Max(1, (int)System.MathF.Round(scaledFont?.FontSize ?? textRuntime.FontSize));
         Raylib_cs.Font? nativeFont = global::RenderingLibrary.Content.ContentLoader.TryLoadTtfFont(
             fontFamily, fontSize, textRuntime.IsBold, textRuntime.IsItalic);
         if (nativeFont == null)
         {
-            return loaderManager.LoadContent<Raylib_cs.Font>(fontFamily);
+            return scaledFont != null ? default : loaderManager.LoadContent<Raylib_cs.Font>(fontFamily);
         }
 
         // The slot may hold the empty placeholder cached when no FontCache .fnt was found under this key.
         loaderManager.Dispose(cacheKey);
         loaderManager.AddDisposable(cacheKey, new NativeFallbackManagedFont(nativeFont.Value));
         // A plain TTF atlas has no outline; Text draws one from this (#6639). A thickness of 0 clears a stale entry.
-        global::RenderingLibrary.RaylibFontOutlineRegistry.Register(nativeFont.Value.Texture.Id, textRuntime.OutlineThickness);
+        global::RenderingLibrary.RaylibFontOutlineRegistry.Register(nativeFont.Value.Texture.Id, scaledFont?.OutlineThickness ?? textRuntime.OutlineThickness);
         return nativeFont.Value;
     }
 #endif
@@ -3072,6 +3184,7 @@ public partial class CustomSetPropertyOnRenderable
 #endif
 
         BitmapFont? font = null;
+        float globalFontScaleInFont = 1;
 
         var loaderManager = global::RenderingLibrary.Content.LoaderManager.Self;
 
@@ -3087,7 +3200,7 @@ public partial class CustomSetPropertyOnRenderable
 
             if (customTtfPath != null)
             {
-                font = GetOrCreateBakedFont(textRuntime, loaderManager, customTtfPath);
+                font = GetOrCreateBakedFont(textRuntime, loaderManager, customTtfPath, out globalFontScaleInFont);
             }
             else if (!string.IsNullOrEmpty(textRuntime.CustomFontFile))
             {
@@ -3145,7 +3258,7 @@ public partial class CustomSetPropertyOnRenderable
             {
                 string? fontFilePath = BmfcSave.ResolveTtfSourcePath(
                     useCustomFont: false, customFontFile: null, textRuntime.Font);
-                font = GetOrCreateBakedFont(textRuntime, loaderManager, fontFilePath);
+                font = GetOrCreateBakedFont(textRuntime, loaderManager, fontFilePath, out globalFontScaleInFont);
             }
         }
 
@@ -3153,10 +3266,7 @@ public partial class CustomSetPropertyOnRenderable
 
         // No layout here: GraphicalUiElement.UpdateToFontValues, the only caller, lays out when
         // the measured size changed.
-        if (asText.BitmapFont != fontToSet)
-        {
-            asText.BitmapFont = fontToSet;
-        }
+        asText.AssignResolvedFont(fontToSet, globalFontScaleInFont);
 #else
         var textRuntime = graphicalUiElement as TextRuntime;
 
@@ -3204,8 +3314,8 @@ public partial class CustomSetPropertyOnRenderable
 
                 if (customTtfPath != null)
                 {
-                    var bakedFont = GetOrCreateBakedFont(textRuntime, loaderManager, asText.FontFamily, customTtfPath);
-                    AssignFontIfChanged(asText, bakedFont);
+                    var bakedFont = GetOrCreateBakedFont(textRuntime, loaderManager, asText.FontFamily, customTtfPath, out float globalFontScaleInFont);
+                    asText.AssignResolvedFont(bakedFont, globalFontScaleInFont);
                 }
                 else
                 {
@@ -3222,7 +3332,7 @@ public partial class CustomSetPropertyOnRenderable
                             textRuntime.GetFontCacheFileName(null), preserveCase: true, makeAbsolute: true);
                         fontFromGum = LoadNativeFallbackFont(textRuntime, loaderManager, familyCacheKey, asText.FontFamily);
                     }
-                    AssignFontIfChanged(asText, fontFromGum);
+                    asText.AssignResolvedFont(fontFromGum, 1);
                 }
             }
             else
@@ -3235,8 +3345,8 @@ public partial class CustomSetPropertyOnRenderable
                     string? fontFilePath = BmfcSave.ResolveTtfSourcePath(
                         useCustomFont: false, customFontFile: null, textRuntime.Font);
 
-                    var bakedFont = GetOrCreateBakedFont(textRuntime, loaderManager, asText.FontFamily, fontFilePath);
-                    AssignFontIfChanged(asText, bakedFont);
+                    var bakedFont = GetOrCreateBakedFont(textRuntime, loaderManager, asText.FontFamily, fontFilePath, out float globalFontScaleInFont);
+                    asText.AssignResolvedFont(bakedFont, globalFontScaleInFont);
                 }
             }
         }
@@ -3251,21 +3361,6 @@ public partial class CustomSetPropertyOnRenderable
             SetBbCodeText(asText, graphicalUiElement, asText.StoredMarkupText);
         }
     }
-
-#if RAYLIB
-    // Mirrors the MonoGame loader's `if (BitmapFont != fontToSet)` guard. A single SetProperty can
-    // reach this loader twice — once via the TextRuntime setter (UpdateFontFromProperties) and once
-    // via the explicit ReactToFontValueChange call — and with font caching on the second load is a
-    // cache hit, so skipping the redundant reassignment keeps it to one font assignment.
-    // Raylib_cs.Font is a struct, so font identity is compared via the loaded atlas texture id.
-    private static void AssignFontIfChanged(Text asText, Raylib_cs.Font font)
-    {
-        if (asText.Font.Texture.Id != font.Texture.Id)
-        {
-            asText.Font = font;
-        }
-    }
-#endif
 
 #if !RAYLIB
     private static BitmapFont? GetFontDisposable(string fontName)
