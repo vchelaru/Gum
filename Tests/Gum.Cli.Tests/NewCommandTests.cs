@@ -162,6 +162,20 @@ public class NewCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void New_WithThemeList_PrintsTheNamesAndCreatesNothing()
+    {
+        string projectDir = Path.Combine(TempDirectory, "Look");
+
+        CliTestHelper result = CliTestHelper.Run("new", projectDir, "--theme", "list");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        string[] names = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        names.ShouldContain("Standard");
+        names.ShouldContain("Meadow");
+        Directory.Exists(projectDir).ShouldBeFalse();
+    }
+
+    [Fact]
     public void New_WithThemeAndEmptyTemplate_ShouldReturnExitCode2()
     {
         string filePath = Path.Combine(TempDirectory, "Themed.gumx");

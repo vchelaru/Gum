@@ -24,8 +24,13 @@ public record ElementLayout(string Element, float CanvasWidth, float CanvasHeigh
     /// <summary>
     /// Reads the layout of <paramref name="element"/>, which must already be laid out.
     /// </summary>
-    public static ElementLayout Read(string elementName, GraphicalUiElement element)
+    /// <param name="elementName">The element's name.</param>
+    /// <param name="element">The element.</param>
+    /// <param name="getPolygonPoints">The points of an object that draws a polygon, or null for any other object.</param>
+    public static ElementLayout Read(string elementName, GraphicalUiElement element,
+        Func<GraphicalUiElement, IReadOnlyList<Vector2>?> getPolygonPoints)
     {
+        LayoutRectangle GetBounds(GraphicalUiElement item) => LayoutRectangle.Of(item, getPolygonPoints(item));
         LayoutRectangle canvas = new LayoutRectangle(0, 0, GraphicalUiElement.CanvasWidth, GraphicalUiElement.CanvasHeight);
         List<InstanceLayout> instances = new List<InstanceLayout>();
         foreach (GraphicalUiElement item in element.ContainedElements)
@@ -35,16 +40,16 @@ public record ElementLayout(string Element, float CanvasWidth, float CanvasHeigh
                 continue;
             }
             // Layout skips an invisible object, so it has no meaningful rectangle.
-            LayoutRectangle? rectangle = item.AbsoluteVisible ? LayoutRectangle.Of(item) : null;
+            LayoutRectangle? rectangle = item.AbsoluteVisible ? GetBounds(item) : null;
             GraphicalUiElement? parent = item.Parent as GraphicalUiElement;
-            LayoutRectangle? parentRectangle = parent == null ? null : LayoutRectangle.Of(parent);
+            LayoutRectangle? parentRectangle = parent == null ? null : GetBounds(parent);
             instances.Add(new InstanceLayout(instance.Name, instance.BaseType,
                 parent == null || parent == element ? null : GetPath(parent, element),
                 rectangle, rectangle?.GetOverflow(canvas),
                 parentRectangle == null || parentRectangle == canvas ? null : rectangle?.GetOverflow(parentRectangle)));
         }
-        return new ElementLayout(elementName, canvas.Width, canvas.Height, LayoutRectangle.Of(element), instances,
-            TextFit.Find(elementName, element));
+        return new ElementLayout(elementName, canvas.Width, canvas.Height, GetBounds(element), instances,
+            TextFit.Find(elementName, element, GetBounds));
     }
 
     // A parent inside a component instance, such as a list's inner panel, is named through that instance: List.InnerPanel.
@@ -82,22 +87,31 @@ public record LayoutOverflow(float Left, float Top, float Right, float Bottom);
 /// </summary>
 public record LayoutRectangle(float X, float Y, float Width, float Height)
 {
-    /// <summary>The rectangle <paramref name="element"/> covers.</summary>
-    public static LayoutRectangle Of(GraphicalUiElement element) =>
-        Of(element, new Vector2(0, 0), new Vector2(element.AbsoluteWidth, element.AbsoluteHeight));
+    /// <summary>
+    /// The rectangle <paramref name="element"/> covers. Layout gives a polygon a size that has nothing to do with its
+    /// <paramref name="polygonPoints"/>, so those decide.
+    /// </summary>
+    public static LayoutRectangle Of(GraphicalUiElement element, IReadOnlyList<Vector2>? polygonPoints) =>
+        Around(element, polygonPoints ?? GetCorners(new Vector2(0, 0), new Vector2(element.AbsoluteWidth, element.AbsoluteHeight)));
 
     /// <summary>
     /// The rectangle something of <paramref name="size"/> covers when <paramref name="element"/> draws it at
     /// <paramref name="offset"/> from its own top left corner, and rotated as it is.
     /// </summary>
-    internal static LayoutRectangle Of(GraphicalUiElement element, Vector2 offset, Vector2 size)
+    internal static LayoutRectangle Of(GraphicalUiElement element, Vector2 offset, Vector2 size) =>
+        Around(element, GetCorners(offset, size));
+
+    private static Vector2[] GetCorners(Vector2 offset, Vector2 size) =>
+        new[] { offset, offset + new Vector2(size.X, 0), offset + new Vector2(0, size.Y), offset + size };
+
+    // The box around points that are relative to the element's top left corner, or an empty one there without points.
+    private static LayoutRectangle Around(GraphicalUiElement element, IReadOnlyList<Vector2> points)
     {
         // Gum rotates around the top left corner, which is what the absolute position is.
         Matrix4x4 rotation = element.GetAbsoluteRotationMatrix();
-        Vector2 topLeft = new Vector2(element.AbsoluteLeft, element.AbsoluteTop) + Vector2.Transform(offset, rotation);
-        Vector2 across = Vector2.Transform(new Vector2(size.X, 0), rotation);
-        Vector2 down = Vector2.Transform(new Vector2(0, size.Y), rotation);
-        Vector2[] corners = { topLeft, topLeft + across, topLeft + down, topLeft + across + down };
+        Vector2 topLeft = new Vector2(element.AbsoluteLeft, element.AbsoluteTop);
+        List<Vector2> corners = points.Select(point => topLeft + Vector2.Transform(point, rotation))
+            .DefaultIfEmpty(topLeft).ToList();
 
         float left = Round(corners.Min(corner => corner.X));
         float top = Round(corners.Min(corner => corner.Y));
