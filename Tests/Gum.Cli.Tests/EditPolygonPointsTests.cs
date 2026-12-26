@@ -90,6 +90,7 @@ public class EditPolygonPointsTests : BaseTestClass
     [InlineData("Arrow.Points", "[[0, 0], [64, 0], [0, 0]]", "needs at least 4 points")]
     [InlineData("Arrow.Points", "[]", "needs at least 4 points")]
     [InlineData("Arrow.Points", "[[0, 0], [64], [9, 9], [0, 0]]", "takes a list of points")]
+    [InlineData("Arrow.Points", "[[0, 0], [1e99, 0], [9, 9], [0, 0]]", "1e99 is not a valid float value for \"Arrow.Points\"")]
     [InlineData("Arrow.Points", "\"0,0\"", "takes a list of points")]
     [InlineData("Arrow.Points", "null", "takes a list of points")]
     [InlineData("Box.Points", "[[0, 0], [64, 0], [9, 9], [0, 0]]", "\"Container\" has no variable named \"Points\"")]

@@ -84,6 +84,20 @@ public class EditSetVariablesTests : BaseTestClass
         File.ReadAllText(screenPath).ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData("""{ "values": { "X": 1e99 } }""", "1e99 is not a valid float value for \"Play.X\"")]
+    [InlineData("""{ "values": { "X": -1e99 } }""", "-1e99 is not a valid float value for \"Play.X\"")]
+    [InlineData("""{ "anchor": "Left", "margin": 1e99 }""", "1e99 is not a valid float value for \"margin\"")]
+    [InlineData("""{ "values": { "X": 3e38 }, "add": { "X": 3e38 } }""", "\"Play.X\" gets too large when 3e38 is added")]
+    public void ANumberTooLargeForAFloat_IsRefused(string changes, string expected)
+    {
+        string projectPath = CreateMenuProject();
+
+        CliTestHelper result = Edit(projectPath, $$"""{ "op": "setVariables", "element": "Menu", "instance": "Play", {{changes.Substring(1)}}""", expectedExitCode: 1);
+
+        result.StandardError.ShouldContain(expected);
+    }
+
     [Fact]
     public void Add_ChangesEachInstanceFromItsOwnCurrentValue()
     {

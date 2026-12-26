@@ -139,7 +139,7 @@ namespace SkiaPlugin
         private bool HandleIsExtensionValid(string arg1, ElementSave arg2, InstanceSave? arg3, string arg4)
         {
             // for now blindly support .svg and .json
-            return arg1 == "svg" || arg1 == "json";
+            return Gum.ProjectServices.Editing.SourceFileRule.SkiaExtensions.Contains(arg1);
         }
 
         private IRenderableIpso? HandleCreateRenderbleFor(string type)

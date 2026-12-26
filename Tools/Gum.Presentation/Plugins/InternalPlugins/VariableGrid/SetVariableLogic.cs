@@ -18,6 +18,7 @@ using RenderingLibrary.Graphics.Fonts;
 using Gum.Logic;
 using GumRuntime;
 using Gum.Plugins.InternalPlugins.VariableGrid;
+using Gum.ProjectServices;
 using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.Commands;
@@ -88,7 +89,6 @@ public class SetVariableLogic : ISetVariableLogic
     private readonly IFontManager _fontManager;
     private readonly IFileCommands _fileCommands;
     private readonly ISelectedState _selectedState;
-    private readonly INameVerifier _nameVerifier;
     private readonly IRenameLogic _renameLogic;
     private readonly IUndoManager _undoManager;
     private readonly IWireframeCommands _wireframeCommands;
@@ -109,7 +109,6 @@ public class SetVariableLogic : ISetVariableLogic
     private Dictionary<string, bool?>? _fileCopyAnswers;
 
     public SetVariableLogic(ISelectedState selectedState,
-        INameVerifier nameVerifier,
         IRenameLogic renameLogic,
         IUndoManager undoManager,
         IWireframeCommands wireframeCommands,
@@ -129,7 +128,6 @@ public class SetVariableLogic : ISetVariableLogic
     {
         _projectRestrictions = projectRestrictions;
         _selectedState = selectedState;
-        _nameVerifier = nameVerifier;
         _renameLogic = renameLogic;
         _undoManager = undoManager;
         _wireframeCommands = wireframeCommands;
@@ -645,7 +643,7 @@ public class SetVariableLogic : ISetVariableLogic
             // spells file references; a picked absolute path or a typed backslash path is fixed here.
             if (variable.Value is string pickedPath)
             {
-                variable.Value = FileManager.ToStoredFilePath(pickedPath, _projectState.ProjectDirectory);
+                variable.Value = ProjectRelativePaths.ToStoredFont(pickedPath, _projectState.ProjectDirectory);
             }
         }
 
@@ -763,7 +761,7 @@ public class SetVariableLogic : ISetVariableLogic
         if (wasAnythingSet && variableToSet != null && stateSave != null &&
             AttemptToPersistPositionsOnUnitChanges && !float.IsPositiveInfinity(valueToSet))
         {
-            SetAndPropagate(parentElement, instance, stateSave, variableToSet, valueToSet, "float");
+            SetAndPropagate(parentElement, instance, stateSave, new FollowingValue(variableToSet, valueToSet, "float"));
 
             // Force update everything on the spot. We know we can just set this value instead of forcing a full refresh:
             GetCanvasRepresentation(parentElement, instance)?.SetProperty(variableToSet, valueToSet);
@@ -866,12 +864,9 @@ public class SetVariableLogic : ISetVariableLogic
                 }
             }
 
-            string extension = FileManager.GetExtension(sourceFileValue);
-            bool isAnimation = extension == "achx" || extension == "achj";
-            // A component can expose the file without the Texture Address.
-            if (isAnimation && behind.GetStorableName("TextureAddress") is { } textureAddressName)
+            if (TextureAreaLogic.GetAddressFor(sourceFileValue, behind) is { } textureAddress)
             {
-                SetAndPropagate(parentElement, instance, stateSave, textureAddressName, TextureAddress.Custom, "TextureAddress");
+                SetAndPropagate(parentElement, instance, stateSave, textureAddress);
                 _guiCommands.RefreshVariables(force: true);
             }
 
@@ -914,59 +909,9 @@ public class SetVariableLogic : ISetVariableLogic
         }
     }
 
-    public string? GetWhySourcefileIsInvalid(string value, ElementSave parentElement, InstanceSave? instance, string changedMember)
-    {
-
-        ////////////////early out//////////////////////
-        var isUrl = FileManager.IsUrl(value);
-        if (isUrl)
-        {
-            // extension can be anything...
-            return null;
-        }
-        //////////////end early out///////////////////
-
-        string? whyInvalid = null;
-
-        var extension = FileManager.GetExtension(value);
-        bool isValidExtension = ImageFileExtensions.Contains(extension) ||
-            extension == "achx" ||
-            extension == "achj";
-
-        if (!isValidExtension)
-        {
-            var fromPluginManager = _pluginManager.GetIfExtensionIsValid(extension, parentElement, instance, changedMember);
-            if (fromPluginManager == true)
-            {
-                isValidExtension = true;
-            }
-        }
-
-        if (!isValidExtension)
-        {
-            if (extension == "lottie")
-            {
-                whyInvalid = "The .lottie format is not supported. Please use a .json Lottie file instead.";
-            }
-            else
-            {
-                whyInvalid = "The extension " + extension + " is not supported";
-            }
-        }
-
-        if (string.IsNullOrEmpty(whyInvalid))
-        {
-            var gumProject = _projectState.GumProjectSave;
-            if (gumProject?.RestrictFileNamesForAndroid == true)
-            {
-                var strippedName =
-                    FileManager.RemovePath(FileManager.RemoveExtension(value));
-                _nameVerifier.IsNameValidAndroidFile(strippedName, out whyInvalid);
-            }
-        }
-
-        return whyInvalid;
-    }
+    public string? GetWhySourcefileIsInvalid(string value, ElementSave parentElement, InstanceSave? instance, string changedMember) =>
+        SourceFileRule.GetWhyInvalid(value, _projectState.GumProjectSave?.RestrictFileNamesForAndroid == true,
+            extension => _pluginManager.GetIfExtensionIsValid(extension, parentElement, instance, changedMember));
 
     /// <inheritdoc/>
     public void SetBatchFileCopyDecision(bool? shouldCopy)
@@ -1248,140 +1193,58 @@ public class SetVariableLogic : ISetVariableLogic
     {
         if (behind.RootName == "TextureAddress" && stateSave != null && !IsMakingDefault)
         {
-            // What the edited state shows: its own value, else what it inherits.
-            RecursiveVariableFinder rvf = new RecursiveVariableFinder(stateSave);
-
-            var textureAddress = rvf.GetValue<TextureAddress>(GetQualifiedName(changedMember, instance));
-
-            if (textureAddress == TextureAddress.Custom)
+            if (TextureAreaLogic.FindImage(stateSave, instance, changedMember, behind, _projectManager.MakeAbsoluteIfNecessary,
+                out string? sourceFile) is not { } image)
             {
-                string? sourceFile = rvf.GetValue<string>(GetQualifiedName(behind.GetReadableName("SourceFile"), instance));
+                return;
+            }
 
-                if (!string.IsNullOrEmpty(sourceFile))
-                {
-                    string absolute = _projectManager.MakeAbsoluteIfNecessary(sourceFile);
+            System.Drawing.Size? size = TextureAreaLogic.ReadSize(image, out string? failure);
+            if (failure != null)
+            {
+                _outputManager.AddError($"Could not read the size of \"{sourceFile}\" ({failure}), so the texture coordinates were left unchanged. Set them manually or add an IImageDecoder for this format.");
+            }
 
-                    if (System.IO.File.Exists(absolute))
-                    {
-                        if (absolute.ToLowerInvariant().EndsWith(".achx") || absolute.ToLowerInvariant().EndsWith(".achj"))
-                        {
-                            // I think this is already loaded here, because when the GUE has
-                            // its ACXH set, the texture and texture coordinate values are set
-                            // immediately...
-                            // But I'm not 100% certain.
-                            // update: okay, so it turns out what this does is it sets values on the Element itself
-                            // so those values get saved to disk and displayed in the property grid. I could update the
-                            // property grid here, but doing so would possibly immediately make the values be out-of-date
-                            // because the animation chain can change the coordinates constantly as it animates. I'm not sure
-                            // what to do here...
-                        }
-                        else
-                        {
-                            System.Drawing.Size? size = null;
-                            string? failure = null;
-                            try
-                            {
-                                size = ImageHeader.GetDimensions(absolute);
-                                failure = size == null ? "no decoder recognized the file" : null;
-                            }
-                            catch (Exception e)
-                            {
-                                // A decoder or the disk failing must not fail the property change.
-                                failure = e.Message;
-                            }
-
-                            if (failure != null)
-                            {
-                                _outputManager.AddError($"Could not read the size of \"{sourceFile}\" ({failure}), so the texture coordinates were left unchanged. Set them manually or add an IImageDecoder for this format.");
-                            }
-
-                            if (size != null)
-                            {
-                                StoreTextureCoordinates(parentElement, instance, stateSave, changedMember, behind, rvf, size.Value, oldValue);
-                            }
-                        }
-                    }
-                }
+            if (size != null)
+            {
+                StoreTextureCoordinates(parentElement, instance, stateSave, changedMember, behind, size.Value, oldValue);
             }
         }
     }
 
-    /// <summary>
-    /// Stores the coordinates of a Custom texture address in the edited state: the area that was showing with
-    /// <paramref name="oldAddress"/>. A stored crop that address did not use is ignored. Coordinates the component
-    /// does not expose keep its values, so when those would show another area, nothing is stored.
-    /// </summary>
+    /// <summary>Stores the coordinates of a Custom texture address in the edited state (<see cref="TextureAreaLogic.GetArea"/>).</summary>
     private void StoreTextureCoordinates(ElementSave parentElement, InstanceSave? instance, StateSave stateSave,
-        string changedMember, VariableBehindName behind, RecursiveVariableFinder shown, System.Drawing.Size size, object? oldAddress)
+        string changedMember, VariableBehindName behind, System.Drawing.Size size, object? oldAddress)
     {
-        if (stateSave == parentElement.DefaultState && instance == null)
+        OffCanvasElements? offCanvas = null;
+        try
         {
-            return;
-        }
-
-        using OffCanvasElements? offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldAddress);
-        GraphicalUiElement? visual = behind.GetVisual(
-            (instance != null ? offCanvas?.GetRepresentation(instance) : null) ?? GetCanvasRepresentation(parentElement, instance));
-
-        // A state picked through another exposed variable can set a coordinate too, which only the visual shows.
-        int GetShown(string coordinate) => (behind.IsExposed ? visual : null) is { } exposed
-            ? coordinate switch
+            GraphicalUiElement? GetVisual()
             {
-                "TextureLeft" => exposed.TextureLeft,
-                "TextureTop" => exposed.TextureTop,
-                "TextureWidth" => exposed.TextureWidth,
-                "TextureHeight" => exposed.TextureHeight,
-                _ => throw new ArgumentOutOfRangeException(nameof(coordinate), coordinate, null)
+                offCanvas = BuildIfNotOnCanvas(parentElement, instance, stateSave, changedMember, oldAddress);
+                return behind.GetVisual(
+                    (instance != null ? offCanvas?.GetRepresentation(instance) : null) ?? GetCanvasRepresentation(parentElement, instance));
             }
-            : shown.GetValue<int>(GetQualifiedName(behind.GetReadableName(coordinate), instance));
 
-        int left = 0;
-        int top = 0;
-        int width = 0;
-        int height = 0;
-        if (oldAddress is TextureAddress.Custom or TextureAddress.DimensionsBased)
-        {
-            left = GetShown("TextureLeft");
-            top = GetShown("TextureTop");
-        }
-        if (oldAddress is TextureAddress.Custom)
-        {
-            width = GetShown("TextureWidth");
-            height = GetShown("TextureHeight");
-        }
-        else if (oldAddress is TextureAddress.DimensionsBased)
-        {
-            // As GraphicalUiElement computes the area from its size.
-            if (visual is { TextureWidthScale: not 0, TextureHeightScale: not 0 })
+            if (TextureAreaLogic.GetArea(parentElement, instance, stateSave, behind, size, oldAddress, GetVisual) is not { } area)
             {
-                width = (int)(visual.AbsoluteWidth / visual.TextureWidthScale);
-                height = (int)(visual.AbsoluteHeight / visual.TextureHeightScale);
+                return;
+            }
+
+            foreach (FollowingValue value in area.Values ?? Array.Empty<FollowingValue>())
+            {
+                SetAndPropagate(parentElement, instance, stateSave, value);
+            }
+            if (ToolLog.IsEnabled)
+            {
+                string outcome = area.Values != null ? "stored" : "not stored, because the component does not expose all of them:";
+                ToolLog.Write("variable.textureCoordinates",
+                    detail: $"{outcome} left {area.Left}, top {area.Top}, width {area.Width}, height {area.Height} on {DescribeTarget(parentElement, instance, stateSave)}, because Texture Address was set to Custom");
             }
         }
-        width = width == 0 ? size.Width : width;
-        height = height == 0 ? size.Height : height;
-
-        (string? StorableName, string Name, int Value)[] coordinates = new[]
-            {
-                ("TextureTop", top), ("TextureLeft", left), ("TextureWidth", width), ("TextureHeight", height)
-            }
-            .Select(item => (behind.GetStorableName(item.Item1), item.Item1, item.Item2)).ToArray();
-        bool canStore = coordinates.All(item => item.StorableName != null || GetShown(item.Name) == item.Value);
-        if (canStore)
+        finally
         {
-            foreach ((string? storableName, _, int value) in coordinates)
-            {
-                if (storableName != null)
-                {
-                    SetAndPropagate(parentElement, instance, stateSave, storableName, value, "int");
-                }
-            }
-        }
-        if (ToolLog.IsEnabled)
-        {
-            string outcome = canStore ? "stored" : "not stored, because the component does not expose all of them:";
-            ToolLog.Write("variable.textureCoordinates",
-                detail: $"{outcome} left {left}, top {top}, width {width}, height {height} on {DescribeTarget(parentElement, instance, stateSave)}, because Texture Address was set to Custom");
+            offCanvas?.Dispose();
         }
 
         _wireframeCommands.Refresh();
@@ -1391,16 +1254,8 @@ public class SetVariableLogic : ISetVariableLogic
     /// Stores a value that follows from an edit in the state the edit was made in, and in the other states of its category.
     /// A locked variable keeps its value.
     /// </summary>
-    private void SetAndPropagate(ElementSave element, InstanceSave? instance, StateSave state, string variableName, object value, string type)
-    {
-        if (new VariableLocks(element, instance, state).IsLocked(variableName))
-        {
-            return;
-        }
-        string qualifiedName = GetQualifiedName(variableName, instance);
-        state.SetValue(qualifiedName, value, instance, type);
-        PropagateInCategory(qualifiedName, element, state);
-    }
+    private void SetAndPropagate(ElementSave element, InstanceSave? instance, StateSave state, FollowingValue value) =>
+        value.Store(element, instance, state, qualifiedName => PropagateInCategory(qualifiedName, element, state));
 
     private static string GetQualifiedName(string variableName, InstanceSave? instance) =>
         instance != null ? instance.Name + "." + variableName : variableName;
