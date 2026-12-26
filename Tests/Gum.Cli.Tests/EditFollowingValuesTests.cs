@@ -118,6 +118,21 @@ public class EditFollowingValuesTests : BaseTestClass
     }
 
     [Fact]
+    public void TextureAddress_CustomInTheValuesOfCopyInstance_GivesTheCopyItsCoordinates()
+    {
+        string projectPath = CreateProject();
+
+        Edit(projectPath, """
+            { "op": "setVariable", "element": "Menu", "name": "Pic.SourceFile", "value": "Hero.png" },
+            { "op": "copyInstance", "element": "Menu", "instance": "Pic", "newName": "Copy", "values": { "TextureAddress": "Custom" } }
+            """);
+
+        StateSave state = LoadMenu(projectPath).DefaultState!;
+        Coordinates.Select(name => state.GetVariableSave("Copy." + name)?.Value).ShouldBe(new object?[] { 0, 0, 48, 20 });
+        GetCoordinates(state).ShouldAllBe(value => value == null);
+    }
+
+    [Fact]
     public void TextureAddress_EntireTexture_SetsNoCoordinates()
     {
         string projectPath = CreateProject();

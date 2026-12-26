@@ -38,7 +38,9 @@ public class MenuStripStateLogic
     {
         string removeStateHeader;
         bool removeStateEnabled;
-        if (_selectedState.SelectedStateSave != null && _selectedState.SelectedStateSave.Name != "Default")
+        // The element's own default state cannot be removed, but a category can have a state named Default.
+        if (_selectedState.SelectedStateSave != null &&
+            (_selectedState.SelectedStateCategorySave != null || _selectedState.SelectedStateSave.Name != "Default"))
         {
             removeStateHeader = "State " + _selectedState.SelectedStateSave.Name;
             removeStateEnabled = true;

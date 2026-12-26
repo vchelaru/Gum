@@ -74,8 +74,9 @@ public static class EditHelp
         text.AppendLine("  newName       One name for each instance. Without it, a taken name gets a number.");
         text.AppendLine("  toElement     The Screen or Component to put it in. copyInstance stays in the same one without it.");
         text.AppendLine("  parent        An instance, a slot (\"Tabs.ContentPanelInstance\"), or \"\" for none.");
-        text.AppendLine("  category, state  Copy the values of this state too. Without them, only the Default state's values are copied.");
         text.AppendLine("  Both take values, add, anchor, dock and margin too.");
+        text.AppendLine("  category, state  Make those changes in this state, when the copy is in the same element.");
+        text.AppendLine("  A copy in the same element keeps its values in every state. Another element only gets the Default state's.");
         text.AppendLine();
         text.AppendLine("Category states:");
         text.AppendLine("  An instance picks a state through the variable <Category>State, so the category Level gives \"LevelState\": \"Low\".");
