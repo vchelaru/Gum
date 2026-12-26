@@ -130,10 +130,12 @@ HarfBuzzSharp / SkiaSharp.HarfBuzz — © Microsoft Corporation
     "Old MIT" HarfBuzz license, which is MIT-compatible; its notices ship in
     the package's THIRD-PARTY-NOTICES.txt.
 
-KernSmith / KernSmith.Rasterizers.FreeType — Copyright (c) 2026 KernSmith
+KernSmith / KernSmith.Rasterizers.FreeType /
+    KernSmith.Rasterizers.StbTrueType — Copyright (c) 2026 KernSmith
     contributors (Jeremy Swartwood)
     https://github.com/kaltinril/KernSmith
-    NuGet: KernSmith, KernSmith.Rasterizers.FreeType
+    NuGet: KernSmith, KernSmith.Rasterizers.FreeType,
+        KernSmith.Rasterizers.StbTrueType
 
 MicroCom.Runtime — Copyright (c) 2021 Nikita Tsukanov
     https://github.com/kekekeks/MicroCom
