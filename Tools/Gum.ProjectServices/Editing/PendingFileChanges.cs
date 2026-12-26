@@ -29,6 +29,8 @@ public class PendingFileChanges : IElementAnimationsProvider
     private readonly List<(BehaviorSave Behavior, string OldName)> _renamedBehaviors = new List<(BehaviorSave, string)>();
     private readonly HashSet<BehaviorSave> _changedBehaviors = new HashSet<BehaviorSave>();
     private readonly List<(ElementSave Source, ElementSave Copy)> _duplicates = new List<(ElementSave, ElementSave)>();
+    // Stand-ins that have the names the removed elements' files have on disk.
+    private readonly List<ElementSave> _removed = new List<ElementSave>();
     private readonly List<string> _warnings = new List<string>();
 
     /// <summary>
@@ -70,7 +72,12 @@ public class PendingFileChanges : IElementAnimationsProvider
                 return null;
             }
         }
-        string nameOnDisk = _originalNames.TryGetValue(element, out string? original) ? original : element.Name;
+        if (_removed.Any(removed => removed.Subfolder == element.Subfolder
+            && string.Equals(removed.Name, newName, System.StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+        string nameOnDisk = Key(element).Name;
         return ElementAnimationFiles.WhyCannotRename(element, nameOnDisk, newName, _project);
     }
 
@@ -98,6 +105,42 @@ public class PendingFileChanges : IElementAnimationsProvider
         {
             _animations[Key(copy)] = FileManager.CloneSaveObject(animations);
             MarkChanged(copy, true);
+        }
+    }
+
+    /// <summary>
+    /// Records that <paramref name="element"/> was removed, so <see cref="Commit"/> deletes its code settings as the
+    /// tool's delete does. Returns the path of its animation file, which <see cref="PendingAnimationEdits"/> deletes
+    /// before the project saves, or null when it has no file of its own.
+    /// </summary>
+    public FilePath? ElementRemoved(ElementSave element)
+    {
+        (string Subfolder, string Name) key = Key(element);
+        // A new element that took the old name of a renamed one: the files on disk are still the renamed one's.
+        bool isAnothersFile = _originalNames.Any(pair => pair.Key != element && Key(pair.Key) == key);
+        _originalNames.Remove(element);
+        _duplicates.RemoveAll(pair => pair.Copy == element);
+        if (isAnothersFile)
+        {
+            return null;
+        }
+
+        _changedAnimations.Remove(key);
+        _animations[key] = null;
+        ElementSave onDisk = element is ScreenSave ? new ScreenSave() : new ComponentSave();
+        onDisk.Name = key.Name;
+        _removed.Add(onDisk);
+        return ElementAnimationFiles.GetPath(onDisk, _project);
+    }
+
+    /// <summary>
+    /// Removes the keyframes of <paramref name="element"/> that play an animation of the instance, which leaves the element.
+    /// </summary>
+    public void InstanceRemoved(ElementSave element, string instanceName)
+    {
+        if (Load(element) is { } animations)
+        {
+            MarkChanged(element, ElementAnimationFiles.RemoveKeyframesPlaying(animations, instanceName));
         }
     }
 
@@ -190,7 +233,15 @@ public class PendingFileChanges : IElementAnimationsProvider
         }
 
         string? path = AnimationPath(key.Subfolder, key.Name);
-        ElementAnimationsSave? loaded = path != null && File.Exists(path) ? ElementAnimationsSave.Load(path) : null;
+        ElementAnimationsSave? loaded;
+        try
+        {
+            loaded = path != null && File.Exists(path) ? ElementAnimationsSave.Load(path) : null;
+        }
+        catch (System.Exception ex)
+        {
+            throw new EditException($"The animation file {path} could not be read, so it was not changed: {ex.Message}");
+        }
         _animations[key] = loaded;
         return loaded;
     }
@@ -204,6 +255,16 @@ public class PendingFileChanges : IElementAnimationsProvider
         if (_projectDirectory == null)
         {
             return;
+        }
+
+        CodeOutputElementSettingsManager settings = new CodeOutputElementSettingsManager(
+            new FixedProjectDirectoryProvider(_projectDirectory));
+        // Before the moves and copies, which can bring files to a removed element's name, except for one a copy still reads.
+        ILookup<bool, ElementSave> removedAndCopied = _removed.ToLookup(removed =>
+            _duplicates.Any(pair => pair.Source.Subfolder == removed.Subfolder && pair.Source.Name == removed.Name));
+        foreach (ElementSave removed in removedAndCopied[false])
+        {
+            DeleteCodeSettings(settings, removed);
         }
 
         foreach (KeyValuePair<ElementSave, string> renamed in _originalNames.Where(pair => pair.Key.Name != pair.Value))
@@ -241,8 +302,6 @@ public class PendingFileChanges : IElementAnimationsProvider
         }
 
         // CopySettings drops the Generated File Name override, so the two elements do not generate into one file.
-        CodeOutputElementSettingsManager settings = new CodeOutputElementSettingsManager(
-            new FixedProjectDirectoryProvider(_projectDirectory));
         foreach ((ElementSave source, ElementSave copy) in _duplicates)
         {
             try
@@ -253,6 +312,11 @@ public class PendingFileChanges : IElementAnimationsProvider
             {
                 _warnings.Add($"\"{copy.Name}\" has default code settings. {exception.Message}");
             }
+        }
+
+        foreach (ElementSave removed in removedAndCopied[true])
+        {
+            DeleteCodeSettings(settings, removed);
         }
 
         bool useCompact = project.Version >= (int)GumProjectSave.GumxVersions.AttributeVersion;
@@ -270,6 +334,19 @@ public class PendingFileChanges : IElementAnimationsProvider
             {
                 File.Delete(oldFile);
             }
+        }
+    }
+
+    private void DeleteCodeSettings(CodeOutputElementSettingsManager settings, ElementSave removed)
+    {
+        FilePath file = settings.GetCodeSettingsFilePath(removed)!;
+        if (settings.GetSettingsToDelete(removed, out UnreadableCodeSettings? unreadable) != null && file.Exists())
+        {
+            File.Delete(file.FullPath);
+        }
+        else if (unreadable != null)
+        {
+            _warnings.Add($"The code settings of \"{removed.Name}\" were not deleted. {unreadable.Message}");
         }
     }
 

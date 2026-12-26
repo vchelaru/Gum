@@ -122,17 +122,13 @@ public class CodeFileDeleteService
             return;
         }
 
-        CodeOutputElementSettings? elementSettings = _elementSettingsManager.TryLoadSettingsFor(element, out UnreadableCodeSettings? unreadable);
+        CodeOutputElementSettings? elementSettings = _elementSettingsManager.GetSettingsToDelete(element, out UnreadableCodeSettings? unreadable);
         if (elementSettings == null)
         {
-            if (!string.IsNullOrEmpty(projectSettings.CodeProjectRoot))
+            if (unreadable != null && !string.IsNullOrEmpty(projectSettings.CodeProjectRoot))
             {
-                _dialogService.ShowMessage($"The code files of \"{element.Name}\" were not deleted. {unreadable!.Message}");
+                _dialogService.ShowMessage($"The code files of \"{element.Name}\" were not deleted. {unreadable.Message}");
             }
-            return;
-        }
-        if (elementSettings.GenerationBehavior == GenerationBehavior.NeverGenerate)
-        {
             return;
         }
 

@@ -117,6 +117,17 @@ public class CodeOutputElementSettingsManager
         return settings;
     }
 
+    /// <summary>
+    /// The settings of an element that is being deleted, or null when its code settings and generated code stay: the
+    /// element is set to <see cref="GenerationBehavior.NeverGenerate"/>, so its files are kept by hand, or
+    /// <paramref name="unreadable"/> says why its settings cannot be read.
+    /// </summary>
+    public CodeOutputElementSettings? GetSettingsToDelete(ElementSave element, out UnreadableCodeSettings? unreadable)
+    {
+        CodeOutputElementSettings? settings = TryLoadSettingsFor(element, out unreadable);
+        return settings?.GenerationBehavior == GenerationBehavior.NeverGenerate ? null : settings;
+    }
+
     /// <summary>Whether <paramref name="unreadable"/>'s file still exists and still cannot be read.</summary>
     public static bool IsStillUnreadable(UnreadableCodeSettings unreadable) =>
         unreadable.FilePath.Exists() && Read(unreadable.FilePath, out _) == null;
