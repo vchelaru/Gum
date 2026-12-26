@@ -130,6 +130,42 @@
     <Variable Type="float" Name="Danger.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
+    <Variable Type="int" Name="DangerDark.FillBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">34</Value>
+    </Variable>
+    <Variable Type="int" Name="DangerDark.FillGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">15</Value>
+    </Variable>
+    <Variable Type="int" Name="DangerDark.FillRed" SetsValue="true">
+      <Value xsi:type="xsd:int">180</Value>
+    </Variable>
+    <Variable Type="bool" Name="DangerDark.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">true</Value>
+    </Variable>
+    <Variable Type="string" Name="DangerDark.Parent" SetsValue="true">
+      <Value xsi:type="xsd:string">Colors</Value>
+    </Variable>
+    <Variable Type="float" Name="DangerDark.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="int" Name="DangerLight.FillBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">73</Value>
+    </Variable>
+    <Variable Type="int" Name="DangerLight.FillGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">53</Value>
+    </Variable>
+    <Variable Type="int" Name="DangerLight.FillRed" SetsValue="true">
+      <Value xsi:type="xsd:int">218</Value>
+    </Variable>
+    <Variable Type="bool" Name="DangerLight.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">true</Value>
+    </Variable>
+    <Variable Type="string" Name="DangerLight.Parent" SetsValue="true">
+      <Value xsi:type="xsd:string">Colors</Value>
+    </Variable>
+    <Variable Type="float" Name="DangerLight.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
     <Variable Type="int" Name="DarkGray.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">80</Value>
     </Variable>
@@ -553,6 +589,42 @@
     <Variable Type="float" Name="Success.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
+    <Variable Type="int" Name="SuccessDark.FillBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">40</Value>
+    </Variable>
+    <Variable Type="int" Name="SuccessDark.FillGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">141</Value>
+    </Variable>
+    <Variable Type="int" Name="SuccessDark.FillRed" SetsValue="true">
+      <Value xsi:type="xsd:int">52</Value>
+    </Variable>
+    <Variable Type="bool" Name="SuccessDark.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">true</Value>
+    </Variable>
+    <Variable Type="string" Name="SuccessDark.Parent" SetsValue="true">
+      <Value xsi:type="xsd:string">Colors</Value>
+    </Variable>
+    <Variable Type="float" Name="SuccessDark.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="int" Name="SuccessLight.FillBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">79</Value>
+    </Variable>
+    <Variable Type="int" Name="SuccessLight.FillGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">180</Value>
+    </Variable>
+    <Variable Type="int" Name="SuccessLight.FillRed" SetsValue="true">
+      <Value xsi:type="xsd:int">90</Value>
+    </Variable>
+    <Variable Type="bool" Name="SuccessLight.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">true</Value>
+    </Variable>
+    <Variable Type="string" Name="SuccessLight.Parent" SetsValue="true">
+      <Value xsi:type="xsd:string">Colors</Value>
+    </Variable>
+    <Variable Type="float" Name="SuccessLight.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
     <Variable Type="int" Name="TextMuted.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">88</Value>
     </Variable>
@@ -766,9 +838,13 @@
   <Instance Name="PrimaryDark" BaseType="Rectangle" />
   <Instance Name="Primary" BaseType="Rectangle" />
   <Instance Name="PrimaryLight" BaseType="Rectangle" />
+  <Instance Name="SuccessDark" BaseType="Rectangle" />
   <Instance Name="Success" BaseType="Rectangle" />
+  <Instance Name="SuccessLight" BaseType="Rectangle" />
   <Instance Name="Warning" BaseType="Rectangle" />
+  <Instance Name="DangerDark" BaseType="Rectangle" />
   <Instance Name="Danger" BaseType="Rectangle" />
+  <Instance Name="DangerLight" BaseType="Rectangle" />
   <Instance Name="Accent" BaseType="Rectangle" />
   <Instance Name="TextPrimary" BaseType="Rectangle" />
   <Instance Name="TextPrimaryDisabled" BaseType="Rectangle" />

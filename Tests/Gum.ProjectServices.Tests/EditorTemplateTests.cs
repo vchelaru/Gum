@@ -108,6 +108,7 @@ public class EditorTemplateTests
         // PanelBackgroundDark and RecessedBackgroundDark/Light are the V3 disabled/hover shading (Adjust -35 / +20)
         // the code theme's ListBox and TextBox apply to those fills (#6746).
         // TextPrimaryDisabled/Highlighted/Pushed are the V3 ComboBox arrow shading of TextPrimary (#6754).
+        // DangerDark/Light and SuccessDark/Light are the same Adjust -15 / +15 of Danger and Success (#9930).
         Dictionary<string, (int R, int G, int B)> expected = new()
         {
             ["TextPrimary"] = (180, 180, 180),
@@ -127,6 +128,10 @@ public class EditorTemplateTests
             ["TextPrimaryDisabled"] = (116, 116, 116),
             ["TextPrimaryHighlighted"] = (191, 191, 191),
             ["TextPrimaryPushed"] = (153, 153, 153),
+            ["DangerDark"] = (180, 15, 34),
+            ["DangerLight"] = (218, 53, 73),
+            ["SuccessDark"] = (52, 141, 40),
+            ["SuccessLight"] = (90, 180, 79),
         };
 
         GumProjectSave project = LoadEditor();
@@ -142,7 +147,8 @@ public class EditorTemplateTests
             "Success", "Warning", "Danger", "Accent", "TextPrimary", "TextMuted", "BorderHover",
             "BorderPushed", "Selection", "PanelBackground", "RecessedBackground",
             "PanelBackgroundDark", "RecessedBackgroundDark", "RecessedBackgroundLight",
-            "TextPrimaryDisabled", "TextPrimaryHighlighted", "TextPrimaryPushed"
+            "TextPrimaryDisabled", "TextPrimaryHighlighted", "TextPrimaryPushed",
+            "DangerDark", "DangerLight", "SuccessDark", "SuccessLight"
         }, ignoreOrder: true);
 
         foreach ((string name, (int r, int g, int b)) in expected)
