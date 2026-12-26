@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using Gum.ColorPicking;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -14,6 +16,7 @@ public partial class ProjectEditService
 {
     private static readonly EditField Values = new EditField("values", EditFieldType.Object);
     private static readonly EditField Add = new EditField("add", EditFieldType.Object);
+    private static readonly EditField Multiply = new EditField("multiply", EditFieldType.Object);
     private static readonly EditField Anchor = new EditField("anchor", EditFieldType.String);
     private static readonly EditField Dock = new EditField("dock", EditFieldType.String);
     private static readonly EditField Margin = new EditField("margin", EditFieldType.Number);
@@ -23,7 +26,7 @@ public partial class ProjectEditService
     {
         ElementSave element = GetElement(project, operation);
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
-        EditField[] changes = { Values, Add, Anchor, Dock };
+        EditField[] changes = { Values, Add, Multiply, Anchor, Dock };
         if (!changes.Any(field => operation.TryGetProperty(field.Name, out _)))
         {
             throw new EditException($"nothing to set. Give it {string.Join(", ", changes.Select(field => $"\"{field.Name}\""))} or several of them.");
@@ -61,15 +64,76 @@ public partial class ProjectEditService
         }
         foreach (JsonProperty value in GetProperties(operation, Values).OrderBy(value => GetSetOrder(element, prefix + value.Name)))
         {
-            string name = prefix + value.Name;
+            SetValue(project, element, state, category, prefix + value.Name, value.Value, allowHidden);
+        }
+        foreach (JsonProperty factor in GetProperties(operation, Multiply))
+        {
+            string name = prefix + factor.Name;
             SetVariable(project, element, state, category, name,
-                (variableName, type) => _values.ConvertVariableValue(value.Value, element, variableName, type, name), allowHidden, EditedValueNote.Units);
+                (variableName, _) => MultiplyBy(state.GetValueRecursive(variableName), factor.Value, name), allowHidden, EditedValueNote.Change);
         }
         foreach (JsonProperty amount in GetProperties(operation, Add))
         {
             string name = prefix + amount.Name;
             SetVariable(project, element, state, category, name,
                 (variableName, type) => AddTo(state.GetValueRecursive(variableName), amount.Value, type, name), allowHidden, EditedValueNote.Change);
+        }
+    }
+
+    // A color row, such as FillColor, takes one hex value for its channels.
+    private void SetValue(GumProjectSave project, ElementSave element, StateSave state, StateSaveCategory? category, string name,
+        JsonElement value, bool allowHidden)
+    {
+        if (_values.FindColor(element, name) is not { } colorRow)
+        {
+            SetVariable(project, element, state, category, name,
+                (variableName, type) => _values.ConvertVariableValue(value, element, variableName, type, name), allowHidden, EditedValueNote.Units);
+            return;
+        }
+
+        HexColorParseResult color = NameInErrors(name, () => VariableValueConverter.ParseColor(value, colorRow.Alpha, name));
+        List<(string Name, byte Value)> channels = colorRow.Channels.Zip(new[] { color.Red, color.Green, color.Blue }).ToList();
+        if (color.Alpha is byte alpha)
+        {
+            channels.Add((colorRow.Alpha!, alpha));
+        }
+        foreach ((string channel, byte channelValue) in channels)
+        {
+            SetVariable(project, element, state, category, channel, (_, _) => (int)channelValue, allowHidden, EditedValueNote.None);
+        }
+    }
+
+    // Decimal, like math in the Variables tab's number boxes, so 100 * 1.15 is 115. A fraction in a whole number is cut off,
+    // as it is when typed there.
+    private static object MultiplyBy(object? current, JsonElement factor, string displayName)
+    {
+        if (current == null)
+        {
+            throw new EditException($"\"{displayName}\" has no value to multiply. Set it in \"values\".");
+        }
+        if (current is not (float or int or double))
+        {
+            throw new EditException($"\"{displayName}\" is not a number, so it cannot be multiplied.");
+        }
+        if (factor.ValueKind != JsonValueKind.Number || !factor.TryGetDecimal(out decimal multiplier))
+        {
+            throw new EditException($"\"{displayName}\" cannot be multiplied by {factor.GetRawText()}. Use a number, such as 1.2.");
+        }
+
+        try
+        {
+            decimal product = decimal.Parse(Convert.ToString(current, CultureInfo.InvariantCulture)!, NumberStyles.Float, CultureInfo.InvariantCulture)
+                * multiplier;
+            return current switch
+            {
+                float => (object)(float)product,
+                int => (object)(int)product,
+                _ => (object)(double)product
+            };
+        }
+        catch (OverflowException)
+        {
+            throw new EditException($"\"{displayName}\" gets too large when it is multiplied by {factor.GetRawText()}.");
         }
     }
 

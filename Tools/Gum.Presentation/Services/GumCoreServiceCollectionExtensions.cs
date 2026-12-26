@@ -258,6 +258,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<ICategoryVariablePropagator, CategoryVariablePropagator>();
         services.AddSingleton<IStateVariableSorter, StateVariableSorter>();
         services.AddSingleton<ICustomVariableLogic, CustomVariableLogic>();
+        services.AddSingleton<ICustomVariableTypeChanger, CustomVariableTypeChanger>();
         services.AddSingleton<IExposedNameSync, UndoableExposedNameSync>();
         services.AddSingleton<IExposeVariableLogic, ExposeVariableLogic>();
         services.AddSingleton<IVariableOverrideRemover, VariableOverrideRemover>();

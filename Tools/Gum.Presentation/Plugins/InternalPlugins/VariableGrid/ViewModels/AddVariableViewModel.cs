@@ -55,6 +55,7 @@ public class AddVariableViewModel : DialogViewModel
     private readonly IPluginManager _pluginManager;
     private readonly IRenameLogic _renameLogic;
     private readonly ICustomVariableLogic _customVariableLogic;
+    private readonly ICustomVariableTypeChanger _typeChanger;
 
     public List<string> AvailableTypes
     {
@@ -98,7 +99,8 @@ public class AddVariableViewModel : DialogViewModel
         ISelectedState selectedState,
         IPluginManager pluginManager,
         IRenameLogic renameLogic,
-        ICustomVariableLogic customVariableLogic)
+        ICustomVariableLogic customVariableLogic,
+        ICustomVariableTypeChanger typeChanger)
     {
         _guiCommands = guiCommands;
         _undoManager = undoManager;
@@ -109,6 +111,7 @@ public class AddVariableViewModel : DialogViewModel
         _pluginManager = pluginManager;
         _renameLogic = renameLogic;
         _customVariableLogic = customVariableLogic;
+        _typeChanger = typeChanger;
 
         AvailableTypes = new List<string>(customVariableLogic.AvailableTypes);
 
@@ -181,10 +184,16 @@ public class AddVariableViewModel : DialogViewModel
                 return GeneralResponse.UnsuccessfulWith(
                     $"The variable \"{Variable}\" cannot be changed because it is not an exposed or custom variable");
             }
+            if (Element != null && IsTypeChange(Variable) && _typeChanger.GetWhyCannotChangeType(Element, Variable) is { } whyNot)
+            {
+                return GeneralResponse.UnsuccessfulWith(whyNot);
+            }
         }
 
         return GeneralResponse.SuccessfulResponse;
     }
+
+    private bool IsTypeChange(VariableSave variable) => RenameType == RenameType.NormalName && variable.Type != SelectedItem;
 
     private void AddVariableToSelectedItem()
     {
@@ -231,8 +240,7 @@ public class AddVariableViewModel : DialogViewModel
             var changedType = variable.Type != type;
             if (changedType)
             {
-                // todo - need to fix this by converting?
-                variable.Value = null;
+                variable.Value = CustomVariableTypeChanger.Convert(variable.Value, type);
             }
 
             // Variables in behaviors cannot have expoed names, so 
@@ -264,10 +272,19 @@ public class AddVariableViewModel : DialogViewModel
         }
 
         HashSet<ElementSave> elementsToSave = new HashSet<ElementSave>();
-        // If we're changing the variable on this element, we should respect whether it's
-        // a full rename or just an exposed rename
-        new RenameReferenceApplier().RenameVariable(element, oldName, newName, type,
-            RenameType == RenameType.ExposedName, changes, elementsToSave);
+        if (IsTypeChange(variable))
+        {
+            CrossElementChangeObserver observer = new CrossElementChangeObserver();
+            _typeChanger.ChangeType(element, variable, newName, type, elementsToSave, observer);
+            _undoManager.RecordCrossElementVariableChanges(observer.Changes);
+        }
+        else
+        {
+            // If we're changing the variable on this element, we should respect whether it's
+            // a full rename or just an exposed rename
+            new RenameReferenceApplier().RenameVariable(element, oldName, newName, type,
+                RenameType == RenameType.ExposedName, changes, elementsToSave);
+        }
         if (elementsToSave.Contains(element))
         {
             _elementCommands.SortVariables(element);

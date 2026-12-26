@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins;
+using Gum.ProjectServices.Editing;
 using Gum.PropertyGridHelpers.Converters;
 using Gum.ToolStates;
 using Gum.Wireframe;
@@ -150,25 +151,10 @@ public class StandardElementsManagerGumTool : IStandardElementsManagerGumTool
                 variable.Category = "States and Visibility";
                 variable.CustomTypeConverter = new AvailableStatesConverter(null, _selectedState);
             }
-            else if (variable.Name == "Red" ||
-                variable.Name == "Green" ||
-                variable.Name == "Blue" ||
-                variable.Name == "Alpha" ||
-                variable.Name == "Red1" ||
-                variable.Name == "Green1" ||
-                variable.Name == "Blue1" ||
-                variable.Name == "Alpha1" ||
-                variable.Name == "Red2" ||
-                variable.Name == "Green2" ||
-                variable.Name == "Blue2" ||
-                variable.Name == "Alpha2" ||
-                variable.Name == "FillAlpha" ||
-                variable.Name == "StrokeAlpha" ||
-                variable.Name == "DropshadowAlpha"
-                )
+            else if (ColorChannel.IsChannel(variable.Name))
             {
-                variable.PropertiesToSetOnDisplayer["MinValue"] = 0.0;
-                variable.PropertiesToSetOnDisplayer["MaxValue"] = 255.0;
+                variable.PropertiesToSetOnDisplayer["MinValue"] = (double)ColorChannel.Minimum;
+                variable.PropertiesToSetOnDisplayer["MaxValue"] = (double)ColorChannel.Maximum;
                 variable.PreferredDisplayer = typeof(StandardDisplayers.Slider);
             }
             else if (variable.Name == "StrokeWidth" || variable.Name == "DropshadowBlur" ||

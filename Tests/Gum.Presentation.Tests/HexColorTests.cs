@@ -23,16 +23,17 @@ public class HexColorTests
     }
 
     [Theory]
-    [InlineData("#AABBCCDD", 170, 187, 204)]
-    [InlineData("aabbccdd", 170, 187, 204)]
-    [InlineData("#FF880080", 255, 136, 0)]
-    [InlineData("#FF880000", 255, 136, 0)]
-    public void Parse_RrggbbAa_UsesRgb_AndFlagsTheIgnoredAlpha(string text, int r, int g, int b)
+    [InlineData("#AABBCCDD", 170, 187, 204, 221)]
+    [InlineData("aabbccdd", 170, 187, 204, 221)]
+    [InlineData("#FF880080", 255, 136, 0, 128)]
+    [InlineData("#FF880000", 255, 136, 0, 0)]
+    public void Parse_RrggbbAa_UsesRgb_AndFlagsTheIgnoredAlpha(string text, int r, int g, int b, int a)
     {
         HexColorParseResult result = HexColor.Parse(text);
 
         result.IsValid.ShouldBeTrue();
         result.AlphaIgnored.ShouldBeTrue();
+        result.Alpha.ShouldBe((byte)a);
         (result.Red, result.Green, result.Blue).ShouldBe(((byte)r, (byte)g, (byte)b));
     }
 

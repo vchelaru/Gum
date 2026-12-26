@@ -1546,6 +1546,23 @@ namespace GumRuntime
         }
 
         /// <summary>
+        /// The channels a color name stands for (<c>StrokeColor</c> -&gt; StrokeRed/StrokeGreen/StrokeBlue) and its
+        /// alpha (StrokeAlpha), whether or not anything declares them. False when the name has no "Color" in it.
+        /// </summary>
+        internal static bool TryGetColorChannelNames(string colorName, out IReadOnlyList<string> channelNames, out string alphaName)
+        {
+            CompositeReferenceDescriptor color = CompositeReferenceDescriptors[0];
+            alphaName = "";
+            if (!color.TryGetChannelNames(colorName, out channelNames))
+            {
+                return false;
+            }
+            int index = colorName.IndexOf(color.CompositeToken, StringComparison.Ordinal);
+            alphaName = colorName.Substring(0, index) + "Alpha" + colorName.Substring(index + color.CompositeToken.Length);
+            return true;
+        }
+
+        /// <summary>
         /// True only if <paramref name="channelOwner"/> declares a root variable for every channel -
         /// i.e. the composite name really is backed by real channels on this element, not just a
         /// coincidental name match (e.g. a literal "BackgroundColor" scalar with no

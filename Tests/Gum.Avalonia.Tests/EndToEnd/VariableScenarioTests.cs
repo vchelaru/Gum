@@ -641,6 +641,77 @@ public class VariableScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaTheory]
+    [InlineData("Speed")]
+    [InlineData("Pace")]
+    [Trait("Feature", "VAR-015")]
+    [Trait("Feature", "EDIT-001")]
+    [Trait("Feature", "EDIT-002")]
+    public void ChangingAVariablesType_ConvertsTheValuesOthersSet_AndUndoRedoFollowIt(string newName)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = tree.Project.AddComponent("Button");
+        button.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "Speed", Type = "int", Value = 5, SetsValue = true, IsCustomVariable = true });
+        ComponentSave fancyButton = tree.Project.AddComponent("FancyButton", "Button");
+        fancyButton.GetDefaultStateOrThrow().SetValue("Speed", 6, "int");
+        ComponentSave panel = tree.Project.AddComponent("Panel");
+        tree.Project.AddInstance(panel, "Inner", "Button");
+        panel.GetDefaultStateOrThrow().SetValue("Inner.Speed", 7, "int");
+        panel.GetDefaultStateOrThrow().GetVariableSave("Inner.Speed")!.ExposedAsName = "PanelSpeed";
+        ScreenSave title = tree.Project.AddScreen("Title");
+        tree.Project.AddInstance(title, "Side", "Panel");
+        title.GetDefaultStateOrThrow().SetValue("Side.PanelSpeed", 8, "int");
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(button));
+        ProjectFileSnapshot before = tree.SnapshotFiles();
+
+        tree.Dialogs.AnswerNext<AddVariableViewModel>(dialog => { dialog.SelectedItem = "float"; dialog.EnteredName = newName; return true; });
+        tree.Grid.PickRowMenuItem("Speed", "Edit Variable \"Speed\"");
+
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Component(tree, "Button")), newName).ShouldBe(5f);
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Component(tree, "FancyButton")), newName).ShouldBe(6f);
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Component(tree, "Panel")), "Inner." + newName).ShouldBe(7f);
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Screen(tree, "Title")), "Side.PanelSpeed").ShouldBe(8f);
+        ProjectFileSnapshot after = tree.SnapshotFiles();
+
+        tree.Undo();
+        tree.SnapshotFiles().ShouldMatch(before, "undo should restore every type and value");
+        tree.Redo();
+        tree.SnapshotFiles().ShouldMatch(after, "redo should convert them again");
+
+        tree.AssertOracles();
+    }
+
+    // Earlier versions left values on another component's exposed name with the old type.
+    [AvaloniaTheory]
+    [InlineData("int", 8, "float", 5f)]
+    [InlineData("float", 1.5f, "int", 5)]
+    [InlineData("bool", true, "string", "true")]
+    [InlineData("string", "Hi", "int", 5)]
+    [Trait("Feature", "VAR-015")]
+    public void ChangingAVariablesType_KeepsAValueThatAlreadyHasTheNewType(string type, object kept, string oldType, object oldValue)
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = tree.Project.AddComponent("Button");
+        button.GetDefaultStateOrThrow().Variables.Add(new VariableSave { Name = "Speed", Type = oldType, Value = oldValue, SetsValue = true, IsCustomVariable = true });
+        ComponentSave panel = tree.Project.AddComponent("Panel");
+        tree.Project.AddInstance(panel, "Inner", "Button");
+        panel.GetDefaultStateOrThrow().SetValue("Inner.Speed", oldValue, oldType);
+        panel.GetDefaultStateOrThrow().GetVariableSave("Inner.Speed")!.ExposedAsName = "PanelSpeed";
+        ScreenSave title = tree.Project.AddScreen("Title");
+        tree.Project.AddInstance(title, "Side", "Panel");
+        title.GetDefaultStateOrThrow().SetValue("Side.PanelSpeed", kept, type);
+        tree.SaveAll();
+        tree.TreeManager.RefreshUi();
+        tree.Click(tree.NodeFor(button));
+
+        tree.Dialogs.AnswerNext<AddVariableViewModel>(dialog => { dialog.SelectedItem = type; return true; });
+        tree.Grid.PickRowMenuItem("Speed", "Edit Variable \"Speed\"");
+
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(Screen(tree, "Title")), "Side.PanelSpeed").ShouldBe(kept);
+    }
+
     /// <summary>
     /// Button with a Label whose Text is exposed as LabelText, used as OkButton in screen Title,
     /// with OkButton selected.

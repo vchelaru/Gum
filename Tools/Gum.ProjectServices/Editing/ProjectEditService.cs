@@ -152,6 +152,7 @@ public partial class ProjectEditService : IProjectEditService
 
     private static readonly EditField[] None = Array.Empty<EditField>();
 
+    private static readonly EditField KeepValues = new EditField("keepValues", EditFieldType.Bool);
     private static readonly EditField AllowHidden = new EditField("allowHidden", EditFieldType.Bool);
 
     private readonly Dictionary<string, OperationSpec> _operations;
@@ -172,6 +173,7 @@ public partial class ProjectEditService : IProjectEditService
     private readonly IVariableRemovalLogic _variableRemoval;
     private readonly IVariableOverrideRemover _overrideRemover;
     private readonly IReferenceFinder _referenceFinder;
+    private readonly ICustomVariableTypeChanger _typeChanger;
     private readonly IVariableClearLogic _variableClear;
     private readonly IComponentExtractionLogic _componentExtraction;
     private readonly IMovedInstanceReferenceDropLogic _movedReferenceDrop;
@@ -239,6 +241,7 @@ public partial class ProjectEditService : IProjectEditService
         _variableRemoval = variableRemoval;
         _overrideRemover = overrideRemover;
         _referenceFinder = referenceFinder;
+        _typeChanger = new CustomVariableTypeChanger(referenceFinder);
         _variableClear = variableClear;
         _componentExtraction = componentExtraction;
         _movedReferenceDrop = movedReferenceDrop;
@@ -262,18 +265,19 @@ public partial class ProjectEditService : IProjectEditService
             ["setVariable"] = new(Fields(Str("element"), Str("name"), new EditField("value", EditFieldType.Any)),
                 Fields(Str("state"), Str("category"), AllowHidden), SetVariable, StandardElements: true),
             ["setVariables"] = new(Strings("element"),
-                Fields(Instances, Values, Add, Anchor, Dock, Margin, Str("state"), Str("category"), AllowHidden), SetVariables, StandardElements: true),
+                Fields(Instances, Values, Add, Multiply, Anchor, Dock, Margin, Str("state"), Str("category"), AllowHidden), SetVariables, StandardElements: true),
             ["addCategory"] = new(Strings("element", "name"), None, AddCategory, StandardElements: true),
             ["addState"] = new(Strings("element", "name"), Strings("category"), AddState, StandardElements: true),
             ["exposeVariable"] = new(Strings("element", "instance", "variable", "name"), None, ExposeVariable),
-            ["unexposeVariable"] = new(Strings("element", "name"), None, UnexposeVariable),
+            ["unexposeVariable"] = new(Strings("element", "name"), Fields(KeepValues), UnexposeVariable),
+            ["setVariableType"] = new(Strings("element", "name", "type"), None, SetVariableType),
             ["moveInstance"] = new(Strings("element", "name"), Fields(Str("before"), Str("after"),
                 new EditField("toFront", EditFieldType.Bool), new EditField("toBack", EditFieldType.Bool),
                 new EditField("index", EditFieldType.Integer)), DerivingMovedInstances(_reorder.MoveInstance)),
             ["copyInstance"] = new(Fields(Str("element"), Instances),
-                Fields(Str("toElement"), NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Anchor, Dock, Margin), CopyInstance),
+                Fields(Str("toElement"), NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Multiply, Anchor, Dock, Margin), CopyInstance),
             ["moveInstanceToElement"] = new(Fields(Str("element"), Instances, Str("toElement")),
-                Fields(NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Anchor, Dock, Margin), MoveInstanceToElement),
+                Fields(NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Multiply, Anchor, Dock, Margin), MoveInstanceToElement),
             ["moveState"] = new(Strings("element", "name"), Fields(Str("category"), Str("toCategory"), Str("before"), Str("after"),
                 new EditField("toStart", EditFieldType.Bool), new EditField("toEnd", EditFieldType.Bool)), _reorder.MoveState),
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
@@ -360,7 +364,7 @@ public partial class ProjectEditService : IProjectEditService
                 }
                 catch (EditException ex)
                 {
-                    return Fail(ProjectEditFailure.OperationFailed, $"operations[{i}] ({operations[i].Op}): {ex.Message}");
+                    return Fail(ProjectEditFailure.OperationFailed, $"{Describe(i, operations[i].Op, operations[i].Operation, ex.VariableName)}: {ex.Message}");
                 }
             }
         }
@@ -447,12 +451,28 @@ public partial class ProjectEditService : IProjectEditService
         {
             if (ValidateOperation(operation, out string op) is { } error)
             {
-                return $"operations[{index}]: {error}";
+                return $"{Describe(index, op, operation, variableName: null)}: {error}";
             }
             operations.Add((op, operation.Clone()));
             index++;
         }
         return null;
+    }
+
+    // The operation with the names it edits: operations[3] (setVariables "Hud" "Play.Width").
+    private static string Describe(int index, string op, JsonElement operation, string? variableName)
+    {
+        if (op == "")
+        {
+            return $"operations[{index}]";
+        }
+        string[] fields = variableName == null ? new[] { "element", "animation", "instance", "variable", "name" } : new[] { "element" };
+        IEnumerable<string> names = fields
+            .Select(field => operation.TryGetProperty(field, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null)
+            .Append(variableName)
+            .Where(name => name != null)
+            .Select(name => $" \"{name}\"");
+        return $"operations[{index}] ({op}{string.Concat(names)})";
     }
 
     private string? ValidateOperation(JsonElement operation, out string op)
@@ -603,11 +623,7 @@ public partial class ProjectEditService : IProjectEditService
     {
         ElementSave element = GetElement(project, operation);
         string name = GetString(operation, "name");
-        string type = GetString(operation, "type");
-        if (!_customVariables.AvailableTypes.Contains(type))
-        {
-            throw new EditException($"\"{type}\" is not a type a custom variable can have.");
-        }
+        string type = GetCustomVariableType(operation);
         // Checked before the name rules, which refuse the same name without saying the variable can be set.
         if (_variableDefinedByType.GetIfVariableIsDefinedByType(name, element))
         {
@@ -629,13 +645,33 @@ public partial class ProjectEditService : IProjectEditService
         ElementSave element = GetElement(project, operation);
         string requestedName = GetString(operation, "name");
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
-        SetVariable(project, element, state, category, requestedName,
-            (variableName, type) => _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName),
-            GetOptionalBool(operation, AllowHidden.Name), EditedValueNote.Units);
+        SetValue(project, element, state, category, requestedName, operation.GetProperty("value"), GetOptionalBool(operation, AllowHidden.Name));
     }
 
     // getValue takes the stored variable's name and type.
     private void SetVariable(GumProjectSave project, ElementSave element, StateSave state, StateSaveCategory? category, string requestedName,
+        Func<string, string, object?> getValue, bool allowHidden, EditedValueNote note) =>
+        NameInErrors(requestedName, () =>
+        {
+            SetNamedVariable(project, element, state, category, requestedName, getValue, allowHidden, note);
+            return true;
+        });
+
+    // An operation that sets several variables says which one failed.
+    private static T NameInErrors<T>(string variableName, Func<T> apply)
+    {
+        try
+        {
+            return apply();
+        }
+        catch (EditException ex)
+        {
+            ex.VariableName ??= variableName;
+            throw;
+        }
+    }
+
+    private void SetNamedVariable(GumProjectSave project, ElementSave element, StateSave state, StateSaveCategory? category, string requestedName,
         Func<string, string, object?> getValue, bool allowHidden, EditedValueNote note)
     {
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
@@ -663,6 +699,7 @@ public partial class ProjectEditService : IProjectEditService
         object? value = getValue(variableName, type);
         VariableBehindName behind = new VariableBehindName(VariableSave.GetRootName(variableName), instance);
         value = GetStoredFile(project, behind, value, requestedName);
+        RefuseChannelOutOfRange(element, behind, value, requestedName);
 
         if (variableName == DefaultSlotRule.VariableName)
         {
@@ -696,6 +733,24 @@ public partial class ProjectEditService : IProjectEditService
             && HiddenInstanceVariable.GetWhyComputed(element, instance, variableName, requestedName) is { } whyComputed)
         {
             throw new EditException(whyComputed);
+        }
+    }
+
+    // Drawing wraps such a value, and the Variables tab's sliders and color picker cannot give one.
+    private static void RefuseChannelOutOfRange(ElementSave element, VariableBehindName behind, object? value, string requestedName)
+    {
+        if (value is not int channel || (channel >= ColorChannel.Minimum && channel <= ColorChannel.Maximum)
+            || !ColorChannel.IsChannel(behind.RootName))
+        {
+            return;
+        }
+        // A custom variable can have a channel's name.
+        StandardElementSave? standard = behind.Instance == null
+            ? ObjectFinder.Self.GetRootStandardElementSave(element)
+            : ObjectFinder.Self.GetRootStandardElementSave(behind.Instance);
+        if (standard?.DefaultState?.GetVariableSave(behind.RootName) != null)
+        {
+            throw new EditException($"\"{requestedName}\" cannot be {channel}. A color value goes from {ColorChannel.Minimum} to {ColorChannel.Maximum}.");
         }
     }
 
@@ -866,7 +921,44 @@ public partial class ProjectEditService : IProjectEditService
         }
 
         _exposeVariables.Unexpose(element, variable);
-        _overrideRemover.Remove(valuesToClear);
+        if (!GetOptionalBool(operation, KeepValues.Name))
+        {
+            _overrideRemover.Remove(valuesToClear);
+        }
+    }
+
+    private void SetVariableType(GumProjectSave project, JsonElement operation)
+    {
+        ElementSave element = GetElement(project, operation);
+        string name = GetString(operation, "name");
+        VariableSave variable = GetCustomVariable(element, name);
+        string type = GetCustomVariableType(operation);
+        if (variable.Type == type)
+        {
+            throw new EditException($"\"{name}\" already has the type {type}.");
+        }
+
+        if (_typeChanger.GetWhyCannotChangeType(element, variable) is { } whyNot)
+        {
+            throw new EditException($"{whyNot}\n\nRemove the line with setVariableReferences first, and add it again after.");
+        }
+
+        foreach (ClearedValue cleared in _typeChanger.ChangeType(element, variable, name, type, new HashSet<ElementSave>()))
+        {
+            _valueNotes.AddCleared(cleared, type);
+        }
+    }
+
+    private static VariableSave GetCustomVariable(ElementSave element, string name) =>
+        element.GetDefaultStateOrThrow().Variables.FirstOrDefault(item => item.Name == name && item.IsCustomVariable)
+            ?? throw new EditException($"\"{element.Name}\" has no custom variable named \"{name}\".");
+
+    private string GetCustomVariableType(JsonElement operation)
+    {
+        string type = GetString(operation, "type");
+        return _customVariables.AvailableTypes.Contains(type)
+            ? type
+            : throw new EditException($"\"{type}\" is not a type a custom variable can have. Use one of: {string.Join(", ", _customVariables.AvailableTypes)}.");
     }
 
     // An element still in use (an instance of it, or one deriving from it) is left to the error check, which names
@@ -1076,9 +1168,7 @@ public partial class ProjectEditService : IProjectEditService
     {
         ElementSave element = GetElement(project, operation);
         string name = GetString(operation, "name");
-        VariableSave variable = element.GetDefaultStateOrThrow().Variables
-            .FirstOrDefault(item => item.Name == name && item.IsCustomVariable)
-            ?? throw new EditException($"\"{element.Name}\" has no custom variable named \"{name}\".");
+        VariableSave variable = GetCustomVariable(element, name);
         if (_variableRemoval.GetWhyCannotRemoveCustomVariable(variable, element, out List<VariableChange> cascading) is { } whyNot)
         {
             throw new EditException(whyNot);

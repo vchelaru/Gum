@@ -29,12 +29,15 @@ internal sealed class EditedValueNotes
 
     private readonly Dictionary<EditedValue, IReadOnlyList<FollowingValue>> _followingValues = new Dictionary<EditedValue, IReadOnlyList<FollowingValue>>();
 
+    private readonly List<string> _cleared = new List<string>();
+
     /// <summary>Forgets the values of an earlier operations file.</summary>
     public void Clear()
     {
         _values.Clear();
         _valuesBefore.Clear();
         _followingValues.Clear();
+        _cleared.Clear();
     }
 
     /// <summary>Records a variable that was set. New units change what the size means, so they record the size.</summary>
@@ -63,9 +66,17 @@ internal sealed class EditedValueNotes
         IReadOnlyList<FollowingValue> values) =>
         _followingValues[new EditedValue(element, state, instance, VariableSave.GetRootName(variableName))] = values;
 
+    /// <summary>Records a value that was cleared because its variable changed to <paramref name="type"/>.</summary>
+    public void AddCleared(ClearedValue cleared, string type) =>
+        _cleared.Add($"{DescribeOwner(cleared.Container, cleared.State)}: {cleared.Name} was cleared, because {Format(cleared.Value)} is not a valid {type}.");
+
     /// <summary>One line per value worth showing, as the project is after every operation.</summary>
     public IEnumerable<string> GetLines(GumProjectSave project)
     {
+        foreach (string line in _cleared)
+        {
+            yield return line;
+        }
         foreach (EditedValue edited in _values.Where(item => StillExists(project, item)))
         {
             object? value = edited.State.GetValueRecursive(edited.Name);
@@ -88,7 +99,9 @@ internal sealed class EditedValueNotes
             }
             SizeUnits? units = DimensionUnits.Find(edited.Element, edited.State, edited.Name);
             bool isRelativeChange = _valuesBefore.TryGetValue(edited, out object? before);
-            bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute;
+            // 0 pixels more than the content is what fits it, so nobody needs the reminder.
+            bool fitsContent = units?.Units == DimensionUnitType.RelativeToChildren && value is 0f;
+            bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute && !fitsContent;
             if (value == null || (!isRelativeChange && !showsUnits))
             {
                 continue;
@@ -106,14 +119,16 @@ internal sealed class EditedValueNotes
         && edited.Element.AllStates.Contains(edited.State)
         && (edited.Instance == null || edited.Element.Instances.Contains(edited.Instance));
 
-    private static string DescribeOwner(EditedValue edited)
+    private static string DescribeOwner(EditedValue edited) => DescribeOwner(edited.Element, edited.State);
+
+    private static string DescribeOwner(ElementSave element, StateSave state)
     {
-        if (edited.State == edited.Element.DefaultState)
+        if (state == element.DefaultState)
         {
-            return edited.Element.Name;
+            return element.Name;
         }
-        StateSaveCategory? category = edited.Element.Categories.FirstOrDefault(item => item.States.Contains(edited.State));
-        return $"{edited.Element.Name} [{(category == null ? "" : category.Name + "/")}{edited.State.Name}]";
+        StateSaveCategory? category = element.Categories.FirstOrDefault(item => item.States.Contains(state));
+        return $"{element.Name} [{(category == null ? "" : category.Name + "/")}{state.Name}]";
     }
 
     private static string Format(object value) => Convert.ToString(value, CultureInfo.InvariantCulture)!;

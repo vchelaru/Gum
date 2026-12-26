@@ -158,7 +158,8 @@ public class EditLockedVariableTests : BaseTestClass
             """{ "op": "setVariable", "element": "Controls/ButtonStandard", "name": "Background.Red", "value": 5 }""");
 
         result.ExitCode.ShouldNotBe(0);
-        (result.StandardOutput + result.StandardError).ShouldContain("\"ButtonCategory\" state is always applied");
+        (result.StandardOutput + result.StandardError).ShouldContain("a \"ButtonCategory\" state is always applied on top of this state and sets it. "
+            + "Edit it in the \"ButtonCategory\" states of \"Controls/ButtonStandard\": Enabled, Disabled");
         CliTestHelper inCategory = Edit(project, """
             { "op": "setVariable", "element": "Controls/ButtonStandard", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 5 }
             """);

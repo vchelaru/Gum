@@ -52,7 +52,7 @@ of deleted or renamed elements.
 
   ```json
   { "op": "addInstance", "element": "Styles", "name": "PanelColor", "type": "Rectangle", "parent": "Colors",
-    "values": { "IsFilled": true, "FillRed": 44, "FillGreen": 54, "FillBlue": 86 } },
+    "values": { "IsFilled": true, "FillColor": "#2C3656" } },
   { "op": "setVariableReferences", "element": "MenuButton", "instance": "Background",
     "category": "ButtonCategory", "state": "Enabled",
     "lines": ["FillColor = Components/Styles.PanelColor.FillColor"] }
@@ -64,6 +64,10 @@ of deleted or renamed elements.
   `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
   `gumcli describe MyProject.gumj SliderBehavior` lists the instances and states a
   control needs.
+- **A color is one value:** `"FillColor": "#5C3E2C"`. `"#5C3E2C80"` sets the alpha too.
+  A single channel, such as `FillRed`, takes 0 to 255.
+- **Change numbers from their current value.** In `setVariables`, `add` makes something
+  20 wider, for example, and `multiply` scales it, such as `1.2` for 20% wider.
 - **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
   so a later size change is one edit.
 
@@ -74,6 +78,8 @@ of deleted or renamed elements.
   such a size.
 - **`TextureAddress` `Custom` also sets the texture coordinates.** Put your own
   coordinates in the same `setVariables` or after it. Earlier ones are replaced.
+- **Change a custom variable's type with `setVariableType`**, which converts the values
+  set for it. Removing and adding the variable loses them.
 - **Scaled images look blocky**, because `TextureFilter` starts as `Point`. Unless it
   is pixel art, set it with
   `{ "op": "setProjectProperty", "name": "TextureFilter", "value": "Linear" }`.
