@@ -149,15 +149,24 @@
             return toReturn;
         }
 
-        public static Microsoft.Xna.Framework.Graphics.BlendFunction ToXna(this Gum.BlendFunction value) =>
-            (Microsoft.Xna.Framework.Graphics.BlendFunction)value;
+        // By name: FNA numbers Min and Max the other way around from MonoGame and Gum.
+        public static Microsoft.Xna.Framework.Graphics.BlendFunction ToXna(this Gum.BlendFunction value) => value switch
+        {
+            Gum.BlendFunction.Min => Microsoft.Xna.Framework.Graphics.BlendFunction.Min,
+            Gum.BlendFunction.Max => Microsoft.Xna.Framework.Graphics.BlendFunction.Max,
+            _ => (Microsoft.Xna.Framework.Graphics.BlendFunction)value,
+        };
         public static Microsoft.Xna.Framework.Graphics.Blend ToXna(this Gum.Blend value) =>
             (Microsoft.Xna.Framework.Graphics.Blend)value;
         public static Microsoft.Xna.Framework.Graphics.ColorWriteChannels ToXna(this Gum.ColorWriteChannels value) =>
             (Microsoft.Xna.Framework.Graphics.ColorWriteChannels)value;
 
-        public static Gum.BlendFunction ToGum(this Microsoft.Xna.Framework.Graphics.BlendFunction value) =>
-            (Gum.BlendFunction)value;
+        public static Gum.BlendFunction ToGum(this Microsoft.Xna.Framework.Graphics.BlendFunction value) => value switch
+        {
+            Microsoft.Xna.Framework.Graphics.BlendFunction.Min => Gum.BlendFunction.Min,
+            Microsoft.Xna.Framework.Graphics.BlendFunction.Max => Gum.BlendFunction.Max,
+            _ => (Gum.BlendFunction)value,
+        };
         public static Gum.Blend ToGum(this Microsoft.Xna.Framework.Graphics.Blend value) =>
             (Gum.Blend)value;
         public static Gum.ColorWriteChannels ToGum(this Microsoft.Xna.Framework.Graphics.ColorWriteChannels value) =>
