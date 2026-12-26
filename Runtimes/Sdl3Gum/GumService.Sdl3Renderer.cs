@@ -32,8 +32,8 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     private Keyboard? _sdlKeyboard;
 
     /// <summary>
-    /// Initializes Gum for an SDL3 window drawn with SDL_Renderer, optionally loading a Gum project. Starts SDL
-    /// text input on the window so TextBoxes receive typed text.
+    /// Initializes Gum for an SDL3 window drawn with SDL_Renderer, optionally loading a Gum project. SDL text
+    /// input runs on the window while a TextBox or PasswordBox has focus.
     /// </summary>
     /// <param name="window">The SDL_Window*.</param>
     /// <param name="renderer">The SDL_Renderer* for that window. Supported drivers: direct3d11 and opengl.</param>
@@ -69,8 +69,6 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
             _skiaContext = skiaContext;
             Clipboard = new DelegateClipboard(() => SDL.GetClipboardText(), text => SDL.SetClipboardText(text));
         }, visualsVersion);
-
-        SDL.StartTextInput(window);
 
         return string.IsNullOrEmpty(gumProjectFile) ? null : ObjectFinder.Self.GumProjectSave;
     }
@@ -168,10 +166,6 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     // Targets go before the context, and both before the app destroys its renderer.
     private void ReleaseRendererResources()
     {
-        if (_window != IntPtr.Zero)
-        {
-            SDL.StopTextInput(_window);
-        }
         _targetHolder?.Dispose();
         _targetHolder = null;
         _skiaContext?.Dispose();
@@ -189,6 +183,12 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     private partial Keyboard? CreateHostKeyboard()
     {
         _sdlKeyboard = new Keyboard();
+        IntPtr window = _window;
+        if (window != IntPtr.Zero)
+        {
+            _sdlKeyboard.StartableTextInput = new SharedTextInput(
+                () => SDL.StartTextInput(window), () => SDL.StopTextInput(window), () => SDL.TextInputActive(window));
+        }
         return _sdlKeyboard;
     }
 

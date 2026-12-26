@@ -122,6 +122,19 @@ partial class Program
 
 Call `GumUI.Uninitialize` before you destroy the renderer. The button in the center of the window confirms Gum works. Delete it once you start building your game.
 
+## Reading Typed Text Yourself
+
+SDL reports typed characters only while text input is on. Gum turns it on when a `TextBox` or `PasswordBox` gets focus and off when focus leaves, so an on-screen keyboard opens only when there is something to type into.
+
+If your game also reads typed characters without a Gum text control, such as in its own chat box, turn text input on once at startup. Gum then leaves it on.
+
+```csharp
+// Initialize
+SDL.StartTextInput(window);
+```
+
+If your game calls `StartTextInput` while a text control has focus, Gum still turns it off when that control loses focus. Key events are not affected.
+
 ## Optional Extras
 
 Each extra is a separate package. Add the package, then add its line right after `GumUI.Initialize`.
