@@ -12,6 +12,7 @@ public class TextBoxDisplayLogicTests
         yield return new object[] { "3*7", typeof(double), 21.0 };
         yield return new object[] { "10/2", typeof(decimal), 5m };
         yield return new object[] { "(2+3)*4", typeof(float), 20f };
+        yield return new object[] { "18*1.2", typeof(int?), 21 };
     }
 
     public static IEnumerable<object[]> NonMathStringData()

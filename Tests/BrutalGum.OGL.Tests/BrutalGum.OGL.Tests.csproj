@@ -47,6 +47,7 @@
 
   <ItemGroup>
     <Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
+    <Compile Include="..\Shared\KeyTablePins.cs" Link="Shared\KeyTablePins.cs" />
     <Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
   </ItemGroup>
 
