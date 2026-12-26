@@ -166,6 +166,8 @@ void main() {{
     /// do not need to be in the key: they only affect the composite, and the mask is drawn in world pixels.
     /// A shape whose silhouette is itself drawn turned (the non-square arc) puts its rotation in the key.
     /// <c>null</c> disables caching for the call.</param>
+    /// <param name="rotationDegrees">Turns the blurred shadow counterclockwise about its shape bounds' top-left.
+    /// The mask itself stays unrotated, so a spinning shape keeps its cached blur.</param>
     public void Draw(
         IRenderableIpso owner,
         float shadowMinX,
@@ -177,7 +179,8 @@ void main() {{
         Camera2D activeCamera,
         RenderTexture2D? activeRenderTexture,
         Action<float, float> drawSilhouetteAt,
-        ShadowMaskKey? shapeKey = null)
+        ShadowMaskKey? shapeKey = null,
+        float rotationDegrees = 0f)
     {
         if (blur <= 0f || shapeW <= 0f || shapeH <= 0f || tint.A == 0)
         {
@@ -215,7 +218,7 @@ void main() {{
             }
         }
 
-        RestoreAndComposite(rtA, rtW, rtH, radius, shadowMinX, shadowMinY, tint, activeCamera, activeRenderTexture);
+        RestoreAndComposite(rtA, rtW, rtH, radius, shadowMinX, shadowMinY, tint, activeCamera, activeRenderTexture, rotationDegrees);
     }
 
     private void RenderBlur(
@@ -285,7 +288,7 @@ void main() {{
 
     private static void RestoreAndComposite(
         RenderTexture2D rtA, int rtW, int rtH, int radius, float shadowMinX, float shadowMinY, Color tint,
-        Camera2D activeCamera, RenderTexture2D? activeRenderTexture)
+        Camera2D activeCamera, RenderTexture2D? activeRenderTexture, float rotationDegrees)
     {
         var counter = global::RenderingLibrary.Graphics.Renderer.Self.BatchDrawCallCounter;
 
@@ -308,13 +311,16 @@ void main() {{
 
         // 4) Composite RT_A onto the screen, tinted. shadowMinX/Y are the shape's top-left;
         // the RT contains `radius` pixels of falloff padding around the shape, so the on-screen
-        // destination starts `radius` pixels up-and-left of that. AlphaPremultiply here too —
+        // origin is `radius` pixels into it, which is also the point it turns about.
+        // AlphaPremultiply here too —
         // the RT contents are in premultiplied form (rgb == a, since silhouette was white).
         counter.BeginBlendMode(BlendMode.AlphaPremultiply);
-        DrawTextureRec(
+        DrawTexturePro(
             rtA.Texture,
             new Rectangle(0, 0, rtW, -rtH),
-            new Vector2(shadowMinX - radius, shadowMinY - radius),
+            new Rectangle(shadowMinX, shadowMinY, rtW, rtH),
+            new Vector2(radius, radius),
+            -rotationDegrees,
             tint);
         counter.EndBlendMode();
     }
