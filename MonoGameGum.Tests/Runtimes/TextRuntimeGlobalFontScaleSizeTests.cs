@@ -83,7 +83,7 @@ char id=66 x=0 y=0 width={narrow} height=13 xoffset=0 yoffset=4 xadvance={narrow
 
     private static string Describe(TextRuntime textRuntime)
     {
-        Text text = (Text)textRuntime.RenderableComponent;
+        Text text = (Text)textRuntime.RenderableComponent!;
         IEnumerable<string> runs = text.InlineVariables.Select(run => run.Value is BitmapFont runFont
             ? $"{run.StartIndex}+{run.CharacterCount} lh{runFont.LineHeightInPixels} drawn lh{(run.OversampledFont as BitmapFont)?.LineHeightInPixels} x{run.OversampledFontScale:0.###}"
             : $"{run.StartIndex}+{run.CharacterCount} {run.VariableName} {run.Value}");
@@ -150,14 +150,14 @@ char id=66 x=0 y=0 width={narrow} height=13 xoffset=0 yoffset=4 xadvance={narrow
         NonlinearFontCreator creator = new() { CanMake = size => size is 20 or 40, Throws = throws };
         CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
         TextRuntime atOne = CreateText(20, 1, "ABBA");
-        float widthAtOne = ((Text)atOne.RenderableComponent).WrappedTextWidth;
+        float widthAtOne = ((Text)atOne.RenderableComponent!).WrappedTextWidth;
         float heightAtOne = atOne.AbsoluteHeight;
         SystemManagers.GlobalFontScale = 1.5f;
 
         TextRuntime text = CreateText(20, 1, "ABBA");
         text.UpdateAutomaticFontOversampling(zoom);
 
-        Text renderable = (Text)text.RenderableComponent;
+        Text renderable = (Text)text.RenderableComponent!;
         renderable.WrappedTextWidth.ShouldBe(widthAtOne * 1.5f, tolerance: 0.01f);
         text.AbsoluteHeight.ShouldBe(heightAtOne * 1.5f, tolerance: 0.01f);
         // A creator that throws is not asked for that family again, so its text keeps the normal font at any zoom.
@@ -182,9 +182,9 @@ char id=66 x=0 y=0 width={narrow} height=13 xoffset=0 yoffset=4 xadvance={narrow
 
         TextRuntime text = CreateText(20, 1, "[FontSize=24]AAB[/FontSize]");
 
-        ((Text)text.RenderableComponent).BitmapFont!.LineHeightInPixels.ShouldBe(30 + 4 + 2);
-        ((Text)text.RenderableComponent).WrappedTextWidth.ShouldBe(
-            ((Text)runOnly.RenderableComponent).WrappedTextWidth, tolerance: 0.01f, "because both are the size 24 font at 1.5");
+        ((Text)text.RenderableComponent!).BitmapFont!.LineHeightInPixels.ShouldBe(30 + 4 + 2);
+        ((Text)text.RenderableComponent!).WrappedTextWidth.ShouldBe(
+            ((Text)runOnly.RenderableComponent!).WrappedTextWidth, tolerance: 0.01f, "because both are the size 24 font at 1.5");
     }
 
     [Fact]
@@ -195,14 +195,14 @@ char id=66 x=0 y=0 width={narrow} height=13 xoffset=0 yoffset=4 xadvance={narrow
         TextRuntime text = CreateText(20, 1, "ABBA");
         BitmapFont custom = new NonlinearFontCreator().TryCreateFont(new BmfcSave { FontSize = 17 })!;
         text.Typeface = custom;
-        float widthAtOne = ((Text)text.RenderableComponent).WrappedTextWidth;
+        float widthAtOne = ((Text)text.RenderableComponent!).WrappedTextWidth;
         creator.RequestedSizes.Clear();
 
         SystemManagers.GlobalFontScale = 2;
         text.UpdateLayout();
 
-        ((Text)text.RenderableComponent).BitmapFont.ShouldBeSameAs(custom);
-        ((Text)text.RenderableComponent).WrappedTextWidth.ShouldBe(widthAtOne * 2);
+        ((Text)text.RenderableComponent!).BitmapFont.ShouldBeSameAs(custom);
+        ((Text)text.RenderableComponent!).WrappedTextWidth.ShouldBe(widthAtOne * 2);
         creator.RequestedSizes.ShouldBeEmpty();
     }
 

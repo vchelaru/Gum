@@ -88,7 +88,7 @@ public class TextGlobalFontScaleSizeTests : BaseTestClass
                     Configure(text, size, lengths, string.Format(CultureInfo.InvariantCulture, format, runSize));
                     drawn = text;
                 });
-                Text renderable = (Text)drawn!.RenderableComponent;
+                Text renderable = (Text)drawn!.RenderableComponent!;
                 measured = FormattableString.Invariant(
                     $"{string.Join("|", renderable.WrappedText)} {drawn.AbsoluteHeight:0.##} {renderable.WrappedTextWidth:0.##} font {renderable.Font.BaseSize}");
                 return pixels;
@@ -110,13 +110,13 @@ public class TextGlobalFontScaleSizeTests : BaseTestClass
         CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
         TextRuntime text = new();
         Configure(text, 17, 1, "Wave");
-        float widthAtOne = ((Text)text.RenderableComponent).WrappedTextWidth;
+        float widthAtOne = ((Text)text.RenderableComponent!).WrappedTextWidth;
 
         SystemManagers.GlobalFontScale = 1.5f;
         text.UpdateLayout();
 
-        ((Text)text.RenderableComponent).WrappedTextWidth.ShouldBe(widthAtOne * 1.5f, tolerance: 0.01f);
-        ((Text)text.RenderableComponent).NominalFontScale.ShouldBe(1.5f);
+        ((Text)text.RenderableComponent!).WrappedTextWidth.ShouldBe(widthAtOne * 1.5f, tolerance: 0.01f);
+        ((Text)text.RenderableComponent!).NominalFontScale.ShouldBe(1.5f);
         creator.RequestedSizes.ShouldContain(25.5f);
         creator.RequestedSizes.Clear();
         text.UpdateLayout();
@@ -131,7 +131,7 @@ public class TextGlobalFontScaleSizeTests : BaseTestClass
         CustomSetPropertyOnRenderable.InMemoryFontCreator = new RecordingFontCreator();
         TextRuntime text = new();
         Configure(text, 16, 1, "Ride the wave to the end");
-        Text renderable = (Text)text.RenderableComponent;
+        Text renderable = (Text)text.RenderableComponent!;
         uint textureAtOne = renderable.Font.Texture.Id;
         float heightAtOne = text.AbsoluteHeight;
 
