@@ -17,7 +17,9 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
 1. **Create.** `gumcli new MyProject` makes `MyProject/MyProject.gumj` with all
    the Forms controls. Skip it for an existing project.
 2. **Look.** `gumcli describe MyProject.gumj` lists the elements. Add an element,
-   and `--instance <name>`, to see variables with their types and values.
+   and `--instance <name>`, to see variables with their types and values. `--short`
+   lists only what was set there. `--state ButtonCategory/Pushed` lists what a state
+   sets, and `--state Default` on a screen everything the screen sets.
 3. **Edit.** Write an operations file and run
    `gumcli edit MyProject.gumj ops.json`. Read `gumcli edit --help` first: it has
    a complete example and explains units, anchors, states and copying.
@@ -57,6 +59,8 @@ of deleted or renamed elements.
   in that state. Give each state of the category its own line.
 - **For your own control, `addBehavior` creates the states.** `ButtonBehavior` adds
   `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
+  `gumcli describe MyProject.gumj SliderBehavior` lists the instances and states a
+  control needs.
 - **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
   so a later size change is one edit.
 
