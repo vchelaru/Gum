@@ -7,8 +7,9 @@ using Gum.Dialogs;
 using Gum.Logic;
 using Gum.Managers;
 using Gum.Plugins.AlignmentButtons;
+using Gum.ProjectServices.Editing;
+using Gum.Wireframe;
 using Microsoft.Extensions.DependencyInjection;
-using RenderingLibrary.Graphics;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -92,7 +93,7 @@ public class AlignmentDuringAnimationPreviewScenarioTests
         List<string> statesBefore = Describe(button);
         List<string> previewBefore = Describe(preview);
 
-        Service<CommonControlLogic>().SetXValues(HorizontalAlignment.Right, PositionUnitType.PixelsFromRight);
+        Service<CommonControlLogic>().SetValues(AlignmentValues.For(Anchor.Right, margin: 0));
 
         bool previewChanged = !Describe(preview).SequenceEqual(previewBefore);
         bool realStatesChanged = !Describe(button).SequenceEqual(statesBefore);
