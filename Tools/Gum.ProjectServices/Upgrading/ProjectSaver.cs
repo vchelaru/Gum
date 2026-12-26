@@ -26,27 +26,27 @@ public class ProjectSaver : IProjectSaver
     }
 
     /// <inheritdoc/>
-    public void Save(GumProjectSave project, string projectPath)
+    public IReadOnlyList<ElementSave> Save(GumProjectSave project, string projectPath)
     {
         SortVariables(project);
         List<FilePath> files = GetElementFiles(project, projectPath).Append(new FilePath(projectPath)).ToList();
-        WriteOrRestore(files, () => project.Save(projectPath, saveElements: true));
+        Dictionary<FilePath, byte[]?> before = WriteOrRestore(files, () => project.Save(projectPath, saveElements: true));
+        return GetChangedElements(project, projectPath, before);
     }
 
     /// <inheritdoc/>
-    public void SaveChanges(GumProjectSave project, string projectPath, ProjectContents before)
+    public IReadOnlyList<ElementSave> SaveChanges(GumProjectSave project, string projectPath, ProjectContents before)
     {
         // Raising the version can change what a file that lacks a value means, so every file is written.
         if (project.Version != before.Version)
         {
-            Save(project, projectPath);
-            return;
+            return Save(project, projectPath);
         }
 
         List<KeyValuePair<FilePath, byte[]>> changed = GetContents(project, projectPath).Files
             .Where(file => !before.Files.TryGetValue(file.Key, out byte[]? old) || !old.AsSpan().SequenceEqual(file.Value))
             .ToList();
-        WriteOrRestore(changed.Select(file => file.Key).ToList(), () =>
+        Dictionary<FilePath, byte[]?> onDisk = WriteOrRestore(changed.Select(file => file.Key).ToList(), () =>
         {
             foreach ((FilePath file, byte[] content) in changed)
             {
@@ -54,6 +54,7 @@ public class ProjectSaver : IProjectSaver
                 FileManager.WriteBytesIfChanged(file.FullPath, content);
             }
         });
+        return GetChangedElements(project, projectPath, onDisk);
     }
 
     /// <inheritdoc/>
@@ -85,7 +86,7 @@ public class ProjectSaver : IProjectSaver
     }
 
     // Runs write, which writes the given files. When it fails, each of them goes back to what it was.
-    private void WriteOrRestore(List<FilePath> files, Action write)
+    private Dictionary<FilePath, byte[]?> WriteOrRestore(List<FilePath> files, Action write)
     {
         Dictionary<FilePath, byte[]?> before = files.ToDictionary(
             file => file, file => File.Exists(file.FullPath) ? File.ReadAllBytes(file.FullPath) : null);
@@ -113,6 +114,7 @@ public class ProjectSaver : IProjectSaver
         {
             _fileWatchIgnoreList!.RecordWrittenContent(file);
         }
+        return before;
     }
 
     /// <inheritdoc/>
@@ -122,6 +124,15 @@ public class ProjectSaver : IProjectSaver
     private static FilePath GetElementFile(ElementSave element, string projectPath) =>
         new FilePath(FileManager.GetDirectory(projectPath) + element.Subfolder + "/" + element.Name + "."
             + element.GetFileExtension(GumProjectSave.IsJsonFormat(projectPath)));
+
+    private static List<ElementSave> GetChangedElements(
+        GumProjectSave project, string projectPath, Dictionary<FilePath, byte[]?> before) =>
+        project.AllElements.Where(element => HasChanged(GetElementFile(element, projectPath), before)).ToList();
+
+    // An element whose file is missing from the project is not written.
+    private static bool HasChanged(FilePath file, Dictionary<FilePath, byte[]?> before) =>
+        before.TryGetValue(file, out byte[]? content) && File.Exists(file.FullPath)
+        && (content == null || !File.ReadAllBytes(file.FullPath).AsSpan().SequenceEqual(content));
 
     // Only a file whose content changed is written again, so one that could not be written is not a second failure.
     private static List<string> Restore(Dictionary<FilePath, byte[]?> before)

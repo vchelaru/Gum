@@ -168,7 +168,7 @@ A `Parent` names another instance in the same element. When a component exposes 
 `setVariable` only sets variables the element's type defines. To create a new variable, use `addVariable`.
 {% endhint %}
 
-When a size you set is not in pixels, `edit` prints what the number means:
+When a size you set looks like pixels but its units are not, `edit` prints what the number means:
 
 ```
 Hud: PlayButton.Height = 40 (PlayButton.HeightUnits = RelativeToChildren: pixels added to the size of its content, 0 fits the content)
@@ -493,8 +493,11 @@ Output on success:
 
 ```
 No errors found.
+Also changed 31 elements the edit does not name: Controls/ButtonClose, Controls/ButtonConfirm, Controls/ButtonDeny, Controls/ButtonIcon, Controls/ButtonStandard and 26 more
 Saved /full/path/to/MyProject/MyProject.gumj
 ```
+
+The second line is there when the edit reaches other elements, for example through variable references.
 
 An operation that cannot apply prints its position in the list, its element and its variable to stderr:
 

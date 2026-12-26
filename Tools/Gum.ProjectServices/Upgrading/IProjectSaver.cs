@@ -12,7 +12,8 @@ public interface IProjectSaver
     /// every element to <paramref name="projectPath"/>. When a write fails, every file goes back to what it was and
     /// the exception is rethrown.
     /// </summary>
-    void Save(GumProjectSave project, string projectPath);
+    /// <returns>The elements whose file is new or has other content than before.</returns>
+    IReadOnlyList<ElementSave> Save(GumProjectSave project, string projectPath);
 
     /// <summary>
     /// Saves as <see cref="Save"/> does, but writes only the files whose content differs from
@@ -22,7 +23,8 @@ public interface IProjectSaver
     /// <param name="project">The edited project.</param>
     /// <param name="projectPath">The project file, which the project was loaded from.</param>
     /// <param name="before">What <see cref="GetContents"/> returned before the edit.</param>
-    void SaveChanges(GumProjectSave project, string projectPath, ProjectContents before);
+    /// <returns>The elements whose file is new or has other content than before.</returns>
+    IReadOnlyList<ElementSave> SaveChanges(GumProjectSave project, string projectPath, ProjectContents before);
 
     /// <summary>
     /// What <see cref="Save"/> would write now, without writing it. Taken from a project that was just loaded, it

@@ -52,8 +52,7 @@ public static class ScreenshotCommand
             "Size of the output image as WIDTHxHEIGHT, such as 1280x720, instead of --width and --height. Repeat it for one "
                 + "image per size, each with the size in its file name (Hud_1280x720.png).");
 
-        Option<bool> zoomOption = new Option<bool>(
-            "--zoom",
+        Option<bool> zoomOption = RenderOptions.CreateZoomOption(
             "Show the element as a game that calls GumUI.EnableZoomToWindow() does in a window of the given size: "
                 + "zoomed from the project canvas size, by height. Needs --size, or --width and --height.");
 
@@ -136,9 +135,8 @@ public static class ScreenshotCommand
             Console.Error.WriteLine("error: --size cannot be combined with --width or --height.");
             return 2;
         }
-        if (zoom && sizes.Count == 0 && (width == null || height == null))
+        if (!RenderOptions.HasSizeForZoom(zoom, sizes.Count > 0 || (width != null && height != null)))
         {
-            Console.Error.WriteLine("error: --zoom needs the window's size: add --size, such as --size 1920x1080.");
             return 2;
         }
 

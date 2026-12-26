@@ -44,7 +44,7 @@ After editing a project by hand or with other tools, validate it before trusting
 Generated code that compiles is not proof the UI looks right. Rendering the result to an image gives the agent something concrete to inspect — and, with a multimodal model, to actually "see."
 
 * [`screenshot`](../cli/screenshot.md) — render a Screen or Component to a PNG. An agent can open the PNG to confirm the layout matches intent. Repeat `--size` to check several window sizes at once.
-* [`layout`](../cli/layout.md): print where each instance ends up, and which ones reach outside the canvas or their parent.
+* [`layout`](../cli/layout.md): print where each instance ends up, which ones reach outside the canvas or their parent, and which texts don't fit.
 * [`diff-screenshots`](../cli/diff-screenshots.md) — render every Screen and Component via both `monogame` and `raylib` and report any mismatch, so a raylib-specific rendering bug doesn't slip through if the project targets both.
 * [`svg`](../cli/svg.md) — render to SVG when a vector format is preferred.
 

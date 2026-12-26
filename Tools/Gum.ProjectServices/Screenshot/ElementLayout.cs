@@ -17,8 +17,9 @@ namespace Gum.ProjectServices.Screenshot;
 /// <param name="CanvasHeight">The height of the canvas the element was laid out in.</param>
 /// <param name="Bounds">The element's own rectangle, which for a Screen is the canvas.</param>
 /// <param name="Instances">The element's instances in order, inherited ones included.</param>
+/// <param name="TextProblems">The texts that do not fit as drawn, those inside component instances included.</param>
 public record ElementLayout(string Element, float CanvasWidth, float CanvasHeight, LayoutRectangle Bounds,
-    IReadOnlyList<InstanceLayout> Instances)
+    IReadOnlyList<InstanceLayout> Instances, IReadOnlyList<TextProblem> TextProblems)
 {
     /// <summary>
     /// Reads the layout of <paramref name="element"/>, which must already be laid out.
@@ -42,7 +43,8 @@ public record ElementLayout(string Element, float CanvasWidth, float CanvasHeigh
                 rectangle, rectangle?.GetOverflow(canvas),
                 parentRectangle == null || parentRectangle == canvas ? null : rectangle?.GetOverflow(parentRectangle)));
         }
-        return new ElementLayout(elementName, canvas.Width, canvas.Height, LayoutRectangle.Of(element), instances);
+        return new ElementLayout(elementName, canvas.Width, canvas.Height, LayoutRectangle.Of(element), instances,
+            TextFit.Find(elementName, element));
     }
 
     // A parent inside a component instance, such as a list's inner panel, is named through that instance: List.InnerPanel.

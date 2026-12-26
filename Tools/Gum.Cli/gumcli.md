@@ -168,13 +168,14 @@ gumcli screenshot MyProject.gumj Popup --animation FadeIn --output fadein.gif --
 - `--backend` selects the rendering backend: `monogame` (default, DesktopGL) or `raylib`. Fonts, textures, and anti-aliasing match a live game using that same backend
 - Exit code `0` = success, `1` = render error, `2` = project file not found or unknown `--backend` value
 
-### `gumcli layout <project.gumj> <element> [--size <WxH>]... [--set <Name=Value>]... [--backend <name>] [--json]`
+### `gumcli layout <project.gumj> <element> [--size <WxH>]... [--zoom] [--set <Name=Value>]... [--backend <name>] [--json]`
 
-Prints the final position and size of each instance, laid out as `screenshot` does, and names the ones that reach outside the canvas or their parent.
+Prints the final position and size of each instance, laid out as `screenshot` does, and names the ones that reach outside the canvas or their parent and the texts with a broken word or a cut off end.
 
 ```
 gumcli layout MyProject.gumj MainMenu
 gumcli layout MyProject.gumj MainMenu --size 1280x720 --size 2560x1080 --json
+gumcli layout MyProject.gumj MainMenu --zoom --size 2532x1170
 ```
 
 - Exit code `0` = printed, also when something is outside, `1` = unknown element or a `--set` that cannot apply, `2` = project file not found or invalid option

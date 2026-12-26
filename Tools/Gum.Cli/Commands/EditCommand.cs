@@ -130,11 +130,12 @@ public static class EditCommand
             return 1;
         }
 
+        IReadOnlyList<ElementSave> changedElements;
         try
         {
             // Sidecars first: a failed write leaves the project unsaved, and a failed project save puts them back.
             pendingAnimations.Save(project);
-            saver.SaveChanges(project, fullPath, loadedContents);
+            changedElements = saver.SaveChanges(project, fullPath, loadedContents);
 
             // Removed elements' files go only once the saved project no longer references them, so a failed save
             // leaves every file in place. A file a later operation wrote again (remove, then add the same name) stays.
@@ -163,12 +164,26 @@ public static class EditCommand
         {
             notesWriter.WriteLine(note);
         }
+        List<string> alsoChanged = changedElements.Except(editResult.NamedElements).Select(element => element.Name).ToList();
+        if (alsoChanged.Count > 0)
+        {
+            notesWriter.WriteLine(DescribeAlsoChanged(alsoChanged));
+        }
         if (!json)
         {
             Console.WriteLine($"Saved {fullPath}");
         }
         WriteUpgradeReport(editResult.UpgradeReport);
         return 0;
+    }
+
+    // References, inheritance and renames reach elements the operations never name.
+    private static string DescribeAlsoChanged(List<string> names)
+    {
+        const int maxNames = 5;
+        string listed = string.Join(", ", names.Take(maxNames));
+        string more = names.Count > maxNames ? $" and {names.Count - maxNames} more" : "";
+        return $"Also changed {names.Count} {(names.Count == 1 ? "element" : "elements")} the edit does not name: {listed}{more}";
     }
 
     // On stderr, so --json output stays a JSON document.
