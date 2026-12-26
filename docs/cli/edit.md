@@ -117,6 +117,16 @@ Some values set others too, as in the tool, and `edit` prints them:
 A `SourceFile` of a type Gum cannot show fails. A `Font` can be a font file, and a full path is stored relative to the project.
 
 {% hint style="info" %}
+Setting a color as one value is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+A color the tool shows as one row, such as `Color`, `FillColor` or `StrokeColor`, takes a hex value like the row's hex box: `"#5C3E2C"`. It sets the red, green and blue variables. `"#5C3E2C80"` also sets the alpha.
+
+```json
+{ "op": "setVariable", "element": "Hud", "name": "Panel.FillColor", "value": "#5C3E2C" }
+```
+
+{% hint style="info" %}
 Setting `Points` is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
@@ -147,6 +157,7 @@ Hud: PlayButton.Height = 40 (PlayButton.HeightUnits = RelativeToChildren: pixels
 ```json
 { "op": "setVariables", "element": "Hud", "instance": "Score", "anchor": "Top", "margin": 16, "values": { "Text": "0", "FontSize": 24 } }
 { "op": "setVariables", "element": "Hud", "instance": ["PlayButton", "QuitButton"], "add": { "Width": 20 } }
+{ "op": "setVariables", "element": "Hud", "instance": ["PlayButton", "QuitButton"], "multiply": { "Width": 1.2 } }
 ```
 
 Sets several variables in one operation, with the same rules as `setVariable`.
@@ -154,6 +165,7 @@ Sets several variables in one operation, with the same rules as `setVariable`.
 - `instance`: One instance or a list. Without it, names are written as in `setVariable`, such as `Width` or `Score.Text`.
 - `values`: The variables and their new values.
 - `add`: Numbers to add to the current values. A negative number subtracts. `edit` prints each value before and after.
+- `multiply`: Numbers to multiply the current values by, printed the same way. A whole-number variable drops the fraction. `multiply` goes before `add`.
 - `anchor`: `TopLeft`, `Top`, `TopRight`, `Left`, `Center`, `Right`, `BottomLeft`, `Bottom`, `BottomRight`, `CenterHorizontally` or `CenterVertically`.
 - `dock`: `Top`, `Left`, `Fill`, `Right`, `Bottom`, `FillHorizontally`, `FillVertically` or `SizeToChildren`.
 - `margin`: Pixels to keep free at the edges that `anchor` or `dock` uses, like **Margin** in the tool's **Alignment** tab.
@@ -458,10 +470,10 @@ No errors found.
 Saved /full/path/to/MyProject/MyProject.gumj
 ```
 
-An operation that cannot apply prints its position in the list to stderr:
+An operation that cannot apply prints its position in the list, its element and its variable to stderr:
 
 ```
-error: operations[3] (setVariable): Hud has no variable named Widht.
+error: operations[3] (setVariable "Hud" "Widht"): "Hud" has no variable named "Widht".
 ```
 
 ## Exit Codes

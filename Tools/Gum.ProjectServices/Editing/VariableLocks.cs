@@ -9,13 +9,14 @@ using System.Linq;
 
 namespace Gum.ProjectServices.Editing;
 
-/// <summary>What keeps a variable from being edited. Exactly one of the values is set.</summary>
+/// <summary>What keeps a variable from being edited: one of the first four values.</summary>
 /// <param name="Setter">The reference line that sets the variable.</param>
 /// <param name="ForcedCategory">The category with a state that is always applied on top of the edited state.</param>
 /// <param name="LockedInstance">The instance whose <see cref="InstanceSave.Locked"/> is on.</param>
 /// <param name="InheritedInstance">The instance whose name and type come from the base element.</param>
+/// <param name="CategoryOwner">The element that has <paramref name="ForcedCategory"/>.</param>
 public sealed record VariableLock(ReferenceSetter? Setter = null, StateSaveCategory? ForcedCategory = null, InstanceSave? LockedInstance = null,
-    InstanceSave? InheritedInstance = null)
+    InstanceSave? InheritedInstance = null, ElementSave? CategoryOwner = null)
 {
     /// <summary>What locks the variable, as the end of a sentence that says it can't be set.</summary>
     public string Describe()
@@ -30,7 +31,9 @@ public sealed record VariableLock(ReferenceSetter? Setter = null, StateSaveCateg
         }
         if (ForcedCategory != null)
         {
-            return $"a \"{ForcedCategory.Name}\" state is always applied on top of this state and sets it.";
+            return $"a \"{ForcedCategory.Name}\" state is always applied on top of this state and sets it. "
+                + $"Edit it in the \"{ForcedCategory.Name}\" states{(CategoryOwner == null ? "" : $" of \"{CategoryOwner.Name}\"")}: "
+                + $"{string.Join(", ", ForcedCategory.States.Select(state => state.Name))}.";
         }
         ReferenceListDeclaration declaration = Setter!.Declaration;
         string? instanceName = VariableSave.GetSourceObject(declaration.List.Name);
@@ -96,8 +99,16 @@ public class VariableLocks
 
         _forced ??= BehaviorToolOnlyReferencesApplier.GetVariablesSetByForcedCategories(_element, _state, _instance);
         string qualifiedName = _instance == null ? variableName : _instance.Name + "." + variableName;
-        return _forced.TryGetValue(qualifiedName, out StateSaveCategory? category) ? new VariableLock(ForcedCategory: category) : null;
+        return _forced.TryGetValue(qualifiedName, out StateSaveCategory? category)
+            ? new VariableLock(ForcedCategory: category, CategoryOwner: FindOwner(category))
+            : null;
     }
+
+    // An instance's look comes from a category of its type.
+    private ElementSave? FindOwner(StateSaveCategory category) =>
+        new[] { _element, _shownElement }.OfType<ElementSave>()
+            .SelectMany(element => new[] { element }.Concat(ObjectFinder.Self.GetBaseElements(element)))
+            .FirstOrDefault(element => element.Categories.Contains(category));
 
     /// <summary>Whether <paramref name="variableName"/> can't be edited.</summary>
     public bool IsLocked(string variableName) => Find(variableName) != null;

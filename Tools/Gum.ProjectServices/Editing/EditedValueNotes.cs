@@ -99,7 +99,9 @@ internal sealed class EditedValueNotes
             }
             SizeUnits? units = DimensionUnits.Find(edited.Element, edited.State, edited.Name);
             bool isRelativeChange = _valuesBefore.TryGetValue(edited, out object? before);
-            bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute;
+            // 0 pixels more than the content is what fits it, so nobody needs the reminder.
+            bool fitsContent = units?.Units == DimensionUnitType.RelativeToChildren && value is 0f;
+            bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute && !fitsContent;
             if (value == null || (!isRelativeChange && !showsUnits))
             {
                 continue;

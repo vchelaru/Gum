@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Gum.ColorPicking;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -95,6 +98,41 @@ internal class VariableValueConverter
             return (exposed.Name, element.GetInstance(exposed.SourceObject!));
         }
         return (requestedName, null);
+    }
+
+    /// <summary>
+    /// The channels <paramref name="requestedName"/> stands for when it names a color row of the Variables tab, such as
+    /// <c>Play.FillColor</c> for <c>Play.FillRed</c>, <c>Play.FillGreen</c> and <c>Play.FillBlue</c>, with the name of its
+    /// alpha when it has one. Null when it is not a color, or is a variable itself.
+    /// </summary>
+    public (IReadOnlyList<string> Channels, string? Alpha)? FindColor(ElementSave element, string requestedName)
+    {
+        string rootName = VariableSave.GetRootName(requestedName);
+        if (FindTypeElement(element, requestedName) is not { } typeElement || IsDefined(rootName, typeElement)
+            || !ElementSaveExtensions.TryGetColorChannelNames(rootName, out IReadOnlyList<string> channels, out string alpha)
+            || !channels.All(channel => IsDefined(channel, typeElement)))
+        {
+            return null;
+        }
+        string prefix = requestedName.Substring(0, requestedName.Length - rootName.Length);
+        return (channels.Select(channel => prefix + channel).ToList(), IsDefined(alpha, typeElement) ? prefix + alpha : null);
+    }
+
+    /// <summary>Reads a hex color for the color row <paramref name="displayName"/>.</summary>
+    /// <param name="alphaName">The color's alpha variable, or null when it has none.</param>
+    public static HexColorParseResult ParseColor(JsonElement value, string? alphaName, string displayName)
+    {
+        HexColorParseResult color = value.ValueKind == JsonValueKind.String ? HexColor.Parse(value.GetString()) : default;
+        if (!color.IsValid)
+        {
+            throw new EditException($"{value.GetRawText()} is not a color for \"{displayName}\". Use \"#RRGGBB\""
+                + (alphaName == null ? "." : $", or \"#RRGGBBAA\" to set \"{alphaName}\" too."));
+        }
+        if (color.Alpha != null && alphaName == null)
+        {
+            throw new EditException($"\"{displayName}\" has no alpha, so it cannot be set to {value.GetRawText()}. Use \"#RRGGBB\".");
+        }
+        return color;
     }
 
     private bool IsDefined(string rootName, ElementSave typeElement) =>
@@ -242,4 +280,7 @@ internal sealed class EditException : Exception
     public EditException(string message) : base(message)
     {
     }
+
+    /// <summary>The variable that failed, as the user named it, when the operation sets several.</summary>
+    public string? VariableName { get; set; }
 }

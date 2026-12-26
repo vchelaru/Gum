@@ -67,7 +67,11 @@ public partial class ProjectEditService
     // Setting a SourceFile can set the TextureAddress, which sets the coordinates.
     private int GetSetOrder(ElementSave element, string requestedName)
     {
-        (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
+        if (_values.FindColor(element, requestedName) != null)
+        {
+            return 2;
+        }
+        (string variableName, InstanceSave? instance) = NameInErrors(requestedName, () => _values.ResolveVariable(element, requestedName, "set"));
         return new VariableBehindName(VariableSave.GetRootName(variableName), instance).RootName switch
         {
             "SourceFile" => 0,

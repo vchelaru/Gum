@@ -8,15 +8,19 @@ namespace Gum.ColorPicking;
 /// <param name="Red">The red channel; meaningful only when <paramref name="IsValid"/>.</param>
 /// <param name="Green">The green channel; meaningful only when <paramref name="IsValid"/>.</param>
 /// <param name="Blue">The blue channel; meaningful only when <paramref name="IsValid"/>.</param>
-/// <param name="AlphaIgnored">True when the text carried alpha digits (#RRGGBBAA), which the picker does not use.</param>
-public readonly record struct HexColorParseResult(bool IsValid, byte Red, byte Green, byte Blue, bool AlphaIgnored);
+/// <param name="Alpha">The alpha digits of #RRGGBBAA, or null when the text has none.</param>
+public readonly record struct HexColorParseResult(bool IsValid, byte Red, byte Green, byte Blue, byte? Alpha)
+{
+    /// <summary>True when the text carried alpha digits, which the picker does not use.</summary>
+    public bool AlphaIgnored => Alpha != null;
+}
 
-/// <summary>Parses and formats the color picker's hex field. Alpha is never part of the picked color.</summary>
+/// <summary>Parses and formats hex colors, for the color picker's hex field and <c>gumcli edit</c>.</summary>
 public static class HexColor
 {
     /// <summary>
     /// Parses #RGB, #RRGGBB or #RRGGBBAA, with or without the leading #, in any case, ignoring
-    /// surrounding whitespace. The alpha digits of #RRGGBBAA are dropped and reported.
+    /// surrounding whitespace. The picker drops the alpha digits of #RRGGBBAA and says so.
     /// </summary>
     public static HexColorParseResult Parse(string? text)
     {
@@ -46,7 +50,7 @@ public static class HexColor
         byte red = ParseByte(digits, 0);
         byte green = ParseByte(digits, 2);
         byte blue = ParseByte(digits, 4);
-        return new HexColorParseResult(true, red, green, blue, AlphaIgnored: digits.Length == 8);
+        return new HexColorParseResult(true, red, green, blue, digits.Length == 8 ? ParseByte(digits, 6) : null);
     }
 
     /// <summary>
