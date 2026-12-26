@@ -45,8 +45,9 @@ public partial class Cursor
         state.RightButton = Raylib.IsMouseButtonDown(MouseButton.Right) ? ButtonState.Pressed : ButtonState.Released;
         // raylib reports this frame's wheel movement in notches; the mouse state carries the running
         // total in 120-unit detents, as on every other host, and ScrollWheelChange is the difference.
+        // Rounded down, not toward zero, so a whole notch is 120 units from any total.
         _scrollWheelUnits += Raylib.GetMouseWheelMoveV().Y * 120;
-        state.ScrollWheelValue = (int)_scrollWheelUnits;
+        state.ScrollWheelValue = (int)Math.Floor(_scrollWheelUnits);
 
         return state;
     }
