@@ -351,6 +351,10 @@ public class FormsUtilities
     /// </summary>
     public static IReadOnlyList<GraphicalUiElement> LastEventRoots => _lastEventRoots;
 
+    // Hit-tests the last Update's roots with a cursor other than the one that drives the UI.
+    internal static InteractiveGue? FindVisualOver(ICursor cursor) =>
+        GueInteractiveExtensionMethods.FindVisualOver(_lastEventRoots, cursor);
+
     // Per service (#8473): read after Update for diagnostics, so it must answer for the service asking.
     static List<GraphicalUiElement> _lastEventRoots => GumContext.Own?.LastEventRoots ?? _processWideLastEventRoots;
     static readonly List<GraphicalUiElement> _processWideLastEventRoots = new List<GraphicalUiElement>();

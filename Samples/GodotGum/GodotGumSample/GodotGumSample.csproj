@@ -1,0 +1,17 @@
+<!-- The Sdk version must match the Godot editor and the GodotSharp version in Runtimes/GodotGum. -->
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<EnableDynamicLoading>true</EnableDynamicLoading>
+		<Nullable>enable</Nullable>
+		<RootNamespace>GodotGumSample</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Godot exports with configurations of its own (ExportDebug, ExportRelease), which Gum's projects don't have. -->
+		<ProjectReference Include="..\..\..\Runtimes\GodotGum\GodotGum.csproj" SetConfiguration="Configuration=Release" Condition="'$(Configuration)' != 'Debug'" />
+		<ProjectReference Include="..\..\..\Runtimes\GodotGum\GodotGum.csproj" Condition="'$(Configuration)' == 'Debug'" />
+	</ItemGroup>
+
+</Project>

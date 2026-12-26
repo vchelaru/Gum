@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Main.cs" id="1_main"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="GodotPanel" type="VBoxContainer" parent="."]
+offset_left = 560.0
+offset_top = 40.0
+offset_right = 840.0
+offset_bottom = 160.0
+
+[node name="GodotLabel" type="Label" parent="GodotPanel"]
+text = "Godot's own controls"
+
+[node name="GodotLineEdit" type="LineEdit" parent="GodotPanel"]
+placeholder_text = "A Godot LineEdit"
+
+[node name="GodotButton" type="Button" parent="GodotPanel"]
+text = "A Godot Button"

@@ -213,6 +213,8 @@
 		<InternalsVisibleTo Include="Gum.Unity" />
 		<InternalsVisibleTo Include="Sdl3Gum" />
 		<InternalsVisibleTo Include="Sdl3Gum.Tests" />
+		<InternalsVisibleTo Include="GodotGum" />
+		<InternalsVisibleTo Include="GodotGum.Tests" />
 	</ItemGroup>
 
 	<Import Project="..\RuntimePackage.Analyzers.props" />
