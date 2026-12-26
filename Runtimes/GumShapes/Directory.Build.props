@@ -89,8 +89,10 @@
 
       Bumped from 0.11.1 to 0.12.1-alpha for issue #9895 (0.12 adds the masks and layers that Lottie
       playback needs).
+
+      Bumped from 0.12.1-alpha to 0.12.2-alpha (paths that change every frame, such as Lottie's, draw faster).
     -->
-    <AposShapesVersion>0.12.1-alpha</AposShapesVersion>
+    <AposShapesVersion>0.12.2-alpha</AposShapesVersion>
   </PropertyGroup>
 
   <!--
