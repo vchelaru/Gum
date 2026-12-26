@@ -84,8 +84,12 @@ public static class GumJsonFileSerializer
             Directory.CreateDirectory(directory);
         }
 
-        byte[] bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
+        byte[] bytes = GetFileBytes(json);
         ToolsUtilities.FileManager.WriteBytesIfChanged(fileName, bytes);
         return bytes;
     }
+
+    /// <summary>The bytes <see cref="WriteToFile"/> writes for <paramref name="json"/>.</summary>
+    public static byte[] GetFileBytes(string json) =>
+        new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
 }

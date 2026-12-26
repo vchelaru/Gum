@@ -7,6 +7,8 @@ gumcli edit --schema [--json]
 
 Applies a list of changes from a JSON file to a project and saves it in the same format the **Gum** tool writes. Each change goes through the same code the tool runs when you make that change by hand, so a misspelled variable name fails instead of writing a file Gum cannot use.
 
+`edit` writes only the files your changes reach and leaves every other file as it is. Raising `Version` writes the whole project, as the upgrade in the tool does. To rewrite every file in the current format, use [resave](resave.md).
+
 ## Options
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file

@@ -57,6 +57,9 @@ public class ProjectVersionUpgraderTests : BaseTestClass
     {
         _test.AddInstance("Title", "Text", "Text", "Hello");
         _test.SaveAtVersion(2);
+        // A file that only a save of the whole project changes.
+        string screen = Path.Combine(_test.Folder, "Screens", "MainScreen.gusx");
+        File.AppendAllText(screen, "\n");
         Dictionary<string, string> original = _test.ReadFiles();
         UpgradeTestProject.CreateUpgrader().Upgrade(_test.FilePath, GumProjectSave.NativeVersion).ShouldBeNull();
         Dictionary<string, string> upgraded = _test.ReadFiles();
@@ -67,9 +70,11 @@ public class ProjectVersionUpgraderTests : BaseTestClass
 
         GumProjectSave project = new ProjectLoader().Load(_test.FilePath).Project!;
         ObjectFinder.Self.GumProjectSave = project;
+        ProjectSaver saver = new ProjectSaver(new StateVariableSorter());
+        ProjectContents loaded = saver.GetContents(project, _test.FilePath);
         using JsonDocument value = JsonDocument.Parse(GumProjectSave.NativeVersion.ToString());
         ProjectPropertySetter.Set(project, "Version", value.RootElement);
-        new ProjectSaver(new StateVariableSorter()).Save(project, _test.FilePath);
+        saver.SaveChanges(project, _test.FilePath, loaded);
 
         _test.ReadFiles().ShouldBe(upgraded);
     }

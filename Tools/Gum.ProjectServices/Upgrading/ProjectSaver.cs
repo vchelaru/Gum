@@ -28,12 +28,65 @@ public class ProjectSaver : IProjectSaver
     /// <inheritdoc/>
     public void Save(GumProjectSave project, string projectPath)
     {
+        SortVariables(project);
+        List<FilePath> files = GetElementFiles(project, projectPath).Append(new FilePath(projectPath)).ToList();
+        WriteOrRestore(files, () => project.Save(projectPath, saveElements: true));
+    }
+
+    /// <inheritdoc/>
+    public void SaveChanges(GumProjectSave project, string projectPath, ProjectContents before)
+    {
+        // Raising the version can change what a file that lacks a value means, so every file is written.
+        if (project.Version != before.Version)
+        {
+            Save(project, projectPath);
+            return;
+        }
+
+        List<KeyValuePair<FilePath, byte[]>> changed = GetContents(project, projectPath).Files
+            .Where(file => !before.Files.TryGetValue(file.Key, out byte[]? old) || !old.AsSpan().SequenceEqual(file.Value))
+            .ToList();
+        WriteOrRestore(changed.Select(file => file.Key).ToList(), () =>
+        {
+            foreach ((FilePath file, byte[] content) in changed)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file.FullPath)!);
+                FileManager.WriteBytesIfChanged(file.FullPath, content);
+            }
+        });
+    }
+
+    /// <inheritdoc/>
+    public ProjectContents GetContents(GumProjectSave project, string projectPath)
+    {
+        SortVariables(project);
+        project.SortElementsAndReferencesByName();
+
+        bool isJsonFormat = GumProjectSave.IsJsonFormat(projectPath);
+        bool useCompact = project.Version >= (int)GumProjectSave.GumxVersions.AttributeVersion;
+        Dictionary<FilePath, byte[]> files = new Dictionary<FilePath, byte[]>
+        {
+            [new FilePath(projectPath)] = project.GetFileBytes(isJsonFormat)
+        };
+        // As GumProjectSave.Save, which does not recreate a missing file.
+        foreach (ElementSave element in project.AllElements.Where(element => !element.IsSourceFileMissing))
+        {
+            files[GetElementFile(element, projectPath)] = element.GetFileBytes(isJsonFormat, useCompact);
+        }
+        return new ProjectContents(project.Version, files);
+    }
+
+    private void SortVariables(GumProjectSave project)
+    {
         foreach (ElementSave element in project.Screens.Concat<ElementSave>(project.Components))
         {
             _sorter.SortStateVariables(element);
         }
+    }
 
-        List<FilePath> files = GetElementFiles(project, projectPath).Append(new FilePath(projectPath)).ToList();
+    // Runs write, which writes the given files. When it fails, each of them goes back to what it was.
+    private void WriteOrRestore(List<FilePath> files, Action write)
+    {
         Dictionary<FilePath, byte[]?> before = files.ToDictionary(
             file => file, file => File.Exists(file.FullPath) ? File.ReadAllBytes(file.FullPath) : null);
         foreach (FilePath file in files)
@@ -43,7 +96,7 @@ public class ProjectSaver : IProjectSaver
 
         try
         {
-            project.Save(projectPath, saveElements: true);
+            write();
         }
         catch (Exception saveError)
         {
@@ -63,14 +116,12 @@ public class ProjectSaver : IProjectSaver
     }
 
     /// <inheritdoc/>
-    public HashSet<FilePath> GetElementFiles(GumProjectSave project, string projectPath)
-    {
-        string directory = FileManager.GetDirectory(projectPath);
-        bool isJsonFormat = GumProjectSave.IsJsonFormat(projectPath);
-        return project.AllElements
-            .Select(element => new FilePath(directory + element.Subfolder + "/" + element.Name + "." + element.GetFileExtension(isJsonFormat)))
-            .ToHashSet();
-    }
+    public HashSet<FilePath> GetElementFiles(GumProjectSave project, string projectPath) =>
+        project.AllElements.Select(element => GetElementFile(element, projectPath)).ToHashSet();
+
+    private static FilePath GetElementFile(ElementSave element, string projectPath) =>
+        new FilePath(FileManager.GetDirectory(projectPath) + element.Subfolder + "/" + element.Name + "."
+            + element.GetFileExtension(GumProjectSave.IsJsonFormat(projectPath)));
 
     // Only a file whose content changed is written again, so one that could not be written is not a second failure.
     private static List<string> Restore(Dictionary<FilePath, byte[]?> before)

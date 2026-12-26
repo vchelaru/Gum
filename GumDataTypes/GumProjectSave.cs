@@ -1374,10 +1374,7 @@ public class GumProjectSave
         }
         else
         {
-            var projectSerializer = Version >= (int)GumxVersions.AttributeVersion
-                ? GumFileSerializer.GetGumProjectCompactSerializer()
-                : FileManager.GetXmlSerializer(typeof(GumProjectSave));
-            FileManager.XmlSerialize(this, fileName, projectSerializer);
+            FileManager.XmlSerialize(this, fileName, GetProjectSerializer());
         }
 
         if (saveElements)
@@ -1402,6 +1399,36 @@ public class GumProjectSave
             SaveStandardElements(directory, useCompact, isJsonFormat);
         }
     }
+
+    /// <summary>
+    /// The bytes <see cref="Save(string, bool)"/> writes for the project file in the given format, without writing it.
+    /// The lists are in the order they are in; Save sorts them first.
+    /// </summary>
+#if NET5_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Serializes this GumProjectSave instance, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+#endif
+    public byte[] GetFileBytes(bool isJsonFormat)
+    {
+        if (isJsonFormat)
+        {
+            return GumJsonFileSerializer.GetFileBytes(GumJsonFileSerializer.SerializeProject(this));
+        }
+        return FileManager.XmlSerializeToBytes(this, GetProjectSerializer());
+    }
+
+#if NET5_0_OR_GREATER
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "GumProjectSave is preserved in full by GumCommon's ILLink.Descriptors.xml (preserve=\"all\").")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+#endif
+    private XmlSerializer GetProjectSerializer() =>
+        Version >= (int)GumxVersions.AttributeVersion
+            ? GumFileSerializer.GetGumProjectCompactSerializer()
+            : FileManager.GetXmlSerializer(typeof(GumProjectSave));
 
     public void SaveStandardElements(string directory, bool useCompact = false, bool isJsonFormat = false)
     {

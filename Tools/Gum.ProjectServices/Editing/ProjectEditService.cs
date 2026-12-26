@@ -1332,15 +1332,14 @@ public partial class ProjectEditService : IProjectEditService
 
         // Every state in a category has the list when one has it, so clearing the lines of one leaves an empty list, as in the tool.
         bool keepsEmptyList = category != null && state.GetVariableListSave(listName) != null;
-        state.VariableLists.RemoveAll(item => item.Name == listName);
         if (lines.Count > 0 || keepsEmptyList)
         {
-            state.VariableLists.Add(new VariableListSave<string>
-            {
-                Name = listName,
-                Type = "string",
-                Value = lines,
-            });
+            // As the tool writes a typed edit: a list the state has keeps its place and its other properties.
+            state.SetValue(listName, lines, instance, "string");
+        }
+        else
+        {
+            state.VariableLists.RemoveAll(item => item.Name == listName);
         }
         // The same reaction the tool runs after a typed edit, without the canvas: this state, its behaviors'
         // tool-only lines, the element's other states, the elements that read this one, and references inside

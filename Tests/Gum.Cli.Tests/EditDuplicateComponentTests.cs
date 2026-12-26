@@ -106,6 +106,8 @@ public class EditDuplicateComponentTests : BaseTestClass
         animations.Save(Path.Combine(screens, "MenuAnimations.ganx"));
         File.WriteAllText(Path.Combine(screens, "Menu.codsj"), """{ "UsingStatements": "using Foo;" }""");
 
+        // Lists the animation files written above, which loading would add to elements the edit leaves alone.
+        CliTestHelper.Run("resave", projectPath).ExitCode.ShouldBe(0);
         EditOk(projectPath, """{ "op": "duplicateScreen", "name": "Menu", "newName": "Menus/Pause" }""");
 
         GumProjectSave project = Load(projectPath);
@@ -141,6 +143,8 @@ public class EditDuplicateComponentTests : BaseTestClass
         animations.Save(Path.Combine(components, "CardAnimations.ganx"));
         File.WriteAllText(Path.Combine(components, "Card.codsj"), """{ "GeneratedFileName": "Shared.cs", "UsingStatements": "using Foo;" }""");
 
+        // Lists the animation files written above, which loading would add to elements the edit leaves alone.
+        CliTestHelper.Run("resave", projectPath).ExitCode.ShouldBe(0);
         EditOk(projectPath, """{ "op": "duplicateComponent", "name": "Card", "newName": "CardCopy" }""");
 
         ElementAnimationsSave.Load(Path.Combine(components, "CardCopyAnimations.ganx"))

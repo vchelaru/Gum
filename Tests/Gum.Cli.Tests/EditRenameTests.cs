@@ -291,6 +291,8 @@ public class EditRenameTests : BaseTestClass
         WriteAnimations(projectPath, "Components", "Base",
             new AnimationSave { Name = "Intro", Animations = { new AnimationReferenceSave { Name = "Holder.Fade" } } });
 
+        // Lists the animation files written above, which loading would add to elements the edit leaves alone.
+        CliTestHelper.Run("resave", projectPath).ExitCode.ShouldBe(0);
         EditOk(projectPath, """{ "op": "renameInstance", "element": "Base", "name": "Holder", "newName": "Frame" }""");
 
         GumProjectSave project = Load(projectPath);

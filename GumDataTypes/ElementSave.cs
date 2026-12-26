@@ -262,6 +262,26 @@ namespace Gum.DataTypes
             return FileManager.XmlSerializeAndGetBytes(this, fileName, serializer);
         }
 
+        /// <summary>
+        /// The bytes <see cref="Save"/> writes for this element in the given format, without writing a file.
+        /// </summary>
+#if NET5_0_OR_GREATER
+        [UnconditionalSuppressMessage("Trimming", "IL2026",
+            Justification = "this.GetType() is always an ElementSave subtype, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
+        [UnconditionalSuppressMessage("AOT", "IL3050",
+            Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+#endif
+        public byte[] GetFileBytes(bool isJsonFormat, bool useCompactFormat)
+        {
+            if (isJsonFormat)
+            {
+                return GumJsonFileSerializer.GetFileBytes(GumJsonFileSerializer.SerializeElement(this));
+            }
+            return FileManager.XmlSerializeToBytes(this, useCompactFormat
+                ? GumFileSerializer.GetCompactSerializer(this.GetType())
+                : FileManager.GetXmlSerializer(this.GetType()));
+        }
+
 
         public override string ToString()
         {
