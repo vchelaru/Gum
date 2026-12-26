@@ -899,14 +899,10 @@ public class VariableGridEntry
             return false;
         }
 
-        if (RootVariableName == "Points")
+        if (RootVariableName == PolygonPoints.VariableName && newValue is List<System.Numerics.Vector2> points
+            && !PolygonPoints.IsEnough(points.Count))
         {
-            var value = newValue as List<System.Numerics.Vector2>;
-
-            if (value?.Count < 4)
-            {
-                return false;
-            }
+            return false;
         }
 
         return true;

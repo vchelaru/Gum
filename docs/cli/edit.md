@@ -100,6 +100,12 @@ A variable that a tool plugin adds to a standard element is accepted once the st
 
 Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
 
+A Polygon's `Points` takes a list of points, at least four, and the last repeats the first to close the outline. `edit` says so when the outline is left open.
+
+```json
+{ "op": "setVariable", "element": "Hud", "name": "Arrow.Points", "value": [[0, 0], [32, 0], [16, 32], [0, 0]] }
+```
+
 A `Parent` names another instance in the same element. When a component exposes the `Parent` of one of its instances, the value names an instance inside that component. A parent that does not exist, forms a loop, or has a **Contained Type** the instance does not match fails.
 
 {% hint style="warning" %}

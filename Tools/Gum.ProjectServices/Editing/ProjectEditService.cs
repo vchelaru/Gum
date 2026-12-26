@@ -1064,12 +1064,23 @@ public partial class ProjectEditService : IProjectEditService
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "cleared");
 
-        VariableSave variable = state.GetVariableSave(variableName)
-            ?? throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
+        VariableSave? variable = state.GetVariableSave(variableName);
+        VariableListSave? variableList = state.GetVariableListSave(variableName);
+        if (variable == null && variableList == null)
+        {
+            throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
+        }
         RefuseLockedVariable(element, instance, state, requestedName, variableName, "cleared");
         IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
-        _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
+        if (variable != null)
+        {
+            _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
+        }
+        else
+        {
+            state.VariableLists.Remove(variableList!);
+        }
         ReactToEdit(element, state, valuesBefore, instance, variableName);
         DeriveMovedInstances(element, before);
     }
