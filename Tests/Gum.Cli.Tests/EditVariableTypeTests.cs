@@ -93,24 +93,14 @@ public class EditVariableTypeTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("""
-        { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" },
-        { "op": "setVariable", "element": "Game", "name": "Big.Score", "value": 1.5 },
-        { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "int" }
-        """, "Game [Default] sets \"Big.Score\" to 1.5, which is not a valid int. Change it with setVariable")]
-    [InlineData("""
-        { "op": "setVariable", "element": "Hud", "name": "Score", "value": 16777217 },
-        { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" }
-        """, "sets \"Score\" to 16777217, which is not a valid float")]
-    [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "bool" }""", "Hud [Default] sets \"Score\" to 5, which is not a valid bool")]
     [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "int" }""", "already has the type int")]
     [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "double" }""", "Use one of: float, int, string, bool")]
     [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Width", "type": "int" }""", "has no custom variable named \"Width\"")]
     [InlineData("""
         { "op": "setVariableReferences", "element": "Game", "instance": "Big", "lines": ["Width = Side.Points"] },
         { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" }
-        """, "Remove the line with setVariableReferences first:\nWidth = Side.Points")]
-    public void SetVariableType_ThatCannotKeepEveryValue_IsRefusedAndSavesNothing(string operations, string expected)
+        """, "Width = Side.Points in Big.VariableReferences")]
+    public void SetVariableType_NotAllowed_IsRefusedAndSavesNothing(string operations, string expected)
     {
         string projectPath = CreateScene();
 
@@ -120,6 +110,24 @@ public class EditVariableTypeTests : BaseTestClass
         VariableSave stored = GetVariable(projectPath, "Game", "Big.Score");
         stored.Type.ShouldBe("int");
         stored.Value.ShouldBe(9);
+    }
+
+    [Fact]
+    public void SetVariableType_ClearsAndNamesAValueTheNewTypeCannotHold()
+    {
+        string projectPath = CreateScene();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" },
+            { "op": "setVariable", "element": "Hud", "category": "Mood", "state": "Happy", "name": "Score", "value": 2.5 },
+            { "op": "setVariable", "element": "Game", "name": "Side.Points", "value": 1.5 },
+            { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "int" }
+            """);
+
+        result.StandardOutput.ShouldContain("Hud [Mood/Happy]: Score was cleared, because 2.5 is not a valid int.");
+        result.StandardOutput.ShouldContain("Game: Side.Points was cleared, because 1.5 is not a valid int.");
+        GetVariable(projectPath, "Game", "Side.Points").Value.ShouldBeNull();
+        GetVariable(projectPath, "Game", "Big.Score").Value.ShouldBe(9);
     }
 
     [Fact]

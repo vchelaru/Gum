@@ -37,6 +37,10 @@ Existing custom variables can be edited by right-clicking on the variable and se
 
 <figure><img src="../../.gitbook/assets/RightClick1.png" alt=""><figcaption><p>Edit Variable right-click item</p></figcaption></figure>
 
-Custom variable names and types can be changed.
+Custom variable names and types can be changed. Changing the type converts every value set for the variable, including on instances. A value the new type cannot hold, such as 1.5 as an int, is cleared.
+
+{% hint style="info" %}
+Converting the values is available in January 2027, or now if building Gum from source. Earlier versions clear them.
+{% endhint %}
 
 <figure><img src="../../.gitbook/assets/06_21 06 19.png" alt=""><figcaption><p>Custom variables can be edited</p></figcaption></figure>

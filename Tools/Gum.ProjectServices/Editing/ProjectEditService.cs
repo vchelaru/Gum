@@ -172,7 +172,7 @@ public partial class ProjectEditService : IProjectEditService
     private readonly IVariableRemovalLogic _variableRemoval;
     private readonly IVariableOverrideRemover _overrideRemover;
     private readonly IReferenceFinder _referenceFinder;
-    private readonly CustomVariableTypeChanger _typeChanger;
+    private readonly ICustomVariableTypeChanger _typeChanger;
     private readonly IVariableClearLogic _variableClear;
     private readonly IComponentExtractionLogic _componentExtraction;
     private readonly IMovedInstanceReferenceDropLogic _movedReferenceDrop;
@@ -873,7 +873,15 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"\"{name}\" already has the type {type}.");
         }
 
-        _typeChanger.ChangeType(element, variable, type);
+        if (_typeChanger.GetWhyCannotChangeType(element, variable) is { } whyNot)
+        {
+            throw new EditException($"{whyNot}\n\nRemove the line with setVariableReferences first, and add it again after.");
+        }
+
+        foreach (ClearedValue cleared in _typeChanger.ChangeType(element, variable, name, type, new HashSet<ElementSave>()))
+        {
+            _valueNotes.AddCleared(cleared, type);
+        }
     }
 
     private static VariableSave GetCustomVariable(ElementSave element, string name) =>

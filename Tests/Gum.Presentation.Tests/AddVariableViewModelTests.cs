@@ -57,7 +57,8 @@ public class AddVariableViewModelTests : BaseTestClass
             _selectedState.Object,
             _pluginManager.Object,
             new Mock<IRenameLogic>().Object,
-            new Gum.ProjectServices.Editing.CustomVariableLogic(new Gum.ProjectServices.Editing.StateVariableSorter()));
+            new Gum.ProjectServices.Editing.CustomVariableLogic(new Gum.ProjectServices.Editing.StateVariableSorter()),
+            new Mock<Gum.ProjectServices.Editing.ICustomVariableTypeChanger>().Object);
 
         GumProjectSave gumProject = new GumProjectSave();
         gumProject.Components.Add(_component);
@@ -124,6 +125,23 @@ public class AddVariableViewModelTests : BaseTestClass
 
         screen.DefaultState.GetVariableSave("myComp.NewVar").ShouldNotBeNull();
         screen.DefaultState.GetVariableSave("myComp.OldVar").ShouldBeNull();
+    }
+
+    [Fact]
+    public void ChangingABehaviorVariablesType_ConvertsItsValue()
+    {
+        VariableSave required = new VariableSave { Name = "Score", Type = "int", Value = 5 };
+        BehaviorSave behavior = new BehaviorSave { Name = "Scoring" };
+        behavior.RequiredVariables.Variables.Add(required);
+        _selectedState.Setup(x => x.SelectedBehavior).Returns(behavior);
+        _viewModel.Variable = required;
+        _viewModel.EnteredName = "Score";
+        _viewModel.SelectedItem = "float";
+
+        _viewModel.OnAffirmative();
+
+        required.Type.ShouldBe("float");
+        required.Value.ShouldBe(5f);
     }
 
     [Fact]

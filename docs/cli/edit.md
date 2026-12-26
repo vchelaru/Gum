@@ -273,7 +273,7 @@ Removes a variable added with `addVariable`, and the values instances set for it
 { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" }
 ```
 
-Changes the type of a variable added with `addVariable` and converts every value set for it, in this element and in others. The tool's **Edit Variable** clears those values instead. The op fails if a value has no exact counterpart, such as `1.5` as an `int`, or if a variable reference uses the variable.
+Changes the type of a variable added with `addVariable` and converts every value set for it, in this element and in others, like the tool's **Edit Variable**. A value the new type cannot hold, such as `1.5` as an `int`, is cleared, and `edit` prints it. The op fails if a variable reference uses the variable.
 
 ### unexposeVariable
 

@@ -8,74 +8,120 @@ using Gum.Logic;
 
 namespace Gum.ProjectServices.Editing;
 
+/// <summary>A value that was cleared because the variable's new type cannot hold it.</summary>
+/// <param name="Container">The element that stored the value.</param>
+/// <param name="State">The state it was in.</param>
+/// <param name="Name">The variable's name there, such as <c>Hud1.Score</c>.</param>
+/// <param name="Value">The value it had.</param>
+public record ClearedValue(ElementSave Container, StateSave State, string Name, object Value);
+
 /// <summary>
-/// Changes a custom variable's type and converts every value stored for it, on the element, inheriting elements and
-/// instances, and where it is exposed again.
+/// Changes a custom variable's type and converts the values stored for it: the data change behind the tool's Edit
+/// Variable, without the undo or saving.
 /// </summary>
-internal class CustomVariableTypeChanger
+public interface ICustomVariableTypeChanger
+{
+    /// <summary>
+    /// Why the type of <paramref name="variable"/> cannot change, or null when it can. A variable reference that uses
+    /// it, or a name it is exposed again under, blocks.
+    /// </summary>
+    string? GetWhyCannotChangeType(ElementSave element, VariableSave variable);
+
+    /// <summary>
+    /// Gives <paramref name="variable"/> a new type and name everywhere it is stored: the element, inheriting elements,
+    /// instances, and, for the type, where it is exposed again. Each value is converted, or cleared when the new type
+    /// cannot hold it; the cleared ones are returned. Call it only when <see cref="GetWhyCannotChangeType"/> is null.
+    /// </summary>
+    /// <param name="element">The element that has the custom variable.</param>
+    /// <param name="variable">The variable, in the element's default state.</param>
+    /// <param name="newName">The new name, or the current one to keep it.</param>
+    /// <param name="type">The new type.</param>
+    /// <param name="changedElements">Receives the elements that changed.</param>
+    /// <param name="observer">Told about each variable changed on another element.</param>
+    IReadOnlyList<ClearedValue> ChangeType(ElementSave element, VariableSave variable, string newName, string type,
+        HashSet<ElementSave> changedElements, IRenameChangeObserver? observer = null);
+}
+
+/// <inheritdoc/>
+public class CustomVariableTypeChanger : ICustomVariableTypeChanger
 {
     private readonly LostVariableRemover _storedValues;
+    private readonly IRenameReferenceApplier _renames = new RenameReferenceApplier();
 
     public CustomVariableTypeChanger(IReferenceFinder referenceFinder)
     {
         _storedValues = new LostVariableRemover(referenceFinder, new VariableOverrideRemover(), new VariableDefinedByTypeLogic());
     }
 
-    /// <summary>
-    /// Changes the type. Changes nothing when a reference line uses the variable or a value has no exact counterpart.
-    /// </summary>
-    /// <exception cref="EditException">The type cannot change; the message says what to do first.</exception>
-    public void ChangeType(ElementSave element, VariableSave variable, string type)
+    /// <inheritdoc/>
+    public string? GetWhyCannotChangeType(ElementSave element, VariableSave variable)
     {
-        VariableChangeResponse stored = _storedValues.Find(element, variable.Name, variable.Name, variable);
-        if (stored.VariableReferenceChanges.Count > 0)
-        {
-            IEnumerable<string> lines = stored.VariableReferenceChanges
-                .Select(item => $"{item.VariableReferenceList.ValueAsIList[item.LineIndex]} in {item.VariableReferenceList.Name} ({item.Container})");
-            throw new EditException($"\"{variable.Name}\" is used by a variable reference, so its type cannot change. "
-                + $"Remove the line with setVariableReferences first:\n{string.Join("\n", lines)}");
-        }
-
-        List<(IStateContainer Container, StateSaveCategory? Category, StateSave State, VariableSave Variable)> entries =
-            element.AllStates.SelectMany(state => state.Variables
-                    .Where(item => item.Name == variable.Name)
-                    .Select(item => ((IStateContainer)element, element.Categories.FirstOrDefault(category => category.States.Contains(state)), state, item)))
-                .Concat(stored.VariableChanges.Select(change => (change.Container, change.Category, change.State, change.Variable)))
-                .ToList();
-
-        List<object?> converted = entries.Select(entry => entry.Variable.Value == null
+        List<VariableReferenceChange> lines = FindStored(element, variable).VariableReferenceChanges;
+        return lines.Count == 0
             ? null
-            : Convert(entry.Variable.Value, type) ?? throw new EditException(
-                $"{(entry.Container as ElementSave)?.Name} [{(entry.Category == null ? "" : entry.Category.Name + "/")}{entry.State.Name}] sets "
-                + $"\"{entry.Variable.ExposedAsName ?? entry.Variable.Name}\" to {FormatValue(entry.Variable.Value)}, which is not a valid {type}. "
-                + "Change it with setVariable or remove it with clearVariable first.")).ToList();
-
-        for (int i = 0; i < entries.Count; i++)
-        {
-            entries[i].Variable.Type = type;
-            entries[i].Variable.Value = converted[i];
-        }
+            : $"The type of \"{variable.Name}\" cannot change because it is used by:\n\n" + string.Join("\n", lines
+                .Select(item => $"{item.VariableReferenceList.ValueAsIList[item.LineIndex]} in {item.VariableReferenceList.Name} ({item.Container})"));
     }
 
-    private static string FormatValue(object value) =>
-        value is string text ? $"\"{text}\"" : System.Convert.ToString(value, CultureInfo.InvariantCulture)!;
+    /// <inheritdoc/>
+    public IReadOnlyList<ClearedValue> ChangeType(ElementSave element, VariableSave variable, string newName, string type,
+        HashSet<ElementSave> changedElements, IRenameChangeObserver? observer = null)
+    {
+        string oldName = variable.Name;
+        VariableChangeResponse stored = FindStored(element, variable);
+        List<(ElementSave Container, StateSave State, VariableSave Variable)> entries = element.AllStates
+            .SelectMany(state => state.Variables.Where(item => item.Name == oldName).Select(item => (element, state, item)))
+            .Concat(stored.VariableChanges
+                .Where(change => change.Container is ElementSave)
+                .Select(change => ((ElementSave)change.Container, change.State, change.Variable)))
+            .ToList();
 
-    /// <summary>The same value as another custom variable type, or null when that type cannot hold it exactly.</summary>
-    private static object? Convert(object value, string type)
+        List<ClearedValue> cleared = new List<ClearedValue>();
+        List<(object? Token, VariableSave Variable)> captured = new List<(object?, VariableSave)>();
+        foreach ((ElementSave container, StateSave state, VariableSave entry) in entries)
+        {
+            if (container != element)
+            {
+                captured.Add((observer?.BeforeChange(container, state, entry), entry));
+            }
+            object? converted = Convert(entry.Value, type);
+            if (entry.Value != null && converted == null)
+            {
+                cleared.Add(new ClearedValue(container, state, entry.Name, entry.Value));
+            }
+            entry.Type = type;
+            entry.Value = converted;
+            changedElements.Add(container);
+        }
+
+        if (newName != oldName)
+        {
+            _renames.RenameVariable(element, oldName, newName, type, renameExposedName: false, stored, changedElements);
+        }
+        foreach ((object? token, VariableSave entry) in captured)
+        {
+            observer?.AfterChange(token, entry);
+        }
+        return cleared;
+    }
+
+    /// <summary><paramref name="value"/> as another custom variable type, or null when that type cannot hold it.</summary>
+    public static object? Convert(object? value, string type)
     {
         CultureInfo culture = CultureInfo.InvariantCulture;
-        if (type == "string")
-        {
-            return System.Convert.ToString(value, culture);
-        }
         return (value, type) switch
         {
+            (null, _) => null,
+            (_, "string") => System.Convert.ToString(value, culture),
             (float number, "int") => number == Math.Truncate(number) && number >= int.MinValue && number < -(float)int.MinValue ? (int)number : null,
-            (int number, "float") => ((double)(float)number).Equals((double)number) ? (float)number : null,
+            (int number, "float") => (float)number,
             (string text, "int") => int.TryParse(text, NumberStyles.Integer, culture, out int number) ? number : null,
             (string text, "float") => float.TryParse(text, NumberStyles.Float, culture, out float number) && float.IsFinite(number) ? number : null,
             (string text, "bool") => bool.TryParse(text, out bool flag) ? flag : null,
             _ => null
         };
     }
+
+    private VariableChangeResponse FindStored(ElementSave element, VariableSave variable) =>
+        _storedValues.Find(element, variable.Name, variable.Name, variable);
 }
