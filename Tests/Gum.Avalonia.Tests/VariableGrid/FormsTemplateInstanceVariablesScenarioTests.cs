@@ -51,6 +51,23 @@ public class FormsTemplateInstanceVariablesScenarioTests
     }
 
     [AvaloniaFact]
+    public void ScrollViewerInstance_UncheckingIsEnabled_StoresNoStateItsCategoryLacks()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave scrollViewer = AddStandardInstance(grid, "Sv", "Controls/ScrollViewer");
+        ElementSave owner = grid.SelectedState.SelectedElement!;
+        grid.Select(scrollViewer);
+
+        grid.Editor<CheckBoxDisplay>("IsEnabled").CheckBox.IsChecked = false;
+        grid.Settle();
+
+        VariableGridHarness.StoredValue(owner, "Sv.IsEnabled").ShouldBe(false);
+        VariableGridHarness.StoredValue(owner, "Sv.ScrollViewerCategoryState").ShouldBeNull();
+        TestAppBuilder.Services.GetRequiredService<IErrorChecker>()
+            .GetErrorsFor(owner, grid.Project.Project).ShouldBeEmpty();
+    }
+
+    [AvaloniaFact]
     public void ScrollBarInstance_HorizontalOrientation_SurvivesSaveAndReload()
     {
         using EnumFixups fixups = new EnumFixups();
