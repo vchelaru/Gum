@@ -2,9 +2,11 @@
 using Gum.Managers;
 using Gum.Mvvm;
 using Gum.Plugins.AlignmentButtons;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
+using Gum.Wireframe;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -93,11 +95,6 @@ public class AlignmentViewModel : ViewModel
         StateCategoryColorName = info.CategoryColorName;
     }
 
-    // When DockMargin is 0, the expression `NormalizeNegativeZero(-DockMargin * 2)` evaluates to IEEE 754
-    // negative zero, which serializes as "-0" in the project file. Route every
-    // dock-size computation through this helper so future handlers can't reintroduce it.
-    internal static float NormalizeNegativeZero(float value) => value == 0f ? 0f : value;
-
     /// <summary>
     /// Runs one button's writes as a single undo step. A locked instance is left alone, the same as
     /// a canvas drag or an arrow-key nudge leaves it: the writes skip it, and the Output tab names it.
@@ -124,254 +121,55 @@ public class AlignmentViewModel : ViewModel
         }
     }
 
+    private void Apply(Anchor anchor) =>
+        ApplyToSelection(() => _commonControlLogic.SetValues(AlignmentValues.For(anchor, DockMargin)));
+
+    private void Apply(Dock dock) =>
+        ApplyToSelection(() => _commonControlLogic.SetValues(AlignmentValues.For(dock, DockMargin)));
+
     #region Anchor Actions
 
-    public void TopLeftButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-            global::RenderingLibrary.Graphics.HorizontalAlignment.Left,
-            PositionUnitType.PixelsFromLeft, DockMargin);
+    public void TopLeftButton_Click() => Apply(Anchor.TopLeft);
 
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Top,
-                PositionUnitType.PixelsFromTop, DockMargin);
-        });
-    }
+    public void TopButton_Click() => Apply(Anchor.Top);
 
-    public void TopButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-            global::RenderingLibrary.Graphics.HorizontalAlignment.Center,
-            PositionUnitType.PixelsFromCenterX);
+    public void TopRightButton_Click() => Apply(Anchor.TopRight);
 
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Top,
-                PositionUnitType.PixelsFromTop, DockMargin);
-        });
-    }
+    public void MiddleLeftButton_Click() => Apply(Anchor.Left);
 
-    public void TopRightButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-            global::RenderingLibrary.Graphics.HorizontalAlignment.Right,
-            PositionUnitType.PixelsFromRight, -DockMargin);
+    public void MiddleMiddleButton_Click() => Apply(Anchor.Center);
 
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Top,
-                PositionUnitType.PixelsFromTop, DockMargin);
-        });
-    }
+    public void MiddleRightButton_Click() => Apply(Anchor.Right);
 
-    public void MiddleLeftButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-                global::RenderingLibrary.Graphics.HorizontalAlignment.Left,
-                PositionUnitType.PixelsFromLeft, DockMargin);
+    public void BottomLeftButton_Click() => Apply(Anchor.BottomLeft);
 
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Center,
-                PositionUnitType.PixelsFromCenterY);
-        });
-    }
+    public void BottomMiddleButton_Click() => Apply(Anchor.Bottom);
 
-    public void MiddleMiddleButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-            global::RenderingLibrary.Graphics.HorizontalAlignment.Center,
-            PositionUnitType.PixelsFromCenterX);
+    public void BottomRightButton_Click() => Apply(Anchor.BottomRight);
 
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Center,
-                PositionUnitType.PixelsFromCenterY);
-        });
-    }
+    public void AnchorCenterHorizontally_Click() => Apply(Anchor.CenterHorizontally);
 
-    public void MiddleRightButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-                global::RenderingLibrary.Graphics.HorizontalAlignment.Right,
-                PositionUnitType.PixelsFromRight, -DockMargin);
-
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Center,
-                PositionUnitType.PixelsFromCenterY);
-        });
-    }
-
-    public void BottomLeftButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-                global::RenderingLibrary.Graphics.HorizontalAlignment.Left,
-                PositionUnitType.PixelsFromLeft, DockMargin);
-
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Bottom,
-                PositionUnitType.PixelsFromBottom, -DockMargin);
-        });
-    }
-
-    public void BottomMiddleButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-                global::RenderingLibrary.Graphics.HorizontalAlignment.Center,
-                PositionUnitType.PixelsFromCenterX);
-
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Bottom,
-                PositionUnitType.PixelsFromBottom, -DockMargin);
-        });
-    }
-
-    public void BottomRightButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-                global::RenderingLibrary.Graphics.HorizontalAlignment.Right,
-                PositionUnitType.PixelsFromRight, -DockMargin);
-
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Bottom,
-                PositionUnitType.PixelsFromBottom, -DockMargin);
-        });
-    }
-
-    public void AnchorCenterHorizontally_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(
-            global::RenderingLibrary.Graphics.HorizontalAlignment.Center,
-            PositionUnitType.PixelsFromCenterX);
-        });
-    }
-
-    public void AnchorCenterVertically_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetYValues(
-                global::RenderingLibrary.Graphics.VerticalAlignment.Center,
-                PositionUnitType.PixelsFromCenterY);
-        });
-    }
+    public void AnchorCenterVertically_Click() => Apply(Anchor.CenterVertically);
 
     #endregion
 
     #region Dock Actions
 
-    public void DockTopButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment.Center, PositionUnitType.PixelsFromCenterX);
-            _commonControlLogic.SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment.Top, PositionUnitType.PixelsFromTop, DockMargin);
+    public void DockTopButton_Click() => Apply(Dock.Top);
 
-            _commonControlLogic.SetAndCallReact("Width", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("WidthUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
+    public void SizeToChildren_Click() => Apply(Dock.SizeToChildren);
 
-    public void SizeToChildren_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetAndCallReact("Width", DockMargin * 2, "float");
-            _commonControlLogic.SetAndCallReact("WidthUnits", DimensionUnitType.RelativeToChildren, typeof(DimensionUnitType).Name);
+    public void DockLeftButton_Click() => Apply(Dock.Left);
 
-            _commonControlLogic.SetAndCallReact("Height", DockMargin * 2, "float");
-            _commonControlLogic.SetAndCallReact("HeightUnits", DimensionUnitType.RelativeToChildren, typeof(DimensionUnitType).Name);
-        });
-    }
+    public void DockFillButton_Click() => Apply(Dock.Fill);
 
-    public void DockLeftButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment.Left, PositionUnitType.PixelsFromLeft, DockMargin);
-            _commonControlLogic.SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment.Center, PositionUnitType.PixelsFromCenterY);
+    public void DockRightButton_Click() => Apply(Dock.Right);
 
-            _commonControlLogic.SetAndCallReact("Height", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("HeightUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
+    public void DockBottomButton_Click() => Apply(Dock.Bottom);
 
-    public void DockFillButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment.Center, PositionUnitType.PixelsFromCenterX);
-            _commonControlLogic.SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment.Center, PositionUnitType.PixelsFromCenterY);
+    public void DockFillVerticallyButton_Click() => Apply(Dock.FillVertically);
 
-            _commonControlLogic.SetAndCallReact("Width", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("WidthUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-
-            _commonControlLogic.SetAndCallReact("Height", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("HeightUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
-
-    public void DockRightButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment.Right, PositionUnitType.PixelsFromRight, -DockMargin);
-            _commonControlLogic.SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment.Center, PositionUnitType.PixelsFromCenterY);
-
-            _commonControlLogic.SetAndCallReact("Height", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("HeightUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
-
-    public void DockBottomButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment.Center, PositionUnitType.PixelsFromCenterX);
-            _commonControlLogic.SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment.Bottom, PositionUnitType.PixelsFromBottom, -DockMargin);
-
-            _commonControlLogic.SetAndCallReact("Width", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("WidthUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
-
-    public void DockFillVerticallyButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetYValues(global::RenderingLibrary.Graphics.VerticalAlignment.Center, PositionUnitType.PixelsFromCenterY);
-
-            _commonControlLogic.SetAndCallReact("Height", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("HeightUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
-
-    public void DockFillHorizontallyButton_Click()
-    {
-        ApplyToSelection(() =>
-        {
-            _commonControlLogic.SetXValues(global::RenderingLibrary.Graphics.HorizontalAlignment.Center, PositionUnitType.PixelsFromCenterX);
-
-            _commonControlLogic.SetAndCallReact("Width", NormalizeNegativeZero(-DockMargin * 2), "float");
-            _commonControlLogic.SetAndCallReact("WidthUnits", DimensionUnitType.RelativeToParent, typeof(DimensionUnitType).Name);
-        });
-    }
+    public void DockFillHorizontallyButton_Click() => Apply(Dock.FillHorizontally);
 
     #endregion
 }

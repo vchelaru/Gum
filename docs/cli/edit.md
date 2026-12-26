@@ -12,7 +12,7 @@ Applies a list of changes from a JSON file to a project and saves it in the same
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
 - `<operations.json>`: Path to the operations file
 - `--json`: Report new errors as a JSON array, in the same format as [check](check.md)
-- `--schema`: Print every operation with its required and optional fields and the JSON type each field takes (`string`, `bool`, `int`, or `any` for a field such as `value` that takes any JSON value) instead of editing. It takes no project or operations file. The text output marks operations that accept a standard element with `*`. It also lists the names `setProjectProperty` sets, with their value type and allowed values. With `--json` it prints `{ "version": 1, "projectProperties": [ { "name": "FontGenerator", "type": "string", "allowed": ["BmFont", "KernSmith"], "description": "..." } ], "operations": [ { "op": "setVariable", "standardElements": true, "required": [ { "name": "element", "type": "string" }, ... ], "optional": [ ... ] } ] }`.
+- `--schema`: Print every operation with its required and optional fields and the JSON type each field takes (such as `string` or `bool`, or `any` for a field such as `value` that takes any JSON value) instead of editing. It takes no project or operations file. The text output marks operations that accept a standard element with `*`. It also lists the names `setProjectProperty` sets, with their value type and allowed values. With `--json` it prints `{ "version": 1, "projectProperties": [ { "name": "FontGenerator", "type": "string", "allowed": ["BmFont", "KernSmith"], "description": "..." } ], "operations": [ { "op": "setVariable", "standardElements": true, "required": [ { "name": "element", "type": "string" }, ... ], "optional": [ ... ] } ] }`.
 
 ## The Operations File
 
@@ -71,6 +71,8 @@ Copies a Component like the tool's **Duplicate**: the copy has the same instance
 
 Components that derive from `element` get a copy of the new instance. The op fails if one of them already has its own instance with that name, and `renameInstance` fails the same way.
 
+To set the new instance's variables in the same operation, add `values`, `anchor`, `dock` or `margin`, which work as in [setVariables](#setvariables).
+
 ### addVariable
 
 ```json
@@ -103,6 +105,34 @@ A `Parent` names another instance in the same element. When a component exposes 
 {% hint style="warning" %}
 `setVariable` only sets variables the element's type defines. To create a new variable, use `addVariable`.
 {% endhint %}
+
+When a size you set is not in pixels, `edit` prints what the number means:
+
+```
+Hud: PlayButton.Height = 40 (PlayButton.HeightUnits = RelativeToChildren: pixels added to the size of its content, 0 fits the content)
+```
+
+### setVariables
+
+{% hint style="info" %}
+`setVariables` is in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```json
+{ "op": "setVariables", "element": "Hud", "instance": "Score", "anchor": "Top", "margin": 16, "values": { "Text": "0", "FontSize": 24 } }
+{ "op": "setVariables", "element": "Hud", "instance": ["PlayButton", "QuitButton"], "add": { "Width": 20 } }
+```
+
+Sets several variables in one operation, with the same rules as `setVariable`.
+
+- `instance`: One instance or a list. Without it, names are written as in `setVariable`, such as `Width` or `Score.Text`.
+- `values`: The variables and their new values.
+- `add`: Numbers to add to the current values. A negative number subtracts. `edit` prints each value before and after.
+- `anchor`: `TopLeft`, `Top`, `TopRight`, `Left`, `Center`, `Right`, `BottomLeft`, `Bottom`, `BottomRight`, `CenterHorizontally` or `CenterVertically`.
+- `dock`: `Top`, `Left`, `Fill`, `Right`, `Bottom`, `FillHorizontally`, `FillVertically` or `SizeToChildren`.
+- `margin`: Pixels to keep free at the edges that `anchor` or `dock` uses, like **Margin** in the tool's **Alignment** tab.
+
+`anchor` and `dock` set the same variables as the tool's **Alignment** tab. `values` can change what they set. `state`, `category` and `allowHidden` work as in `setVariable`.
 
 ### addCategory and addState
 

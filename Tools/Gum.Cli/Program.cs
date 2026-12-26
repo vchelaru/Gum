@@ -1,4 +1,6 @@
 using System.CommandLine;
+using System.CommandLine.Builder;
+using System.CommandLine.Parsing;
 using System.Reflection;
 using Gum.Cli.Commands;
 using Gum.Expressions;
@@ -51,6 +53,6 @@ public class Program
         rootCommand.AddCommand(DiffScreenshotsCommand.Create());
         rootCommand.AddCommand(SvgCommand.Create());
 
-        return rootCommand.Invoke(args);
+        return new CommandLineBuilder(rootCommand).UseDefaults().UseEditHelp().Build().Invoke(args);
     }
 }
