@@ -369,14 +369,9 @@ public class InstanceCopyLogic : IInstanceCopyLogic
     private static void PasteBaseElementValues(InstancePasteRequest request, InstanceSave sourceInstance, InstanceSave newInstance,
         Dictionary<string, string> newNames)
     {
-        ElementSave target = request.Target;
+        StateSave targetState = request.Target.GetDefaultStateOrThrow();
         foreach (StateSave baseState in request.BaseElementDefaultStates)
         {
-            // When pasting into the source element, it is the selected element.
-            StateSave targetState = target != sourceInstance.ParentContainer
-                ? target.GetDefaultStateOrThrow()
-                : target.AllStates.FirstOrDefault(item => item.Name == baseState.Name) ?? target.GetDefaultStateOrThrow();
-
             PasteVariables(baseState.Variables.Where(item => !request.NamesOwnedByReachableStates.Contains(item.Name)),
                 sourceInstance, newInstance, targetState);
 
@@ -400,12 +395,14 @@ public class InstanceCopyLogic : IInstanceCopyLogic
         ElementSave? sourceElement = sourceInstance.ParentContainer;
         foreach (StateSave state in request.States)
         {
+            // A category can have a state with the default state's name, so the name alone doesn't tell them apart.
+            string? categoryName = state == request.States.FirstOrDefault() ? request.FirstStateCategoryName : null;
             StateSave targetState;
             if (target != sourceElement)
             {
                 // A category state of the source has no counterpart in the target, so its
                 // values must not become the target's defaults.
-                if (sourceElement != null && state.Name != sourceElement.GetDefaultStateOrThrow().Name)
+                if (sourceElement != null && (categoryName != null || state.Name != sourceElement.GetDefaultStateOrThrow().Name))
                 {
                     continue;
                 }
@@ -417,14 +414,18 @@ public class InstanceCopyLogic : IInstanceCopyLogic
 
                 targetState = target.GetDefaultStateOrThrow();
             }
+            else if (FindState(target, categoryName, state.Name) is { } sameState)
+            {
+                targetState = sameState;
+            }
+            else if (categoryName != null)
+            {
+                // The state was removed after the copy.
+                continue;
+            }
             else
             {
-                // When pasting into the source element, it is the selected element.
-                string? categoryName = state == request.States.FirstOrDefault() ? request.FirstStateCategoryName : null;
-                targetState = target.Categories.FirstOrDefault(item => categoryName != null && item.Name == categoryName)?
-                        .States.FirstOrDefault(item => item.Name == state.Name) ??
-                    target.AllStates.FirstOrDefault(item => item.Name == state.Name) ??
-                    target.GetDefaultStateOrThrow();
+                targetState = target.GetDefaultStateOrThrow();
             }
 
             PasteStateValues(state, sourceInstance, newInstance, targetState, newNames);
@@ -451,15 +452,20 @@ public class InstanceCopyLogic : IInstanceCopyLogic
         {
             foreach (CopiedState other in request.OtherStates)
             {
-                List<StateSave>? states = other.CategoryName == null
-                    ? target.States
-                    : target.Categories.FirstOrDefault(item => item.Name == other.CategoryName)?.States;
-                if (states?.FirstOrDefault(item => item.Name == other.State.Name) is { } otherTargetState)
+                if (FindState(target, other.CategoryName, other.State.Name) is { } otherTargetState)
                 {
                     PasteStateValues(other.State, sourceInstance, newInstance, otherTargetState, newNames);
                 }
             }
         }
+    }
+
+    private static StateSave? FindState(ElementSave element, string? categoryName, string stateName)
+    {
+        List<StateSave>? states = categoryName == null
+            ? element.States
+            : element.Categories.FirstOrDefault(item => item.Name == categoryName)?.States;
+        return states?.FirstOrDefault(item => item.Name == stateName);
     }
 
     private static void PasteStateValues(StateSave state, InstanceSave sourceInstance, InstanceSave newInstance, StateSave targetState,

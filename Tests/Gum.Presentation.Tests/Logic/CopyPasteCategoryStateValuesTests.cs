@@ -114,6 +114,71 @@ public class CopyPasteCategoryStateValuesTests : BaseTestClass
         otherBig.Variables.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void Paste_IntoAnotherElement_WithACategoryStateNamedDefaultSelected_TakesOnlyTheDefaultValues()
+    {
+        SelectStateNamedDefault();
+        ComponentSave other = AddComponent("Other");
+        _copyPasteLogic.OnCopy(CopyType.InstanceOrElement);
+        _selectedState.Setup(x => x.SelectedElement).Returns(other);
+        _selectedState.Setup(x => x.SelectedInstances).Returns(new List<InstanceSave>());
+        _selectedState.Setup(x => x.SelectedInstance).Returns((InstanceSave?)null);
+
+        _copyPasteLogic.OnPaste(CopyType.InstanceOrElement);
+
+        other.DefaultState!.GetValue("Panel.Width").ShouldBe(200f);
+        other.DefaultState.GetValue("Panel.Rotation").ShouldBeNull();
+    }
+
+    [Fact]
+    public void Duplicate_WithACategoryStateNamedDefaultSelected_KeepsItsValuesInThatState()
+    {
+        StateSave named = SelectStateNamedDefault();
+
+        _copyPasteLogic.OnDuplicate(CopyType.InstanceOrElement);
+
+        named.GetValue("Panel1.Rotation").ShouldBe(45f);
+        _default.GetValue("Panel1.Rotation").ShouldBeNull();
+        ShouldHaveEveryValueOfPanel();
+    }
+
+    [Fact]
+    public void Paste_AfterTheSelectedStateNamedDefaultWasRemoved_DropsItsValues()
+    {
+        SelectStateNamedDefault();
+        _copyPasteLogic.OnCopy(CopyType.InstanceOrElement);
+        _card.Categories.Single(item => item.Name == "One").States.Clear();
+
+        _copyPasteLogic.OnPaste(CopyType.InstanceOrElement);
+
+        _default.GetValue("Panel1.Rotation").ShouldBeNull();
+        _default.GetValue("Panel1.Width").ShouldBe(200f);
+        _default.GetValue("Label1.Parent").ShouldBe("Panel1");
+    }
+
+    [Fact]
+    public void Duplicate_OfAnInheritedInstance_PutsTheBaseValuesInTheDefaultState()
+    {
+        ComponentSave baseCard = AddComponent("BaseCard");
+        baseCard.DefaultState!.Name = "Big";
+        baseCard.DefaultState.SetValue("Panel.Rotation", 30f, "float");
+        _card.BaseType = "BaseCard";
+
+        _copyPasteLogic.OnDuplicate(CopyType.InstanceOrElement);
+
+        _default.GetValue("Panel1.Rotation").ShouldBe(30f);
+        _lookBig.GetValue("Panel1.Rotation").ShouldBeNull();
+    }
+
+    private StateSave SelectStateNamedDefault()
+    {
+        StateSave state = AddState("One", "Default");
+        state.SetValue("Panel.Rotation", 45f, "float");
+        _selectedState.Setup(x => x.SelectedStateSave).Returns(state);
+        _selectedState.Setup(x => x.SelectedStateCategorySave).Returns(_card.Categories.Single(item => item.Name == "One"));
+        return state;
+    }
+
     private void ShouldHaveEveryValueOfPanel()
     {
         _card.Instances.Select(item => item.Name).ShouldBe(new[] { "Panel", "Label", "Panel1", "Label1" }, ignoreOrder: true);
