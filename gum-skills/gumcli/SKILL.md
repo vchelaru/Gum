@@ -31,8 +31,9 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
    saving it. Repeat `--size 1280x720` for one picture per window size.
 5. **Measure.** `gumcli layout MyProject.gumj MyScreen` prints where each instance
    ends up, which ones reach outside the canvas or their parent, and which texts
-   have a broken word or are cut off. Try the longest texts with
-   `--set Item.Title=...`. It takes `--size` and `--zoom` too.
+   have a broken word, are cut off, or run out of their box or parent. Fix each one
+   unless it says `into free room` and the picture looks right. Try the longest
+   texts with `--set Item.Title=...`. It takes `--size` and `--zoom` too.
 
 `edit` saves nothing when an operation fails or the edit adds an error, so fix
 the file and run it again. Don't edit element files by hand. If you must, run

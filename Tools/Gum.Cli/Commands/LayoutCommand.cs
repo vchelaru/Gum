@@ -155,8 +155,28 @@ public static class LayoutCommand
             $"  {cut.Instance}: \"{Shorten(cut.MissingText)}\" is cut off, shows {cut.Lines} of {cut.NeededLines} lines, "
                 + $"needs a height of {Format(cut.NeededHeight)}"
                 + (cut.NeededWidth is { } width ? $" or a width of {Format(width)} for one line" : ""),
+        SpilledText { OutsideBox: { } outsideBox } spilled =>
+            $"  {spilled.Instance}: {Describe(outsideBox)} of its box, {DescribeWhere(spilled)}, needs {DescribeNeeded(spilled)}",
+        SpilledText larger =>
+            $"  {larger.Instance}: {Describe((larger.OutsideParent ?? larger.OutsideCanvas)!)} of "
+                + $"{(larger.Parent == null ? "the canvas" : $"\"{larger.Parent}\"")}, which needs {DescribeNeeded(larger)}",
         _ => throw new NotSupportedException(problem.GetType().Name),
     };
+
+    private static string DescribeWhere(SpilledText spilled) => spilled.IsInFreeRoom
+        ? "into free room"
+        : string.Join(" and ", new[]
+        {
+            spilled.OutsideParent == null ? null : $"out of \"{spilled.Parent}\"",
+            spilled.OutsideCanvas == null ? null : "off the canvas",
+            spilled.Over.Count == 0 ? null : "over " + string.Join(", ", spilled.Over.Select(name => $"\"{name}\"")),
+        }.Where(part => part != null));
+
+    private static string DescribeNeeded(SpilledText spilled) => string.Join(" and ", new[]
+    {
+        spilled.NeededWidth is { } width ? $"a width of {Format(width)}" : null,
+        spilled.NeededHeight is { } height ? $"a height of {Format(height)}" : null,
+    }.Where(part => part != null));
 
     private static string Shorten(string text)
     {
@@ -253,6 +273,28 @@ public static class LayoutCommand
                 if (cut.NeededWidth is { } width)
                 {
                     writer.WriteNumber("neededWidth", width);
+                }
+                break;
+            case SpilledText spilled:
+                writer.WriteString("problem", spilled.OutsideBox == null ? "largerThanParent" : "spillsOut");
+                writer.WriteString("parent", spilled.Parent);
+                WriteOverflow(writer, "outsideBox", spilled.OutsideBox);
+                WriteOverflow(writer, "outsideParent", spilled.OutsideParent);
+                WriteOverflow(writer, "outsideCanvas", spilled.OutsideCanvas);
+                writer.WriteStartArray("over");
+                foreach (string name in spilled.Over)
+                {
+                    writer.WriteStringValue(name);
+                }
+                writer.WriteEndArray();
+                writer.WriteBoolean("inFreeRoom", spilled.IsInFreeRoom);
+                if (spilled.NeededWidth is { } spilledWidth)
+                {
+                    writer.WriteNumber("neededWidth", spilledWidth);
+                }
+                if (spilled.NeededHeight is { } spilledHeight)
+                {
+                    writer.WriteNumber("neededHeight", spilledHeight);
                 }
                 break;
         }

@@ -170,7 +170,7 @@ gumcli screenshot MyProject.gumj Popup --animation FadeIn --output fadein.gif --
 
 ### `gumcli layout <project.gumj> <element> [--size <WxH>]... [--zoom] [--set <Name=Value>]... [--backend <name>] [--json]`
 
-Prints the final position and size of each instance, laid out as `screenshot` does, and names the ones that reach outside the canvas or their parent and the texts with a broken word or a cut off end.
+Prints the final position and size of each instance, laid out as `screenshot` does, and names the ones that reach outside the canvas or their parent and the texts with a broken word, a cut off end, or more text than their box or parent holds.
 
 ```
 gumcli layout MyProject.gumj MainMenu

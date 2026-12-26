@@ -48,7 +48,7 @@ public record ElementLayout(string Element, float CanvasWidth, float CanvasHeigh
     }
 
     // A parent inside a component instance, such as a list's inner panel, is named through that instance: List.InnerPanel.
-    private static string GetPath(GraphicalUiElement parent, GraphicalUiElement root)
+    internal static string GetPath(GraphicalUiElement parent, GraphicalUiElement root)
     {
         string path = parent.Name ?? "";
         for (GraphicalUiElement? owner = parent.ElementGueContainingThis; owner != null && owner != root; owner = owner.ElementGueContainingThis)
@@ -83,13 +83,20 @@ public record LayoutOverflow(float Left, float Top, float Right, float Bottom);
 public record LayoutRectangle(float X, float Y, float Width, float Height)
 {
     /// <summary>The rectangle <paramref name="element"/> covers.</summary>
-    public static LayoutRectangle Of(GraphicalUiElement element)
+    public static LayoutRectangle Of(GraphicalUiElement element) =>
+        Of(element, new Vector2(0, 0), new Vector2(element.AbsoluteWidth, element.AbsoluteHeight));
+
+    /// <summary>
+    /// The rectangle something of <paramref name="size"/> covers when <paramref name="element"/> draws it at
+    /// <paramref name="offset"/> from its own top left corner, and rotated as it is.
+    /// </summary>
+    internal static LayoutRectangle Of(GraphicalUiElement element, Vector2 offset, Vector2 size)
     {
         // Gum rotates around the top left corner, which is what the absolute position is.
-        Vector2 topLeft = new Vector2(element.AbsoluteLeft, element.AbsoluteTop);
         Matrix4x4 rotation = element.GetAbsoluteRotationMatrix();
-        Vector2 across = Vector2.Transform(new Vector2(element.AbsoluteWidth, 0), rotation);
-        Vector2 down = Vector2.Transform(new Vector2(0, element.AbsoluteHeight), rotation);
+        Vector2 topLeft = new Vector2(element.AbsoluteLeft, element.AbsoluteTop) + Vector2.Transform(offset, rotation);
+        Vector2 across = Vector2.Transform(new Vector2(size.X, 0), rotation);
+        Vector2 down = Vector2.Transform(new Vector2(0, size.Y), rotation);
         Vector2[] corners = { topLeft, topLeft + across, topLeft + down, topLeft + across + down };
 
         float left = Round(corners.Min(corner => corner.X));

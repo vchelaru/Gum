@@ -41,13 +41,33 @@ Outside the canvas or its parent:
 Texts that don't fit:
   HealthBar.NameText: "Drachenschuppenschulterpanzer" is broken, needs a width of 503, has 500
   Quest: "back" is cut off, shows 2 of 3 lines, needs a height of 63 or a width of 415 for one line
+  Bubble.Words: 58.5 past the top, 58.5 past the bottom of its box, out of "Bubble", needs a height of 147
+  Hint: 24 past the bottom of its box, over "OkButton", needs a height of 42
+  Note: 21 past the bottom of its box, into free room, needs a height of 63
+  Sign.Label: 40 past the right of "Sign", which needs a width of 200
 ```
 
 Positions are in pixels from the canvas's top left corner. A rotated instance shows the box around it. Being outside is not an error, because it can be intended, so the exit code stays `0`.
 
-A text is listed when a word continues on the next line, or when its height or `MaxNumberOfLines` cuts off its end. Texts inside component instances are included, such as `HealthBar.NameText`. A text that only wraps between words is not listed.
+A text is listed when:
 
-With `--json`, `layouts` has one entry per size. Each instance has `name`, `type`, `parent`, `visible` and, when visible, `x`, `y`, `width` and `height`. `outsideCanvas` and `outsideParent` are there only when it reaches outside, with the distance past each edge. `parent` is `null` for an instance directly in the element. `textProblems` lists the texts that don't fit, with `problem` as `brokenWord` or `cutOff`. With `--zoom`, `window` has the given size.
+- A word continues on the next line.
+- Its height or `MaxNumberOfLines` cuts off its end.
+- It is drawn past its own box. The line says where it goes: out of its parent, off the canvas, or over another instance in the same parent. `into free room` means it covers nothing, which can be intended.
+- It is larger than its parent. This finds a text whose box grows with it, such as in a speech bubble that doesn't grow.
+
+Texts inside component instances are included, such as `HealthBar.NameText`.
+
+These are not listed:
+
+- A text that only wraps between words.
+- A line that passes its box by no more than the empty space at its bottom, which is common for a label in a low box.
+- A text that is smaller than its parent and was placed outside it.
+- What a player types in a `TextBox` or `PasswordBox`, because it scrolls.
+
+A `Polygon`'s real size isn't known here, so no line says that a text is over one or out of one.
+
+With `--json`, `layouts` has one entry per size. Each instance has `name`, `type`, `parent`, `visible` and, when visible, `x`, `y`, `width` and `height`. `outsideCanvas` and `outsideParent` are there only when it reaches outside, with the distance past each edge. `parent` is `null` for an instance directly in the element. `textProblems` lists the texts that don't fit, with `problem` as `brokenWord`, `cutOff`, `spillsOut` or `largerThanParent`. The last two have `outsideBox`, `outsideParent` and `outsideCanvas` when the text is past those edges, `over` with the covered instances, `inFreeRoom`, and `neededWidth` or `neededHeight`: what the box needs, or for `largerThanParent` the parent. With `--zoom`, `window` has the given size.
 
 ## Exit Codes
 

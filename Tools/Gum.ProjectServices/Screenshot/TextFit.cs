@@ -8,7 +8,8 @@ using RenderingLibrary.Graphics;
 namespace Gum.ProjectServices.Screenshot;
 
 /// <summary>
-/// A text that does not fit as it is drawn: <see cref="BrokenWord"/> or <see cref="CutOffText"/>.
+/// A text that does not fit as it is drawn: <see cref="BrokenWord"/>, <see cref="CutOffText"/> or
+/// <see cref="SpilledText"/>.
 /// </summary>
 /// <param name="Instance">The path of the text from the element that was laid out, such as <c>Play.TextInstance</c>.</param>
 public abstract record TextProblem(string Instance);
@@ -47,21 +48,25 @@ internal static class TextFit
     public static List<TextProblem> Find(string elementName, GraphicalUiElement element)
     {
         List<TextProblem> problems = new List<TextProblem>();
-        AddProblems(problems, element, elementName, pathPrefix: "");
+        AddProblems(problems, element, elementName, pathPrefix: "", new TextSpill(elementName, element));
         return problems;
     }
 
-    private static void AddProblems(List<TextProblem> problems, GraphicalUiElement element, string path, string pathPrefix)
+    private static void AddProblems(List<TextProblem> problems, GraphicalUiElement element, string path, string pathPrefix, TextSpill spill)
     {
         if (element.AbsoluteVisible && element.RenderableComponent is IFormsText text)
         {
             problems.AddRange(Read(path, text));
+            if (spill.Find(path, element, text) is { } spilled)
+            {
+                problems.Add(spilled);
+            }
         }
         foreach (GraphicalUiElement item in element.ContainedElements)
         {
             if (item.Tag is InstanceSave instance)
             {
-                AddProblems(problems, item, pathPrefix + instance.Name, pathPrefix + instance.Name + ".");
+                AddProblems(problems, item, pathPrefix + instance.Name, pathPrefix + instance.Name + ".", spill);
             }
         }
     }
