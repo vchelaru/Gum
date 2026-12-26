@@ -98,6 +98,10 @@ public class EditVariableTypeTests : BaseTestClass
         { "op": "setVariable", "element": "Game", "name": "Big.Score", "value": 1.5 },
         { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "int" }
         """, "Game [Default] sets \"Big.Score\" to 1.5, which is not a valid int. Change it with setVariable")]
+    [InlineData("""
+        { "op": "setVariable", "element": "Hud", "name": "Score", "value": 16777217 },
+        { "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" }
+        """, "sets \"Score\" to 16777217, which is not a valid float")]
     [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "bool" }""", "Hud [Default] sets \"Score\" to 5, which is not a valid bool")]
     [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "int" }""", "already has the type int")]
     [InlineData("""{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "double" }""", "Use one of: float, int, string, bool")]

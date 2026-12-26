@@ -71,7 +71,7 @@ internal class CustomVariableTypeChanger
         return (value, type) switch
         {
             (float number, "int") => number == Math.Truncate(number) && number >= int.MinValue && number < -(float)int.MinValue ? (int)number : null,
-            (int number, "float") => (double)(float)number == number ? (float)number : null,
+            (int number, "float") => ((double)(float)number).Equals((double)number) ? (float)number : null,
             (string text, "int") => int.TryParse(text, NumberStyles.Integer, culture, out int number) ? number : null,
             (string text, "float") => float.TryParse(text, NumberStyles.Float, culture, out float number) && float.IsFinite(number) ? number : null,
             (string text, "bool") => bool.TryParse(text, out bool flag) ? flag : null,
