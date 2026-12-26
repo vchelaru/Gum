@@ -86,14 +86,15 @@ public class EditReportTests : BaseTestClass
     [InlineData("PercentageOfParent", "\"Width\": 100", false)]
     [InlineData("Ratio", "\"Width\": 200", true)]
     [InlineData("Ratio", "\"Width\": 1", false)]
-    // Only the units, on the 50 that was pixels.
+    // Only the units, on the 50 or 100 that was pixels.
     [InlineData("Absolute", "\"WidthUnits\": \"PercentageOfParent\"", true)]
     [InlineData("Absolute", "\"WidthUnits\": \"Ratio\"", true)]
     [InlineData("Absolute", "\"WidthUnits\": \"ScreenPixel\"", false)]
-    public void OneHalfOfASize_ShowsTheUnitsUnlessItFills(string unitsBefore, string value, bool isPrinted)
+    [InlineData("Absolute", "\"WidthUnits\": \"PercentageOfParent\"", true, 100)]
+    public void OneHalfOfASize_ShowsTheUnitsUnlessItFills(string unitsBefore, string value, bool isPrinted, int widthBefore = 50)
     {
         string projectPath = CreateProject(BoxOperations
-            + $$""", { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Width": 50, "WidthUnits": "{{unitsBefore}}" } }""");
+            + $$""", { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Width": {{widthBefore}}, "WidthUnits": "{{unitsBefore}}" } }""");
 
         string output = Edit(projectPath, $$"""{ "op": "setVariables", "element": "Menu", "instance": "Box", "values": { {{value}} } }""").StandardOutput;
 

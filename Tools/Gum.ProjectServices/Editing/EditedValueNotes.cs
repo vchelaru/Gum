@@ -104,7 +104,7 @@ internal sealed class EditedValueNotes
             bool isRelativeChange = _valuesBefore.TryGetValue(edited, out object? before);
             bool showsUnits = units != null && (isRelativeChange
                 ? units.Units != DimensionUnitType.Absolute
-                : value is float number && IsLikelyMistake(number, units.Units, _numbersSet.Contains(edited) && _unitsSet.Contains(edited)));
+                : value is float number && IsLikelyMistake(number, units.Units, _numbersSet.Contains(edited), _unitsSet.Contains(edited)));
             if (value == null || (!isRelativeChange && !showsUnits))
             {
                 continue;
@@ -118,14 +118,15 @@ internal sealed class EditedValueNotes
     }
 
     // The mistake is a number meant as pixels in units that are not, or new units on an old number.
-    private static bool IsLikelyMistake(float value, DimensionUnitType units, bool gaveNumberAndUnits) => units switch
+    private static bool IsLikelyMistake(float value, DimensionUnitType units, bool gaveNumber, bool gaveUnits) => units switch
     {
         DimensionUnitType.Absolute or DimensionUnitType.ScreenPixel or DimensionUnitType.AbsoluteMultipliedByFontScale => false,
         // 0 fits or fills, and less leaves a margin.
         DimensionUnitType.RelativeToParent or DimensionUnitType.RelativeToChildren or DimensionUnitType.RelativeToMaxParentOrChildren => value > 0,
-        DimensionUnitType.Ratio => !gaveNumberAndUnits && value != 1,
-        // The others are a percentage.
-        _ => !gaveNumberAndUnits && value != 100,
+        // The others are a share or a percentage. A 100 that was pixels fills the parent under new units.
+        _ when !gaveNumber => true,
+        DimensionUnitType.Ratio => !gaveUnits && value != 1,
+        _ => !gaveUnits && value != 100,
     };
 
     private static bool StillExists(GumProjectSave project, EditedValue edited) =>
