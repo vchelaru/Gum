@@ -95,10 +95,12 @@ To set the new instance's variables in the same operation, add `values`, `anchor
 - `instance`: One instance or a list.
 - `newName`: One name for each `instance`. Without it, a taken name gets a number.
 - `parent`: An instance, a slot such as `Tabs.ContentPanelInstance`, or `""` for none. Without it, a copy in the same element keeps its parent.
-- `category` and `state`: Copy the values of this state too, like selecting it in the tool. Values from states only stay when the copy is in the same element.
 - `values`, `add`, `multiply`, `anchor`, `dock` and `margin`: Change the copies, as in [setVariables](#setvariables).
+- `category` and `state`: Make those changes in this state when the copy is in the same element.
 
-`edit` prints the new names, and what the copy does not have: values in other states, exposed names and **Is Slot**.
+A copy in the same element keeps its values in every state. A copy in another element only gets the values of the default state.
+
+`edit` prints the new names, and what the copy does not have, such as exposed names and **Is Slot**.
 
 ### addVariable
 

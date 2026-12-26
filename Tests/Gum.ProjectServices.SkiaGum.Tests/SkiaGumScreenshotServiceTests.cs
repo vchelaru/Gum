@@ -1,8 +1,10 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.Screenshot;
 using GumRuntime;
+using RenderingLibrary;
 using Shouldly;
 using SkiaSharp;
 
@@ -100,6 +102,63 @@ public class SkiaGumScreenshotServiceTests : IDisposable
 
         using SKBitmap bitmap = SKBitmap.Decode(outputPath);
         bitmap.GetPixel(150, 120).ShouldBe(new SKColor(0x1E, 0x2A, 0x38, 255));
+    }
+
+    // The game starts at the project's canvas size, calls EnableZoomToWindow and is resized. 500x250 is also wider in
+    // shape than the canvas, so it shows more of it on the right.
+    [Fact]
+    public void TakeScreenshot_WithZoomToSize_DrawsWhatAGameWithEnableZoomToWindowDraws()
+    {
+        string projectPath = CreateProjectWithRedRectangle();
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.DefaultCanvasWidth = 200;
+        project.DefaultCanvasHeight = 125;
+        project.Save(projectPath, saveElements: true);
+        string outputPath = Path.Combine(_tempDirectory, "Zoomed.png");
+
+        ScreenshotResult result = new SkiaGumScreenshotService().TakeScreenshot(new ScreenshotRequest
+        {
+            ProjectPath = projectPath,
+            ElementName = "Screen",
+            OutputPath = outputPath,
+            Width = 500,
+            Height = 250,
+            ZoomToSize = true,
+        });
+
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        using SKBitmap picture = SKBitmap.Decode(outputPath);
+        using SKBitmap game = new SKBitmap(new SKImageInfo(500, 250, SKColorType.Rgba8888, SKAlphaType.Premul));
+        GumService gumService = GumService.Default;
+        try
+        {
+            using SKBitmap startWindow = new SKBitmap(200, 125);
+            using SKCanvas startCanvas = new SKCanvas(startWindow);
+            gumService.Initialize(startCanvas, projectPath);
+            gumService.HandleResize(200, 125);
+            gumService.EnableZoomToWindow();
+            ObjectFinder.Self.GumProjectSave!.Screens.Single().ToGraphicalUiElement(SystemManagers.Default, addToManagers: true);
+            gumService.HandleResize(500, 250);
+            gumService.Update(0);
+            using SKCanvas canvas = new SKCanvas(game);
+            canvas.Clear(SKColors.Transparent);
+            gumService.Draw(canvas);
+        }
+        finally
+        {
+            gumService.Uninitialize();
+        }
+
+        // The rectangle is 100x75, twice as large here.
+        game.GetPixel(195, 145).ShouldBe(new SKColor(255, 0, 0, 255));
+        game.GetPixel(205, 145).Alpha.ShouldBe((byte)0);
+        for (int y = 0; y < game.Height; y++)
+        {
+            for (int x = 0; x < game.Width; x++)
+            {
+                picture.GetPixel(x, y).ShouldBe(game.GetPixel(x, y), $"pixel ({x}, {y})");
+            }
+        }
     }
 
     [Fact]

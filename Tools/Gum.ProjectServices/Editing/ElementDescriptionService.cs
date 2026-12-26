@@ -12,7 +12,7 @@ namespace Gum.ProjectServices.Editing;
 /// What <c>gumcli describe</c> reports: the variables an element, or one of its instances, can set, and the
 /// element's states and categories.
 /// </summary>
-public class ElementDescription
+public record ElementDescription
 {
     /// <summary>The described element's name.</summary>
     public string Element { get; init; } = "";
@@ -55,7 +55,32 @@ public class ElementDescription
     /// <see cref="Variables"/> because <c>setVariable</c> refuses them. Named like <see cref="Variables"/> and sorted by name.
     /// </summary>
     public IReadOnlyList<HiddenVariable> HiddenByVersion { get; init; } = Array.Empty<HiddenVariable>();
+
+    /// <summary>
+    /// This description with only what the element itself sets in its default state: no inherited or default values, no
+    /// allowed values, and no variable references of category states.
+    /// </summary>
+    public ElementDescription ToShort() => this with
+    {
+        Variables = Variables
+            .Where(variable => variable.Source == VariableValueSource.SetHere)
+            .Select(variable => variable with { Values = null })
+            .ToList(),
+        HiddenByVersion = Array.Empty<HiddenVariable>(),
+        VariableReferences = VariableReferences?.Where(references => references.Category == null).ToList()
+    };
 }
+
+/// <summary>
+/// What <c>gumcli describe --state</c> reports: what one state sets.
+/// </summary>
+/// <param name="Element">The element's name.</param>
+/// <param name="Instance">The instance the values are limited to, or null for all of the state's values.</param>
+/// <param name="State">The state, as <c>Category/State</c> or a bare name for an uncategorized state.</param>
+/// <param name="Variables">The variables the state sets, named as <c>setVariable</c> takes them and sorted by name.</param>
+/// <param name="VariableReferences">The state's variable reference lines.</param>
+public record StateDescription(string Element, string? Instance, string State, IReadOnlyList<DescribedVariable> Variables,
+    IReadOnlyList<DescribedVariableReferences> VariableReferences);
 
 /// <summary>
 /// A standard variable the project's version is too old for.
@@ -120,6 +145,13 @@ public interface IElementDescriptionService
     /// project <see cref="ObjectFinder"/> resolves.
     /// </summary>
     ElementDescription Describe(ElementSave element, InstanceSave? instance);
+
+    /// <summary>
+    /// Describes what the state <paramref name="categorizedStateName"/> (<c>Category/State</c>, or a bare name for an
+    /// uncategorized state) of <paramref name="element"/> sets, for <paramref name="instance"/> only when it is given.
+    /// Null when the element has no such state.
+    /// </summary>
+    StateDescription? DescribeState(ElementSave element, InstanceSave? instance, string categorizedStateName);
 }
 
 /// <inheritdoc/>
@@ -199,27 +231,73 @@ public class ElementDescriptionService : IElementDescriptionService
         };
     }
 
+    /// <inheritdoc/>
+    public StateDescription? DescribeState(ElementSave element, InstanceSave? instance, string categorizedStateName)
+    {
+        StateSave? state = AnimationStateLookup.FindState(categorizedStateName, element);
+        if (state == null)
+        {
+            return null;
+        }
+
+        bool IsListed(string name) => instance == null || VariableSave.GetSourceObject(name) == instance.Name;
+
+        List<DescribedVariable> variables = new List<DescribedVariable>();
+        foreach (VariableSave variable in state.Variables.Where(item => item.IsAppliedWhenStateApplies(state) && IsListed(item.Name)))
+        {
+            ElementSave? typeElement = element;
+            if (VariableSave.GetSourceObject(variable.Name) is { } instanceName)
+            {
+                typeElement = VariableBehindName.FindInstance(element, instanceName) is { } owner
+                    ? ObjectFinder.Self.GetElementSave(owner)
+                    : null;
+            }
+            DefinedVariable defined = (typeElement == null ? null : _variableDefinedByType.GetVariablesDefinedByType(typeElement)
+                    .FirstOrDefault(item => item.Name == VariableSave.GetRootName(variable.Name)))
+                ?? new DefinedVariable(variable.Name, variable.Type ?? "", null);
+            variables.Add(new DescribedVariable(variable.Name, defined.Type, Values: null, ToNamedValue(variable.Value, GetEnumType(defined)),
+                VariableValueSource.SetHere, DimensionUnits.Find(element, state, variable.Name)));
+        }
+        variables.AddRange(state.VariableLists
+            .Where(list => VariableSave.GetRootName(list.Name) == PolygonPoints.VariableName && IsListed(list.Name))
+            .Select(list => new DescribedVariable(list.Name, PolygonPoints.ItemType + "[]", Values: null, ToPointArrays(list),
+                VariableValueSource.SetHere, Units: null)));
+
+        return new StateDescription(element.Name, instance?.Name, categorizedStateName,
+            variables.OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            DescribeReferences(state, element.Categories.FirstOrDefault(category => category.States.Contains(state))?.Name)
+                .Where(references => instance == null || references.Instance == instance.Name)
+                .ToList());
+    }
+
     private DescribedVariable DescribeVariable(ElementSave element, string name, DefinedVariable variable, ElementSave typeElement)
     {
         StateSave state = element.GetDefaultStateOrThrow();
-        Type? enumType = GetEnumType(variable);
-        object? value = state.GetValueRecursive(name);
+        return new DescribedVariable(name, variable.Type, GetValues(variable, typeElement),
+            ToNamedValue(state.GetValueRecursive(name), GetEnumType(variable)),
+            VariableValueSource.Find(element, name), DimensionUnits.Find(element, state, name));
+    }
+
+    // A file stores an enum as its number; it is shown by the name setVariable takes.
+    private static object? ToNamedValue(object? value, Type? enumType)
+    {
         if (enumType != null && value is int number)
         {
             value = Enum.ToObject(enumType, number);
         }
-        return new DescribedVariable(name, variable.Type, GetValues(variable, typeElement), value is Enum named ? EnumNames.Get(named) : value,
-            VariableValueSource.Find(element, name), DimensionUnits.Find(element, state, name));
+        return value is Enum named ? EnumNames.Get(named) : value;
     }
 
     // The value is written the way setVariable takes it.
     private static DescribedVariable DescribePoints(ElementSave element, string name)
     {
         VariableListSave? list = element.GetDefaultStateOrThrow().GetVariableListRecursive(name);
-        float[][]? points = list?.ValueAsIList.OfType<Vector2>().Select(point => new[] { point.X, point.Y }).ToArray();
-        return new DescribedVariable(name, PolygonPoints.ItemType + "[]", Values: null, points,
+        return new DescribedVariable(name, PolygonPoints.ItemType + "[]", Values: null, list == null ? null : ToPointArrays(list),
             list == null ? null : VariableValueSource.FindOwner(element, list), Units: null);
     }
+
+    private static float[][] ToPointArrays(VariableListSave list) =>
+        list.ValueAsIList.OfType<Vector2>().Select(point => new[] { point.X, point.Y }).ToArray();
 
     private static DescribedInstance DescribeInstance(ElementSave element, InstanceSave instance)
     {
@@ -228,24 +306,22 @@ public class ElementDescriptionService : IElementDescriptionService
             instance.DefinedByBase, instance.Locked);
     }
 
-    private static List<DescribedVariableReferences> DescribeReferences(ElementSave element)
+    private static List<DescribedVariableReferences> DescribeReferences(ElementSave element) =>
+        element.States.SelectMany(state => DescribeReferences(state, null))
+            .Concat(element.Categories.SelectMany(category => category.States.SelectMany(state => DescribeReferences(state, category.Name))))
+            .ToList();
+
+    private static IEnumerable<DescribedVariableReferences> DescribeReferences(StateSave state, string? category)
     {
-        List<DescribedVariableReferences> references = new List<DescribedVariableReferences>();
-        IEnumerable<(StateSave State, string? Category)> states = element.States.Select(state => (state, (string?)null))
-            .Concat(element.Categories.SelectMany(category => category.States.Select(state => (state, (string?)category.Name))));
-        foreach ((StateSave state, string? category) in states)
+        foreach (VariableListSave list in state.VariableLists.Where(list => list.Name.EndsWith("VariableReferences", StringComparison.Ordinal)))
         {
-            foreach (VariableListSave list in state.VariableLists.Where(list => list.Name.EndsWith("VariableReferences", StringComparison.Ordinal)))
+            string? instanceName = list.Name == "VariableReferences" ? null : list.Name.Substring(0, list.Name.Length - ".VariableReferences".Length);
+            List<string> lines = list.ValueAsIList.OfType<string>().ToList();
+            if (lines.Count > 0)
             {
-                string? instanceName = list.Name == "VariableReferences" ? null : list.Name.Substring(0, list.Name.Length - ".VariableReferences".Length);
-                List<string> lines = list.ValueAsIList.OfType<string>().ToList();
-                if (lines.Count > 0)
-                {
-                    references.Add(new DescribedVariableReferences(instanceName, state.Name, category, lines));
-                }
+                yield return new DescribedVariableReferences(instanceName, state.Name, category, lines);
             }
         }
-        return references;
     }
 
     private IReadOnlyList<string>? GetValues(DefinedVariable variable, ElementSave typeElement)

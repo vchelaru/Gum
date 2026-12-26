@@ -3,10 +3,8 @@ using System.Collections.Generic;
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.IO;
-using Gum.ProjectServices.MonoGame;
-using Gum.ProjectServices.Raylib;
+using System.Linq;
 using Gum.ProjectServices.Screenshot;
-using Gum.ProjectServices.SkiaGum;
 
 namespace Gum.Cli.Commands;
 
@@ -25,10 +23,6 @@ namespace Gum.Cli.Commands;
 /// </remarks>
 public static class ScreenshotCommand
 {
-    private const string MonoGameBackend = "monogame";
-    private const string RaylibBackend = "raylib";
-    private const string SkiaBackend = "skia";
-
     /// <summary>
     /// Creates the <c>screenshot</c> command definition.
     /// </summary>
@@ -54,10 +48,16 @@ public static class ScreenshotCommand
             "--height",
             "Height of the output image in pixels. Defaults to the project canvas height.");
 
-        Option<string> backendOption = new Option<string>(
-            "--backend",
-            () => MonoGameBackend,
-            $"Rendering backend to use: '{MonoGameBackend}' (default), '{RaylibBackend}' or '{SkiaBackend}'.");
+        Option<string[]> sizeOption = RenderOptions.CreateSizeOption(
+            "Size of the output image as WIDTHxHEIGHT, such as 1280x720, instead of --width and --height. Repeat it for one "
+                + "image per size, each with the size in its file name (Hud_1280x720.png).");
+
+        Option<bool> zoomOption = new Option<bool>(
+            "--zoom",
+            "Show the element as a game that calls GumUI.EnableZoomToWindow() does in a window of the given size: "
+                + "zoomed from the project canvas size, by height. Needs --size, or --width and --height.");
+
+        Option<string> backendOption = RenderOptions.CreateBackendOption();
 
         Option<string?> backgroundOption = new Option<string?>(
             "--background",
@@ -69,13 +69,7 @@ public static class ScreenshotCommand
             "Whole number (1 or more) to enlarge the finished image by, with nearest-neighbor sampling. "
                 + "The element still lays out at the canvas size or --width/--height. Defaults to 1.");
 
-        Option<string[]> setOption = new Option<string[]>(
-            "--set",
-            "Override a variable for this render only, as Name=Value (Width=300, Hud.Text=Hello, "
-                + "Hud.BossState=Visible). Repeatable; nothing is saved.")
-        {
-            AllowMultipleArgumentsPerToken = false,
-        };
+        Option<string[]> setOption = RenderOptions.CreateSetOption();
 
         Option<string?> animationOption = new Option<string?>(
             "--animation",
@@ -94,6 +88,8 @@ public static class ScreenshotCommand
             outputOption,
             widthOption,
             heightOption,
+            sizeOption,
+            zoomOption,
             backendOption,
             backgroundOption,
             scaleOption,
@@ -109,7 +105,9 @@ public static class ScreenshotCommand
             string? output = context.ParseResult.GetValueForOption(outputOption);
             int? width = context.ParseResult.GetValueForOption(widthOption);
             int? height = context.ParseResult.GetValueForOption(heightOption);
-            string backend = context.ParseResult.GetValueForOption(backendOption) ?? MonoGameBackend;
+            string[] sizes = context.ParseResult.GetValueForOption(sizeOption)!;
+            bool zoom = context.ParseResult.GetValueForOption(zoomOption);
+            string backend = context.ParseResult.GetValueForOption(backendOption)!;
             string? background = context.ParseResult.GetValueForOption(backgroundOption);
             string? scale = context.ParseResult.GetValueForOption(scaleOption);
             string[] sets = context.ParseResult.GetValueForOption(setOption) ?? Array.Empty<string>();
@@ -119,16 +117,31 @@ public static class ScreenshotCommand
             string outputPath = output ?? (animation != null ? $"{elementName}.gif" : $"{elementName}.png");
 
             context.ExitCode = Execute(
-                projectPath, elementName, outputPath, width, height, backend, background, scale, sets, animation, fps);
+                projectPath, elementName, outputPath, width, height, sizes, zoom, backend, background, scale, sets, animation, fps);
         });
 
         return command;
     }
 
     private static int Execute(
-        string projectPath, string elementName, string outputPath, int? width, int? height, string backend,
-        string? background, string? scaleText, string[] sets, string? animation, string? fpsText)
+        string projectPath, string elementName, string outputPath, int? width, int? height, string[] sizeTexts, bool zoom,
+        string backend, string? background, string? scaleText, string[] sets, string? animation, string? fpsText)
     {
+        if (RenderOptions.ParseSizes(sizeTexts) is not { } sizes)
+        {
+            return 2;
+        }
+        if (sizes.Count > 0 && (width != null || height != null))
+        {
+            Console.Error.WriteLine("error: --size cannot be combined with --width or --height.");
+            return 2;
+        }
+        if (zoom && sizes.Count == 0 && (width == null || height == null))
+        {
+            Console.Error.WriteLine("error: --zoom needs the window's size: add --size, such as --size 1920x1080.");
+            return 2;
+        }
+
         int scale = 1;
         if (scaleText != null && (!int.TryParse(scaleText, out scale) || scale < 1))
         {
@@ -152,15 +165,9 @@ public static class ScreenshotCommand
             return 2;
         }
 
-        List<ScreenshotVariableOverride> overrides = new List<ScreenshotVariableOverride>();
-        foreach (string set in sets)
+        if (RenderOptions.ParseSets(sets) is not { } overrides)
         {
-            if (!ScreenshotVariableOverride.TryParse(set, out ScreenshotVariableOverride? variableOverride))
-            {
-                Console.Error.WriteLine($"error: Invalid --set value '{set}'. Expected Name=Value, such as Width=300.");
-                return 2;
-            }
-            overrides.Add(variableOverride!);
+            return 2;
         }
 
         ScreenshotColor? backgroundColor = null;
@@ -177,39 +184,20 @@ public static class ScreenshotCommand
             backgroundColor = parsedColor;
         }
 
-        string fullProjectPath = Path.GetFullPath(projectPath);
-
-        if (!File.Exists(fullProjectPath))
+        if (RenderOptions.FindProject(projectPath) is not { } fullProjectPath
+            || RenderOptions.CreateService(backend) is not { } service)
         {
-            Console.Error.WriteLine($"error: Project file not found: {fullProjectPath}");
             return 2;
         }
 
-        IScreenshotService service;
-        switch (backend.ToLowerInvariant())
-        {
-            case MonoGameBackend:
-                service = new MonoGameScreenshotService();
-                break;
-            case RaylibBackend:
-                service = new RaylibScreenshotService();
-                break;
-            case SkiaBackend:
-                service = new SkiaGumScreenshotService();
-                break;
-            default:
-                Console.Error.WriteLine(
-                    $"error: Unknown backend '{backend}'. Expected '{MonoGameBackend}', '{RaylibBackend}' or '{SkiaBackend}'.");
-                return 2;
-        }
-
-        ScreenshotRequest request = new ScreenshotRequest
+        ScreenshotRequest CreateRequest(int? imageWidth, int? imageHeight, string imagePath) => new ScreenshotRequest
         {
             ProjectPath = fullProjectPath,
             ElementName = elementName,
-            OutputPath = outputPath,
-            Width = width,
-            Height = height,
+            OutputPath = imagePath,
+            Width = imageWidth,
+            Height = imageHeight,
+            ZoomToSize = zoom,
             BackgroundColor = backgroundColor,
             VariableOverrides = overrides,
             Scale = scale,
@@ -217,37 +205,22 @@ public static class ScreenshotCommand
             FramesPerSecond = fps,
         };
 
-        // MonoGame/KNI/FNA and raylib each compile their own copy of the runtime's property-assignment
-        // dispatcher, so each has its own error event; the backend that renders raises the one it binds.
-        MissingFontHint missingFonts = new MissingFontHint();
-        Action<string> onRuntimeError = missingFonts.Add;
-        Gum.Wireframe.CustomSetPropertyOnRenderable.PropertyAssignmentError += onRuntimeError;
-        RaylibGum.Renderables.CustomSetPropertyOnRenderable.PropertyAssignmentError += onRuntimeError;
-        ScreenshotResult result;
-        try
-        {
-            result = service.TakeScreenshot(request);
-        }
-        finally
-        {
-            Gum.Wireframe.CustomSetPropertyOnRenderable.PropertyAssignmentError -= onRuntimeError;
-            RaylibGum.Renderables.CustomSetPropertyOnRenderable.PropertyAssignmentError -= onRuntimeError;
-        }
+        IEnumerable<ScreenshotRequest> requests = sizes.Count == 0
+            ? new[] { CreateRequest(width, height, outputPath) }
+            : sizes.Select(size => CreateRequest(size.Width, size.Height,
+                sizes.Count == 1 ? outputPath : AddSizeToName(outputPath, size.Width, size.Height)));
 
-        if (missingFonts.Files.Count > 0)
-        {
-            Console.Error.WriteLine(MissingFontHint.BuildHint(missingFonts.Files, fullProjectPath, overrides.Count > 0));
-        }
+        return RenderOptions.Run(service, requests, fullProjectPath, overrides.Count > 0, result =>
+            Console.WriteLine(animation != null
+                ? $"Animation written to: {result.OutputPath}"
+                : $"Screenshot written to: {result.OutputPath}"));
+    }
 
-        if (!result.Success)
-        {
-            Console.Error.WriteLine($"error: {result.ErrorMessage}");
-            return 1;
-        }
-
-        Console.WriteLine(animation != null
-            ? $"Animation written to: {result.OutputPath}"
-            : $"Screenshot written to: {result.OutputPath}");
-        return 0;
+    // Hud.png becomes Hud_1280x720.png, and a folder of frames becomes frames_1280x720.
+    private static string AddSizeToName(string outputPath, int width, int height)
+    {
+        string path = Path.TrimEndingDirectorySeparator(outputPath);
+        string extension = Path.GetExtension(path);
+        return $"{path.Substring(0, path.Length - extension.Length)}_{width}x{height}{extension}";
     }
 }

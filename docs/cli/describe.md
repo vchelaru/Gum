@@ -1,7 +1,7 @@
 # describe
 
 ```
-gumcli describe <project.gumj> [<element>] [--instance <name>] [--json]
+gumcli describe <project.gumj> [<element>] [--instance <name>] [--state <category/state>] [--short] [--json]
 ```
 
 Lists the variables a Screen, Component or standard element can set with [edit](edit.md)'s `setVariable`, with each variable's type, current value and where that value comes from, followed by the element's states and categories. `setVariable` accepts exactly the names `describe` lists. After the categories, it also reads the element back: its base type, behaviors, instances, exposed variables and variable references, so you can confirm what an `edit` did without opening the element's file. Without an `<element>`, it lists the project's elements instead.
@@ -9,9 +9,15 @@ Lists the variables a Screen, Component or standard element can set with [edit](
 ## Options
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
-- `<element>`: The Screen, Component or standard element, including its folder, such as `Controls/Counter` or `Text`. Leave it out to list the project's elements.
+- `<element>`: The Screen, Component, standard element or behavior, including its folder, such as `Controls/Counter`, `Text` or `SliderBehavior`. Leave it out to list the project's elements.
 - `--instance <name>`: List the variables of this instance instead of the element's own. Each name is written `InstanceName.VariableName`, as `setVariable` takes it. Variables the component hides from its instances are left out.
+- `--state <category/state>`: List only the values this state sets, such as `ButtonCategory/Highlighted`, or `Default` for a state without a category. With `--instance`, only that instance's values.
+- `--short`: List only the values the element itself sets, without inherited and default values, allowed values, and the variable references of category states
 - `--json`: Output the description as a JSON document
+
+{% hint style="info" %}
+`--state`, `--short` and describing a behavior are available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Output
 
@@ -77,9 +83,40 @@ References:
 
 With `--instance`, the details are left out, since they belong to the element.
 
+## Values in a State
+
+`--state` shows what one state sets. On a screen, `--state Default` shows every value the screen sets on its instances.
+
+```
+Controls/ButtonStandard in state ButtonCategory/Highlighted
+Variables:
+  Background.Blue           int = 193
+  Background.Green          int = 180
+  Background.Red            int = 74
+  FocusedIndicator.Visible  bool = false
+References:
+  Background [ButtonCategory/Highlighted]: Color = Components/Styles.PrimaryLight.FillColor
+```
+
+## Behaviors
+
+For a behavior, `describe` lists the instances, variables, categories and states a component needs to have it, and the properties it adds.
+
+```
+SliderBehavior (behavior)
+Default component: Controls/Slider
+Required instances:
+  TrackInstance (Container)
+Categories:
+  SliderCategory: Enabled, Highlighted, HighlightedFocused, Focused
+Properties:
+  Minimum double = 0
+  Maximum double = 100
+```
+
 ## Listing Elements
 
-Without an element, `describe` lists the project's Screens, Components, standard elements and behaviors, with a component's or screen's base type in parentheses. `default for ButtonBehavior` marks the component Gum uses for that kind of control unless you pick another. Behaviors are only listed; `describe` cannot describe one yet, so `describe <behavior>` reports that the element was not found.
+Without an element, `describe` lists the project's Screens, Components, standard elements and behaviors, with a component's or screen's base type in parentheses. `default for ButtonBehavior` marks the component Gum uses for that kind of control unless you pick another.
 
 ```
 Screens:
@@ -127,6 +164,8 @@ Behaviors:
 
 - `baseType`, `behaviors`, `instances`, `exposedVariables` and `variableReferences` are written only when no `--instance` is given. `baseType` is `null` when the element has none, `parent` is `null` for an instance without a parent, and a reference's `instance` is `null` for lines on the element itself.
 - Listing elements writes `{ "elements": [ { "name": "Hud", "kind": "component", "baseType": "Panel" } ] }`, where `kind` is `screen`, `component`, `standard` or `behavior`. A component that is the default for a behavior also has `defaultFor`, the behavior's name.
+- `--state` writes `element`, `instance`, `state` (as given), `variables` and `variableReferences`.
+- A behavior writes `behavior`, `defaultImplementation`, `requiredInstances`, `requiredVariables`, `categories` and `properties`.
 - `instance` is the `--instance` name, or `null`.
 - `type` is the element whose variables are listed: the element itself, or the instance's type.
 - `variables` is sorted by name. `value` and `source` are `null` when nothing sets the variable. `units` appears only on a width or height, and `values` only on a variable that accepts a fixed set of values.
@@ -138,6 +177,9 @@ Behaviors:
 gumcli describe MyProject/MyProject.gumj
 gumcli describe MyProject/MyProject.gumj Hud
 gumcli describe MyProject/MyProject.gumj Hud --instance Counter1 --json
+gumcli describe MyProject/MyProject.gumj Hud --short
+gumcli describe MyProject/MyProject.gumj Hud --state Size/Big
+gumcli describe MyProject/MyProject.gumj ButtonBehavior
 ```
 
 ## Exit Codes
@@ -145,4 +187,4 @@ gumcli describe MyProject/MyProject.gumj Hud --instance Counter1 --json
 | Code | Meaning |
 |------|---------|
 | 0 | The description was printed |
-| 2 | The project could not be loaded, it has no such element or instance, or `--instance` was given without an element |
+| 2 | The project could not be loaded, it has no such element, instance or state, or `--instance` or `--state` was given without an element or with a behavior |

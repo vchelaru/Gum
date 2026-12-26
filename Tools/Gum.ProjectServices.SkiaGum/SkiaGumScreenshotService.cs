@@ -54,6 +54,7 @@ public class SkiaGumScreenshotService : IScreenshotService
 
             (int width, int height) = request.ResolveSize(project);
             gumService.HandleResize(width, height);
+            (gumService.SystemManagers.Renderer.Camera.Zoom, gumService.CanvasWidth, gumService.CanvasHeight) = request.ResolveView(project);
 
             GraphicalUiElement element = elementSave.ToGraphicalUiElement(
                 SystemManagers.Default, addToManagers: false);
