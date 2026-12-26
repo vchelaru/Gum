@@ -301,11 +301,11 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
         // Removing the instance strips everything that names it, but the replacement keeps its name.
         List<(StateSave State, VariableSave Variable)> carriedVariables =
             GetExposedVariablesCarriedByReplacement(instance, sourceElement, sourceDefault, descendants);
-        List<(StateSave State, VariableListSave List)> keptLists = sourceElement.AllStates
+        List<(StateSave State, List<VariableListSave> ListsBefore, VariableListSave List)> keptLists = sourceElement.AllStates
             .Where(state => state != sourceDefault)
             .SelectMany(state => state.VariableLists
                 .Where(item => item.SourceObject == instance.Name)
-                .Select(item => (state, item.Clone())))
+                .Select(item => (state, state.VariableLists.ToList(), item.Clone())))
             .ToList();
         List<EventSave> keptEvents = GetEventsKeptByReplacement(instance, sourceElement, descendants);
 
@@ -332,10 +332,13 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
             state.Variables.RemoveAll(item => item.Name == variable.Name);
             state.Variables.Add(variable);
         }
-        foreach ((StateSave state, VariableListSave list) in keptLists)
+        foreach ((StateSave state, List<VariableListSave> listsBefore, VariableListSave list) in keptLists)
         {
             state.VariableLists.RemoveAll(item => item.Name == list.Name);
-            state.VariableLists.Add(list);
+            // Lists are saved in the order they are in, so a kept one goes back to its place.
+            int place = listsBefore.TakeWhile(item => item.Name != list.Name)
+                .Count(item => state.VariableLists.Any(left => left.Name == item.Name));
+            state.VariableLists.Insert(place, list);
         }
         foreach (EventSave keptEvent in keptEvents)
         {

@@ -102,6 +102,8 @@ public static class EditCommand
             return 2;
         }
         GumProjectSave project = loadResult.Project!;
+        IProjectSaver saver = new ProjectSaver(new StateVariableSorter());
+        ProjectContents loadedContents = saver.GetContents(project, fullPath);
 
         // Animation sidecars the edit changes are held here and written after the project saves.
         PendingAnimationEdits pendingAnimations = new PendingAnimationEdits(new FileElementAnimationsProvider());
@@ -110,7 +112,6 @@ public static class EditCommand
 
         // The editing logic resolves types and base elements through ObjectFinder.
         ObjectFinder.Self.GumProjectSave = project;
-        IProjectSaver saver = new ProjectSaver(new StateVariableSorter());
         HashSet<FilePath> elementFilesBefore = saver.GetElementFiles(project, fullPath);
         ProjectEditResult editResult = CreateEditService(pendingAnimations).Apply(project, operationsJson);
         if (!editResult.Succeeded)
@@ -134,7 +135,7 @@ public static class EditCommand
         {
             // Sidecars first: a failed write leaves the project unsaved, and a failed project save puts them back.
             pendingAnimations.Save(project);
-            changedElements = saver.Save(project, fullPath);
+            changedElements = saver.SaveChanges(project, fullPath, loadedContents);
 
             // Removed elements' files go only once the saved project no longer references them, so a failed save
             // leaves every file in place. A file a later operation wrote again (remove, then add the same name) stays.

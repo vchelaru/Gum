@@ -1750,7 +1750,32 @@ namespace ToolsUtilities
 #endif
         public static byte[] XmlSerializeAndGetBytes(object objectToSerialize, string fileName, XmlSerializer serializer)
         {
-            byte[] bytes;
+            byte[] bytes = XmlSerializeToBytes(objectToSerialize, serializer);
+
+            // Make sure that the directory for the file exists
+            string directory = FileManager.GetDirectory(fileName);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            WriteBytesIfChanged(fileName, bytes);
+
+            return bytes;
+        }
+
+        /// <summary>
+        /// The bytes <see cref="XmlSerializeAndGetBytes"/> writes for <paramref name="objectToSerialize"/>, without
+        /// writing a file.
+        /// </summary>
+#if NET5_0_OR_GREATER
+        [RequiresUnreferencedCode(XmlSerializerTrimMessage)]
+#endif
+#if NET7_0_OR_GREATER
+        [RequiresDynamicCode(XmlSerializerAotMessage)]
+#endif
+        public static byte[] XmlSerializeToBytes(object objectToSerialize, XmlSerializer serializer)
+        {
             using (var memoryStream = new MemoryStream())
             {
                 XmlWriterSettings settings = new XmlWriterSettings();
@@ -1763,19 +1788,8 @@ namespace ToolsUtilities
 
                     serializer.Serialize(writer, objectToSerialize, xmlNamespaces);
                 }
-                bytes = memoryStream.ToArray();
+                return memoryStream.ToArray();
             }
-
-            // Make sure that the directory for the file exists
-            string directory = FileManager.GetDirectory(fileName);
-            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            WriteBytesIfChanged(fileName, bytes);
-
-            return bytes;
         }
 
         /// <summary>

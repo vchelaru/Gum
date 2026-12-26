@@ -25,6 +25,26 @@ public class EditReportTests : BaseTestClass
     }
 
     [Fact]
+    public void ElementsOnlyLoadingWouldChange_AreNeitherNamedNorWritten()
+    {
+        string projectPath = CreateProject("""
+            { "op": "addComponent", "name": "Colors" },
+            { "op": "addVariable", "element": "Colors", "name": "Size", "type": "float", "value": 10 },
+            { "op": "addComponent", "name": "A" },
+            { "op": "setVariableReferences", "element": "A", "lines": ["Width = Components/Colors.Size"] },
+            { "op": "addComponent", "name": "Unrelated" }
+            """);
+        string unrelated = Directory.GetFiles(Path.GetDirectoryName(projectPath)!, "Unrelated.guc*", SearchOption.AllDirectories).Single();
+        File.AppendAllText(unrelated, "\n");
+        byte[] before = File.ReadAllBytes(unrelated);
+
+        CliTestHelper result = Edit(projectPath, """{ "op": "setVariable", "element": "Colors", "name": "Size", "value": 20 }""");
+
+        result.StandardOutput.ShouldContain("Also changed 1 element the edit does not name: A" + Environment.NewLine);
+        File.ReadAllBytes(unrelated).ShouldBe(before);
+    }
+
+    [Fact]
     public void ManyChangedElements_AreCountedAndShortened()
     {
         string names = string.Join(",\n", "ABCDEFG".Select(name =>
