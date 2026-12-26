@@ -82,7 +82,7 @@ public class CopyInstanceParityScenarioTests
         }
     }
 
-    // One state of Other has a line that reads Panel, which gives a value once Panel is there. The other state gets one too.
+    // A state of Other has a line that reads Panel, which gives a value once Panel is there.
     [AvaloniaFact]
     public void CopyAndPaste_OfWhatACategoryStateReads_GivesTheSameFiles()
     {

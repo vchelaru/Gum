@@ -108,7 +108,6 @@ public partial class ProjectEditService
         }
 
         IReadOnlyDictionary<ElementSave, ElementSave> before = SiblingDependentReferences.CopyBeforeEdit(target);
-        ElementSave beforeCategoryEdits = CopyForCategoryEdits(target);
         InstancePasteResult result = _instanceCopy.Paste(new InstancePasteRequest
         {
             Instances = captured.Instances,
@@ -147,11 +146,6 @@ public partial class ProjectEditService
         foreach (InstanceSave instance in listed)
         {
             SetValues(project, target, valueState, valueCategory, result.NewNames[instance.Name], operation);
-        }
-        if (target != source)
-        {
-            // ApplyAndCompleteCategories does this for the operation's "element" only.
-            _propagator.CompleteEditedCategories(target, beforeCategoryEdits);
         }
         return result;
     }

@@ -73,6 +73,28 @@ Components that derive from `element` get a copy of the new instance. The op fai
 
 To set the new instance's variables in the same operation, add `values`, `anchor`, `dock` or `margin`, which work as in [setVariables](#setvariables).
 
+### copyInstance and moveInstanceToElement
+
+{% hint style="info" %}
+`copyInstance` and `moveInstanceToElement` are in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```json
+{ "op": "copyInstance", "element": "Hud", "instance": "Panel", "newName": "SecondPanel", "add": { "X": 220 } }
+{ "op": "copyInstance", "element": "Hud", "instance": ["Panel", "Score"], "toElement": "PauseMenu", "parent": "Stack" }
+{ "op": "moveInstanceToElement", "element": "Hud", "instance": "Panel", "toElement": "PauseMenu" }
+```
+
+`copyInstance` copies instances with their children, values and variable references, like **Duplicate** or **Copy** and **Paste** in the tool. `moveInstanceToElement` takes them out of `element`, like **Cut** and **Paste**.
+
+- `instance`: One instance or a list.
+- `newName`: One name for each `instance`. Without it, a taken name gets a number.
+- `parent`: An instance, a slot such as `Tabs.ContentPanelInstance`, or `""` for none. Without it, a copy in the same element keeps its parent.
+- `category` and `state`: Copy the values of this state too, like selecting it in the tool. Values from states only stay when the copy is in the same element.
+- `values`, `add`, `anchor`, `dock` and `margin`: Change the copies, as in [setVariables](#setvariables).
+
+`edit` prints the new names, and what the copy does not have: values in other states, exposed names and **Is Slot**.
+
 ### addVariable
 
 ```json

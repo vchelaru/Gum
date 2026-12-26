@@ -5,6 +5,10 @@ description: Gum copy/paste. Triggers: CopyPasteLogic, ICopyPasteLogic, OnCopy/O
 
 # Gum Copy/Paste Reference
 
+## What a Copy Contains Is Shared With gumcli
+
+`InstanceCopyLogic` (`Tools/Gum.ProjectServices/Editing/InstanceCopyLogic.cs`) decides what is taken (`Capture`) and adds the copies (`Paste`): names, places, parents, values and reference lines. `CopyPasteLogic` calls it and keeps the selection, undo, dialogs, tree and saves. `gumcli edit` calls it for `copyInstance` and `moveInstanceToElement`, so a change there changes both.
+
 ## In-Memory, Not System Clipboard
 
 Gum's copy/paste does **not** use the system clipboard. Copied data lives in `CopyPasteLogic.CopiedData` (an in-memory instance). `MonoGameGum/Clipboard/ClipboardImplementation.cs` is a separate text-only clipboard used elsewhere in the app — not part of this system.
@@ -41,11 +45,11 @@ A canvas press on what is already selected names it as the destination only when
 
 ## A Contained Type Refuses Per Instance
 
-`PasteInstanceSaves` leaves out each instance the Contained Type of its new parent refuses (`RemoveRefusedByContainedType`), with the children copied with it, and pastes the rest. Every other refusal there (circular reference, blocked type) stops the whole paste. A cross-element drag has no check of its own; it relies on this one.
+`InstanceCopyLogic.Paste` leaves out each instance the Contained Type of its new parent refuses (`RemoveRefusedByContainedType`), with the children copied with it, and pastes the rest. Every other refusal there (circular reference, blocked type) stops the whole paste. A cross-element drag has no check of its own; it relies on this one.
 
 ## Paste Creates New Instances, Does Not Clone
 
-`PasteInstanceSaves()` creates fresh `InstanceSave` objects and assigns properties from the copied states. It does **not** simply clone the stored instances. Every name Gum picks for a new instance goes through `InheritedInstanceExtensions.GetUniqueInstanceName` (names used by own instances of inheriting elements count as taken; a typed name is refused by `ElementNameValidator` for the same reason), and an `oldNewNameDictionary` is built to remap parent references throughout the copied hierarchy.
+`InstanceCopyLogic.Paste` creates fresh `InstanceSave` objects and assigns properties from the copied states. It does **not** simply clone the stored instances. Every name Gum picks for a new instance goes through `InheritedInstanceExtensions.GetUniqueInstanceName` (names used by own instances of inheriting elements count as taken; a typed name is refused by `ElementNameValidator` for the same reason), and a map of old to new names (`InstancePasteResult.NewNames`) is built to remap parent references throughout the copied hierarchy.
 
 ## Pasted Reference Lines Are Evaluated Again
 
@@ -112,6 +116,7 @@ Do not call `CopyPasteLogic` methods directly from outside these entry points.
 |------|---------|
 | `Tools/Gum.Presentation/Logic/CopyPasteLogic.cs` | All copy/paste orchestration; `CopiedData` nested class defined here |
 | `Tools/Gum.Presentation/Logic/ICopyPasteLogic.cs` | Interface |
+| `Tools/Gum.ProjectServices/Editing/InstanceCopyLogic.cs` | What an instance copy contains; shared with `gumcli edit` |
 | `Tools/Gum.Presentation/Commands/EditCommands.cs` | Thin wrappers that delegate to `ICopyPasteLogic` |
 | `Tools/Gum.Presentation/Managers/HotkeyManager.cs` | Keyboard entry point |
 | `Tool/TreeViewPlugin.Core/ElementTreeViewManager.RightClick.cs` | Context menu entry point |
