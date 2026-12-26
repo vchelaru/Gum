@@ -2,10 +2,10 @@
 
 ## Introduction
 
-This page assumes you have a C# project in the .NET edition of Godot 4.7 or newer, for Windows, Linux or macOS. Gum draws over your game and gets its input from Godot.
+This page assumes you have a C# project in the .NET edition of Godot 4.7 or newer, for Windows, Linux or macOS. Android, iOS and web are not supported. Gum draws over your game and gets its input from Godot.
 
 {% hint style="info" %}
-Available in January 2027, or now if building Gum from source.
+Godot support is in preview. The stable package comes in January 2027.
 {% endhint %}
 
 ## Adding Gum NuGet package
@@ -13,13 +13,13 @@ Available in January 2027, or now if building Gum from source.
 Modify csproj:
 
 ```xml
-<PackageReference Include="Gum.Godot" Version="*" />
+<PackageReference Include="Gum.Godot" Version="*-*" /> <!-- *-* includes previews -->
 ```
 
 Or add through command line:
 
 ```bash
-dotnet add package Gum.Godot
+dotnet add package Gum.Godot --prerelease
 ```
 
 {% hint style="warning" %}
