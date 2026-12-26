@@ -651,6 +651,8 @@ public partial class ProjectEditService : IProjectEditService
         string type = _values.ResolveType(_variableWriter, element, state, variableName)
             ?? throw new EditException($"The type of \"{requestedName}\" could not be found.");
         object? value = getValue(variableName, type);
+        VariableBehindName behind = new VariableBehindName(VariableSave.GetRootName(variableName), instance);
+        value = GetStoredFile(project, behind, value, requestedName);
 
         if (variableName == DefaultSlotRule.VariableName)
         {
@@ -668,11 +670,13 @@ public partial class ProjectEditService : IProjectEditService
             _valueNotes.Add(element, state, instance, variableName,
                 note == EditedValueNote.Change ? state.GetValueRecursive(variableName) : null);
         }
+        object? oldValue = state.GetValueRecursive(variableName);
         _variableWriter.SetVariable(element, state, variableName, value, instance, fallbackType: type);
         if (category != null)
         {
             _propagator.PropagateVariablesInCategory(variableName, element, category.States);
         }
+        SetFollowingValues(project, element, state, category, instance, variableName, behind, value, oldValue);
         ReactToEdit(element, state, valuesBefore, instance, variableName, keepsValue: allowHidden);
         DeriveMovedInstances(element, before);
 

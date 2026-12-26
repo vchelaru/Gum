@@ -195,8 +195,8 @@ internal class VariableValueConverter
         string valueType = VariableSave.GetSimpleTypeName(type.EndsWith('?') ? type.Substring(0, type.Length - 1) : type)!;
         object? converted = valueType switch
         {
-            "float" => value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out float single) ? single : null,
-            "double" => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number) ? number : null,
+            "float" => TryGetSingle(value, out float single) ? single : null,
+            "double" => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number) && double.IsFinite(number) ? number : null,
             "int" => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int integer) ? integer : null,
             "bool" => value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null,
             "string" => value.ValueKind == JsonValueKind.String ? value.GetString() : null,
@@ -204,6 +204,13 @@ internal class VariableValueConverter
         };
 
         return converted ?? throw new EditException($"{value.GetRawText()} is not a valid {type} value for \"{variableName}\".");
+    }
+
+    /// <summary>Reads a number that fits a float. System.Text.Json reads a larger one as infinity.</summary>
+    public static bool TryGetSingle(JsonElement value, out float number)
+    {
+        number = 0;
+        return value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out number) && float.IsFinite(number);
     }
 
     private object? ConvertOtherType(JsonElement value, string type)
