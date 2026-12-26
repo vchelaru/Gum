@@ -54,12 +54,9 @@ public class LineRectangle : GradientShapeRenderable
     /// <summary>
     /// Uniform corner radius in world-space pixels — same unit as the rest of Gum (Skia's
     /// <c>RectangleRuntime.CornerRadius</c>, MG's Apos.Shapes <c>RoundedRectangle</c>). A
-    /// value of 0 (the default) draws hard corners via the existing
-    /// <c>DrawRectangle*</c> paths. When &gt; 0, fill and stroke route through raylib's
-    /// <c>DrawRectangleRounded</c> / <c>DrawRectangleRoundedLinesEx</c>. raylib's API takes
-    /// roundness as a 0..1 fraction of <c>min(Width, Height) / 2</c>, so <see cref="Render"/>
-    /// converts pixels → fraction at draw time. Gradient fills and dashed strokes ignore it and
-    /// draw hard corners.
+    /// value of 0 (the default) draws hard corners. The radius is the one of the rectangle's own
+    /// edge, which is also the stroke's outer edge, and is limited to half the smaller side.
+    /// Gradient fills and dashed strokes ignore it and draw hard corners.
     /// </summary>
     public float CornerRadius { get; set; }
 
@@ -321,8 +318,7 @@ public class LineRectangle : GradientShapeRenderable
                             // as MonoGame and Skia draw it, not the whole silhouette.
                             if (useRounded)
                             {
-                                DrawRectangleRoundedLinesEx(new Rectangle(px, py, w, h), roundness,
-                                    roundedSegments, LinePixelWidth, silhouetteColor);
+                                DrawRoundedStroke(new Rectangle(px, py, w, h), roundedSegments, silhouetteColor);
                             }
                             else
                             {
@@ -376,6 +372,10 @@ public class LineRectangle : GradientShapeRenderable
         // composition (#2790) where setting FillColor alone, StrokeColor alone, or both lights
         // up the appropriate layers.
         bool runFill = FillColor.HasValue || IsFilled;
+        bool runStroke = WillRenderStroke;
+        bool dashed =
+            (StrokeDashLength > 0f && StrokeGapLength > 0f) ||
+            IsDotted;
         if (runFill)
         {
             Color fillColor = (FillColor ?? Color).WithContainerAlpha();
@@ -407,6 +407,10 @@ public class LineRectangle : GradientShapeRenderable
                     DrawGradientGrid(new Vector2(x, y), w, h, RadialColorAt(w, h));
                 }
             }
+            else if (useRounded && runStroke && !dashed)
+            {
+                DrawFillInsideRoundedStroke(new Rectangle(x, y, w, h), roundedSegments, fillColor);
+            }
             else if (useRounded)
             {
                 DrawRectangleRounded(new Rectangle(x, y, w, h), roundness, roundedSegments,
@@ -425,8 +429,8 @@ public class LineRectangle : GradientShapeRenderable
         //
         // Issue #3183 — gate the stroke pass on a positive LinePixelWidth. The default StrokeColor
         // is non-null (white), so a fill-only shape (IsFilled = true, StrokeWidth = 0) would
-        // otherwise keep runStroke true and raylib's DrawRectangleRoundedLinesEx paints a ~1px
-        // white hairline at width 0 (visible on the Dark Pro slider track / scrollbars). Mirrors
+        // otherwise keep runStroke true and draw a white hairline at width 0 (visible on the Dark Pro
+        // slider track / scrollbars). Mirrors
         // the Apos RenderableShapeBase.HasVisibleOutput contract (IsFilled || StrokeWidth > 0),
         // which Circle/RoundedRectangle/Arc early-return on so a zero-width stroke draws nothing.
         // A fresh shape (StrokeWidth defaults to 1) keeps its outline. See WillRenderStroke for
@@ -435,28 +439,22 @@ public class LineRectangle : GradientShapeRenderable
         // Corner case not yet implemented: UseGradient = true with only StrokeColor (no fill).
         // Skia paints a gradient outline; raylib would currently fall through to solid stroke.
         // Not exercised by the sample; tracked as a #2757 follow-up.
-        bool runStroke = WillRenderStroke;
         if (runStroke)
         {
             Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
-            bool dashed =
-                (StrokeDashLength > 0f && StrokeGapLength > 0f) ||
-                IsDotted;
 
-            // The hard-cornered stroke is inset: its outer edge sits at the (x, y, w, h) rectangle,
-            // matching Skia's RenderableShapeBase.IsOffsetAppliedForStroke (#2814).
+            // The stroke is inset: its outer edge sits at the (x, y, w, h) rectangle, matching
+            // Skia's RenderableShapeBase.IsOffsetAppliedForStroke (#2814).
             //
             //   - DrawRectangleLinesEx already insets internally, so it gets the full rect.
             //   - DrawLineEx (dashes) centers the line on its endpoints, so the corners are inset
             //     by half the stroke.
-            //
-            // DrawRectangleRoundedLinesEx does not inset: its inner edge sits at the rectangle and
-            // the stroke lies outside it.
+            //   - DrawRoundedStroke insets by itself. raylib's DrawRectangleRoundedLinesEx draws
+            //     its stroke outside the rectangle it gets.
 
             if (!dashed && useRounded)
             {
-                DrawRectangleRoundedLinesEx(new Rectangle(x, y, w, h), roundness,
-                    roundedSegments, LinePixelWidth, strokeColor);
+                DrawRoundedStroke(new Rectangle(x, y, w, h), roundedSegments, strokeColor);
             }
             else if (!dashed)
             {
@@ -521,6 +519,76 @@ public class LineRectangle : GradientShapeRenderable
     }
 
     private static bool IsTurned(float rotationDegrees) => MathF.Abs(rotationDegrees) > 0.0001f;
+
+    /// <summary>
+    /// Draws the band between the rounded rectangle's edge and the same edge moved in by
+    /// <see cref="LinePixelWidth"/>. A stroke of half the smaller side or more covers the whole shape.
+    /// </summary>
+    private void DrawRoundedStroke(Rectangle bounds, int segments, Color color)
+    {
+        float inset = RoundedStrokeInset(bounds);
+        int pointCount = 4 * (segments + 1);
+        Rlgl.Begin((int)DrawMode.Triangles);
+        Vector2 outer = RoundedEdgePoint(bounds, segments, 0, inset: 0f);
+        Vector2 inner = RoundedEdgePoint(bounds, segments, 0, inset);
+        for (int i = 1; i <= pointCount; i++)
+        {
+            Vector2 nextOuter = RoundedEdgePoint(bounds, segments, i % pointCount, inset: 0f);
+            Vector2 nextInner = RoundedEdgePoint(bounds, segments, i % pointCount, inset);
+            // CCW front-facing under default culling.
+            EmitVertexColored(outer, color);
+            EmitVertexColored(nextInner, color);
+            EmitVertexColored(nextOuter, color);
+            EmitVertexColored(outer, color);
+            EmitVertexColored(inner, color);
+            EmitVertexColored(nextInner, color);
+            outer = nextOuter;
+            inner = nextInner;
+        }
+        Rlgl.End();
+    }
+
+    /// <summary>
+    /// Fills up to the inner edge of <see cref="DrawRoundedStroke"/>, with the same points, so there is no
+    /// gap and a translucent stroke does not show the fill, as on MonoGame and Skia.
+    /// </summary>
+    private void DrawFillInsideRoundedStroke(Rectangle bounds, int segments, Color color)
+    {
+        float inset = RoundedStrokeInset(bounds);
+        int pointCount = 4 * (segments + 1);
+        Vector2 center = new Vector2(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
+        Rlgl.Begin((int)DrawMode.Triangles);
+        Vector2 point = RoundedEdgePoint(bounds, segments, 0, inset);
+        for (int i = 1; i <= pointCount; i++)
+        {
+            Vector2 next = RoundedEdgePoint(bounds, segments, i % pointCount, inset);
+            EmitVertexColored(center, color);
+            EmitVertexColored(next, color);
+            EmitVertexColored(point, color);
+            point = next;
+        }
+        Rlgl.End();
+    }
+
+    private float RoundedStrokeInset(Rectangle bounds) =>
+        MathF.Min(LinePixelWidth, MathF.Min(bounds.Width, bounds.Height) / 2f);
+
+    // A point on the rounded rectangle's edge after moving the edge in by inset, clockwise on screen from the
+    // left end of the top-left corner. The corner radius shrinks with the inset, and is 0 past CornerRadius.
+    private Vector2 RoundedEdgePoint(Rectangle bounds, int segments, int index, float inset)
+    {
+        int corner = index / (segments + 1);
+        int step = index % (segments + 1);
+        float edgeRadius = MathF.Min(CornerRadius, MathF.Min(bounds.Width, bounds.Height) / 2f);
+        float radius = MathF.Max(0f, edgeRadius - inset);
+        float fromEdge = inset + radius;
+        bool isRight = corner is 1 or 2;
+        bool isBottom = corner is 2 or 3;
+        float centerX = isRight ? bounds.X + bounds.Width - fromEdge : bounds.X + fromEdge;
+        float centerY = isBottom ? bounds.Y + bounds.Height - fromEdge : bounds.Y + fromEdge;
+        float angle = (corner + 2 + (step / (float)segments)) * MathF.PI / 2f;
+        return new Vector2(centerX + (radius * MathF.Cos(angle)), centerY + (radius * MathF.Sin(angle)));
+    }
 
     private void DrawDashedSegment(Vector2 a, Vector2 b, float dashLen, float gapLen, Color color)
     {
