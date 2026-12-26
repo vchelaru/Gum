@@ -150,9 +150,7 @@ public class EditLockedVariableTests : BaseTestClass
     [Fact]
     public void SetVariable_OfAValueAForcedCategorySets_FailsInDefault_AndWorksInTheCategory()
     {
-        string project = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
-        CliTestHelper.Run("new", project, "--template", "empty").ExitCode.ShouldBe(0);
-        CliTestHelper.Run("add-forms", project).ExitCode.ShouldBe(0);
+        string project = CreateFormsProject();
 
         CliTestHelper result = Edit(project,
             """{ "op": "setVariable", "element": "Controls/ButtonStandard", "name": "Background.Red", "value": 5 }""");
@@ -164,6 +162,85 @@ public class EditLockedVariableTests : BaseTestClass
             { "op": "setVariable", "element": "Controls/ButtonStandard", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 5 }
             """);
         inCategory.ExitCode.ShouldBe(0, inCategory.StandardOutput + inCategory.StandardError);
+    }
+
+    // A value Default stores under such a category never shows, but a new state of the category takes it (#9922).
+    [Fact]
+    public void ClearVariable_OfADefaultValueAForcedCategorySets_RemovesIt_AndSettingItStaysRefused()
+    {
+        string project = CreateFormsProject();
+        Edit(project, $$"""
+            { "op": "setVariable", "element": "{{Button}}", "name": "Background.Alpha", "value": 5 },
+            { "op": "setVariable", "element": "{{Button}}", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 200 }
+            """).ExitCode.ShouldBe(0);
+        ButtonValue(project, "Background.Alpha").ShouldBe(5);
+
+        CliTestHelper cleared = Edit(project, $$"""
+            { "op": "clearVariable", "element": "{{Button}}", "name": "Background.Alpha" },
+            { "op": "addState", "element": "{{Button}}", "category": "ButtonCategory", "name": "Extra" }
+            """);
+        CliTestHelper set = Edit(project, $$"""{ "op": "setVariable", "element": "{{Button}}", "name": "Background.Alpha", "value": 7 }""");
+
+        cleared.ExitCode.ShouldBe(0, cleared.StandardOutput + cleared.StandardError);
+        ButtonValue(project, "Background.Alpha").ShouldBeNull();
+        ButtonValue(project, "Background.Alpha", "Extra").ShouldNotBe(5);
+        ButtonValue(project, "Background.Alpha", "Enabled").ShouldBe(200);
+        set.ExitCode.ShouldNotBe(0);
+        (set.StandardOutput + set.StandardError).ShouldContain(
+            "\"Background.Alpha\" can't be set: a \"ButtonCategory\" state is always applied on top of this state and sets it.");
+    }
+
+    // The category is the button's, and the covered value is stored in the screen that uses it.
+    [Fact]
+    public void ClearVariable_OfAnInstancesExposedValueItsForcedCategorySets_RemovesIt()
+    {
+        string project = CreateFormsProject();
+        Edit(project, $$"""
+            { "op": "exposeVariable", "element": "{{Button}}", "instance": "Background", "variable": "Alpha", "name": "BackAlpha" },
+            { "op": "addScreen", "name": "Menu" },
+            { "op": "addInstance", "element": "Menu", "name": "Play", "type": "{{Button}}" },
+            { "op": "setVariable", "element": "Menu", "name": "Play.BackAlpha", "value": 5 },
+            { "op": "setVariable", "element": "{{Button}}", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 200 }
+            """).ExitCode.ShouldBe(0);
+
+        CliTestHelper set = Edit(project, """{ "op": "setVariable", "element": "Menu", "name": "Play.BackAlpha", "value": 7 }""");
+        CliTestHelper cleared = Edit(project, """{ "op": "clearVariable", "element": "Menu", "name": "Play.BackAlpha" }""");
+
+        set.ExitCode.ShouldNotBe(0);
+        cleared.ExitCode.ShouldBe(0, cleared.StandardOutput + cleared.StandardError);
+        Value(project, "Play.BackAlpha").ShouldBeNull();
+    }
+
+    [Fact]
+    public void ClearVariable_OfAValueALineSets_FailsAndNamesTheLine()
+    {
+        string project = CreateProject();
+
+        CliTestHelper result = Edit(project, """{ "op": "clearVariable", "element": "Menu", "name": "Quit.Width" }""");
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.StandardOutput + result.StandardError).ShouldContain(
+            "\"Quit.Width\" can't be cleared: the variable reference \"Width = Play.Width\"");
+        Value(project, "Quit.Width").ShouldBe(300f);
+    }
+
+    private const string Button = "Controls/ButtonStandard";
+
+    private string CreateFormsProject()
+    {
+        string project = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", project, "--template", "empty").ExitCode.ShouldBe(0);
+        CliTestHelper.Run("add-forms", project).ExitCode.ShouldBe(0);
+        return project;
+    }
+
+    // From Default, or from a state of ButtonCategory.
+    private static object? ButtonValue(string project, string name, string? state = null)
+    {
+        ComponentSave button = new ProjectLoader().Load(project).Project!.Components.Single(item => item.Name == Button);
+        return (state == null
+            ? button.DefaultState!
+            : button.Categories.Single(item => item.Name == "ButtonCategory").States.Single(item => item.Name == state)).GetValue(name);
     }
 
     private string CreateProject()
