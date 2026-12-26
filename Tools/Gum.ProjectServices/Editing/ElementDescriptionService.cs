@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -166,6 +167,12 @@ public class ElementDescriptionService : IElementDescriptionService
             }
         }
 
+        if (PolygonPoints.IsPoints(PolygonPoints.VariableName, typeElement, _variableDefinedByType)
+            && (instance == null || !ObjectFinder.Self.IsVariableHiddenRecursively(typeElement, PolygonPoints.VariableName)))
+        {
+            variables.Add(DescribePoints(element, prefix + PolygonPoints.VariableName));
+        }
+
         bool isElement = instance == null;
         return new ElementDescription
         {
@@ -203,6 +210,15 @@ public class ElementDescriptionService : IElementDescriptionService
         }
         return new DescribedVariable(name, variable.Type, GetValues(variable, typeElement), value is Enum named ? EnumNames.Get(named) : value,
             VariableValueSource.Find(element, name), DimensionUnits.Find(element, state, name));
+    }
+
+    // The value is written the way setVariable takes it.
+    private static DescribedVariable DescribePoints(ElementSave element, string name)
+    {
+        VariableListSave? list = element.GetDefaultStateOrThrow().GetVariableListRecursive(name);
+        float[][]? points = list?.ValueAsIList.OfType<Vector2>().Select(point => new[] { point.X, point.Y }).ToArray();
+        return new DescribedVariable(name, PolygonPoints.ItemType + "[]", Values: null, points,
+            list == null ? null : VariableValueSource.FindOwner(element, list), Units: null);
     }
 
     private static DescribedInstance DescribeInstance(ElementSave element, InstanceSave instance)

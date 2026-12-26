@@ -22,6 +22,7 @@ description: Using gumcli to build and check Gum screens and components without 
 - `setVariables` changes several variables on one instance or a list of them. `add` changes a number from its current value, such as 20 wider.
 - `copyInstance` copies an instance with everything inside, in the same element or with `toElement` into another. `moveInstanceToElement` moves it. Read what they print: values in category states are not copied, so set those with `setVariables`.
 - `anchor` and `dock` are the Alignment tab's buttons: `"anchor": "Center"`, `"dock": "Fill"`. Text gets its text alignment too.
+- A Polygon's shape is one value: `"Points": [[0, 0], [32, 0], [16, 32], [0, 0]]`. The last point repeats the first.
 
 ## What goes wrong
 

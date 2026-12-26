@@ -4,7 +4,7 @@ namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// The data change behind the tool's Duplicate of a Screen or Component, also used by <c>gumcli edit</c>'s
-/// <c>duplicateComponent</c>: a full copy of the element (instances, states, categories, behaviors, variables and
+/// <c>duplicateScreen</c> and <c>duplicateComponent</c>: a full copy of the element (instances, states, categories, behaviors, variables and
 /// variable references, unchanged) under a new name, initialized so its states and instances point at the copy.
 /// The caller adds it to the project and copies the element's animation and code settings files.
 /// </summary>

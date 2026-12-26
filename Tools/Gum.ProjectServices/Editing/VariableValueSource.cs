@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -25,12 +26,21 @@ internal static class VariableValueSource
         {
             return null;
         }
-        ElementSave owner = setter.Value.Owner;
-        StateSaveCategory? category = owner.Categories.FirstOrDefault(item =>
-            item.States.Any(state => state.Variables.Contains(setter.Value.Variable)));
+        return Describe(element, setter.Value.Owner, state => state.Variables.Contains(setter.Value.Variable));
+    }
+
+    /// <summary>Where <paramref name="list"/>, which <paramref name="element"/> reads, is set. Worded like <see cref="Find"/>.</summary>
+    public static string? FindOwner(ElementSave element, VariableListSave list) =>
+        FindOwner(state => state.VariableLists.Contains(list)) is { } owner
+            ? Describe(element, owner, state => state.VariableLists.Contains(list))
+            : null;
+
+    private static string Describe(ElementSave element, ElementSave owner, Func<StateSave, bool> setsIt)
+    {
+        StateSaveCategory? category = owner.Categories.FirstOrDefault(item => item.States.Any(setsIt));
         if (category != null)
         {
-            StateSave state = category.States.First(item => item.Variables.Contains(setter.Value.Variable));
+            StateSave state = category.States.First(setsIt);
             return $"state {category.Name}/{state.Name} of {owner.Name}";
         }
         return owner == element ? SetHere
@@ -56,7 +66,7 @@ internal static class VariableValueSource
             }
             if (StateSaveExtensionMethods.GetVariableFromSelectors(state, element, name, applying) is { } selected)
             {
-                return (FindOwner(selected) ?? owner, selected);
+                return (FindOwner(item => item.Variables.Contains(selected)) ?? owner, selected);
             }
             state = StateSaveExtensionMethods.GetStateBelow(state, ref owner);
         }
@@ -68,7 +78,6 @@ internal static class VariableValueSource
                 : null;
     }
 
-    private static ElementSave? FindOwner(VariableSave variable) =>
-        ObjectFinder.Self.GumProjectSave?.AllElements.FirstOrDefault(element =>
-            element.AllStates.Any(state => state.Variables.Contains(variable)));
+    private static ElementSave? FindOwner(Func<StateSave, bool> setsIt) =>
+        ObjectFinder.Self.GumProjectSave?.AllElements.FirstOrDefault(element => element.AllStates.Any(setsIt));
 }

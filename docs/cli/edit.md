@@ -53,13 +53,18 @@ A standard element has no instances or custom variables, so `setVariableReferenc
 
 When `baseType` is a component, the new component gets a copy of each of its instances marked as defined by the base, as the tool does when you pick a base type. You can then `setVariable` and `clearVariable` on those instances.
 
-### duplicateComponent
+### duplicateScreen and duplicateComponent
+
+{% hint style="info" %}
+`duplicateScreen` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ```json
+{ "op": "duplicateScreen", "name": "Menu", "newName": "PauseMenu" }
 { "op": "duplicateComponent", "name": "Controls/Counter", "newName": "Controls/CounterCopy" }
 ```
 
-Copies a Component like the tool's **Duplicate**: the copy has the same instances, states, categories, behaviors and variables, plus a copy of the component's animations and code settings. `newName` includes the folder. The op fails if `name` is not a Component or `newName` is already taken. An animation file already at the new name is replaced; the tool asks first.
+Copies a Screen or Component like the tool's **Duplicate**: the copy has the same instances, states, categories, behaviors and variables, plus a copy of its animations and code settings. `newName` includes the folder. The op fails if `name` is not a Screen or Component of that kind or `newName` is already taken. An animation file already at the new name is replaced; the tool asks first.
 
 ### addInstance
 
@@ -121,6 +126,16 @@ A variable that a component hides from its instances, such as `RadioButtonCatego
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
 
 Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
+
+{% hint style="info" %}
+Setting `Points` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+A Polygon's `Points` takes a list of points, at least four, and the last repeats the first to close the outline. `edit` says so when the outline is left open.
+
+```json
+{ "op": "setVariable", "element": "Hud", "name": "Arrow.Points", "value": [[0, 0], [32, 0], [16, 32], [0, 0]] }
+```
 
 A `Parent` names another instance in the same element. When a component exposes the `Parent` of one of its instances, the value names an instance inside that component. A parent that does not exist, forms a loop, or has a **Contained Type** the instance does not match fails.
 
@@ -209,7 +224,7 @@ The remove operations take out what the tool's delete commands take out, includi
 { "op": "removeComponent", "name": "Controls/Hud" }
 ```
 
-Removes the element from the project and deletes its file, like the tool's delete with **Delete file** checked. A removed component is also dropped from the project's favorites. `name` includes the folder. A component that another element still uses, as an instance or as its base type, cannot be removed: the edit fails and reports what uses it.
+Removes the element from the project and deletes its file, its animation file and its code settings, like the tool's delete with **Delete file** and **Delete Animation file** checked. The code settings stay when they turn off code generation for the element. A removed component is also dropped from the project's favorites. `name` includes the folder. A component that another element still uses, as an instance or as its base type, cannot be removed: the edit fails and reports what uses it.
 
 ### removeStandard
 
@@ -229,11 +244,16 @@ Takes the behavior off a Component. Like unchecking it in the **Behaviors** tab,
 
 ### removeInstance
 
+{% hint style="info" %}
+`withChildren` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ```json
 { "op": "removeInstance", "element": "Hud", "name": "Panel" }
+{ "op": "removeInstance", "element": "Hud", "name": "Panel", "withChildren": true }
 ```
 
-Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**, and children in one of its slots (`Panel.Slot`) lose their `Parent`. An instance defined in a base element cannot be removed.
+Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**, and children in one of its slots (`Panel.Slot`) lose their `Parent`. `"withChildren": true` removes everything inside it too, like **Delete parent and children**. An instance defined in a base element cannot be removed, and one inside a removed instance stays with its children.
 
 Each component that derives from `element` changes the same way.
 
@@ -304,7 +324,7 @@ The rename operations run the tool's rename, so everything that names the old na
 
 Makes a new component from `Panel`, like **Create Component** in the tool's right-click menu. The component's base type is `Panel`'s type, the instances attached to `Panel` become its instances, and the variables `Panel` sets, other than its position, become the component's. The attached instances keep their positions, which were already relative to `Panel`. The attached instances' events move to the component too. Variable references do not, except lines that read only design tokens. The values they last wrote do.
 
-`replace` is the tool's checkbox. With `true`, `Panel` and the instances attached to it leave `Hud`, and an instance of the new component named `Panel` takes its place, with the same position and draw order. An attached instance that `Hud` inherits from its base stays in `Hud`, inside the new `Panel`, and the new component does not get a copy. Values other states set on `Panel` stay on the new instance, and so do its events. The new component exposes the variables and events `Hud` exposed from the attached instances under the same names, and `Hud` exposes them from the new `Panel`, so values and variable references that use those names keep working. A variable reference that read or set an exposed variable through the attached instance, such as `Text = Label.Text` with `Label.Text` exposed as `LabelText`, becomes `Text = Panel.LabelText`, and a component derived from `Hud` that set `Label.Text` sets `Panel.LabelText` instead. Other values and variable references that named one of the attached instances are removed, and a removed variable reference leaves its last value behind. The edit then lists the variable references and other values it removed, including the references of `Panel` and the attached instances that the component did not get. With `--json` the list goes to stderr. With `false`, `Hud` does not change.
+`replace` is the tool's checkbox. With `true`, `Panel` and the instances attached to it leave `Hud`, and an instance of the new component named `Panel` takes its place, with the same position and draw order. An attached instance that `Hud` inherits from its base stays in `Hud`, inside the new `Panel`, and the new component does not get a copy. Values other states set on `Panel` stay on the new instance, and so do its events. The new component exposes the variables and events `Hud` exposed from the attached instances under the same names, and `Hud` exposes them from the new `Panel`, so values and variable references that use those names keep working. A variable reference that read or set an exposed variable through the attached instance, such as `Text = Label.Text` with `Label.Text` exposed as `LabelText`, becomes `Text = Panel.LabelText`, and a component derived from `Hud` that set `Label.Text` sets `Panel.LabelText` instead. Other values and variable references that named one of the attached instances are removed, and a removed variable reference leaves its last value behind. A keyframe that plays an animation of `Panel` or an attached instance is removed too. The edit then lists the keyframes, variable references and other values it removed, including the references of `Panel` and the attached instances that the component did not get. With `--json` the list goes to stderr. With `false`, `Hud` does not change.
 
 ## Variable References
 

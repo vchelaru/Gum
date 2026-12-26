@@ -156,6 +156,7 @@ public partial class ProjectEditService : IProjectEditService
 
     private readonly Dictionary<string, OperationSpec> _operations;
     private readonly IElementCreationLogic _elementCreation;
+    private readonly PendingAnimationEdits _pendingAnimations;
     private readonly IInstanceCreationLogic _instanceCreation;
     private readonly IInstanceAddRules _instanceAddRules;
     private readonly IStateCreationLogic _stateCreation;
@@ -222,6 +223,7 @@ public partial class ProjectEditService : IProjectEditService
     {
         _reorder = new ReorderEditOperations(inheritanceSync, stateRemoval, propagator, nameValidator);
         _elementCreation = elementCreation;
+        _pendingAnimations = animationOperations.Pending;
         _instanceCreation = instanceCreation;
         _instanceAddRules = instanceAddRules;
         _stateCreation = stateCreation;
@@ -277,10 +279,11 @@ public partial class ProjectEditService : IProjectEditService
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
             ["removeComponent"] = new(Strings("name"), None, RemoveComponent),
             ["removeStandard"] = new(Strings("name"), None, RemoveStandard),
+            ["duplicateScreen"] = new(Strings("name", "newName"), None, DuplicateScreen),
             ["duplicateComponent"] = new(Strings("name", "newName"), None, DuplicateComponent),
             ["addBehavior"] = new(Strings("element", "behavior"), None, AddBehavior),
             ["removeBehavior"] = new(Strings("element", "behavior"), None, RemoveBehavior),
-            ["removeInstance"] = new(Strings("element", "name"), None, DerivingMovedInstances(RemoveInstance)),
+            ["removeInstance"] = new(Strings("element", "name"), Fields(new EditField("withChildren", EditFieldType.Bool)), DerivingMovedInstances(RemoveInstance)),
             ["removeState"] = new(Strings("element", "name"), Strings("category"), RemoveState, StandardElements: true),
             ["removeCategory"] = new(Strings("element", "name"), None, RemoveCategory, StandardElements: true),
             ["removeVariable"] = new(Strings("element", "name"), None, RemoveVariable),
@@ -341,6 +344,7 @@ public partial class ProjectEditService : IProjectEditService
                 return Fail(ProjectEditFailure.InvalidFile, fileError);
             }
 
+            _editsAnimations = operations.Any(item => AnimationOps.Contains(item.Op));
             if (GetWhyCannotMixRenamesAndAnimations(operations.Select(item => item.Op)) is { } whyNot)
             {
                 return Fail(ProjectEditFailure.OperationFailed, whyNot);
@@ -545,7 +549,9 @@ public partial class ProjectEditService : IProjectEditService
     {
         string name = GetString(operation, "name");
         ValidateNewElementName(name);
-        _elementCreation.AddScreen(project, new ScreenSave { Name = name });
+        ScreenSave screen = new ScreenSave { Name = name };
+        _elementCreation.AddScreen(project, screen);
+        UnlistRemovedSidecar(project, screen);
     }
 
     private void AddComponent(GumProjectSave project, JsonElement operation)
@@ -555,6 +561,7 @@ public partial class ProjectEditService : IProjectEditService
         ComponentSave component = new ComponentSave();
         _elementCreation.PrepareNewComponent(component, name, GetOptionalString(operation, "baseType") ?? "Container");
         _elementCreation.AddComponent(project, component);
+        UnlistRemovedSidecar(project, component);
         _inheritanceSync.ReplaceInheritedInstances(component);
     }
 
@@ -866,6 +873,7 @@ public partial class ProjectEditService : IProjectEditService
         ScreenSave screen = project.Screens.FirstOrDefault(item => item.Name == name)
             ?? throw MissingElement(project, name, "Screen");
         _elementRemoval.RemoveElement(project, screen);
+        RemoveSidecars(screen);
     }
 
     private void RemoveComponent(GumProjectSave project, JsonElement operation)
@@ -874,6 +882,7 @@ public partial class ProjectEditService : IProjectEditService
         ComponentSave component = project.Components.FirstOrDefault(item => item.Name == name)
             ?? throw MissingElement(project, name, "Component");
         _elementRemoval.RemoveElement(project, component);
+        RemoveSidecars(component);
     }
 
     private void RemoveStandard(GumProjectSave project, JsonElement operation)
@@ -906,11 +915,28 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"\"{name}\" is a standard element. Standard elements cannot be duplicated.");
         }
         ComponentSave source = project.Components.FirstOrDefault(item => item.Name == name)
-            ?? throw new EditException($"The project has no Component named \"{name}\".");
+            ?? throw new EditException(project.Screens.Any(item => item.Name == name)
+                ? $"\"{name}\" is a Screen. Use duplicateScreen."
+                : $"The project has no Component named \"{name}\".");
         ValidateNewElementName(newName);
 
         ComponentSave copy = ElementDuplication.CopyComponent(source, newName);
         _elementCreation.AddComponent(project, copy);
+        _pendingFiles.ElementDuplicated(source, copy);
+    }
+
+    private void DuplicateScreen(GumProjectSave project, JsonElement operation)
+    {
+        string name = GetString(operation, "name");
+        string newName = GetString(operation, "newName");
+        ScreenSave source = project.Screens.FirstOrDefault(item => item.Name == name)
+            ?? throw new EditException(project.Components.Any(item => item.Name == name)
+                ? $"\"{name}\" is a Component. Use duplicateComponent."
+                : $"The project has no Screen named \"{name}\".");
+        ValidateNewElementName(newName);
+
+        ScreenSave copy = ElementDuplication.CopyScreen(source, newName);
+        _elementCreation.AddScreen(project, copy);
         _pendingFiles.ElementDuplicated(source, copy);
     }
 
@@ -925,7 +951,15 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException(whyNot);
         }
 
-        // The tool's default "Delete only parent(s)": children move up to the removed instance's parent.
+        // "Delete parent and children" in the tool. Without it, children move up to the removed instance's parent.
+        if (GetOptionalBool(operation, "withChildren"))
+        {
+            foreach (InstanceSave child in InstanceChildren.GetRemovableDescendants(instance))
+            {
+                _instanceRemoval.RemoveInstance(child, element);
+                _inheritanceSync.RemoveInstance(element, child);
+            }
+        }
         _instanceRemoval.RemoveInstance(instance, element);
         _inheritanceSync.RemoveInstance(element, instance);
     }
@@ -1074,12 +1108,23 @@ public partial class ProjectEditService : IProjectEditService
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "cleared");
 
-        VariableSave variable = state.GetVariableSave(variableName)
-            ?? throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
+        VariableSave? variable = state.GetVariableSave(variableName);
+        VariableListSave? variableList = state.GetVariableListSave(variableName);
+        if (variable == null && variableList == null)
+        {
+            throw new EditException($"\"{element.Name}\"'s state \"{state.Name}\" does not set \"{requestedName}\".");
+        }
         RefuseLockedVariable(element, instance, state, requestedName, variableName, "cleared");
         IReadOnlyDictionary<ElementSave, ElementSave>? before = CopyIfParent(element, variableName);
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(state);
-        _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
+        if (variable != null)
+        {
+            _variableClear.ClearVariable(element, state, variable, isPartOfCategory: category != null);
+        }
+        else
+        {
+            state.VariableLists.Remove(variableList!);
+        }
         ReactToEdit(element, state, valuesBefore, instance, variableName);
         DeriveMovedInstances(element, before);
     }
@@ -1127,11 +1172,16 @@ public partial class ProjectEditService : IProjectEditService
 
         ComponentExtraction extraction = _componentExtraction.CreateComponent(instance, name, replace);
         _elementCreation.AddComponent(project, extraction.Component);
+        UnlistRemovedSidecar(project, extraction.Component);
         if (replace)
         {
             // Runs while the moved instances are still in the element, so their references still resolve.
-            MovedInstanceReferenceDrops drops = _movedReferenceDrop.Find(element, instance, extraction.MovedInstances, animations: null);
+            MovedInstanceReferenceDrops drops = _movedReferenceDrop.Find(element, instance, extraction.MovedInstances, GetAnimations(project, element));
             _movedReferenceDrop.Drop(drops);
+            foreach (string moved in drops.InstancesWithSubAnimations)
+            {
+                RemoveKeyframesPlaying(project, element, moved);
+            }
             _extractionNotes.AddRange(MovedInstanceReference.Describe(drops.Reports, extraction.Component.Name));
             InstanceSave replacement = _componentExtraction.ReplaceWithComponentInstance(extraction,
                 moved =>

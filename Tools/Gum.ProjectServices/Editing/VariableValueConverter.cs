@@ -77,14 +77,14 @@ internal class VariableValueConverter
             {
                 throw new EditException($"The Default Slot belongs to the component, so \"{fullName}\" cannot be {verb}. Use \"{rootName}\" on \"{typeElement.Name}\".");
             }
-            if (!_variableDefinedByType.GetIfVariableIsDefinedByType(rootName, typeElement))
+            if (!IsDefined(rootName, typeElement))
             {
                 throw new EditException($"\"{typeElement.Name}\" has no variable named \"{rootName}\", so \"{fullName}\" cannot be {verb}.");
             }
             return (requestedName, instance);
         }
 
-        if (!_variableDefinedByType.GetIfVariableIsDefinedByType(requestedName, element))
+        if (!IsDefined(requestedName, element))
         {
             throw new EditException($"\"{element.Name}\" has no variable named \"{requestedName}\".");
         }
@@ -96,6 +96,10 @@ internal class VariableValueConverter
         }
         return (requestedName, null);
     }
+
+    private bool IsDefined(string rootName, ElementSave typeElement) =>
+        _variableDefinedByType.GetIfVariableIsDefinedByType(rootName, typeElement)
+        || PolygonPoints.IsPoints(rootName, typeElement, _variableDefinedByType);
 
     private static InstanceSave GetInstance(ElementSave element, string instanceName) =>
         element.GetInstance(instanceName) ?? throw new EditException($"\"{element.Name}\" has no instance named \"{instanceName}\".");
@@ -109,7 +113,7 @@ internal class VariableValueConverter
 
     /// <summary>
     /// The type of <paramref name="variableName"/> as <paramref name="writer"/> resolves it, plus the Default
-    /// Slot, which nothing declares.
+    /// Slot, which nothing declares, and a Polygon's points, which are a list.
     /// </summary>
     public string? ResolveType(IStateVariableWriter writer, ElementSave element, StateSave state, string variableName)
     {
@@ -119,7 +123,26 @@ internal class VariableValueConverter
             return type;
         }
 
+        if (IsPolygonPoints(element, variableName))
+        {
+            return PolygonPoints.ItemType;
+        }
         return variableName == DefaultSlotRule.VariableName ? "string" : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="variableName"/> (<c>Instance.Variable</c> for an instance's variable) is a Polygon's points.
+    /// </summary>
+    public bool IsPolygonPoints(ElementSave element, string variableName) =>
+        FindTypeElement(element, variableName) is { } typeElement
+        && PolygonPoints.IsPoints(VariableSave.GetRootName(variableName), typeElement, _variableDefinedByType);
+
+    private static ElementSave? FindTypeElement(ElementSave element, string variableName)
+    {
+        string? instanceName = VariableSave.GetSourceObject(variableName);
+        return string.IsNullOrEmpty(instanceName)
+            ? element
+            : ObjectFinder.Self.GetElementSave(element.GetInstance(instanceName)?.BaseType);
     }
 
     /// <summary>
@@ -131,6 +154,10 @@ internal class VariableValueConverter
     /// </summary>
     public object? ConvertVariableValue(JsonElement value, ElementSave element, string variableName, string type, string displayName)
     {
+        if (IsPolygonPoints(element, variableName))
+        {
+            return PolygonPoints.Parse(value, displayName);
+        }
         if (!IsStateSelector(element, variableName))
         {
             object? converted = ConvertValue(value, type, displayName);
@@ -153,11 +180,7 @@ internal class VariableValueConverter
         {
             return true;
         }
-        string? instanceName = VariableSave.GetSourceObject(variableName);
-        ElementSave? typeElement = string.IsNullOrEmpty(instanceName)
-            ? element
-            : ObjectFinder.Self.GetElementSave(element.GetInstance(instanceName)?.BaseType);
-        return typeElement != null && _variableDefinedByType.GetVariablesDefinedByType(typeElement)
+        return FindTypeElement(element, variableName) is { } typeElement && _variableDefinedByType.GetVariablesDefinedByType(typeElement)
             .Any(defined => defined.Name == rootName && defined.Category != null);
     }
 

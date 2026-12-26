@@ -61,6 +61,7 @@ public static class EditHelp
         text.AppendLine("Setting values (setVariables):");
         text.AppendLine("  instance      One instance or a list. Leave it out to set the element's own variables, or to name them \"Fill.Width\".");
         text.AppendLine("  values        Variables and their new values. gumcli describe lists the names and the current values.");
+        text.AppendLine("                A Polygon's Points: [[0, 0], [32, 0], [16, 32], [0, 0]]. The last point repeats the first.");
         text.AppendLine("  add           Numbers to add to the current values. Negative numbers subtract.");
         text.AppendLine($"  anchor        Sets the position: {string.Join(", ", Enum.GetNames<Anchor>())}.");
         text.AppendLine($"  dock          Sets the position and the size that fills the parent: {string.Join(", ", Enum.GetNames<Dock>())}.");
