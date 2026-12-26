@@ -80,7 +80,7 @@ public partial class HeadlessErrorChecker
     {
         StateSave state = new StateSave { Name = "Default" };
         state.Variables.Add(new VariableSave { Name = name, Type = "float", Value = 1f, SetsValue = true });
-        ComponentSave component = new ComponentSave { Name = "Probe" };
+        ComponentSave component = new ComponentSave { Name = "Probe", BaseType = "Circle" };
         component.States.Add(state);
         GumProjectSave project = new GumProjectSave();
         project.Components.Add(component);
