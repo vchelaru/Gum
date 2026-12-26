@@ -553,6 +553,12 @@ namespace WpfDataUi.Controls
 
                 if (result is float || result is int || result is decimal || result is double)
                 {
+                    if (instancePropertyType == typeof(int) || instancePropertyType == typeof(int?))
+                    {
+                        // Drops the fraction, as for a typed number, and throws when the result is too large.
+                        return (int)Convert.ToDecimal(result);
+                    }
+
                     var converter = TypeDescriptor.GetConverter(instancePropertyType);
 
                     return converter.ConvertFrom(result.ToString() ?? string.Empty);
