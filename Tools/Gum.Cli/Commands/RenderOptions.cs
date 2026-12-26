@@ -37,6 +37,19 @@ internal static class RenderOptions
         AllowMultipleArgumentsPerToken = false,
     };
 
+    public static Option<bool> CreateZoomOption(string description) => new Option<bool>("--zoom", description);
+
+    /// <summary>False, after printing it, when <c>--zoom</c> has no size to zoom to.</summary>
+    public static bool HasSizeForZoom(bool zoom, bool hasSize)
+    {
+        if (zoom && !hasSize)
+        {
+            Console.Error.WriteLine("error: --zoom needs the window's size: add --size, such as --size 1920x1080.");
+            return false;
+        }
+        return true;
+    }
+
     /// <summary>The service for a <c>--backend</c> value, or null after printing why there is none.</summary>
     public static IScreenshotService? CreateService(string backend)
     {

@@ -53,6 +53,9 @@ public class ProjectEditResult
     /// with what it left behind. Empty when the edit failed.
     /// </summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+    /// <summary>The elements the operations named, including those they created. Empty when the edit failed.</summary>
+    public IReadOnlyCollection<ElementSave> NamedElements { get; init; } = Array.Empty<ElementSave>();
 }
 
 /// <summary>
@@ -330,6 +333,7 @@ public partial class ProjectEditService : IProjectEditService
         _extractionNotes.Clear();
         _copyNotes.Clear();
         _valueNotes.Clear();
+        _namedElements.Clear();
         List<(string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
@@ -361,6 +365,7 @@ public partial class ProjectEditService : IProjectEditService
                     OperationSpec spec = _operations[operations[i].Op];
                     RefuseStandardElement(project, operations[i].Op, spec, operations[i].Operation);
                     ApplyAndCompleteCategories(project, spec, operations[i].Operation);
+                    AddNamedElements(project, operations[i].Op, operations[i].Operation);
                 }
                 catch (EditException ex)
                 {
@@ -369,7 +374,7 @@ public partial class ProjectEditService : IProjectEditService
             }
         }
 
-        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_copyNotes).Concat(_valueNotes.GetLines(project)).ToList() };
+        return new ProjectEditResult { PendingFiles = _pendingFiles, UpgradeReport = _upgradeReport, Notes = _reorder.Notes.Concat(_extractionNotes).Concat(_copyNotes).Concat(_valueNotes.GetLines(project)).ToList(), NamedElements = _namedElements.ToList() };
     }
 
     // Every op that edits a state names its element, so the categories' missing variables are set here for all of them,

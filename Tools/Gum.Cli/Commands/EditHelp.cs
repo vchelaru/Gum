@@ -86,6 +86,7 @@ public static class EditHelp
         text.AppendLine();
         text.AppendLine("WidthUnits and HeightUnits, what the number in Width or Height means:");
         AppendTable(text, UnitMeanings.Dimensions.Select(pair => (UnitMeanings.GetName(pair.Key), pair.Value)));
+        text.AppendLine("  The size of the content includes the X or Y of the children: a child at Y 12 makes it 12 taller.");
         text.AppendLine();
         text.AppendLine("XUnits and YUnits, what the number in X or Y means. XOrigin and YOrigin pick the point of the object that goes there:");
         AppendTable(text, UnitMeanings.Positions.Select(pair => (pair.Key.ToString(), pair.Value)));

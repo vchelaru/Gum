@@ -13,7 +13,7 @@ namespace Gum.Cli.Commands;
 
 /// <summary>
 /// Defines the <c>gumcli layout</c> command, which prints where each instance of a Screen or Component ends up and names
-/// the ones that reach outside the canvas or their parent.
+/// the ones that reach outside the canvas or their parent, and the texts that don't fit.
 /// </summary>
 public static class LayoutCommand
 {
@@ -26,17 +26,21 @@ public static class LayoutCommand
         Argument<string> elementArgument = new Argument<string>("element", "Name of the Screen or Component to lay out.");
         Option<string[]> sizeOption = RenderOptions.CreateSizeOption(
             "Canvas size to lay out at, as WIDTHxHEIGHT, such as 1280x720. Repeatable. Defaults to the project canvas size.");
+        Option<bool> zoomOption = RenderOptions.CreateZoomOption(
+            "Lay out as a game that calls GumUI.EnableZoomToWindow() does in a window of the given size, as screenshot --zoom "
+                + "draws it. The numbers are in the zoomed canvas. Needs --size.");
         Option<string[]> setOption = RenderOptions.CreateSetOption();
         Option<string> backendOption = RenderOptions.CreateBackendOption();
         Option<bool> jsonOption = new Option<bool>("--json", "Output the layout as a JSON document.");
 
         Command command = new Command(
             "layout",
-            "Print the final position and size of each instance in a Screen or Component, and name the ones that reach outside the canvas or their parent.")
+            "Print the final position and size of each instance in a Screen or Component, and name the ones that reach outside the canvas or their parent and the texts that don't fit.")
         {
             projectArgument,
             elementArgument,
             sizeOption,
+            zoomOption,
             setOption,
             backendOption,
             jsonOption,
@@ -48,6 +52,7 @@ public static class LayoutCommand
                 context.ParseResult.GetValueForArgument(projectArgument),
                 context.ParseResult.GetValueForArgument(elementArgument),
                 context.ParseResult.GetValueForOption(sizeOption)!,
+                context.ParseResult.GetValueForOption(zoomOption),
                 context.ParseResult.GetValueForOption(setOption)!,
                 context.ParseResult.GetValueForOption(backendOption)!,
                 context.ParseResult.GetValueForOption(jsonOption));
@@ -56,9 +61,11 @@ public static class LayoutCommand
         return command;
     }
 
-    private static int Execute(string projectPath, string elementName, string[] sizeTexts, string[] sets, string backend, bool json)
+    private static int Execute(string projectPath, string elementName, string[] sizeTexts, bool zoom, string[] sets, string backend,
+        bool json)
     {
         if (RenderOptions.ParseSizes(sizeTexts) is not { } sizes
+            || !RenderOptions.HasSizeForZoom(zoom, sizes.Count > 0)
             || RenderOptions.ParseSets(sets) is not { } overrides
             || RenderOptions.FindProject(projectPath) is not { } fullProjectPath
             || RenderOptions.CreateService(backend) is not { } service)
@@ -78,17 +85,23 @@ public static class LayoutCommand
             Width = canvas?.Width,
             Height = canvas?.Height,
             VariableOverrides = overrides,
+            ZoomToSize = zoom,
             LayoutOnly = true,
         }), fullProjectPath, overrides.Count > 0, result => layouts.Add(result.Layout!));
 
         if (exitCode == 0)
         {
-            Console.WriteLine(json ? ToJson(elementName, layouts) : string.Join(Environment.NewLine + Environment.NewLine, layouts.Select(ToText)));
+            // Without --zoom the canvas is the size, so only a zoomed layout names its window too.
+            List<(ElementLayout Layout, (int Width, int Height)? Window)> results = layouts
+                .Select((layout, i) => (layout, zoom ? ((int, int)?)sizes[i] : null)).ToList();
+            Console.WriteLine(json
+                ? ToJson(elementName, results)
+                : string.Join(Environment.NewLine + Environment.NewLine, results.Select(result => ToText(result.Layout, result.Window))));
         }
         return exitCode;
     }
 
-    private static string ToText(ElementLayout layout)
+    private static string ToText(ElementLayout layout, (int Width, int Height)? window)
     {
         List<(string Label, LayoutRectangle? Bounds)> rows = new List<(string, LayoutRectangle?)> { (layout.Element, layout.Bounds) };
         AddRows(rows, layout.Instances, parent: null, indent: "  ");
@@ -103,7 +116,8 @@ public static class LayoutCommand
             label.PadRight(nameWidth) + string.Concat(values.Select((value, i) => "  " + value.PadLeft(widths[i])));
 
         StringBuilder text = new StringBuilder();
-        text.AppendLine($"{layout.Element} on a {Format(layout.CanvasWidth)}x{Format(layout.CanvasHeight)} canvas");
+        text.AppendLine($"{layout.Element} on a {Format(layout.CanvasWidth)}x{Format(layout.CanvasHeight)} canvas"
+            + (window is { } size ? $", zoomed to a {size.Width}x{size.Height} window" : ""));
         text.AppendLine(Line("", headings));
         for (int i = 0; i < rows.Count; i++)
         {
@@ -118,12 +132,36 @@ public static class LayoutCommand
             .Where(item => item.Overflow != null)
             .Select(item => $"  {item.Name}: {Describe(item.Overflow!)} of {item.Of}")
             .ToList();
-        text.Append(outside.Count == 0 ? "Outside the canvas or its parent: none" : "Outside the canvas or its parent:");
-        foreach (string line in outside)
+        AppendList(text, "Outside the canvas or its parent:", outside);
+        text.AppendLine();
+        AppendList(text, "Texts that don't fit:", layout.TextProblems.Select(Describe).ToList());
+        return text.ToString();
+    }
+
+    private static void AppendList(StringBuilder text, string heading, List<string> lines)
+    {
+        text.Append(lines.Count == 0 ? $"{heading} none" : heading);
+        foreach (string line in lines)
         {
             text.AppendLine().Append(line);
         }
-        return text.ToString();
+    }
+
+    private static string Describe(TextProblem problem) => problem switch
+    {
+        BrokenWord broken =>
+            $"  {broken.Instance}: \"{broken.Word}\" is broken, needs a width of {Format(broken.NeededWidth)}, has {Format(broken.Width)}",
+        CutOffText cut =>
+            $"  {cut.Instance}: \"{Shorten(cut.MissingText)}\" is cut off, shows {cut.Lines} of {cut.NeededLines} lines, "
+                + $"needs a height of {Format(cut.NeededHeight)}"
+                + (cut.NeededWidth is { } width ? $" or a width of {Format(width)} for one line" : ""),
+        _ => throw new NotSupportedException(problem.GetType().Name),
+    };
+
+    private static string Shorten(string text)
+    {
+        string line = text.ReplaceLineEndings(" ");
+        return line.Length <= 40 ? line : line.Substring(0, 40) + "...";
     }
 
     // Each instance follows its parent, indented, in the order the element has them.
@@ -143,7 +181,7 @@ public static class LayoutCommand
 
     private static string Format(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string ToJson(string elementName, IReadOnlyList<ElementLayout> layouts)
+    private static string ToJson(string elementName, IReadOnlyList<(ElementLayout Layout, (int Width, int Height)? Window)> layouts)
     {
         using MemoryStream stream = new MemoryStream();
         using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
@@ -151,13 +189,20 @@ public static class LayoutCommand
             writer.WriteStartObject();
             writer.WriteString("element", elementName);
             writer.WriteStartArray("layouts");
-            foreach (ElementLayout layout in layouts)
+            foreach ((ElementLayout layout, (int Width, int Height)? window) in layouts)
             {
                 writer.WriteStartObject();
                 writer.WriteStartObject("canvas");
                 writer.WriteNumber("width", layout.CanvasWidth);
                 writer.WriteNumber("height", layout.CanvasHeight);
                 writer.WriteEndObject();
+                if (window is { } size)
+                {
+                    writer.WriteStartObject("window");
+                    writer.WriteNumber("width", size.Width);
+                    writer.WriteNumber("height", size.Height);
+                    writer.WriteEndObject();
+                }
                 WriteBounds(writer, layout.Bounds);
                 writer.WriteStartArray("instances");
                 foreach (InstanceLayout instance in layout.Instances)
@@ -173,12 +218,45 @@ public static class LayoutCommand
                     writer.WriteEndObject();
                 }
                 writer.WriteEndArray();
+                writer.WriteStartArray("textProblems");
+                foreach (TextProblem problem in layout.TextProblems)
+                {
+                    WriteTextProblem(writer, problem);
+                }
+                writer.WriteEndArray();
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteTextProblem(Utf8JsonWriter writer, TextProblem problem)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("instance", problem.Instance);
+        switch (problem)
+        {
+            case BrokenWord broken:
+                writer.WriteString("problem", "brokenWord");
+                writer.WriteString("word", broken.Word);
+                writer.WriteNumber("width", broken.Width);
+                writer.WriteNumber("neededWidth", broken.NeededWidth);
+                break;
+            case CutOffText cut:
+                writer.WriteString("problem", "cutOff");
+                writer.WriteString("missingText", cut.MissingText);
+                writer.WriteNumber("lines", cut.Lines);
+                writer.WriteNumber("neededLines", cut.NeededLines);
+                writer.WriteNumber("neededHeight", cut.NeededHeight);
+                if (cut.NeededWidth is { } width)
+                {
+                    writer.WriteNumber("neededWidth", width);
+                }
+                break;
+        }
+        writer.WriteEndObject();
     }
 
     private static void WriteBounds(Utf8JsonWriter writer, LayoutRectangle? bounds)

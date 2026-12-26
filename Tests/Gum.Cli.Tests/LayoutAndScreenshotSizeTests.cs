@@ -37,6 +37,7 @@ public class LayoutAndScreenshotSizeTests : BaseTestClass
             Outside the canvas or its parent:
               Edge: 10 past the right of the canvas
               Wide: 15 past the right of "Box"
+            Texts that don't fit: none
             """.ReplaceLineEndings("\n"));
     }
 
@@ -89,6 +90,7 @@ public class LayoutAndScreenshotSizeTests : BaseTestClass
             Holder  0  0     90      20
               Slot  0  0     90      20
             Outside the canvas or its parent: none
+            Texts that don't fit: none
             """.ReplaceLineEndings("\n"));
     }
 
