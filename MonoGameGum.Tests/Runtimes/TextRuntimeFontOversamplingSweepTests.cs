@@ -102,7 +102,7 @@ char id=66 x=0 y=0 width={s} height=13 xoffset=0 yoffset=4 xadvance={s} page=0 c
 
                 bool regen = t.UpdateAutomaticFontOversampling(zoom);
                 float expectedRaster = System.MathF.Max(1f, 20 * global * zoom);
-                bool shouldRegen = System.MathF.Abs(expectedRaster - 20) >= 1;
+                bool shouldRegen = System.MathF.Abs(expectedRaster - 20 * global) >= 1;
                 string id = $"g{global} s{fontScale} z{zoom}";
                 if (regen != shouldRegen) failures.Add($"{id}: regen={regen}");
                 if (regen && System.MathF.Abs(creator.LastSize - expectedRaster) > 0.001f) failures.Add($"{id}: raster {creator.LastSize} != {expectedRaster}");
@@ -117,9 +117,9 @@ char id=66 x=0 y=0 width={s} height=13 xoffset=0 yoffset=4 xadvance={s} page=0 c
                 TextRuntime.UseFontOversampling = false;
                 t.UpdateAutomaticFontOversampling(zoom);
                 if (text.OversampleCompensationScale != 1f) failures.Add($"{id}: comp after disable {text.OversampleCompensationScale}");
-                if (System.MathF.Abs(((IText)text).FontScale - fontScale * global) > 0.0001f) failures.Add($"{id}: scale after disable {((IText)text).FontScale}");
+                if (System.MathF.Abs(((IText)text).FontScale - fontScale) > 0.0001f) failures.Add($"{id}: scale after disable {((IText)text).FontScale}");
                 if (t.AbsoluteWidth != w0 || t.AbsoluteHeight != h0) failures.Add($"{id}: layout after disable {t.AbsoluteWidth}x{t.AbsoluteHeight}");
-                if (text.BitmapFont!.LineHeightInPixels != 20) failures.Add($"{id}: font after disable lh {text.BitmapFont.LineHeightInPixels}");
+                if (text.BitmapFont!.LineHeightInPixels != 20 * global) failures.Add($"{id}: font after disable lh {text.BitmapFont.LineHeightInPixels}");
                 // second update with oversampling off does not regenerate
                 creator.Calls = 0;
                 t.UpdateAutomaticFontOversampling(zoom);

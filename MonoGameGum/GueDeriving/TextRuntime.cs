@@ -770,8 +770,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 
     /// <summary>
+    /// The size layout measures this text's normal font at: <see cref="FontSize"/> times GlobalFontScale, or only
+    /// FontSize when no font of that size could be found and the text is stretched. Oversampling goes up from this
+    /// size, so the font that is drawn always matches the one that is measured.
+    /// </summary>
+    float LayoutFontSize => FontSize * ContainedText.GlobalFontScaleInFont;
+
+    /// <summary>
     /// Regenerates this text's font at <paramref name="oversampleRatio"/> times <see cref="FontSize"/>
-    /// times GlobalFontScale (never <see cref="FontScale"/>, issue #9195) via
+    /// times GlobalFontScale (see <see cref="LayoutFontSize"/>; never <see cref="FontScale"/>, issue #9195) via
     /// <see cref="CustomSetPropertyOnRenderableType.InMemoryFontCreator"/>, then compensates with
     /// the contained Text's internal-only <see cref="Text.OversampleCompensationScale"/> so the
     /// on-screen size is unchanged -- the glyphs are just rasterized at a higher pixel density
@@ -854,7 +861,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (!isFamilyFailed)
         {
             CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                $"No oversampled font could be found for '{bmfcSave.FontName}' at size {bmfcSave.FontSize} - keeping the current font.");
+                $"No font could be found for '{bmfcSave.FontName}' at size {bmfcSave.FontSize} - keeping the current font.");
         }
     }
 
@@ -894,8 +901,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // pixel. Fitting the drawn width to the pinned box instead (#4309) resamples every glyph, because
         // hinting rounds advances differently at each raster size. The drawn text can then differ from
         // the box by that rounding; Text aligns on the drawn width so it stays centered or right-aligned.
-        ContainedText.OversampleCompensationScale = FontSize / rasterFontSize;
-        UseOversampledRunFonts(rasterFontSize / FontSize, zoom);
+        ContainedText.OversampleCompensationScale = LayoutFontSize / rasterFontSize;
+        UseOversampledRunFonts(rasterFontSize / LayoutFontSize, zoom);
 #else
         bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
         // Raylib parity for #4317 (issue #4330): same shape as the XNALIKE branch above, but against
@@ -938,7 +945,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         ContainedText.SetOversampledDisplayFont(font.Value);
 
         // See the XNALIKE branch above (#6814). Raylib already aligns each line on its drawn width.
-        ContainedText.OversampleCompensationScale = FontSize / rasterFontSize;
+        ContainedText.OversampleCompensationScale = LayoutFontSize / rasterFontSize;
 #endif
 
         _oversampledRasterFontSize = rasterFontSize;
@@ -956,11 +963,11 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
 #if XNALIKE
     /// <summary>
-    /// Makes the larger font <paramref name="bmfcSave"/> describes, or loads it when the project built that size
-    /// ahead of time. Null when neither works, which is reported and remembered. With
+    /// Makes the font <paramref name="bmfcSave"/> describes, for a zoom or for GlobalFontScale, or loads it when
+    /// the project built that size ahead of time. Null when neither works, which is reported and remembered. With
     /// <paramref name="onDemandRanges"/>, only the characters this text shows are made now.
     /// </summary>
-    BitmapFont? CreateOversampledFont(BmfcSave bmfcSave, HashSet<int>? onDemandRanges)
+    internal BitmapFont? CreateOversampledFont(BmfcSave bmfcSave, HashSet<int>? onDemandRanges)
     {
         if (IsOversampleFailureRemembered(GetOversampleFontKey(bmfcSave)))
         {
@@ -1132,7 +1139,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             font = new BitmapFont(fullFileName, checkForShadowSibling: hasDropshadow);
         }
-        catch (Exception ex) when (ex is not (System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException))
+        catch (Exception ex) when ((ex is System.IO.IOException { InnerException: { } inner } ? inner : ex)
+            is not (System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException))
         {
             CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
                 $"Error loading pre-built oversampled font '{fullFileName}', keeping the native font:\n{ex}");
@@ -1190,13 +1198,13 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     bool _isFontChangeRebuildPending;
 
     /// <summary>
-    /// The raster size for <paramref name="oversampleRatio"/> (the zoom): <see cref="FontSize"/> times
-    /// GlobalFontScale times the ratio, below FontSize too, clamped to 1 px so a near-zero zoom never
+    /// The raster size for <paramref name="oversampleRatio"/> (the zoom): <see cref="LayoutFontSize"/> times the
+    /// ratio, below LayoutFontSize too, clamped to 1 px so a near-zero zoom never
     /// asks for a 0 px font. <see cref="FontScale"/> is left out so animating it never rebuilds the font
     /// (issue #9195, reversing #6816 / #6828).
     /// </summary>
     float GetOversampleRasterFontSize(float oversampleRatio) =>
-        System.MathF.Max(1f, FontSize * SystemManagers.GlobalFontScale * oversampleRatio);
+        System.MathF.Max(1f, LayoutFontSize * oversampleRatio);
 
     /// <summary>
     /// Wired to <see cref="Text.OnPreRender"/> so it runs once per frame for every visible Text on
@@ -1256,7 +1264,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (ContainedText.HasNewFontRuns && _oversampledRasterFontSize != null)
         {
             // New markup while oversampled. The base font stays, so this does not wait for the zoom to settle.
-            UseOversampledRunFonts(_oversampledRasterFontSize.Value / FontSize, _oversampledZoom);
+            UseOversampledRunFonts(_oversampledRasterFontSize.Value / LayoutFontSize, _oversampledZoom);
         }
 #endif
 
@@ -1304,7 +1312,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
     // Issue #9559: the zoom whose fonts texts at a settled zoom draw with, by that zoom; null for their normal fonts.
     // Shared, because each level has its own texture: texts deciding one by one would split a frame into many batches.
-    static readonly Dictionary<(float Zoom, float GlobalFontScale), SettledLevel> _settledLevels = new();
+    static readonly Dictionary<float, SettledLevel> _settledLevels = new();
     static readonly TimeSpan SettledLevelLifetime = TimeSpan.FromSeconds(1);
 
     readonly record struct SettledLevel(float? Level, DateTime UsedAt, int CreatorVersion)
@@ -1321,40 +1329,39 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// </summary>
     float? GetSettledLevel(float zoom, DateTime now)
     {
-        if (zoom * SystemManagers.GlobalFontScale == 1)
+        if (zoom == 1)
         {
             return null;
         }
 
-        var key = (zoom, SystemManagers.GlobalFontScale);
         float? level;
         float levelFontSize;
-        if (_settledLevels.TryGetValue(key, out SettledLevel settled) && settled.IsCurrent(now))
+        if (_settledLevels.TryGetValue(zoom, out SettledLevel settled) && settled.IsCurrent(now))
         {
             level = settled.Level;
-            levelFontSize = level == null ? FontSize : GetOversampleRasterFontSize(level.Value);
+            levelFontSize = level == null ? LayoutFontSize : GetOversampleRasterFontSize(level.Value);
         }
         else
         {
             RemoveOldSettledLevels(now);
             level = _oversampledRasterFontSize == null ? null : _oversampledZoom;
-            levelFontSize = _oversampledRasterFontSize ?? FontSize;
+            levelFontSize = _oversampledRasterFontSize ?? LayoutFontSize;
         }
 
         if (System.MathF.Abs(GetOversampleRasterFontSize(zoom) - levelFontSize) >= OversamplingRegenerateThresholdPixels)
         {
             level = zoom;
         }
-        _settledLevels[key] = new SettledLevel(level, now, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion);
+        _settledLevels[zoom] = new SettledLevel(level, now, CustomSetPropertyOnRenderableType.InMemoryFontCreatorVersion);
         return level;
     }
 
     // Its own method so the lambda allocates only here, not for every text every frame.
     static void RemoveOldSettledLevels(DateTime now)
     {
-        foreach ((float Zoom, float GlobalFontScale) key in _settledLevels.Keys.Where(key => !_settledLevels[key].IsCurrent(now)).ToList())
+        foreach (float zoom in _settledLevels.Keys.Where(zoom => !_settledLevels[zoom].IsCurrent(now)).ToList())
         {
-            _settledLevels.Remove(key);
+            _settledLevels.Remove(zoom);
         }
     }
 
@@ -1855,13 +1862,13 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        GrowIfNeeded(growCreator, primaryFont, FontSize, text);
+        GrowIfNeeded(growCreator, primaryFont, LayoutFontSize, text);
 
         // Oversampling active: the separately-rasterized display font also needs the character, or
         // drawing would disagree with wrapping about whether it exists (design decision #3).
         if (measurementFont != null && displayFont != null && displayFont != measurementFont)
         {
-            GrowIfNeeded(growCreator, displayFont, _oversampledRasterFontSize ?? FontSize, text);
+            GrowIfNeeded(growCreator, displayFont, _oversampledRasterFontSize ?? LayoutFontSize, text);
         }
     }
 
@@ -1989,7 +1996,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         try
         {
             growCreator.TryAddGlyphs(font, bmfcSave ?? CreateInMemoryBmfcSave(
-                font == ContainedText.MeasurementFont ? FontSize : _oversampledRasterFontSize ?? FontSize), missing);
+                font == ContainedText.MeasurementFont ? LayoutFontSize : _oversampledRasterFontSize ?? LayoutFontSize), missing);
         }
         catch (Exception ex)
         {
@@ -2014,7 +2021,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // Font is a value type (see IGrowableRaylibFontCreator's own remarks) -- GrowIfNeeded returns
         // the (possibly replaced) font via ref, so a successful grow must be written back onto
         // whichever of MeasurementFont/Font this Text's own copy actually came from.
-        if (GrowIfNeeded(growCreator, ref primaryFont, FontSize, text))
+        if (GrowIfNeeded(growCreator, ref primaryFont, LayoutFontSize, text))
         {
             if (measurementFont != null)
             {
@@ -2022,7 +2029,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             }
             else
             {
-                ContainedText.Font = primaryFont;
+                ContainedText.ReplaceWithGrownFont(primaryFont);
             }
         }
 
@@ -2030,9 +2037,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         // drawing would disagree with wrapping about whether it exists (design decision #3).
         if (measurementFont != null && displayFont.Texture.Id != measurementFont.Value.Texture.Id)
         {
-            if (GrowIfNeeded(growCreator, ref displayFont, _oversampledRasterFontSize ?? FontSize, text))
+            if (GrowIfNeeded(growCreator, ref displayFont, _oversampledRasterFontSize ?? LayoutFontSize, text))
             {
-                ContainedText.Font = displayFont;
+                ContainedText.ReplaceWithGrownFont(displayFont);
             }
         }
     }

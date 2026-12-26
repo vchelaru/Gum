@@ -38,6 +38,12 @@ public class InlineVariable
     /// <summary>The scale that brings <see cref="OversampledFont"/> back to the size of <see cref="Value"/>.</summary>
     internal float OversampledFontScale = 1;
 
+    /// <summary>
+    /// For a font run, how much of <c>GlobalFontScale</c> the size of <see cref="Value"/> already holds: the scale it
+    /// was made for, or 1 when no font of that size could be found and drawing stretches it instead.
+    /// </summary>
+    internal float GlobalFontScaleInFont = 1;
+
     internal InlineVariable Clone() => (InlineVariable)MemberwiseClone();
 
     public override string ToString()

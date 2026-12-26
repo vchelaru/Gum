@@ -34,6 +34,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.Composition;
@@ -172,6 +173,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     private readonly IToolLayerService _toolLayerService;
     // Null until the canvas has a graphics device.
     private CanvasZoomFontCache? _zoomFonts;
+    private CanvasScaledFontMaker? _scaledFonts;
     private readonly ICanvasDisplayScale _canvasDisplayScale;
     private readonly IPluginManager _pluginManager;
     private IWireframeEditorFactory _wireframeEditorFactory;
@@ -550,7 +552,14 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         _selectionManager.HighlightedIpsoChanged += HandleHighlightedIpsoChanged;
 
         this.ProjectLoad += HandleProjectLoad;
-        this.ReactToFileChanged += file => _zoomFonts?.ForgetFontFile(file);
+        this.ReactToFileChanged += file =>
+        {
+            _zoomFonts?.ForgetFontFile(file);
+            if (BmfcSave.IsFontFilePath(file.FullPath))
+            {
+                _scaledFonts?.ForgetFailures();
+            }
+        };
         this.ProjectPropertySet += HandleProjectPropertySet;
 
         this.CreateRenderableForType += HandleCreateRenderableForType;
@@ -743,6 +752,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
         _canvas.UpdateCanvasBoundsToProject();
         _zoomFonts?.Clear();
+        _scaledFonts?.ForgetFailures();
 
         _selectionManager.RestrictToUnitValues =
             save.RestrictToUnitValues;
@@ -1139,9 +1149,12 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
         _canvas.ShareLayerReferences(_layerService);
 
+        KernSmithCanvasFontMaker fontMaker = new KernSmithCanvasFontMaker(Renderer.Self.GraphicsDevice
+            ?? throw new InvalidOperationException("The canvas must have a graphics device before its fonts are set up."));
+        _scaledFonts = new CanvasScaledFontMaker(fontMaker, () => _projectManager.GumProjectSave, _outputManager.AddError);
+        CustomSetPropertyOnRenderable.ScaledFontMaker = _scaledFonts.Make;
         _zoomFonts = new CanvasZoomFontCache(
-            new KernSmithCanvasFontMaker(Renderer.Self.GraphicsDevice
-                ?? throw new InvalidOperationException("The canvas must have a graphics device before its fonts are set up.")),
+            fontMaker,
             TimeProvider.System, _outputManager.AddError,
             describeTextsOf: font => UnsourcedTextFonts.Describe(_wireframeObjectManager.AllIpsos, font));
         CustomSetPropertyOnRenderable.ResolvedFontSources = _zoomFonts.Sources;

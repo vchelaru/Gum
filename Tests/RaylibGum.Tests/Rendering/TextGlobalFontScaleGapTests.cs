@@ -14,9 +14,10 @@ public class TextGlobalFontScaleGapTests : BaseTestClass
 {
     const string Words = "aaaa bbbb cccc dddd eeee ffff gggg hhhh";
 
-    static TextRuntime CreateWrapped(float width)
+    static TextRuntime CreateWrapped(float width, float fontSize)
     {
         TextRuntime text = new();
+        text.FontSize = fontSize;
         text.WidthUnits = DimensionUnitType.Absolute;
         text.Width = width;
         text.HeightUnits = DimensionUnitType.RelativeToChildren;
@@ -28,23 +29,21 @@ public class TextGlobalFontScaleGapTests : BaseTestClass
     static int LineCount(TextRuntime runtime) => ((Text)runtime.RenderableComponent).WrappedText.Count;
 
     [Fact]
-    public void Wrap_GlobalFontScaleTwo_WrapsLikeHalfTheWidthAndDoublesHeight()
+    public void Wrap_GlobalFontScaleTwo_WrapsLikeTwiceTheFontSize()
     {
         float saved = SystemManagers.GlobalFontScale;
         try
         {
             SystemManagers.GlobalFontScale = 1;
-            TextRuntime narrowAtOne = CreateWrapped(60);
-            int linesAtOne = LineCount(narrowAtOne);
+            TextRuntime expected = CreateWrapped(120, fontSize: 36);
+            int linesAtOne = LineCount(CreateWrapped(120, fontSize: 18));
 
             SystemManagers.GlobalFontScale = 2;
-            TextRuntime wideAtTwo = CreateWrapped(120);
-            TextRuntime narrowAtTwo = CreateWrapped(60);
+            TextRuntime atTwo = CreateWrapped(120, fontSize: 18);
 
-            linesAtOne.ShouldBeGreaterThan(1, "because the text must wrap for this test to mean anything");
-            LineCount(wideAtTwo).ShouldBe(linesAtOne, "because doubling glyphs and width wraps at the same words");
-            LineCount(narrowAtTwo).ShouldBeGreaterThan(linesAtOne, "because doubled glyphs fit fewer words per line");
-            wideAtTwo.AbsoluteHeight.ShouldBe(2 * narrowAtOne.AbsoluteHeight, 2, "because each line is twice as tall");
+            LineCount(atTwo).ShouldBe(LineCount(expected));
+            LineCount(atTwo).ShouldBeGreaterThan(linesAtOne, "because larger glyphs fit fewer words per line");
+            atTwo.AbsoluteHeight.ShouldBe(expected.AbsoluteHeight);
         }
         finally
         {

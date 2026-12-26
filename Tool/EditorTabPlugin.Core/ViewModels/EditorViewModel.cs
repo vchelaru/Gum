@@ -121,6 +121,7 @@ public partial class EditorViewModel : ViewModel, IAnimatedZoomController
             if (Set(value))
             {
                 GraphicalUiElement.GlobalFontScale = value;
+                ToolLog.Write("scalefont.scale", detail: GlobalFontScaleDisplay);
                 _wireframeObjectManager.RefreshAll(forceLayout: true);
             }
         }

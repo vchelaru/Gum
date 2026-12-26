@@ -144,7 +144,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : IVisible, IRenderableIpso,
-    IRewrappableText, IFormsText, ICloneable, IStyledLineMeasurer
+    IRewrappableText, IFormsText, ICloneable, IStyledLineMeasurer, IGlobalFontScaleText
 {
     public Text Clone()
     {
@@ -362,32 +362,78 @@ public class Text : IVisible, IRenderableIpso,
         }
         set
         {
-            // Raylib_cs.Font is a struct, so font identity is compared via the loaded atlas texture
-            // id, mirroring CustomSetPropertyOnRenderable.AssignFontIfChanged.
-            bool isNewFont = _font.Texture.Id != value.Texture.Id;
-
-            _font = value;
-
-            // cache this to make checking this faster
-            UpdateLineHeightInPixels();
-
-            if (isNewFont)
-            {
-                // A font reassignment invalidates any wrap/pre-render dimensions measured against
-                // the previous font -- most notably raylib's native GetFontDefault() placeholder,
-                // which this.Font's getter substitutes until a real font is resolved and assigned.
-                // Without this, RawText set before the real font resolves (e.g. under
-                // IsAllLayoutSuspended, where Text assignment isn't suspend-aware but font
-                // resolution is -- see issue #4853) leaves WrappedTextWidth/mPreRenderWidth
-                // permanently measured against the small placeholder font's metrics; nothing else
-                // re-wraps just because Font changed underneath. Mirrors the MonoGame/KNI/FNA Text's
-                // BitmapFont setter (RenderingLibrary/Graphics/Text.cs), which already calls
-                // AssignBitmapFontAndRefresh on every real font reassignment. Both calls are no-ops
-                // while RawText is still null (e.g. the very first assignment, from the constructor).
-                WrapAndMeasure();
-            }
+            GlobalFontScaleInFont = 1;
+            _globalFontScaleOfResolvedFont = null;
+            SetFont(value);
         }
     }
+
+    // Changes the font without forgetting what GlobalFontScale it is for: the resolved font, a grown copy of it, or
+    // an oversampled one.
+    private void SetFont(Font value)
+    {
+        // Raylib_cs.Font is a struct, so font identity is compared via the loaded atlas texture id.
+        bool isNewFont = _font.Texture.Id != value.Texture.Id;
+
+        _font = value;
+
+        // cache this to make checking this faster
+        UpdateLineHeightInPixels();
+
+        if (isNewFont)
+        {
+            // A font reassignment invalidates any wrap/pre-render dimensions measured against
+            // the previous font -- most notably raylib's native GetFontDefault() placeholder,
+            // which this.Font's getter substitutes until a real font is resolved and assigned.
+            // Without this, RawText set before the real font resolves (e.g. under
+            // IsAllLayoutSuspended, where Text assignment isn't suspend-aware but font
+            // resolution is -- see issue #4853) leaves WrappedTextWidth/mPreRenderWidth
+            // permanently measured against the small placeholder font's metrics; nothing else
+            // re-wraps just because Font changed underneath. Mirrors the MonoGame/KNI/FNA Text's
+            // BitmapFont setter (RenderingLibrary/Graphics/Text.cs), which already calls
+            // AssignBitmapFontAndRefresh on every real font reassignment. Both calls are no-ops
+            // while RawText is still null (e.g. the very first assignment, from the constructor).
+            WrapAndMeasure();
+        }
+    }
+
+    /// <summary>
+    /// How much of <see cref="SystemManagers.GlobalFontScale"/> the size of this text's normal font already holds: the
+    /// scale the font was made for, or 1 when it is a font of the plain size that gets stretched. Set by
+    /// <see cref="AssignResolvedFont"/>.
+    /// </summary>
+    internal float GlobalFontScaleInFont { get; private set; } = 1;
+
+    // The GlobalFontScale the font was picked for, or null when it was assigned directly and must not be picked again.
+    float? _globalFontScaleOfResolvedFont;
+
+    bool IGlobalFontScaleText.IsFontForOtherGlobalFontScale =>
+        _globalFontScaleOfResolvedFont is float scale && scale != SystemManagers.GlobalFontScale;
+
+    /// <summary>
+    /// Assigns the font the font properties resolve to at the current <see cref="SystemManagers.GlobalFontScale"/>.
+    /// <paramref name="globalFontScaleInFont"/> is how much of that scale the font's size holds.
+    /// </summary>
+    internal void AssignResolvedFont(Font font, float globalFontScaleInFont)
+    {
+        float globalFontScale = SystemManagers.GlobalFontScale;
+        bool isScaleChanged = (_globalFontScaleOfResolvedFont ?? 1) != globalFontScale || GlobalFontScaleInFont != globalFontScaleInFont;
+        GlobalFontScaleInFont = globalFontScaleInFont;
+        // A struct, so font identity is compared via the loaded atlas texture id.
+        if (Font.Texture.Id != font.Texture.Id)
+        {
+            SetFont(font);
+        }
+        else if (isScaleChanged)
+        {
+            // The same font wraps differently at another scale.
+            WrapAndMeasure();
+        }
+        _globalFontScaleOfResolvedFont = globalFontScale;
+    }
+
+    /// <summary>Replaces the drawn font with a copy of it that has more characters.</summary>
+    internal void ReplaceWithGrownFont(Font font) => SetFont(font);
 
     float _oversampleCompensationScale = 1;
 
@@ -461,15 +507,16 @@ public class Text : IVisible, IRenderableIpso,
 
     /// <summary>
     /// The scale applied when drawing plain (non-BBCode) text: composes the public <see cref="FontScale"/>
-    /// with <see cref="SystemManagers.GlobalFontScale"/> and <see cref="OversampleCompensationScale"/>.
+    /// with the part of <see cref="SystemManagers.GlobalFontScale"/> the font does not hold and
+    /// <see cref="OversampleCompensationScale"/>.
     /// </summary>
-    private float EffectiveFontScale => ComposeFontScale(FontScale) * _oversampleCompensationScale;
+    private float EffectiveFontScale => NominalFontScale * _oversampleCompensationScale;
 
-    /// <summary>
-    /// <paramref name="baseFontScale"/> (the Text's own or an inline run's FontScale) composed with
-    /// <see cref="SystemManagers.GlobalFontScale"/>, as MonoGame's Text does.
-    /// </summary>
-    private float ComposeFontScale(float baseFontScale) => baseFontScale * SystemManagers.GlobalFontScale;
+    // The part of GlobalFontScale a font does not hold, which stretches it.
+    private static float GetGlobalStretch(float globalFontScaleInFont) => SystemManagers.GlobalFontScale / globalFontScaleInFont;
+
+    // What a length given in unscaled pixels (LetterSpacing, the shadow offset) is multiplied by.
+    private float PixelScale => FontScale * SystemManagers.GlobalFontScale;
 
     /// <summary>
     /// The scale applied to pre-rendered layout sizes (box width/height, vertical origin offsets). When a
@@ -484,9 +531,10 @@ public class Text : IVisible, IRenderableIpso,
 
     /// <summary>
     /// The scale this text draws at without <see cref="OversampleCompensationScale"/>:
-    /// <see cref="FontScale"/> composed with <see cref="SystemManagers.GlobalFontScale"/>.
+    /// <see cref="FontScale"/> composed with the part of <see cref="SystemManagers.GlobalFontScale"/> the font's own
+    /// size does not hold.
     /// </summary>
-    internal float NominalFontScale => ComposeFontScale(FontScale);
+    internal float NominalFontScale => FontScale * GetGlobalStretch(GlobalFontScaleInFont);
 
     // Issue #4370 (MonoGame parity): word-wrap must convert a Width constraint using the UNcompensated
     // scale, since wrap decisions measure words against EffectiveMeasurementFont (native units). Already
@@ -513,7 +561,7 @@ public class Text : IVisible, IRenderableIpso,
 
         if (_font.Texture.Id != oversampledFont.Texture.Id || _font.BaseSize != oversampledFont.BaseSize)
         {
-            Font = oversampledFont;
+            SetFont(oversampledFont);
             WrapAndMeasure();
         }
     }
@@ -530,7 +578,7 @@ public class Text : IVisible, IRenderableIpso,
         }
         _measurementFont = null;
         _oversampleCompensationScale = 1;
-        Font = normalFont;
+        SetFont(normalFont);
         WrapAndMeasure();
     }
 
@@ -1155,7 +1203,10 @@ public class Text : IVisible, IRenderableIpso,
 
     // LetterSpacing in drawn pixels: the font scale without the oversample compensation, which only shrinks a
     // bigger drawn font back to its nominal size.
-    private float DrawnLetterSpacing => _letterSpacing * ComposeFontScale(FontScale);
+    private float DrawnLetterSpacing => _letterSpacing * PixelScale;
+
+    // LetterSpacing in the base units MeasureString returns, those of the font layout measures with.
+    private float MeasuredLetterSpacing => _letterSpacing * GlobalFontScaleInFont;
 
 
     float IPositionedSizedObject.Width
@@ -1236,7 +1287,7 @@ public class Text : IVisible, IRenderableIpso,
     public float MeasureString(string whatToMeasure)
     {
         var measurementFont = EffectiveMeasurementFont;
-        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, LetterSpacing).X;
+        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, MeasuredLetterSpacing).X;
     }
 
     /// <summary>
@@ -1249,7 +1300,7 @@ public class Text : IVisible, IRenderableIpso,
     public float MeasureString(string whatToMeasure, HorizontalMeasurementStyle style)
     {
         var measurementFont = EffectiveMeasurementFont;
-        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, LetterSpacing).X;
+        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, MeasuredLetterSpacing).X;
     }
 
     // Plain lines are drawn from the display font at EffectiveFontScale (DrawPlainLine), so a position
@@ -1663,7 +1714,7 @@ public class Text : IVisible, IRenderableIpso,
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(fontValue.Texture.Id, out Font shadowFont))
         {
             var shadowPosition = SnapToPixelIfNeeded(
-                linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * MeasurementFontScale);
+                linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * PixelScale);
             shadowPosition.Y += drawnTop;
             DrawBlankedText(shadowFont, line, shadowPosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, DropshadowColor);
         }
@@ -1694,7 +1745,7 @@ public class Text : IVisible, IRenderableIpso,
         /// </summary>
         public readonly float OutlineScale;
         /// <summary>
-        /// The run's font scale without the oversample compensation, which <see cref="LetterSpacing"/> is
+        /// The run's FontScale times GlobalFontScale, whatever its font holds of it, which <see cref="LetterSpacing"/> is
         /// multiplied by, as MonoGame spaces a [FontScale] run's letters at that run's scale.
         /// </summary>
         public readonly float SpacingScale;
@@ -1734,9 +1785,8 @@ public class Text : IVisible, IRenderableIpso,
     {
         Font drawFont = baseFont;
         bool hasSwapFont = false;
-        // The run's scale without the oversample compensation, which a size font does not need (#6486).
-        float sizeFontScale = ComposeFontScale(FontScale);
-        float scale = sizeFontScale * oversampleCompensationScale;
+        float fontScale = FontScale;
+        float globalFontScaleInFont = GlobalFontScaleInFont;
         float? absolutePixelSize = null;
 
         foreach (var variable in variables)
@@ -1746,8 +1796,7 @@ public class Text : IVisible, IRenderableIpso,
                 case nameof(FontScale):
                     // An inline [FontScale=v] tag is an ABSOLUTE per-run scale (not relative to the
                     // Text-level FontScale), so it must independently compose the same compensation.
-                    sizeFontScale = ComposeFontScale((float)variable.Value);
-                    scale = sizeFontScale * oversampleCompensationScale;
+                    fontScale = (float)variable.Value;
                     break;
                 // "BitmapFont" is the shared historical marker name the font-resolution stack model emits for
                 // every font-family tag (Font / FontSize / IsBold / IsItalic / OutlineThickness). On Raylib
@@ -1758,6 +1807,7 @@ public class Text : IVisible, IRenderableIpso,
                     {
                         drawFont = swapFont;
                         hasSwapFont = true;
+                        globalFontScaleInFont = variable.GlobalFontScaleInFont;
                     }
                     else if (variable.Value is float pixelSize)
                     {
@@ -1768,6 +1818,10 @@ public class Text : IVisible, IRenderableIpso,
             }
         }
 
+        float pixelScale = fontScale * SystemManagers.GlobalFontScale;
+        // The run's scale without the oversample compensation, which a size font does not need (#6486).
+        float sizeFontScale = fontScale * GetGlobalStretch(globalFontScaleInFont);
+        float scale = sizeFontScale * oversampleCompensationScale;
         float baseSize = baseFont.BaseSize;
         float drawSize;
         float outlineScale = sizeFontScale;
@@ -1780,7 +1834,7 @@ public class Text : IVisible, IRenderableIpso,
         else if (absolutePixelSize.HasValue)
         {
             // No font creator wired: approximate the swap by scaling the base atlas to the absolute size.
-            drawSize = absolutePixelSize.Value * sizeFontScale;
+            drawSize = absolutePixelSize.Value * pixelScale;
         }
         else
         {
@@ -1792,7 +1846,7 @@ public class Text : IVisible, IRenderableIpso,
             : IsPlacedAsNormalFont ? drawSize / _measurementFont!.Value.BaseSize
             : baseSize > 0 ? drawSize / baseSize
             : scale;
-        return new ResolvedRunFont(drawFont, drawSize, layoutScale, outlineScale, sizeFontScale);
+        return new ResolvedRunFont(drawFont, drawSize, layoutScale, outlineScale, pixelScale);
     }
 
     /// <summary>
@@ -2024,7 +2078,7 @@ public class Text : IVisible, IRenderableIpso,
             if (HasDropshadow && RaylibFontShadowRegistry.TryGet(drawRun.Font.Texture.Id, out Font runShadowFont))
             {
                 var shadowRunPosition = SnapToPixelIfNeeded(
-                    runPosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * drawRun.Scale);
+                    runPosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * (drawRun.Scale * GlobalFontScaleInFont));
                 shadowRunPosition.Y += drawnTop;
                 DrawBlankedText(runShadowFont, drawRun.Text, shadowRunPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, DropshadowColor);
             }
@@ -2077,7 +2131,7 @@ public class Text : IVisible, IRenderableIpso,
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(drawRun.Font.Texture.Id, out Font runShadowFont))
         {
             DrawTransformed(runShadowFont, ref drawRun, SnapToPixelIfNeeded(
-                scaledTopLeft + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * drawRun.Scale, totalRotation), DropshadowColor);
+                scaledTopLeft + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * (drawRun.Scale * GlobalFontScaleInFont), totalRotation), DropshadowColor);
         }
         // An upright ring as thick as DrawOutline's, around the transformed letter.
         if (RaylibFontOutlineRegistry.TryGetOffsets(drawRun.Font.Texture.Id, drawRun.OutlineScale, out Vector2[] outlineOffsets))
