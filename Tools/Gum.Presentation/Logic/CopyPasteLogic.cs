@@ -3,7 +3,6 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Diagnostics;
-using GumRuntime;
 using Gum.Managers;
 using Gum.Messages;
 using Gum.Plugins.InternalPlugins.VariableGrid;
@@ -15,10 +14,8 @@ using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using ToolsUtilities;
 
 namespace Gum.Logic;
@@ -105,7 +102,6 @@ public class CopyPasteLogic : ICopyPasteLogic
     // own constructor, so resolving IElementTreeRoots directly here would cycle back through this class
     // during DI construction. Deferring resolution to first use breaks the cycle.
     private readonly Lazy<IElementTreeRoots> _elementTreeRoots;
-    private readonly ICircularReferenceManager _circularReferenceManager;
     private readonly IRenameLogic _renameLogic;
     private readonly IOutputManager _outputManager;
     private readonly IMovedInstanceReferenceDropper _movedInstanceReferenceDropper;
@@ -114,8 +110,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     private readonly IElementDuplicateRestrictions _elementDuplicateRestrictions;
     private readonly IExposedNameSync _exposedNameSync;
     private readonly IVariableReferenceLogic _variableReferenceLogic;
-    private readonly DefaultSlotRule _defaultSlotRule;
-    private readonly ContainedTypeRule _containedTypeRule;
+    private readonly InstanceCopyLogic _instanceCopy;
     private readonly InstanceRemovalRule _instanceRemovalRule;
 
     // The screen or component the last cut took, which the next paste on a folder moves. Null when
@@ -156,8 +151,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     {
         _variableReferenceLogic = variableReferenceLogic;
         _exposedNameSync = exposedNameSync;
-        _defaultSlotRule = new DefaultSlotRule();
-        _containedTypeRule = new ContainedTypeRule();
+        _instanceCopy = new InstanceCopyLogic(circularReferenceManager);
         _instanceRemovalRule = new InstanceRemovalRule();
         _projectRestrictions = projectRestrictions;
         _elementDuplicateRestrictions = elementDuplicateRestrictions;
@@ -165,7 +159,6 @@ public class CopyPasteLogic : ICopyPasteLogic
         _componentExtraction = componentExtraction;
         _renameLogic = renameLogic;
         _outputManager = outputManager;
-        _circularReferenceManager = circularReferenceManager;
         _wireframeObjectManager = wireframeObjectManager;
         _selectedState = selectedState;
         _elementCommands = elementCommands;
@@ -259,108 +252,40 @@ public class CopyPasteLogic : ICopyPasteLogic
                 state = element?.DefaultState;
             }
 
-            CopiedData.CopiedStates.Clear();
-            CopiedData.CopiedBaseElementDefaultStates.Clear();
-            CopiedData.CopiedNamesOwnedByReachableStates.Clear();
-
-            // Base element default states go in their OWN list. Paste filters these
-            // by the ref-owned LHS set so the source's base-level orphans don't get
-            // materialized as explicit overrides on the new instance.
-            var baseElementsDerivedFirst = element != null ? ObjectFinder.Self.GetBaseElements(element) : new List<ElementSave>();
-            for (int i = baseElementsDerivedFirst.Count - 1; i > -1; i--)
-            {
-                CopiedData.CopiedBaseElementDefaultStates.Add(baseElementsDerivedFirst[i].GetDefaultStateOrThrow().Clone());
-            }
-
-            CopiedData.CopiedStateCategoryName = null;
+            List<StateSave> states = new List<StateSave>();
             if (state != null)
             {
-                CopiedData.CopiedStateCategoryName = element?.Categories.FirstOrDefault(item => item.States.Contains(state))?.Name;
-                CopiedData.CopiedStates.Add(state.Clone());
-
-                // Collect all LHSes owned by VariableReferences reachable from the source
-                // instance(s) in this state — used to filter the base captures during paste.
-                foreach (var sourceInstance in instances)
-                {
-                    CopiedData.CopiedNamesOwnedByReachableStates.UnionWith(
-                        state.GetItemNamesOwnedByReachableCategorizedStates(sourceInstance));
-                }
+                states.Add(state);
             }
-
             if (selectedState.SelectedStateCategorySave != null && selectedState.SelectedStateSave != null && element != null)
             {
                 // it's categorized, so add the default:
-                CopiedData.CopiedStates.Add(element.GetDefaultStateOrThrow().Clone());
+                states.Add(element.GetDefaultStateOrThrow());
             }
 
-            List<InstanceSave> selected = new List<InstanceSave>();
-            // When copying we want to grab all instances in the order that they are in their container.
-            // That way when they're pasted they are pasted in the right order
-            selected.AddRange(instances);
+            CapturedInstances captured = _instanceCopy.Capture(element, states, instances, canTakeChild);
 
-            CopiedData.CopiedInstancesSelected.Clear();
-            CopiedData.CopiedInstancesSelected.AddRange(instances);
-
-            var parentContainer = selected.FirstOrDefault()?.ParentContainer;
-            if (parentContainer != null)
+            // A clone is a new object the tree has never tagged a node with, so this reads the originals.
+            CopiedData.CopiedExpandedInstanceNames.Clear();
+            var elementTreeNode = _elementTreeRoots.Value.GetTreeNodeFor(element);
+            if (elementTreeNode != null)
             {
-                var recursiveInstances = parentContainer.GetInstancesAndChildrenOf(selected, includeInheritedParents: true, canTakeChild)
-                            // Sort by index in parent at the end so the children are sorted properly:
-                            .OrderBy(item =>
-                            {
-                                return element?.Instances.IndexOf(item) ?? 0;
-                            })
-                            .ToList();
-
-                // Capture expansion state from the live originals before cloning - a clone is a new
-                // object the tree has never tagged a node with, so this must happen first.
-                CopiedData.CopiedExpandedInstanceNames.Clear();
-                var elementTreeNode = _elementTreeRoots.Value.GetTreeNodeFor(element);
-                if (elementTreeNode != null)
+                foreach (var instance in captured.Originals)
                 {
-                    foreach (var instance in recursiveInstances)
+                    var instanceTreeNode = elementTreeNode.GetTreeNodeFor(instance);
+                    if (instanceTreeNode != null && instanceTreeNode.IsExpanded)
                     {
-                        var instanceTreeNode = elementTreeNode.GetTreeNodeFor(instance);
-                        if (instanceTreeNode != null && instanceTreeNode.IsExpanded)
-                        {
-                            CopiedData.CopiedExpandedInstanceNames.Add(instance.Name);
-                        }
+                        CopiedData.CopiedExpandedInstanceNames.Add(instance.Name);
                     }
                 }
-
-                CopiedData.CopiedInstancesRecursive = recursiveInstances
-                            // clone after doing OrderBy and capturing expansion state
-                            .Select(item => item.Clone())
-                            .ToList();
-            }
-            else
-            {
-                CopiedData.CopiedExpandedInstanceNames.Clear();
-                CopiedData.CopiedInstancesRecursive.AddRange(CopiedData.CopiedInstancesSelected);
             }
 
-
-            // Clear out any variables that don't pertain to the selected instance:
-            foreach (var copiedState in CopiedData.CopiedStates)
-            {
-                for (int i = copiedState.Variables.Count - 1; i > -1; i--)
-                {
-                    if (CopiedData.CopiedInstancesRecursive.Any(item => item.Name == copiedState.Variables[i].SourceObject) == false)
-                    {
-                        copiedState.Variables.RemoveAt(i);
-                    }
-                }
-
-                // And also any VariableLists:
-                for (int i = copiedState.VariableLists.Count - 1; i > -1; i--)
-                {
-                    if (CopiedData.CopiedInstancesRecursive.Any(item => item.Name == copiedState.VariableLists[i].SourceObject) == false)
-                    {
-                        copiedState.VariableLists.RemoveAt(i);
-                    }
-                }
-
-            }
+            CopiedData.CopiedInstancesSelected = instances.ToList();
+            CopiedData.CopiedInstancesRecursive = captured.Instances;
+            CopiedData.CopiedStates = captured.States;
+            CopiedData.CopiedStateCategoryName = captured.FirstStateCategoryName;
+            CopiedData.CopiedBaseElementDefaultStates = captured.BaseElementDefaultStates;
+            CopiedData.CopiedNamesOwnedByReachableStates = captured.NamesOwnedByReachableStates;
         }
     }
 
@@ -701,37 +626,7 @@ public class CopyPasteLogic : ICopyPasteLogic
         List<InstanceSave>? instancesToSelectAfterPaste = null,
         HashSet<string>? expandedInstanceNames = null)
     {
-        /////////////////////////Early Out///////////////////////
-        if (targetElement is StandardElementSave)
-        {
-            _dialogService.ShowMessage($"Cannot create an instance in \"{targetElement}\" because it is a standard element");
-            return new List<InstanceSave>();
-        }
-        // An instance of the target (or of anything containing it) would make the element contain itself.
-        InstanceSave? circularInstance = instancesToCopy.FirstOrDefault(instance =>
-            !_circularReferenceManager.CanTypeBeAddedToElement(targetElement, instance.BaseType));
-        if (circularInstance != null)
-        {
-            _dialogService.ShowMessage($"Cannot paste \"{circularInstance.Name}\" ({circularInstance.BaseType}) into \"{targetElement.Name}\" because it would create a circular reference");
-            return new List<InstanceSave>();
-        }
-        InstanceSave? blockedInstance = instancesToCopy.FirstOrDefault(instance =>
-            ObjectFinder.Self.GetElementSave(instance) is { } typeToPaste &&
-            _projectRestrictions.IsInstanceTypeBlocked(typeToPaste));
-        if (blockedInstance != null)
-        {
-            _dialogService.ShowMessage($"The project does not support {blockedInstance.BaseType} objects, so \"{blockedInstance.Name}\" cannot be pasted");
-            return new List<InstanceSave>();
-        }
-        ///////////////////////End Early Out/////////////////////
-
         var selectedState = forcedSelectedState ?? _selectedState;
-
-        Dictionary<string, string> oldNewNameDictionary = new Dictionary<string, string>();
-
-        List<InstanceSave> newInstances = new List<InstanceSave>();
-        Dictionary<object, int> nextIndexByParent = new();
-        Dictionary<InstanceSave, PasteParent> newInstanceToParentDictionary = new();
 
         bool hasSelectionChanged = forcedSelectedState != null || _addDestinationTracker.HasSelectionChangedSinceAnchor;
         // The container the user picked, kept across pastes/adds that only moved the selection to what
@@ -740,300 +635,38 @@ public class CopyPasteLogic : ICopyPasteLogic
             ? (object?)selectedState.SelectedInstance ?? selectedState.SelectedElement
             : _addDestinationTracker.Destination;
 
-        // Build parent map from copied states - this is the source of truth for
-        // parent relationships that works for both copy and cut operations.
-        // After a cut, the source element's state no longer has this info.
-        var copiedParentMap = new Dictionary<string, string>();
-        foreach (var state in copiedStates)
+        InstancePasteResult result = _instanceCopy.Paste(new InstancePasteRequest
         {
-            foreach (var variable in state.Variables)
+            Instances = instancesToCopy,
+            States = copiedStates,
+            FirstStateCategoryName = copiedStates.FirstOrDefault() is { } first && first == CopiedData.CopiedStates.FirstOrDefault()
+                ? CopiedData.CopiedStateCategoryName
+                : null,
+            BaseElementDefaultStates = baseElementDefaultStates ?? new List<StateSave>(),
+            NamesOwnedByReachableStates = itemsOwnedByReachableStates ?? new HashSet<string>(),
+            Target = targetElement,
+            Destination = destination,
+            IsDestinationNew = hasSelectionChanged,
+            SelectedInstances = selectedState.SelectedInstances.ToList(),
+            IsTypeBlocked = _projectRestrictions.IsInstanceTypeBlocked,
+            IsParentHidden = instance => _projectRestrictions.IsVariableHidden(instance, "Parent"),
+            InstanceRefused = whyNot =>
             {
-                // A Parent variable is always on an instance, so it has a source object.
-                if (variable.GetRootName() == "Parent" && variable.Value is string parentValue && variable.SourceObject is { } sourceObject)
-                {
-                    copiedParentMap[sourceObject] = parentValue;
-                }
-            }
+                ToolLog.Write("edit.paste", detail: "refused: " + whyNot);
+                _guiCommands.PrintOutput(whyNot);
+            },
+            StatesLeftOut = message => _dialogService.ShowMessage(message),
+            // Before we select the new object - the Undo manager expects it. This includes before other managers refresh
+            InstanceAdded = newInstance => _copyPastePluginNotifier.InstanceAdd(targetElement, newInstance),
+        });
+        if (result.WhyCannotPaste != null)
+        {
+            _dialogService.ShowMessage(result.WhyCannotPaste);
         }
-
-        instancesToCopy = RemoveRefusedByContainedType(instancesToCopy, targetElement, destination, copiedParentMap);
-        if (instancesToCopy.Count == 0)
+        List<InstanceSave> newInstances = result.NewInstances;
+        if (newInstances.Count == 0)
         {
             return newInstances;
-        }
-
-        #region Create the new instance and add it to the target element
-
-        foreach (var sourceInstance in instancesToCopy)
-        {
-            // This could be an instance in a behavior, so we can't clone:
-            //InstanceSave newInstance = sourceInstance.Clone();
-            InstanceSave newInstance = new InstanceSave();
-            newInstance.Name = sourceInstance.Name;
-            newInstance.BaseType = sourceInstance.BaseType;
-            newInstance.DefinedByBase = sourceInstance.DefinedByBase;
-            newInstance.Locked = sourceInstance.Locked;
-
-            // the original may have been defined in a base component. The new instance will not be
-            // derived in the base, so let's get rid of that:
-            newInstance.DefinedByBase = false;
-
-            newInstances.Add(newInstance);
-
-
-            // targetElement is never null here; the block is kept for its scope.
-            {
-
-                var oldName = newInstance.Name;
-                newInstance.Name = targetElement.GetUniqueInstanceName(newInstance.Name);
-                var newName = newInstance.Name;
-
-                oldNewNameDictionary[oldName] = newName;
-
-                newInstance.ParentContainer = targetElement;
-                int newIndex = -1;
-
-                PasteParent pasteParent = ChooseParent(sourceInstance, targetElement, destination, copiedParentMap, instancesToCopy);
-                object parent = pasteParent.Parent;
-                newInstanceToParentDictionary[newInstance] = pasteParent;
-
-                if (nextIndexByParent.ContainsKey(parent))
-                {
-                    newIndex = nextIndexByParent[parent];
-                }
-                else
-                {
-                    if (parent is ElementSave parentElement)
-                    {
-                        // Get the index by placing it after copied items.
-                        // Since instances can change, we need to use name, but
-                        // only consider same-named instances if they both came from
-                        // the same element. Otherwise the user could be copying an instance
-                        // from one element to another, and both elements could have instances
-                        // named the same thing.
-                        newIndex = instancesToCopy.Max(item =>
-                            parent == item.ParentContainer ?
-                                GetIndexOfInstanceByName(parentElement, item)
-                                : -1);
-
-                        foreach (var item in selectedState.SelectedInstances)
-                        {
-                            if (GetParentElementOrInstanceFor(item, copiedParentMap, instancesToCopy) == parentElement)
-                            {
-                                newIndex = System.Math.Max(newIndex, GetIndexOfInstanceByName(targetElement, item));
-                            }
-                        }
-                    }
-                    else if (parent is InstanceSave parentInstance)
-                    {
-                        if(hasSelectionChanged)
-                        {
-                            // add it to the end:
-                            foreach(var item in targetElement.Instances)
-                            {
-                                if(GetParentElementOrInstanceFor(item, copiedParentMap, instancesToCopy) == parentInstance)
-                                {
-                                    newIndex = System.Math.Max(newIndex, GetIndexOfInstanceByName(targetElement, item));
-                                }
-                            }
-                        }
-                        else
-                        {
-                            List<InstanceSave> instancesWithThisParent = new();
-                            foreach (var item in instancesToCopy)
-                            {
-                                if (GetParentElementOrInstanceFor(item, copiedParentMap, instancesToCopy) == parentInstance)
-                                {
-                                    newIndex = System.Math.Max(newIndex, GetIndexOfInstanceByName(targetElement, item));
-                                }
-                            }
-                            // also make sure that we go after selection, in case we are copy/pasting multiple times
-                            foreach(var item in selectedState.SelectedInstances)
-                            {
-                                if(GetParentElementOrInstanceFor(item, copiedParentMap, instancesToCopy) == parentInstance)
-                                {
-                                    newIndex = System.Math.Max(newIndex, GetIndexOfInstanceByName(targetElement, item));
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (newIndex != -1)
-                {
-                    targetElement.Instances.Insert(newIndex + 1, newInstance);
-
-                    nextIndexByParent[parent] = newIndex + 1;
-                }
-                else
-                {
-                    targetElement.Instances.Add(newInstance);
-
-                    nextIndexByParent[parent] = targetElement.Instances.Count-1;
-                }
-            }
-        }
-
-        #endregion
-
-        foreach (var sourceInstance in instancesToCopy)
-        {
-            var sourceElement = sourceInstance.ParentContainer;
-
-            var isPastingInNewElement = sourceElement != targetElement;
-            var isSelectedInstancePartOfCopied = selectedInstance != null && instancesToCopy.Any(item =>
-                item.Name == selectedInstance.Name &&
-                item.ParentContainer == selectedInstance.ParentContainer);
-
-            var shouldAttachToSelectedInstance = hasSelectionChanged && (isPastingInNewElement || !isSelectedInstancePartOfCopied);
-
-
-            var newInstance = newInstances.First(item => item.Name == oldNewNameDictionary[sourceInstance.Name]);
-
-            // targetElement is never null here; the block is kept for its scope.
-            {
-                // First pass: apply base-element default state captures, FILTERED by
-                // refOwnedLhses. The source's own state has not been applied yet, so
-                // these go in as fallbacks; the per-state loop below will overwrite
-                // any of these that the source explicitly authored on its own state.
-                if (baseElementDefaultStates != null && baseElementDefaultStates.Count > 0)
-                {
-                    foreach (var baseStateSave in baseElementDefaultStates)
-                    {
-                        // When pasting into the source element, it is the selected element.
-                        StateSave baseTargetState = targetElement != sourceElement
-                            ? targetElement.GetDefaultStateOrThrow()
-                            : (targetElement.AllStates.FirstOrDefault(item => item.Name == baseStateSave.Name)
-                                ?? targetElement.GetDefaultStateOrThrow());
-
-                        var baseVariables = baseStateSave.Variables.Where(item =>
-                            item.SourceObject == sourceInstance.Name &&
-                            item.GetRootName() != "Parent" &&
-                            (itemsOwnedByReachableStates == null || !itemsOwnedByReachableStates.Contains(item.Name))).ToArray();
-                        for (int i = baseVariables.Length - 1; i > -1; i--)
-                        {
-                            VariableSave baseSourceVar = baseVariables[i];
-                            VariableSave copiedBase = baseSourceVar.Clone();
-                            copiedBase.Name = newInstance.Name + "." + copiedBase.GetRootName();
-                            copiedBase.ExposedAsName = null;
-                            baseTargetState.Variables.RemoveAll(item => item.Name == copiedBase.Name);
-                            baseTargetState.Variables.Add(copiedBase);
-                        }
-                        for (int i = baseStateSave.VariableLists.Count - 1; i > -1; i--)
-                        {
-                            VariableListSave baseSourceList = baseStateSave.VariableLists[i];
-                            if (baseSourceList.SourceObject != sourceInstance.Name) continue;
-                            VariableListSave copiedBaseList = baseSourceList.Clone();
-                            // A line for a variable that a state selected on the source sets would beat that state in the copy.
-                            if (itemsOwnedByReachableStates != null &&
-                                itemsOwnedByReachableStates.Contains(baseSourceList.Name))
-                            {
-                                RemoveLinesSetting(copiedBaseList, baseStateSave, itemsOwnedByReachableStates);
-                            }
-                            copiedBaseList.Name = newInstance.Name + "." + copiedBaseList.GetRootName();
-                            RemapPastedReferenceLines(copiedBaseList, oldNewNameDictionary);
-                            AddPastedList(copiedBaseList, baseTargetState);
-                        }
-                    }
-                }
-
-                foreach (var stateSave in copiedStates)
-                {
-
-                    StateSave targetState;
-                    // We now have to copy over the states
-                    if (targetElement != sourceElement)
-                    {
-                        // A category state of the source has no counterpart in the target, so its
-                        // values must not become the target's defaults.
-                        if (sourceElement != null && stateSave.Name != sourceElement.GetDefaultStateOrThrow().Name)
-                        {
-                            continue;
-                        }
-
-                        if (sourceElement != null && sourceElement.States.Count != 1)
-                        {
-                            _dialogService.ShowMessage("Only the default state variables will be copied since the source and target elements differ.");
-                        }
-
-                        targetState = targetElement.GetDefaultStateOrThrow();
-                    }
-                    else
-                    {
-                        // When pasting into the source element, it is the selected element.
-                        string? categoryName = stateSave == CopiedData.CopiedStates.FirstOrDefault() ? CopiedData.CopiedStateCategoryName : null;
-                        targetState = targetElement.Categories.FirstOrDefault(item => categoryName != null && item.Name == categoryName)?
-                                .States.FirstOrDefault(item => item.Name == stateSave.Name) ??
-                            targetElement.AllStates.FirstOrDefault(item => item.Name == stateSave.Name) ??
-                            targetElement.GetDefaultStateOrThrow();
-
-                    }
-
-                    var variablesOnSourceInstance = stateSave.Variables.Where(item => item.SourceObject == sourceInstance.Name && 
-                        // we handle parents down below, so skip it here:
-                        item.GetRootName() != "Parent").ToArray();
-                    // why reverse loop?
-                    for (int i = variablesOnSourceInstance.Length - 1; i > -1; i--)
-                    {
-                        // We may have copied over a group of instances.  If so
-                        // the copied state may have variables for multiple instances.
-                        // We only want to apply the variables that work for the selected
-                        // object.
-                        VariableSave sourceVariable = variablesOnSourceInstance[i];
-
-                        VariableSave copiedVariable = sourceVariable.Clone();
-                        copiedVariable.Name = newInstance.Name + "." + copiedVariable.GetRootName();
-
-                        // We don't want to copy exposed variables.
-                        // If we did, the user would have 2 variables exposed with the same.
-                        copiedVariable.ExposedAsName = null;
-
-                        // this prevents double-adds like for Parent:
-                        targetState.Variables.RemoveAll(item => item.Name == copiedVariable.Name);
-                        targetState.Variables.Add(copiedVariable);
-                    }
-                    // Copy over the VariableLists too
-                    for (int i = stateSave.VariableLists.Count - 1; i > -1; i--)
-                    {
-
-                        VariableListSave sourceVariableList = stateSave.VariableLists[i];
-                        if (sourceVariableList.SourceObject == sourceInstance.Name)
-                        {
-                            VariableListSave copiedList = sourceVariableList.Clone();
-                            copiedList.Name = newInstance.Name + "." + copiedList.GetRootName();
-                            RemapPastedReferenceLines(copiedList, oldNewNameDictionary);
-
-                            AddPastedList(copiedList, targetState);
-                        }
-                    }
-
-                    PasteParent desiredPasteParent = newInstanceToParentDictionary[newInstance];
-
-                    string? newParentName = null;
-
-                    if (desiredPasteParent.Parent is InstanceSave desiredParent)
-                    {
-                        newParentName = GetParentName(sourceInstance, desiredParent, desiredPasteParent.IsOriginal, copiedParentMap);
-                        // Only a child that stays with its copied parent goes in the copy; a parent the user picked is
-                        // the picked instance itself, even when it is copied too.
-                        if (desiredPasteParent.IsCopied)
-                        {
-                            newParentName = oldNewNameDictionary[desiredParent.Name] + newParentName.Substring(desiredParent.Name.Length);
-                        }
-                    }
-
-                    if(!string.IsNullOrEmpty(newParentName) && !_projectRestrictions.IsVariableHidden(newInstance, "Parent"))
-                    {
-                        // Parent can only be set in the default state, whichever state these values came from.
-                        targetElement.GetDefaultStateOrThrow().SetValue($"{newInstance.Name}.Parent", newParentName, "string");
-                    }
-                }
-
-                newInstance.ParentContainer = targetElement;
-                // We need to call InstanceAdd before we select the new object - the Undo manager expects it
-                // This includes before other managers refresh
-                _copyPastePluginNotifier.InstanceAdd(targetElement, newInstance);
-            }
         }
 
         _wireframeObjectManager.RefreshAll(true);
@@ -1047,159 +680,21 @@ public class CopyPasteLogic : ICopyPasteLogic
 
         if (expandedInstanceNames != null && expandedInstanceNames.Count > 0)
         {
-            ExpandPastedInstanceNodes(instancesToCopy, newInstances, oldNewNameDictionary, targetElement, expandedInstanceNames);
+            ExpandPastedInstanceNodes(instancesToCopy, newInstances, result.NewNames, targetElement, expandedInstanceNames);
         }
 
-        selectedState.SelectedInstances = GetInstancesToSelectAfterPaste(newInstances, oldNewNameDictionary, instancesToSelectAfterPaste);
+        selectedState.SelectedInstances = GetInstancesToSelectAfterPaste(newInstances, result.NewNames, instancesToSelectAfterPaste);
         // After the selection, so it does not count as the user picking a new paste target.
         _addDestinationTracker.Anchor(destination);
 
         return newInstances;
     }
 
-    /// <param name="Parent">The element or instance the copy goes in.</param>
-    /// <param name="IsCopied">Whether the parent is copied too, so the copy goes in the parent's copy.</param>
-    /// <param name="IsOriginal">Whether it is the parent the source has, not one the user picked.</param>
-    private readonly record struct PasteParent(object Parent, bool IsCopied, bool IsOriginal);
-
-    private PasteParent ChooseParent(InstanceSave sourceInstance, ElementSave targetElement, object? destination,
-        Dictionary<string, string> copiedParentMap, List<InstanceSave> instancesToCopy)
-    {
-        object? originalParent = GetParentElementOrInstanceFor(sourceInstance, copiedParentMap, instancesToCopy);
-        // A child copied with its parent stays with it.
-        if (originalParent is InstanceSave originalInstance && instancesToCopy.Any(item => item.Name == originalInstance.Name))
-        {
-            return new PasteParent(originalInstance, IsCopied: true, IsOriginal: true);
-        }
-
-        object parent = destination ?? originalParent ?? targetElement;
-        // A parent must be the target element or live in it (moving an instance into its
-        // base element keeps the derived element's selection, for example).
-        bool isOutsideTarget = parent switch
-        {
-            InstanceSave parentInstance => parentInstance.ParentContainer != targetElement,
-            ElementSave parentElement => parentElement != targetElement,
-            _ => false,
-        };
-        return new PasteParent(isOutsideTarget ? targetElement : parent, IsCopied: false, IsOriginal: destination == null);
-    }
-
-    // The copy keeps the slot its source is in ("ComboBoxInstance.InnerPanelInstance"). In a parent the user picked, a
-    // source that is in no slot goes in the Default Slot.
-    private string GetParentName(InstanceSave sourceInstance, InstanceSave parent, bool isOriginalParent,
-        Dictionary<string, string> copiedParentMap)
-    {
-        return GetOriginalParentPath(sourceInstance, copiedParentMap) is { } originalPath &&
-            (originalPath.StartsWith(parent.Name + ".", StringComparison.Ordinal) || (isOriginalParent && originalPath == parent.Name))
-                ? originalPath
-                : _defaultSlotRule.GetParentName(parent);
-    }
-
-    /// <summary>
-    /// The instances without those the Contained Type of their new parent refuses and without the children of those.
-    /// Output gets the reason, as it does when a drag is refused.
-    /// </summary>
-    private List<InstanceSave> RemoveRefusedByContainedType(List<InstanceSave> instancesToCopy, ElementSave targetElement,
-        object? destination, Dictionary<string, string> copiedParentMap)
-    {
-        List<InstanceSave> kept = new List<InstanceSave>();
-        Dictionary<string, string> copiedParents = new Dictionary<string, string>();
-        foreach (InstanceSave instance in instancesToCopy)
-        {
-            PasteParent parent = ChooseParent(instance, targetElement, destination, copiedParentMap, instancesToCopy);
-            // A child that stays with its copied parent is where it already was, which a drag does not check either.
-            if (parent.IsCopied)
-            {
-                copiedParents[instance.Name] = ((InstanceSave)parent.Parent).Name;
-            }
-            else if (parent.Parent is InstanceSave parentInstance && !_projectRestrictions.IsVariableHidden(instance, "Parent") &&
-                // Parent is written in the default state, so the restriction is read there too.
-                _containedTypeRule.GetWhyCannotContain(targetElement, targetElement.GetDefaultStateOrThrow(),
-                    GetParentName(instance, parentInstance, parent.IsOriginal, copiedParentMap), instance.Name, instance.BaseType) is { } whyNot)
-            {
-                ToolLog.Write("edit.paste", detail: "refused: " + whyNot);
-                _guiCommands.PrintOutput(whyNot);
-                continue;
-            }
-            kept.Add(instance);
-        }
-
-        // A child can come before its parent, so this repeats until every level is out.
-        int countBefore;
-        do
-        {
-            countBefore = kept.Count;
-            HashSet<string> keptNames = kept.Select(item => item.Name).ToHashSet();
-            kept.RemoveAll(item => copiedParents.TryGetValue(item.Name, out string? parentName) && !keptNames.Contains(parentName));
-        } while (kept.Count != countBefore);
-        return kept;
-    }
-
-    // The copy does not inherit from the source's bases, so it keeps their reference lines next to the nearer ones, except
-    // for a variable that a nearer line sets. Any other list replaces the one from a base.
-    private static void AddPastedList(VariableListSave list, StateSave targetState)
-    {
-        VariableListSave? fromBase = targetState.VariableLists.FirstOrDefault(item => item.Name == list.Name);
-        if (fromBase != null)
-        {
-            targetState.VariableLists.Remove(fromBase);
-            if (list is VariableListSave<string> lines && fromBase is VariableListSave<string> baseLines && list.GetRootName() == "VariableReferences")
-            {
-                RemoveLinesSetting(baseLines, targetState, SelectedStateReferenceMerger.GetVariablesWrittenBy(list, targetState));
-                lines.Value.InsertRange(0, baseLines.Value);
-            }
-        }
-        targetState.VariableLists.Add(list);
-    }
-
-    // Leaves the list as written when no line sets one of the variables.
-    private static void RemoveLinesSetting(VariableListSave list, StateSave state, ICollection<string> names)
-    {
-        if (list is not VariableListSave<string> lines ||
-            !SelectedStateReferenceMerger.GetVariablesWrittenBy(list, state).Any(names.Contains))
-        {
-            return;
-        }
-        StateSave holder = new StateSave { ParentContainer = state.ParentContainer };
-        holder.VariableLists.Add(list);
-        SelectedStateReferenceMerger.RemoveSettersOf(holder, names);
-        if (holder.VariableLists.Count == 0)
-        {
-            lines.Value.Clear();
-        }
-    }
-
-    // A pasted reference to a sibling that was pasted with it points at that sibling's copy, which
-    // may have been renamed to stay unique ("Width = Background.Width" -> "Width = Background1.Width").
-    private static void RemapPastedReferenceLines(VariableListSave list, Dictionary<string, string> oldNewNameDictionary)
-    {
-        List<string> renamed = oldNewNameDictionary.Where(pair => pair.Key != pair.Value).Select(pair => pair.Key).ToList();
-        if (list.GetRootName() != "VariableReferences" || list.ValueAsIList == null || renamed.Count == 0)
-        {
-            return;
-        }
-
-        // An instance name that starts a dotted path; "Components/Button.Background" names another element's instance.
-        Regex instanceName = new Regex(@"(?<![\w./])(" + string.Join("|", renamed.Select(Regex.Escape)) + @")(?=\.)");
-        IList lines = list.ValueAsIList;
-        for (int i = 0; i < lines.Count; i++)
-        {
-            if (lines[i] is not string line || line.TrimStart().StartsWith("//"))
-            {
-                continue;
-            }
-            int equalsIndex = line.IndexOf('=');
-            string rightSide = line.Substring(equalsIndex + 1);
-            lines[i] = line.Substring(0, equalsIndex + 1) +
-                instanceName.Replace(rightSide, match => oldNewNameDictionary[match.Value]);
-        }
-    }
-
     // Expands the tree node of each newly-pasted instance whose source (by name) was expanded at copy
     // time. Runs after RefreshElementTreeView so the new instances' nodes already exist.
     private void ExpandPastedInstanceNodes(List<InstanceSave> instancesToCopy,
         List<InstanceSave> newInstances,
-        Dictionary<string, string> oldNewNameDictionary,
+        IReadOnlyDictionary<string, string> oldNewNameDictionary,
         ElementSave targetElement,
         HashSet<string> expandedInstanceNames)
     {
@@ -1234,7 +729,7 @@ public class CopyPasteLogic : ICopyPasteLogic
     // names map to a new instance (a defensive guard against odd repeat-paste states).
     private static List<InstanceSave> GetInstancesToSelectAfterPaste(
         List<InstanceSave> newInstances,
-        Dictionary<string, string> oldNewNameDictionary,
+        IReadOnlyDictionary<string, string> oldNewNameDictionary,
         List<InstanceSave>? sourceInstancesToSelect)
     {
         if (sourceInstancesToSelect == null || sourceInstancesToSelect.Count == 0)
@@ -1256,58 +751,6 @@ public class CopyPasteLogic : ICopyPasteLogic
             .ToList();
 
         return toSelect.Count > 0 ? toSelect : newInstances;
-    }
-
-    int GetIndexOfInstanceByName(ElementSave element, InstanceSave instance)
-    {
-        for(int i = 0; i < element.Instances.Count; i++)
-        {
-            if (element.Instances[i].Name == instance.Name)
-            {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    // The copied parent map comes first (source of truth for copied/cut instances). An instance that is not in it, because
-    // it was not copied or its Parent is inherited, has the value its element shows.
-    private static string? GetOriginalParentPath(InstanceSave instance, Dictionary<string, string> copiedParentMap) =>
-        copiedParentMap.TryGetValue(instance.Name, out string? path)
-            ? path
-            : instance.ParentContainer?.GetDefaultStateOrThrow().GetValueRecursive($"{instance.Name}.Parent") as string;
-
-    // Null for a behavior's instance, which has no element.
-    object? GetParentElementOrInstanceFor(InstanceSave instance,
-        Dictionary<string, string> copiedParentMap,
-        List<InstanceSave> instancesToCopy)
-    {
-        var element = instance.ParentContainer;
-
-        if(element == null)
-        {
-            return null;
-        }
-
-        string? parentName = GetOriginalParentPath(instance, copiedParentMap);
-
-        if(string.IsNullOrEmpty(parentName))
-        {
-            return element;
-        }
-
-        // When the parent is a dotted path (e.g. "ComboBoxInstance.InnerPanelInstance"),
-        // the root segment is the top-level instance name. The suffix is handled separately
-        // when building the parent variable value during paste.
-        var parentInstanceName = parentName.Contains(".")
-            ? parentName.Substring(0, parentName.IndexOf('.'))
-            : parentName;
-
-        // Try element first (works for copy), then copied instances (needed for cut
-        // where the parent was also removed from the element)
-        return (object?)element.GetInstance(parentInstanceName)
-            ?? instancesToCopy.FirstOrDefault(item => item.Name == parentInstanceName)
-            ?? (object)element;
     }
 
     private void PasteCopiedElement()
