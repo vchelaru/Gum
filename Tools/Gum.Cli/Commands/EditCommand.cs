@@ -10,6 +10,7 @@ using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.Editing;
+using Gum.ProjectServices.SkiaGum;
 using Gum.ProjectServices.Upgrading;
 using Gum.Services;
 using ToolsUtilities;
@@ -164,6 +165,10 @@ public static class EditCommand
         {
             notesWriter.WriteLine(note);
         }
+        foreach (string note in GetReplacedStateNotes(fullPath, editResult.StoredStates))
+        {
+            notesWriter.WriteLine(note);
+        }
         List<string> alsoChanged = changedElements.Except(editResult.NamedElements).Select(element => element.Name).ToList();
         if (alsoChanged.Count > 0)
         {
@@ -175,6 +180,30 @@ public static class EditCommand
         }
         WriteUpgradeReport(editResult.UpgradeReport);
         return 0;
+    }
+
+    private static IEnumerable<string> GetReplacedStateNotes(string projectPath, IReadOnlyList<StoredState> storedStates)
+    {
+        // The project is saved, so a failure here does not fail the edit.
+        IReadOnlyList<ReplacedState> replaced;
+        try
+        {
+            replaced = FormsStateCheck.FindReplaced(projectPath, storedStates);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"warning: Could not check whether the stored states last: {ex.Message}");
+            return Array.Empty<string>();
+        }
+        return replaced
+            .GroupBy(item => (item.Stored.Owner, item.Stored.CategoryName, item.Stored.Value, item.ShownState))
+            .Select(group =>
+            {
+                List<string> names = group.Select(item => item.Stored.VariableName).ToList();
+                return $"{group.Key.Owner}: {string.Join(", ", names)} = {group.Key.Value} has no effect, in a game or in a picture: "
+                    + $"the Forms control sets {group.Key.ShownState} when it loads. "
+                    + $"For a picture of it, use gumcli screenshot --set {names[0]}={group.Key.Value}.";
+            });
     }
 
     // References, inheritance and renames reach elements the operations never name.

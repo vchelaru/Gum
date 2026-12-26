@@ -125,7 +125,7 @@ A Forms control's behavior properties, such as a Slider's `Minimum`, `Maximum` a
 
 A variable that is read-only in the tool's **Variables** tab fails, and the message names what sets it, such as the variable reference line. To set the value yourself, put a `setVariableReferences` without that line before the `setVariable` in the same file. A line in the default state also locks the value in the other states; to override it there, give that state its own line. On an instance whose `Locked` is on, `setVariable`, `clearVariable`, `setVariableReferences`, `setBaseType`, `renameInstance` and `IsSlot` fail until a `setInstanceProperty` sets `Locked` to false, which can be earlier in the same file.
 
-A variable that a component hides from its instances, such as `RadioButtonCategoryState` on a RadioButton, fails on an instance, and the message names the properties to set instead. Setting it in the default state of the RadioButton itself fails the same way. `"allowHidden": true` sets it anyway, but a later edit of that instance's properties can compute it again. A Forms control sets its look from its own properties when the game loads, so a stored `RadioButtonCategoryState` can show on the tool's canvas but not in the game.
+A variable that a component hides from its instances, such as `RadioButtonCategoryState` on a RadioButton, fails on an instance, and the message names the properties to set instead. Setting it in the default state of the RadioButton itself fails the same way. `"allowHidden": true` sets it anyway, but a later edit of that instance's properties can compute it again. A Forms control sets its look from its own properties when the game loads, so a stored `RadioButtonCategoryState` can show on the tool's canvas but not in the game. `edit` prints each stored state that the control replaces. To get a picture of such a state, use [`screenshot --set`](screenshot.md) instead of storing it.
 
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
 
@@ -425,7 +425,7 @@ Sets a project property, like the **Canvas**, **Rendering**, **Localization** an
 | `DefaultCanvasWidth`, `DefaultCanvasHeight` | Positive whole number. |
 | `TextureFilter` | `"Point"` or `"Linear"`. |
 | `SnapLayoutToWholePixels` | `true` or `false`. |
-| `UseFontOversampling` | `true` or `false`. Redraws zoomed text sharp; KernSmith only. |
+| `UseFontOversampling` | `true` or `false`. Redraws zoomed text sharp. Needs `FontGenerator` set to `KernSmith`. |
 | `RestrictToUnitValues`, `RestrictFileNamesForAndroid` | `true` or `false`. |
 | `EngineProfile` | Path of the `.gumengine` profile, or `""` for none. |
 | `LocalizationFiles` | Array of CSV or RESX paths. It replaces the list, and `[]` clears it. |

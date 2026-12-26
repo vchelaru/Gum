@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -73,19 +74,74 @@ internal sealed class EditedValueNotes
     public void AddCleared(ClearedValue cleared, string type) =>
         _cleared.Add($"{DescribeOwner(cleared.Container, cleared.State)}: {cleared.Name} was cleared, because {Format(cleared.Value)} is not a valid {type}.");
 
-    /// <summary>One line per value worth showing, as the project is after every operation.</summary>
+    /// <summary>The category states that were set, as the project is after every operation.</summary>
+    public IReadOnlyList<StoredState> GetStoredStates(GumProjectSave project)
+    {
+        List<StoredState> states = new List<StoredState>();
+        foreach (EditedValue edited in _values.Where(item => StillExists(project, item)))
+        {
+            VariableBehindName behind = new VariableBehindName(edited.RootName, edited.Instance);
+            ElementSave? typeElement = behind.Instance == null ? edited.Element : ObjectFinder.Self.GetElementSave(behind.Instance);
+            if (typeElement == null || edited.State.GetVariableSave(edited.Name)?.Value is not string value
+                || !new VariableSave { Name = behind.RootName }.IsState(typeElement, out _, out StateSaveCategory? category) || category == null)
+            {
+                continue;
+            }
+            List<string> path = new List<string>();
+            if (edited.Instance != null)
+            {
+                path.AddRange(behind.GetOwnerPath(edited.Instance));
+                path.Add(behind.Instance!.Name);
+            }
+            states.Add(new StoredState(edited.Element, edited.State, edited.Name, value, path, category.Name));
+        }
+        return states;
+    }
+
+    /// <summary>
+    /// One line per value worth showing, as the project is after every operation. The sizes in the same units share one.
+    /// </summary>
     public IEnumerable<string> GetLines(GumProjectSave project)
+    {
+        Dictionary<string, (string Meaning, List<string> Sizes)> sizesByUnits = new Dictionary<string, (string, List<string>)>();
+        List<(string Line, string? Units)> lines = new List<(string, string?)>();
+        foreach (EditedLine line in GetValueLines(project))
+        {
+            if (line.Units == null)
+            {
+                lines.Add((line.Text, null));
+                continue;
+            }
+            string key = $"{line.Owner}: {{0}} in {line.Units}";
+            if (!sizesByUnits.TryGetValue(key, out (string Meaning, List<string> Sizes) sizes))
+            {
+                sizes = (line.Meaning, new List<string>());
+                sizesByUnits[key] = sizes;
+                lines.Add((line.Text, key));
+            }
+            sizes.Sizes.Add(line.Size);
+        }
+        return lines.Select(line => line.Units == null || sizesByUnits[line.Units].Sizes.Count == 1
+            ? line.Line
+            : line.Units.Replace("{0}", $"{sizesByUnits[line.Units].Sizes.Count} sizes") + sizesByUnits[line.Units].Meaning
+                + $": {string.Join(", ", sizesByUnits[line.Units].Sizes)}");
+    }
+
+    // Units is set for a size that is only shown for its units. Size is then the part of the text that names it.
+    private sealed record EditedLine(string Text, string Owner = "", string? Units = null, string Meaning = "", string Size = "");
+
+    private IEnumerable<EditedLine> GetValueLines(GumProjectSave project)
     {
         foreach (string line in _cleared)
         {
-            yield return line;
+            yield return new EditedLine(line);
         }
         foreach (EditedValue edited in _values.Where(item => StillExists(project, item)))
         {
             object? value = edited.State.GetValueRecursive(edited.Name);
             if (value is List<Vector2> points && !PolygonPoints.IsClosed(points))
             {
-                yield return $"{DescribeOwner(edited)}: {edited.Name} is an open outline. To close it, end with the first point.";
+                yield return new EditedLine($"{DescribeOwner(edited)}: {edited.Name} is an open outline. To close it, end with the first point.");
                 continue;
             }
             if (value != null && _followingValues.TryGetValue(edited, out IReadOnlyList<FollowingValue>? following))
@@ -96,7 +152,7 @@ internal sealed class EditedValueNotes
                     .Select(item => $"{item.Name} = {Format(item.Value)}").ToList();
                 if (kept.Count > 0)
                 {
-                    yield return $"{DescribeOwner(edited)}: {edited.Name} = {Format(value)} also set {string.Join(", ", kept)}";
+                    yield return new EditedLine($"{DescribeOwner(edited)}: {edited.Name} = {Format(value)} also set {string.Join(", ", kept)}");
                 }
                 continue;
             }
@@ -113,7 +169,10 @@ internal sealed class EditedValueNotes
             string change = isRelativeChange ? $"{Format(before!)} -> {Format(value)}" : $"= {Format(value)}";
             string meaning = showsUnits && UnitMeanings.Dimensions.TryGetValue(units!.Units, out string? found) ? $": {found}" : "";
             string measuredIn = showsUnits ? $" ({units!.VariableName} = {units.UnitsName}{meaning})" : "";
-            yield return $"{DescribeOwner(edited)}: {edited.Name} {change}{measuredIn}";
+            string text = $"{DescribeOwner(edited)}: {edited.Name} {change}{measuredIn}";
+            yield return isRelativeChange
+                ? new EditedLine(text)
+                : new EditedLine(text, DescribeOwner(edited), units!.UnitsName, meaning.Length == 0 ? "" : $" ({meaning.Substring(2)})", $"{edited.Name} {change}");
         }
     }
 
@@ -136,7 +195,8 @@ internal sealed class EditedValueNotes
 
     private static string DescribeOwner(EditedValue edited) => DescribeOwner(edited.Element, edited.State);
 
-    private static string DescribeOwner(ElementSave element, StateSave state)
+    /// <summary>The name of <paramref name="element"/>, with the state when it is not the default one.</summary>
+    public static string DescribeOwner(ElementSave element, StateSave state)
     {
         if (state == element.DefaultState)
         {

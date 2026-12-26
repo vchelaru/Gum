@@ -29,7 +29,8 @@ internal static class HiddenInstanceVariable
                 .Where(name => !ObjectFinder.Self.IsVariableHiddenRecursively(component, name))
                 .ToList()
             : new List<string>();
-        return $"\"{rootName}\" is hidden from instances of \"{typeElement.Name}\". {DescribeWhatToDo(properties)}";
+        return $"\"{rootName}\" is hidden from instances of \"{typeElement.Name}\". {DescribeWhatToDo(properties)}"
+            + DescribePicture(typeElement, rootName, $"{instance.Name}.{rootName}");
     }
 
     /// <summary>
@@ -50,10 +51,20 @@ internal static class HiddenInstanceVariable
             properties = BehaviorToolOnlyReferencesApplier.GetFormsPropertiesDriving(instanceType, VariableSave.GetRootName(variableName))
                 .Select(name => $"{instance.Name}.{name}").ToList();
         }
-        return properties == null
-            ? null
-            : $"A behavior computes \"{requestedName}\" on \"{element.Name}\", so the value would not be kept. {DescribeWhatToDo(properties)}";
+        if (properties == null)
+        {
+            return null;
+        }
+        ElementSave? typeElement = instance == null ? element : ObjectFinder.Self.GetElementSave(instance);
+        return $"A behavior computes \"{requestedName}\" on \"{element.Name}\", so the value would not be kept. {DescribeWhatToDo(properties)}"
+            + (typeElement == null ? "" : DescribePicture(typeElement, VariableSave.GetRootName(variableName), requestedName));
     }
+
+    // A control's properties cannot give every state, such as the look of a selected row.
+    private static string DescribePicture(ElementSave typeElement, string rootName, string name) =>
+        new VariableSave { Name = rootName }.IsState(typeElement, out _, out StateSaveCategory? category) && category != null
+            ? $" For a picture of a state, use gumcli screenshot --set {name}=<state>."
+            : "";
 
     private static string DescribeWhatToDo(IReadOnlyList<string> properties)
     {

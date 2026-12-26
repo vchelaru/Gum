@@ -1,7 +1,9 @@
 using Gum.DataTypes;
 using Gum.ProjectServices.Screenshot;
 using Gum.Wireframe;
+using KernSmith.Gum;
 using Raylib_cs;
+using RaylibGum.Renderables;
 using RenderingLibrary;
 using RenderingLibrary.Content;
 using System;
@@ -36,6 +38,7 @@ public class RaylibScreenshotService : IScreenshotService
         Raylib_cs.Raylib.SetTraceLogLevel(request.LayoutOnly ? TraceLogLevel.None : TraceLogLevel.Info);
         Raylib_cs.Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
         Raylib_cs.Raylib.InitWindow(1, 1, "Gum Screenshot");
+        IRaylibFontCreator? previousFontCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
         try
         {
             var gumService = GumService.Default;
@@ -72,6 +75,12 @@ public class RaylibScreenshotService : IScreenshotService
                 return ScreenshotResult.Failed(overrideError);
             }
 
+            // Only now, so a font missing from the project is still reported instead of being made here.
+            if (request.NeedsZoomedFonts(project))
+            {
+                CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
+            }
+
             Color clearColor = request.BackgroundColor is { } background
                 ? new Color(background.R, background.G, background.B, background.A)
                 : new Color((byte)0, (byte)0, (byte)0, (byte)0);
@@ -79,7 +88,7 @@ public class RaylibScreenshotService : IScreenshotService
             RenderTexture2D renderTexture = Raylib_cs.Raylib.LoadRenderTexture(width, height);
             try
             {
-                return ScreenshotFrameWriter.Write(request, element, width, height, () =>
+                ScreenshotResult result = ScreenshotFrameWriter.Write(request, element, width, height, () =>
                 {
                     Raylib_cs.Raylib.BeginTextureMode(renderTexture);
                     Raylib_cs.Raylib.ClearBackground(clearColor);
@@ -125,6 +134,8 @@ public class RaylibScreenshotService : IScreenshotService
                         Raylib_cs.Raylib.UnloadImage(image);
                     }
                 });
+                result.Note = request.GetZoomedFontNote(project);
+                return result;
             }
             finally
             {
@@ -137,6 +148,7 @@ public class RaylibScreenshotService : IScreenshotService
         }
         finally
         {
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = previousFontCreator;
             try
             {
                 GumService.Default.Uninitialize();
