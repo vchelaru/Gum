@@ -263,13 +263,32 @@ Each component that derives from `element` changes the same way.
 
 Removes a variable added with `addVariable`, and the values instances set for it. A variable used by a variable reference cannot be removed.
 
+### setVariableType
+
+{% hint style="info" %}
+`setVariableType` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```json
+{ "op": "setVariableType", "element": "Hud", "name": "Score", "type": "float" }
+```
+
+Changes the type of a variable added with `addVariable` and converts every value set for it, in this element and in others. The tool's **Edit Variable** clears those values instead. The op fails if a value has no exact counterpart, such as `1.5` as an `int`, or if a variable reference uses the variable.
+
 ### unexposeVariable
+
+{% hint style="info" %}
+`keepValues` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ```json
 { "op": "unexposeVariable", "element": "Hud", "name": "Counter1Text" }
+{ "op": "unexposeVariable", "element": "Hud", "name": "Counter1Text", "keepValues": true }
 ```
 
 Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-expose Variable** with **Un-expose and clear values**. Gum removes the values other elements set for `Counter1Text`, and `Counter1.Text` keeps its own value. If another component exposes `Counter1Text` again under its own name, that exposed variable and the values set for it are removed too. The op fails if a variable reference uses any of these names.
+
+`"keepValues": true` leaves those values in the files, like **Un-expose, keep values**. They apply again if the variable is exposed again under the same name.
 
 ### clearVariable
 
