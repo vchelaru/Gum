@@ -55,7 +55,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <summary>
     /// The values <paramref name="element"/>'s lines give now that the tool writes into its default state itself: for the
     /// element, every line; for an instance, only a line that reads a value the element sets or the instance's place,
-    /// since the rest resolve to what the instance shows without a stored value.
+    /// since the rest resolve to what the instance shows without a stored value. A state the category lacks is in it too:
+    /// older versions stored it.
     /// </summary>
     public static IReadOnlyList<(string Name, object Value)> GetValuesTheLinesStore(ElementSave element)
     {
@@ -797,7 +798,7 @@ public static class BehaviorToolOnlyReferencesApplier
         List<SetterLine> lines = new List<SetterLine>();
         foreach ((string left, string right) in component.DefaultState == null ? Enumerable.Empty<(string, string)>() : GetReferenceLines(component))
         {
-            if (GetCategoryWrittenBy(component, left, component.DefaultState!) is { } category && CategoriesAppliedOnlyBySetter.Contains(category.Name))
+            if (GetCategoryWrittenBy(component, left) is { } category && CategoriesAppliedOnlyBySetter.Contains(category.Name))
             {
                 Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null);
                 lines.Add(new SetterLine(component, left, right, category,
@@ -815,7 +816,7 @@ public static class BehaviorToolOnlyReferencesApplier
             .Select(item => new VariableSave { Name = item.Key, Value = item.Value, SetsValue = true }));
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(line.Component, instance: null);
         if (EvaluateLine(line.Left, line.Right, instance: null, state, fallback)?.Value is not string stateName ||
-            !line.Category.States.Any(item => item.Name == stateName))
+            !HasState(line.Category, stateName))
         {
             return null;
         }
@@ -857,16 +858,15 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>
     /// The state a game's control shows where a behavior line gives <paramref name="stateName"/>, with
-    /// <paramref name="stored"/> the category state stored for it. The saved value stays what the line gives.
+    /// <paramref name="stored"/> the category state stored for it. The saved value stays what the line
+    /// gives, or nothing for a state the category lacks.
     /// </summary>
     private static string GetStateInGame(StateSaveCategory category, string stateName, ComponentSave component, string right,
         ValuesInEffect values, string prefix, Func<string, object?> fallback, object? stored)
     {
-        bool HasState(string name) => category.States.Any(item => item.Name == name);
-
         // TextBoxBase picks it for AcceptsReturn alone, when the visual has the state.
         const string multiNoWrap = "MultiNoWrap";
-        if (category.Name == "LineModeCategory" && stateName == "Multi" && HasState(multiNoWrap))
+        if (category.Name == "LineModeCategory" && stateName == "Multi" && HasState(category, multiNoWrap))
         {
             const string property = "TextWrapping";
             object? wrapping = values.State.Variables.FirstOrDefault(item => item.Name == prefix + property && item.SetsValue)?.Value
@@ -875,16 +875,18 @@ public static class BehaviorToolOnlyReferencesApplier
             return wrapping?.ToString() == "Wrap" || values.IsSetTwiceByDefaults(prefix + property) ? stateName : multiNoWrap;
         }
 
-        if (HasState(stateName))
+        if (HasState(category, stateName))
         {
             return stateName;
         }
 
         // A state the category lacks changes nothing: the stored one stays, or the one of the control's default values.
-        return stored is string storedName && HasState(storedName)
+        return stored is string storedName && HasState(category, storedName)
             ? storedName
             : GetDeclaredDefault(component, right) as string ?? stateName;
     }
+
+    private static bool HasState(StateSaveCategory category, string name) => category.States.Any(item => item.Name == name);
 
     /// <summary>What <paramref name="right"/> gives with every Forms property at the default its behavior declares, ignoring what the component sets.</summary>
     private static object? GetDeclaredDefault(ComponentSave component, string right) =>
@@ -892,13 +894,8 @@ public static class BehaviorToolOnlyReferencesApplier
             FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null))?.Value;
 
     /// <summary>The category whose state variable <paramref name="left"/> names, or null when it names none.</summary>
-    private static StateSaveCategory? GetCategoryWrittenBy(ComponentSave component, string left, StateSave componentDefault)
-    {
-        string? categoryName = ResolveLeftSideType(left, instance: null, componentDefault);
-        return categoryName == null
-            ? null
-            : InheritedCategories.GetCategories(component).FirstOrDefault(category => category.Name == categoryName);
-    }
+    private static StateSaveCategory? GetCategoryWrittenBy(ComponentSave component, string left) =>
+        InheritedCategories.GetCategories(component).FirstOrDefault(category => category.Name + "State" == left);
 
     /// <summary>
     /// The category states a running game has applied on top of <paramref name="element"/>'s Default values:
@@ -950,7 +947,7 @@ public static class BehaviorToolOnlyReferencesApplier
         foreach (VariableSave picked in GetFormsDefaultCategoryStates(element, selectedState, new[] { instance }, isDeep: false).Variables)
         {
             if (picked.Value is not string stateName ||
-                GetCategoryWrittenBy(component, VariableSave.GetRootName(picked.Name), component.DefaultState) is not { } category ||
+                GetCategoryWrittenBy(component, VariableSave.GetRootName(picked.Name)) is not { } category ||
                 category.States.FirstOrDefault(item => item.Name == stateName) is not { } state)
             {
                 continue;
@@ -996,7 +993,7 @@ public static class BehaviorToolOnlyReferencesApplier
             Array.Empty<VariableSave>(), Array.Empty<VariableSave>());
         foreach ((string left, string right) in GetReferenceLines(component))
         {
-            StateSaveCategory? category = GetCategoryWrittenBy(component, left, defaultState);
+            StateSaveCategory? category = GetCategoryWrittenBy(component, left);
             if (category == null || category.States.Count == 0)
             {
                 formsAssigned.Add(left);
@@ -1283,6 +1280,18 @@ public static class BehaviorToolOnlyReferencesApplier
                 continue;
             }
 
+            object? value = line.Value;
+            bool isResting = line.IsResting;
+            StateSaveCategory? category = GetCategoryWrittenBy(component, left);
+            if (category != null && line.Value is string stateName && !HasState(category, stateName))
+            {
+                // A game ignores a state the category lacks, so the line counts as resting (#9937).
+                isResting = true;
+                value = instance == null && GetDeclaredDefault(component, right) is string restingName && HasState(category, restingName)
+                    ? restingName
+                    : null;
+            }
+
             // Skip materializing a value identical to the resting wireframe — the value the
             // reference produces when nothing is authored and every identifier resolves to its
             // FormsProperty default. When the authored result matches that resting value, the
@@ -1291,26 +1300,26 @@ public static class BehaviorToolOnlyReferencesApplier
             // "<Instance>.<X>CategoryState = Enabled" in a screen that overrode nothing
             // (issue #3080). Only authored deviations from rest (IsEnabled = false, a checked
             // CheckBox, etc.) are worth materializing.
-            if (line.IsResting && writtenThisPass.Contains(line.EffectiveLeft))
+            if (isResting && writtenThisPass.Contains(line.EffectiveLeft))
             {
                 continue;
             }
 
-            if (skipsInherited && ShowsWithoutChange(line, stateSave))
+            if (skipsInherited && ShowsWithoutChange(line.EffectiveLeft, value, isResting, stateSave))
             {
-                if (!line.IsResting)
+                if (!isResting)
                 {
                     writtenThisPass.Add(line.EffectiveLeft);
                 }
                 continue;
             }
 
-            if (storedValues != null && KeepsValueInEffect(storedValues, line, GetLineUse(right, instance, stateSave, line.IsResting), stateSave))
+            if (storedValues != null && KeepsValueInEffect(storedValues, line, GetLineUse(right, instance, stateSave, isResting), stateSave))
             {
                 continue;
             }
 
-            if (line.IsResting)
+            if (isResting)
             {
                 // The reference resolves to its resting (default) value, so the target belongs at its
                 // default. For an instance - where the reference owns the (hidden) variable - remove any
@@ -1327,12 +1336,20 @@ public static class BehaviorToolOnlyReferencesApplier
                         written?.Add(line.EffectiveLeft);
                     }
                 }
-                else if (stale != null && !Equals(stale.Value, line.Value))
+                else if (value == null)
+                {
+                    // The category lacks the resting state too, so a stored state it has is the author's.
+                    if (stale?.Value is string storedName && !HasState(category!, storedName) && RemoveValue(stateSave, line.EffectiveLeft))
+                    {
+                        written?.Add(line.EffectiveLeft);
+                    }
+                }
+                else if (stale != null && !Equals(stale.Value, value))
                 {
                     // Only a value the reference wrote can be here (the variable is derived, never authored
                     // apart from it), written while the driver was off its default; once the driver is back
                     // the baseline is the resting value, which the instances without an override read.
-                    stale.Value = line.Value;
+                    stale.Value = value;
                     written?.Add(line.EffectiveLeft);
                 }
                 continue;
@@ -1375,15 +1392,15 @@ public static class BehaviorToolOnlyReferencesApplier
         state?.Variables.FirstOrDefault(item => item.Name == name && item.SetsValue)?.Value;
 
     /// <summary>
-    /// Whether the variable of <paramref name="line"/> already has the line's value with <paramref name="stateSave"/> as
-    /// it is: stored, inherited, or, for a resting value, given by nothing at all. A valueless entry
+    /// Whether the variable <paramref name="name"/> already has <paramref name="value"/>, what its line gives, with
+    /// <paramref name="stateSave"/> as it is: stored, inherited, or, for a resting value, given by nothing at all. A valueless entry
     /// (<c>SetsValue="false"</c>, or an exposure) stores nothing.
     /// </summary>
-    private static bool ShowsWithoutChange(EvaluatedLine line, StateSave stateSave)
+    private static bool ShowsWithoutChange(string name, object? value, bool isResting, StateSave stateSave)
     {
-        object? shown = stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft)?.Value
-            ?? stateSave.GetValueRecursive(line.EffectiveLeft, ignoreOwnValue: true);
-        return shown == null ? line.IsResting : ElementSaveExtensions.ValueEquality(shown, line.Value);
+        object? shown = stateSave.Variables.FirstOrDefault(v => v.Name == name)?.Value
+            ?? stateSave.GetValueRecursive(name, ignoreOwnValue: true);
+        return shown == null ? isResting : ElementSaveExtensions.ValueEquality(shown, value);
     }
 
     /// <summary>
@@ -1401,7 +1418,7 @@ public static class BehaviorToolOnlyReferencesApplier
             if (!_lines.TryGetValue(component, out List<ControlLine>? lines))
             {
                 lines = GetReferenceLines(component).Select(line => new ControlLine(line.Left, line.Right,
-                    component.DefaultState == null ? null : GetCategoryWrittenBy(component, line.Left, component.DefaultState))).ToList();
+                    GetCategoryWrittenBy(component, line.Left))).ToList();
                 _lines[component] = lines;
             }
             return lines;

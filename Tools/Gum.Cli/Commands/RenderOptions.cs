@@ -114,7 +114,7 @@ internal static class RenderOptions
 
     /// <summary>
     /// Runs <paramref name="requests"/> in order up to the first one that fails, passing each result to
-    /// <paramref name="onResult"/>, and ends with one hint when fonts were missing. Returns the exit code.
+    /// <paramref name="onResult"/>, and ends with one hint when fonts were missing and one for a picture's note. Returns the exit code.
     /// </summary>
     public static int Run(IScreenshotService service, IEnumerable<ScreenshotRequest> requests, string projectPath, bool hasOverrides,
         Action<ScreenshotResult> onResult)
@@ -124,6 +124,7 @@ internal static class RenderOptions
         MissingFontHint missingFonts = new MissingFontHint();
         Action<string> onRuntimeError = missingFonts.Add;
         string? error = null;
+        string? note = null;
         Gum.Wireframe.CustomSetPropertyOnRenderable.PropertyAssignmentError += onRuntimeError;
         RaylibGum.Renderables.CustomSetPropertyOnRenderable.PropertyAssignmentError += onRuntimeError;
         try
@@ -136,6 +137,7 @@ internal static class RenderOptions
                     error = result.ErrorMessage;
                     break;
                 }
+                note ??= result.Note;
                 onResult(result);
             }
         }
@@ -148,6 +150,10 @@ internal static class RenderOptions
         if (missingFonts.Files.Count > 0)
         {
             Console.Error.WriteLine(MissingFontHint.BuildHint(missingFonts.Files, projectPath, hasOverrides));
+        }
+        if (note != null)
+        {
+            Console.Error.WriteLine($"hint: {note}");
         }
         if (error != null)
         {

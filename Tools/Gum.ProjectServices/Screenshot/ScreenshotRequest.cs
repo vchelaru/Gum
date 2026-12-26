@@ -74,6 +74,17 @@ public class ScreenshotRequest : ElementRenderRequest
     }
 
     /// <summary>
+    /// Whether the picture draws zoomed text from fonts made at its size on screen, as a game with KernSmith does.
+    /// </summary>
+    public bool NeedsZoomedFonts(GumProjectSave project) => ZoomToSize && !LayoutOnly && project.AppliesFontOversampling;
+
+    /// <summary>
+    /// What to say about a zoomed picture of <paramref name="project"/> whose text stays at the project's font size
+    /// although the project asks for more, or null.
+    /// </summary>
+    public string? GetZoomedFontNote(GumProjectSave project) => ZoomToSize && !LayoutOnly ? FontOversamplingNote.Get(project) : null;
+
+    /// <summary>
     /// Applies <paramref name="project"/>'s whole-pixel layout and <see cref="VariableOverrides"/> to
     /// <paramref name="element"/>, built from <paramref name="elementSave"/> with no parent, and lays it out.
     /// Returns why an override could not apply, or null when all applied.

@@ -136,6 +136,11 @@ Check these in the picture:
 - **`allowHidden` is only for a variable that a component hides from its instances.**
   It does not unlock one that a state or a variable reference sets. Change that
   state or reference instead.
+- **A Forms control sets its own look when it loads**, so a saved
+  `ListBoxItemCategoryState` of `Selected` shows nowhere. `edit` prints this. For a
+  picture, use `screenshot --set Row.ListBoxItemCategoryState=Selected`.
+- **Zoomed text is blurry** unless the project properties `UseFontOversampling` is `true`
+  and `FontGenerator` is `KernSmith`. Run `gumcli fonts` after changing the generator.
 - **UI keeps its pixel size in a larger screenshot.** That is normal. A game scales
   it with `GumUI.EnableZoomToWindow()`, see
   <https://docs.flatredball.com/gum/code/layout/resizing-the-game-window>. Add

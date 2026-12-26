@@ -1,4 +1,5 @@
 using Apos.Shapes;
+using KernSmith.Gum;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Renderables;
@@ -9,6 +10,7 @@ using Microsoft.Xna.Framework.Graphics;
 using MonoGameGum;
 using RenderingLibrary;
 using RenderingLibrary.Content;
+using RenderingLibrary.Graphics.Fonts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -93,6 +95,7 @@ public class MonoGameScreenshotService : IScreenshotService
 
             base.Initialize();
 
+            IInMemoryFontCreator? previousFontCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
             try
             {
                 var gumService = GumService.Default;
@@ -133,6 +136,12 @@ public class MonoGameScreenshotService : IScreenshotService
                 {
                     Result = ScreenshotResult.Failed(overrideError);
                     return;
+                }
+
+                // Only now, so a font missing from the project is still reported instead of being made here.
+                if (_request.NeedsZoomedFonts(project))
+                {
+                    CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(GraphicsDevice);
                 }
 
                 Color clearColor = _request.BackgroundColor is { } background
@@ -183,6 +192,7 @@ public class MonoGameScreenshotService : IScreenshotService
                     }
                     return bytes.ToArray();
                 });
+                Result.Note = _request.GetZoomedFontNote(project);
             }
             catch (Exception ex)
             {
@@ -190,6 +200,7 @@ public class MonoGameScreenshotService : IScreenshotService
             }
             finally
             {
+                CustomSetPropertyOnRenderable.InMemoryFontCreator = previousFontCreator;
                 Exit();
             }
         }

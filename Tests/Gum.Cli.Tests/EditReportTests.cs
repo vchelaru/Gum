@@ -122,6 +122,32 @@ public class EditReportTests : BaseTestClass
     }
 
     [Fact]
+    public void SizesInTheSameUnits_ShareOneLinePerElement()
+    {
+        string projectPath = CreateProject(BoxOperations + """
+            , { "op": "addInstance", "element": "Menu", "name": "Second", "type": "Rectangle" },
+            { "op": "addComponent", "name": "Other" }
+            """);
+
+        string output = Edit(projectPath, """
+            { "op": "setVariables", "element": "Menu", "instance": ["Box", "Second"], "values": { "Width": 40, "WidthUnits": "RelativeToChildren" } },
+            { "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "Height": 30, "HeightUnits": "RelativeToParent" } },
+            { "op": "setVariables", "element": "Menu", "instance": "Second", "values": { "Height": 20, "HeightUnits": "RelativeToChildren" } },
+            { "op": "setVariables", "element": "Other", "values": { "Width": 50, "WidthUnits": "RelativeToChildren" } }
+            """).StandardOutput;
+
+        output.ShouldContain("Menu: 3 sizes in RelativeToChildren (pixels added to the size of its content, 0 fits the content): "
+            + "Box.Width = 40, Second.Width = 40, Second.Height = 20" + Environment.NewLine);
+        output.ShouldContain("Menu: Box.Height = 30 (Box.HeightUnits = RelativeToParent: ");
+        output.ShouldContain("Other: Width = 50 (WidthUnits = RelativeToChildren: ");
+        output.Split("RelativeToChildren").Length.ShouldBe(3, output);
+    }
+
+    [Fact]
+    public void Help_SaysWhichNamesAnInstanceCannotHave() =>
+        CliTestHelper.Run("edit", "--help").StandardOutput.ShouldContain("An instance can't have the name of a standard variable, such as Red, Width or Text.");
+
+    [Fact]
     public void Help_SaysThatAChildsOffsetCountsAsContent() =>
         CliTestHelper.Run("edit", "--help").StandardOutput.ShouldContain("a child at Y 12 makes it 12 taller");
 

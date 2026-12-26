@@ -84,7 +84,7 @@ A `List<string>` of variable-reference assignments evaluated **only at design ti
 ButtonCategoryState = IsEnabled ? "Enabled" : "Disabled"
 ```
 
-Tool-time apply (`BehaviorToolOnlyReferencesApplier`, in `Tools/Gum.ProjectServices/Editing/`) walks every linked behavior's `ToolOnlyVariableReferences`, evaluates the RHS via `EvaluatedSyntax` against the component's effective state, and writes the resolved value back into the state via `SetValue`. For instances, bare RHS identifiers are auto-qualified with the instance name. Hooked into `VariableReferenceLogic.DoVariableReferenceReaction` and `gumcli edit`'s `setVariableReferences`, immediately after the state-level apply.
+Tool-time apply (`BehaviorToolOnlyReferencesApplier`, in `Tools/Gum.ProjectServices/Editing/`) walks every linked behavior's `ToolOnlyVariableReferences`, evaluates the RHS via `EvaluatedSyntax` against the component's effective state, and writes the resolved value back into the state via `SetValue`. For instances, bare RHS identifiers are auto-qualified with the instance name. Hooked into `VariableReferenceLogic.DoVariableReferenceReaction` and `gumcli edit`'s `setVariableReferences`, immediately after the state-level apply. A line that gives a state the category lacks counts as resting, so nothing is stored for it: a game ignores such a state.
 
 **The runtime apply path never traverses this list** — that's what the `ToolOnly` name encodes structurally. At runtime, the Forms control's own setter (e.g. `FrameworkElement.IsEnabled` → `UpdateState()`) owns the visual; applying the reference again would double-write.
 

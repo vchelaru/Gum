@@ -4,6 +4,7 @@ using System.CommandLine.Parsing;
 using System.Reflection;
 using Gum.Cli.Commands;
 using Gum.Expressions;
+using Gum.ProjectServices.SkiaGum;
 
 namespace Gum.Cli;
 
@@ -41,7 +42,7 @@ public class Program
         rootCommand.AddCommand(DiffStandardsCommand.Create());
         rootCommand.AddCommand(ConvertToJsonCommand.Create());
         rootCommand.AddCommand(ResaveCommand.Create());
-        rootCommand.AddCommand(EditCommand.Create());
+        rootCommand.AddCommand(EditCommand.Create(FormsStateCheck.FindReplaced));
         rootCommand.AddCommand(DescribeCommand.Create());
         rootCommand.AddCommand(StageFormsBehaviorsCommand.Create());
         rootCommand.AddCommand(PackCommand.Create());

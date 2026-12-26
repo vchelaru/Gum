@@ -17,6 +17,9 @@ public class ScreenshotResult
     /// <summary>Gets where everything is, for a successful request with <see cref="ScreenshotRequest.LayoutOnly"/>.</summary>
     public ElementLayout? Layout { get; private init; }
 
+    /// <summary>Gets or sets what the caller should tell the user about the picture, or null.</summary>
+    public string? Note { get; set; }
+
     /// <summary>
     /// Creates a successful result that wrote no file, with the element's layout.
     /// </summary>
