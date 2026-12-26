@@ -17,12 +17,38 @@ namespace RaylibGum.Tests.Renderables;
 public class GumFontGeneratorBrowserDefaultTests : IDisposable
 {
     private readonly Func<bool> _previousIsBrowserPlatform = GumFontGenerator.IsBrowserPlatform;
+    private readonly Func<bool> _previousIsFreeTypeAvailable = GumFontGenerator.IsFreeTypeAvailable;
     private readonly Func<string, FontGeneratorOptions, BmFontResult> _previousGenerateFromSystem = GumFontGenerator.GenerateFromSystem;
 
     public void Dispose()
     {
         GumFontGenerator.IsBrowserPlatform = _previousIsBrowserPlatform;
+        GumFontGenerator.IsFreeTypeAvailable = _previousIsFreeTypeAvailable;
         GumFontGenerator.GenerateFromSystem = _previousGenerateFromSystem;
+    }
+
+    [Fact]
+    public void IsFreeTypeAvailable_WhereThePackageShipsFreeType_IsTrue()
+    {
+        GumFontGenerator.IsFreeTypeAvailable().ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Generate_WhereFreeTypeDoesNotLoad_RasterizesThroughStbTrueType()
+    {
+        GumFontGenerator.IsFreeTypeAvailable = () => false;
+        RasterizerBackend? usedBackend = null;
+        GumFontGenerator.GenerateFromSystem = (name, options) =>
+        {
+            usedBackend = options.Backend;
+            return _previousGenerateFromSystem(name, options);
+        };
+
+        BmFontResult result = GumFontGenerator.Generate(new BmfcSave { FontName = "Arial", FontSize = 18, Ranges = "65" });
+
+        usedBackend.ShouldBe(RasterizerBackend.StbTrueType);
+        GumFontGenerator.SelectBackend().ShouldBe(RasterizerBackend.StbTrueType);
+        result.Model.Characters.ShouldContain(character => character.Id == 'A');
     }
 
     [Fact]
