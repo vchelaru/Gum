@@ -95,7 +95,13 @@ public record DescribedVariableReferences(string? Instance, string State, string
 /// <param name="Name">The name, prefixed with the instance name for an instance's variable.</param>
 /// <param name="Type">The variable's type.</param>
 /// <param name="Values">The allowed values of an enum or state variable, or null when any value of the type is allowed.</param>
-public record DescribedVariable(string Name, string Type, IReadOnlyList<string>? Values);
+/// <param name="Value">The value in the default state, an enum's as its name, or null when it has none.</param>
+/// <param name="Source">
+/// Where the value comes from: <c>set here</c>, <c>from {component}</c>, <c>{standard} default</c> or
+/// <c>state {category}/{state} of {element}</c>. Null when nothing sets the variable.
+/// </param>
+/// <param name="Units">The units of a width or height, or null for any other variable.</param>
+public record DescribedVariable(string Name, string Type, IReadOnlyList<string>? Values, object? Value, string? Source, SizeUnits? Units);
 
 /// <summary>
 /// A category and its states.
@@ -156,7 +162,7 @@ public class ElementDescriptionService : IElementDescriptionService
             }
             else
             {
-                variables.Add(new DescribedVariable(prefix + variable.Name, variable.Type, GetValues(variable, typeElement)));
+                variables.Add(DescribeVariable(element, prefix + variable.Name, variable, typeElement));
             }
         }
 
@@ -184,6 +190,19 @@ public class ElementDescriptionService : IElementDescriptionService
                 : null,
             VariableReferences = isElement ? DescribeReferences(element) : null
         };
+    }
+
+    private DescribedVariable DescribeVariable(ElementSave element, string name, DefinedVariable variable, ElementSave typeElement)
+    {
+        StateSave state = element.GetDefaultStateOrThrow();
+        Type? enumType = GetEnumType(variable);
+        object? value = state.GetValueRecursive(name);
+        if (enumType != null && value is int number)
+        {
+            value = Enum.ToObject(enumType, number);
+        }
+        return new DescribedVariable(name, variable.Type, GetValues(variable, typeElement), value is Enum named ? EnumNames.Get(named) : value,
+            VariableValueSource.Find(element, name), DimensionUnits.Find(element, state, name));
     }
 
     private static DescribedInstance DescribeInstance(ElementSave element, InstanceSave instance)
@@ -228,8 +247,7 @@ public class ElementDescriptionService : IElementDescriptionService
                 .ToList();
         }
 
-        Type? type = string.IsNullOrEmpty(variable.Type) ? null : _typeResolver.GetTypeFromString(variable.Type);
-        type = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+        Type? type = GetEnumType(variable);
         if (type == typeof(PositionUnitType))
         {
             return Enum.GetValues<PositionUnitType>()
@@ -237,6 +255,18 @@ public class ElementDescriptionService : IElementDescriptionService
                 .Select(unit => unit.ToString())
                 .ToList();
         }
-        return type is { IsEnum: true } ? Enum.GetNames(type) : null;
+        return type == null ? null : EnumNames.GetAll(type).ToList();
+    }
+
+    private Type? GetEnumType(DefinedVariable variable)
+    {
+        // A category can share its name with an enum, and its state variable has the category's name as its type.
+        if (variable.Category != null || string.IsNullOrEmpty(variable.Type))
+        {
+            return null;
+        }
+        Type? type = _typeResolver.GetTypeFromString(variable.Type);
+        type = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+        return type is { IsEnum: true } ? type : null;
     }
 }
