@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.ProjectServices.Screenshot;
 using Gum.Wireframe;
@@ -6,6 +7,8 @@ using GumRuntime;
 using RenderingLibrary;
 using SkiaSharp;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using ToolsUtilities;
 
@@ -21,6 +24,9 @@ namespace Gum.ProjectServices.SkiaGum;
 /// </remarks>
 public class SkiaGumScreenshotService : IScreenshotService
 {
+    private static IReadOnlyList<System.Numerics.Vector2>? GetPolygonPoints(GraphicalUiElement element) =>
+        element is PolygonRuntime polygon ? Enumerable.Range(0, polygon.PointCount).Select(polygon.GetPointAt).ToList() : null;
+
     /// <inheritdoc/>
     public ScreenshotResult TakeScreenshot(ScreenshotRequest request)
     {
@@ -67,7 +73,7 @@ public class SkiaGumScreenshotService : IScreenshotService
             SKImageInfo info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
             using SKBitmap bitmap = new SKBitmap(info);
             SKImageInfo straightInfo = info.WithAlphaType(SKAlphaType.Unpremul);
-            return ScreenshotFrameWriter.Write(request, element, width, height, () =>
+            return ScreenshotFrameWriter.Write(request, element, width, height, GetPolygonPoints, () =>
             {
                 using (SKCanvas canvas = new SKCanvas(bitmap))
                 {
