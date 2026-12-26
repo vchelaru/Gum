@@ -218,6 +218,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IReorderLogic>(provider => provider.GetRequiredService<ReorderLogic>());
         services.AddSingleton<IBaseTypeVariableRemover, BaseTypeVariableRemover>();
         services.AddSingleton<IInstanceAddRules, InstanceAddRules>();
+        services.AddSingleton<IInstanceCopyLogic, InstanceCopyLogic>();
         services.AddSingleton<IBaseTypeChangeLogic, BaseTypeChangeLogic>();
         services.AddSingleton<IBaseTypeVariablePruner, BaseTypeVariablePruner>();
         services.AddSingleton<InheritanceLogic>();
