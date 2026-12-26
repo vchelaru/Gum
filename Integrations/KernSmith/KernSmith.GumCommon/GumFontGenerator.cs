@@ -24,6 +24,31 @@ public static class GumFontGenerator
     /// </summary>
     public static Func<bool> IsBrowserPlatform = OperatingSystem.IsBrowser;
 
+#if IOS || ANDROID
+    private static readonly Lazy<bool> _isFreeTypeAvailable = new(() => false);
+#else
+    // Starts FreeType instead of looking for its library: FreeTypeSharp searches folders of its own, such as x64, which
+    // NativeLibrary.TryLoad does not, and some systems report any library as loaded.
+    private static readonly Lazy<bool> _isFreeTypeAvailable = new(() =>
+    {
+        try
+        {
+            using FreeTypeSharp.FreeTypeLibrary library = new();
+            return true;
+        }
+        catch (Exception)
+        {
+            // Which exception depends on the system: the library, the function or the platform can be missing.
+            return false;
+        }
+    });
+#endif
+
+    /// <summary>
+    /// Test seam: whether FreeType's native library loads. Public for the same reason as <see cref="IsBrowserPlatform"/>.
+    /// </summary>
+    public static Func<bool> IsFreeTypeAvailable = () => _isFreeTypeAvailable.Value;
+
     /// <summary>Test seam: the system-font build.</summary>
     internal static Func<string, FontGeneratorOptions, BmFontResult> GenerateFromSystem =
         (name, options) => BmFont.GenerateFromSystem(name, options);
@@ -35,8 +60,8 @@ public static class GumFontGenerator
     /// <param name="bmfcSave">The Gum font descriptor to generate from.</param>
     /// <param name="backend">
     /// Optional rasterizer backend override. When null, uses the default: FreeType on desktop,
-    /// StbTrueType in the browser and in the iOS and Android builds of this package, which do not carry
-    /// FreeType (see <see cref="SelectBackend"/>).
+    /// StbTrueType where FreeType does not load and in the iOS and Android builds of this package, which do
+    /// not carry it (see <see cref="SelectBackend"/>).
     /// </param>
     public static BmFontResult Generate(BmfcSave bmfcSave, RasterizerBackend? backend = null)
     {
@@ -272,13 +297,14 @@ public static class GumFontGenerator
 
     /// <summary>
     /// The backend a font creator uses when its caller passes none: StbTrueType in the browser, where
-    /// FreeType (native code) cannot run (#4564); otherwise null, which keeps the platform default
+    /// FreeType (native code) cannot run (#4564), and wherever FreeType's library does not load, such as
+    /// Linux arm64, which FreeTypeSharp has no build for; otherwise null, which keeps the platform default
     /// (FreeType on desktop, StbTrueType in the iOS and Android builds). Every package references
     /// <c>KernSmith.Rasterizers.StbTrueType</c>: it is managed code that targets plain net8.0, so a game needs
-    /// no package and no backend argument for the browser.
+    /// no package and no backend argument there.
     /// </summary>
     public static RasterizerBackend? SelectBackend() =>
-        IsBrowserPlatform() ? RasterizerBackend.StbTrueType : null;
+        IsBrowserPlatform() || !IsFreeTypeAvailable() ? RasterizerBackend.StbTrueType : null;
 
     /// <summary>
     /// The backend used when the caller passes none. KernSmith always starts with FreeType and does

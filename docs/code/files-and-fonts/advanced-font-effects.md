@@ -241,7 +241,7 @@ BitmapFont bitmapFont = CreateBitmapFont(result, GraphicsDevice);
 
 ## Backend Selection (FreeType vs StbTrueType)
 
-KernSmith uses FreeType by default for glyph rasterization. FreeType produces the best results but requires a native library to be present. On platforms where that's a problem, most notably Blazor WASM, switch to the managed StbTrueType backend:
+KernSmith uses FreeType by default for glyph rasterization. FreeType produces the best results but requires a native library to be present. Gum switches to the managed StbTrueType backend where that library is missing. You can also choose it yourself:
 
 ```csharp
 // Initialize
@@ -255,7 +255,7 @@ BitmapFont bitmapFont = CreateBitmapFont(result, GraphicsDevice);
 
 `GumFontGenerator.Generate` also takes a `RasterizerBackend?` argument as a shortcut for the same effect when you're not customizing other options.
 
-When you name no backend, Gum uses FreeType, except in a browser and in the iOS and Android builds of the KernSmith packages, which use `StbTrueType`. Every KernSmith package includes `StbTrueType`, so there is nothing extra to reference.
+When you name no backend, Gum uses FreeType. It uses `StbTrueType` in a browser, in the iOS and Android builds of the KernSmith packages, and wherever the FreeType library does not load, such as Linux on arm64. Every KernSmith package includes `StbTrueType`, so there is nothing extra to reference.
 
 {% hint style="warning" %}
 If the backend cannot run, the font is never built, and Gum uses its built in 18 pixel font instead without any error. Text in the wrong font, or text that ignores `FontSize`, usually means no backend was set. Listen to `CustomSetPropertyOnRenderable.PropertyAssignmentError` to see what went wrong.
