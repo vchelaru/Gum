@@ -1,0 +1,136 @@
+using Gum.GueDeriving;
+using Gum.Wireframe;
+using Microsoft.Xna.Framework.Graphics;
+using RenderingLibrary;
+using Shouldly;
+using System;
+using Xunit;
+using XnaColor = Microsoft.Xna.Framework.Color;
+
+namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
+
+/// <summary>
+/// Issue #9953: a rotated shape's drop shadow and its offset turn with the shape, as on Skia, so a shape
+/// turned 90 degrees draws the pixels of the unrotated one turned 90 degrees. Real GL, Apos.Shapes.
+/// </summary>
+[Collection(SharedGame.CollectionName)]
+public class RotatedShapeShadowTests : BaseTestClass
+{
+    private const int CaptureSize = 160;
+    // The shape's top-left, which it turns about. In the middle, so the canvas maps to itself when turned.
+    private const int Pivot = CaptureSize / 2;
+    private const int Tolerance = 12;
+
+    public enum ShapeKind { Rectangle, RoundedRectangle, RectangleOutline, Circle, CircleOutline, Arc, WideArc }
+
+    [Theory]
+    [InlineData(ShapeKind.Rectangle, 0f)]
+    [InlineData(ShapeKind.Rectangle, 10f)]
+    [InlineData(ShapeKind.RoundedRectangle, 0f)]
+    [InlineData(ShapeKind.RoundedRectangle, 6f)]
+    [InlineData(ShapeKind.RectangleOutline, 0f)]
+    [InlineData(ShapeKind.RectangleOutline, 6f)]
+    [InlineData(ShapeKind.Circle, 0f)]
+    [InlineData(ShapeKind.Circle, 6f)]
+    [InlineData(ShapeKind.CircleOutline, 6f)]
+    [InlineData(ShapeKind.Arc, 0f)]
+    [InlineData(ShapeKind.Arc, 6f)]
+    [InlineData(ShapeKind.WideArc, 6f)]
+    public void DropShadowOffset_OfAShapeTurned90Degrees_TurnsWithTheShape(ShapeKind kind, float blur)
+    {
+        ShouldDrawTheUnrotatedPixelsTurned(kind, blur, offsetX: 14);
+    }
+
+    [Theory]
+    [InlineData(ShapeKind.Rectangle)]
+    [InlineData(ShapeKind.RoundedRectangle)]
+    public void BlurredDropShadowWithoutOffset_OfARectangleTurned90Degrees_StaysCenteredOnIt(ShapeKind kind)
+    {
+        ShouldDrawTheUnrotatedPixelsTurned(kind, blur: 10, offsetX: 0);
+    }
+
+    private static void ShouldDrawTheUnrotatedPixelsTurned(ShapeKind kind, float blur, float offsetX)
+    {
+        XnaColor[] unrotated = Render(kind, blur, offsetX, rotation: 0, parentRotation: 0);
+
+        foreach ((float own, float parent) in new[] { (90f, 0f), (0f, 90f), (30f, 60f) })
+        {
+            XnaColor[] rotated = Render(kind, blur, offsetX, own, parent);
+
+            int differences = 0;
+            for (int y = 0; y < CaptureSize; y++)
+            {
+                for (int x = 0; x < CaptureSize; x++)
+                {
+                    XnaColor expected = unrotated[(y * CaptureSize) + x];
+                    XnaColor actual = rotated[((CaptureSize - 1 - x) * CaptureSize) + y];
+                    if (Math.Abs(expected.R - actual.R) > Tolerance || Math.Abs(expected.G - actual.G) > Tolerance)
+                    {
+                        differences++;
+                    }
+                }
+            }
+            differences.ShouldBe(0, $"rotation {own}, parent rotation {parent}");
+        }
+    }
+
+    private static XnaColor[] Render(ShapeKind kind, float blur, float offsetX, float rotation, float parentRotation)
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+
+        ContainerRuntime root = new() { X = Pivot, Y = Pivot, Width = 0, Height = 0, Rotation = parentRotation };
+        GraphicalUiElement shape = CreateShape(kind);
+        shape.Rotation = rotation;
+        shape.SetProperty("HasDropshadow", true);
+        shape.SetProperty("DropshadowAlpha", 255);
+        shape.SetProperty("DropshadowRed", 255);
+        shape.SetProperty("DropshadowGreen", 0);
+        shape.SetProperty("DropshadowBlue", 0);
+        shape.SetProperty("DropshadowBlur", blur);
+        shape.SetProperty("DropshadowOffsetX", offsetX);
+        shape.SetProperty("DropshadowOffsetY", offsetX / 2);
+        root.AddChild(shape);
+        root.AddToManagers(managers, null);
+        root.UpdateLayout();
+
+        using RenderTarget2D capture = new(gd, CaptureSize, CaptureSize, false, SurfaceFormat.Color,
+            DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        gd.SetRenderTarget(capture);
+        gd.Clear(XnaColor.Black);
+        managers.Renderer.Draw(managers);
+        gd.SetRenderTarget(null);
+
+        XnaColor[] pixels = new XnaColor[CaptureSize * CaptureSize];
+        capture.GetData(pixels);
+        root.RemoveFromManagers();
+        return pixels;
+    }
+
+    private static GraphicalUiElement CreateShape(ShapeKind kind)
+    {
+        XnaColor green = new XnaColor((byte)0, (byte)200, (byte)0, (byte)255);
+        if (kind is ShapeKind.Arc or ShapeKind.WideArc)
+        {
+            return new ArcRuntime
+            {
+                Width = kind == ShapeKind.Arc ? 30 : 44, Height = 30, Color = green, Thickness = 6, StartAngle = 20, SweepAngle = 200,
+            };
+        }
+
+        bool isOutline = kind is ShapeKind.RectangleOutline or ShapeKind.CircleOutline;
+        if (kind is ShapeKind.Circle or ShapeKind.CircleOutline)
+        {
+            return new CircleRuntime
+            {
+                Width = 30, Height = 30, IsFilled = !isOutline, FillColor = green, StrokeColor = green, StrokeWidth = isOutline ? 6 : 0,
+            };
+        }
+        return new RectangleRuntime
+        {
+            Width = 44, Height = 30, CornerRadius = kind == ShapeKind.RoundedRectangle ? 8 : 0,
+            IsFilled = !isOutline, FillColor = green, StrokeColor = green, StrokeWidth = isOutline ? 6 : 0,
+        };
+    }
+}

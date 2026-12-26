@@ -148,12 +148,11 @@ public class Circle : RenderableShapeBase,
 
         if(HasDropshadow)
         {
-            var shadowLeft = absoluteLeft + DropshadowOffsetX + DropshadowBlurX;
-            var shadowTop = absoluteTop + DropshadowOffsetY + DropshadowBlurY;
+            Vector2 shadowOffset = GetRotatedDropshadowOffset(rotationRadians);
+            var shadowLeft = absoluteLeft + shadowOffset.X + DropshadowBlurX;
+            var shadowTop = absoluteTop + shadowOffset.Y + DropshadowBlurY;
 
-            var dropshadowCenter = center;
-            dropshadowCenter.X += DropshadowOffsetX;
-            dropshadowCenter.Y += DropshadowOffsetY;
+            Vector2 dropshadowCenter = center + shadowOffset;
 
             // Issue #2950 — when stroke <= blur on a stroke-only Circle, fade the shadow's
             // starting alpha and clamp lineThickness positive so Apos still draws (otherwise
