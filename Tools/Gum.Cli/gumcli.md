@@ -146,7 +146,7 @@ gumcli codegen MyProject.gumj --prune
 - `--prune` deletes `.Generated.cs` files under `CodeProjectRoot` that no element accounts for. Orphaned custom `.cs` files and per-element `.codsj` settings files are listed but never deleted
 - Exit code `0` = success, `1` = elements blocked by errors, `2` = load failure or missing configuration
 
-### `gumcli screenshot <project.gumj> <element> [--output <path>] [--width <px>] [--height <px>] [--backend <name>]`
+### `gumcli screenshot <project.gumj> <element> [--output <path>] [--width <px>] [--height <px>] [--size <WxH>]... [--zoom] [--backend <name>]`
 
 Renders a Gum Screen or Component to a PNG file, producing pixel-accurate output that matches a live game using that backend.
 
@@ -154,6 +154,7 @@ Renders a Gum Screen or Component to a PNG file, producing pixel-accurate output
 gumcli screenshot MyProject.gumj MainMenu
 gumcli screenshot MyProject.gumj MainMenu --output screenshots/MainMenu.png
 gumcli screenshot MyProject.gumj MainMenu --width 1280 --height 720
+gumcli screenshot MyProject.gumj MainMenu --zoom --size 1280x720 --size 2560x1080
 gumcli screenshot MyProject.gumj MainMenu --backend raylib
 gumcli screenshot MyProject.gumj Popup --animation FadeIn --output fadein.gif --fps 20
 ```
@@ -162,8 +163,21 @@ gumcli screenshot MyProject.gumj Popup --animation FadeIn --output fadein.gif --
 - `--output` path for the PNG file; defaults to `<element>.png` in the current directory
 - `--animation <name>` renders that animation of the element frame by frame, to an animated `.gif` or, when `--output` has no extension, a folder of numbered PNGs; `--fps` (1-50, default 20) sets the frame rate
 - `--width` / `--height` override the render dimensions; default to the project canvas size (800×600 if canvas size is not set)
+- `--size` replaces `--width` and `--height`; repeated, it writes one PNG per size with the size in the file name
+- `--zoom` zooms the UI from the project canvas size to the given size, as `GumUI.EnableZoomToWindow()` does
 - `--backend` selects the rendering backend: `monogame` (default, DesktopGL) or `raylib`. Fonts, textures, and anti-aliasing match a live game using that same backend
 - Exit code `0` = success, `1` = render error, `2` = project file not found or unknown `--backend` value
+
+### `gumcli layout <project.gumj> <element> [--size <WxH>]... [--set <Name=Value>]... [--backend <name>] [--json]`
+
+Prints the final position and size of each instance, laid out as `screenshot` does, and names the ones that reach outside the canvas or their parent.
+
+```
+gumcli layout MyProject.gumj MainMenu
+gumcli layout MyProject.gumj MainMenu --size 1280x720 --size 2560x1080 --json
+```
+
+- Exit code `0` = printed, also when something is outside, `1` = unknown element or a `--set` that cannot apply, `2` = project file not found or invalid option
 
 ### `gumcli diff-screenshots <project.gumj> [--output <dir>] [--tolerance <0-255>] [--proximity <px>] [--json]`
 

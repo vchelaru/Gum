@@ -1,7 +1,7 @@
 # screenshot
 
 ```
-gumcli screenshot <project.gumj> <element> [--output <path>] [--width <px>] [--height <px>] [--backend <name>] [--background <hex>] [--scale <n>] [--set <Name=Value>]... [--animation <name> [--fps <n>]]
+gumcli screenshot <project.gumj> <element> [--output <path>] [--width <px>] [--height <px>] [--size <WxH>]... [--zoom] [--backend <name>] [--background <hex>] [--scale <n>] [--set <Name=Value>]... [--animation <name> [--fps <n>]]
 ```
 
 Renders a Gum Screen or Component to a PNG file, or one of its animations to an animated GIF. The element is laid out and drawn using the same backend a shipped game would use, so the output is pixel-accurate and suitable for visual regression testing, documentation screenshots, or asset pipelines.
@@ -16,6 +16,8 @@ Renders a Gum Screen or Component to a PNG file, or one of its animations to an 
 - `--output`: Path for the output PNG file. Defaults to `<element>.png` in the current directory.
 - `--width`: Width of the output image in pixels. Defaults to the project canvas width.
 - `--height`: Height of the output image in pixels. Defaults to the project canvas height.
+- `--size`: Size of the output image as `WIDTHxHEIGHT`, instead of `--width` and `--height`. Repeat it to write one image per size, each with the size in its file name, such as `MainMenu_1280x720.png`.
+- `--zoom`: Shows the element as a game that calls [`GumUI.EnableZoomToWindow()`](../code/layout/resizing-the-game-window.md) does in a window of the given size: zoomed by height from the project canvas size. Without it, the UI keeps its pixel size and a larger image has more room. Needs `--size`, or `--width` and `--height`.
 - `--backend`: Rendering backend to use: `monogame` (default, DesktopGL), `raylib`, or `skia` (SkiaGum, for games that draw with Skia).
 - `--background`: Background color to clear to before rendering, as 6-digit (`RRGGBB`) or 8-digit (`RRGGBBAA`) hex, with or without a leading `#`. Defaults to fully transparent.
 - `--scale`: Whole number of 1 or more that enlarges the finished image with nearest-neighbor sampling, so pixel art stays sharp. The element lays out at the canvas size (or `--width` and `--height`) first, so `--width 256 --scale 3` writes a 768-pixel-wide image. Defaults to `1`.
@@ -33,6 +35,7 @@ Available in January 2027, or now if building Gum from source.
 gumcli screenshot MyProject/MyProject.gumj MainMenu
 gumcli screenshot MyProject/MyProject.gumj Controls/Button --output button.png
 gumcli screenshot MyProject/MyProject.gumj MainMenu --width 1920 --height 1080
+gumcli screenshot MyProject/MyProject.gumj MainMenu --zoom --size 1280x720 --size 2560x1080
 gumcli screenshot MyProject/MyProject.gumj MainMenu --backend raylib
 gumcli screenshot MyProject/MyProject.gumj MainMenu --background 1E2A38
 gumcli screenshot MyProject/MyProject.gumj GameScreen --scale 3
@@ -58,6 +61,8 @@ Animation written to: /full/path/to/fadein.gif
 - Works cross-platform. The default `monogame` backend uses DesktopGL, not a Windows-specific rendering path.
 - Any fonts referenced by the element must already exist in the project's `FontCache/` folder. Run [`gumcli fonts`](fonts.md) first if fonts are missing. When the render hits missing fonts, the command ends with one `hint:` line on stderr naming the files and the `gumcli fonts` command to run; the exit code and the PNG are unchanged.
 - Bitmap content (sprites, nine-slices, text) is rasterized into the PNG at the requested resolution.
+- With `--zoom`, text is the project's font scaled up or down. A game that generates its fonts at the zoomed size can look sharper.
+- To see positions and sizes as numbers, use [`layout`](layout.md).
 - To compare the two backends' output for every element in a project at once, see [`diff-screenshots`](diff-screenshots.md).
 - Rendering against the default transparent background can make some visual differences (a semi-transparent panel or border, for example) hard to see once the image is opened in isolation. Use `--background` to composite against an opaque color, ideally the same clear color your game actually uses, for a more representative comparison.
 - GIF has no partial transparency: a pixel under half alpha is transparent and every other pixel is opaque. Use `--background` for a faithful GIF, or a folder output for exact PNG frames. A frame with more than 256 colors is reduced to 256.
@@ -68,4 +73,4 @@ Animation written to: /full/path/to/fadein.gif
 |------|---------|
 | 0 | Screenshot or animation written successfully |
 | 1 | Rendering failed (for example, the named element does not exist, or a `--set` names an unknown instance, variable or state, or has a value that does not convert, or the element has no animation named by `--animation`) |
-| 2 | Project file not found, `--backend` is not `monogame`, `raylib`, or `skia`, `--background` is not a valid hex color, `--scale` is not a whole number of 1 or more, a `--set` value has no `=`, `--fps` is not a whole number from 1 to 50, or `--animation` is given with an `--output` that is neither a `.gif` file nor a folder |
+| 2 | Project file not found, `--backend` is not `monogame`, `raylib`, or `skia`, `--background` is not a valid hex color, `--scale` is not a whole number of 1 or more, `--size` is not a size or is combined with `--width` or `--height`, `--zoom` has no size, a `--set` value has no `=`, `--fps` is not a whole number from 1 to 50, or `--animation` is given with an `--output` that is neither a `.gif` file nor a folder |

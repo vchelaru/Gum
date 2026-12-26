@@ -28,7 +28,10 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
    text can draw in the default font. Then
    `gumcli screenshot MyProject.gumj MyScreen --output out.png`, and look at the
    picture. `--set Play.ButtonCategoryState=Pushed` shows another state without
-   saving it.
+   saving it. Repeat `--size 1280x720` for one picture per window size.
+5. **Measure.** `gumcli layout MyProject.gumj MyScreen` prints where each instance
+   ends up and which ones reach outside the canvas or their parent. It takes
+   `--set` and `--size` too.
 
 `edit` saves nothing when an operation fails or the edit adds an error, so fix
 the file and run it again. Don't edit element files by hand. If you must, run
@@ -79,12 +82,13 @@ of deleted or renamed elements.
   state or reference instead.
 - **UI keeps its pixel size in a larger screenshot.** That is normal. A game scales
   it with `GumUI.EnableZoomToWindow()`, see
-  <https://docs.flatredball.com/gum/code/layout/resizing-the-game-window>.
+  <https://docs.flatredball.com/gum/code/layout/resizing-the-game-window>. Add
+  `--zoom` to `screenshot` to see that.
 
 ## Output
 
-- Results go to stdout, banners and progress to stderr. `check`, `describe` and
-  `edit` take `--json`.
+- Results go to stdout, banners and progress to stderr. `check`, `describe`,
+  `edit` and `layout` take `--json`.
 - Exit code `0` is success, `1` is errors found or a failed operation, `2` is a
   project that could not be loaded or bad arguments.
 - `gumcli svg` renders to SVG, and `gumcli pack` bundles a project into one

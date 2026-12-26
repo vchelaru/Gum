@@ -40,10 +40,14 @@ public abstract class ElementRenderRequest
     /// </summary>
     public (int Width, int Height) ResolveSize(GumProjectSave project)
     {
-        int width = Width ?? (project.DefaultCanvasWidth > 0 ? project.DefaultCanvasWidth : 800);
-        int height = Height ?? (project.DefaultCanvasHeight > 0 ? project.DefaultCanvasHeight : 600);
-        return (width, height);
+        (int width, int height) = GetProjectCanvasSize(project);
+        return (Width ?? width, Height ?? height);
     }
+
+    /// <summary>The project's canvas size, or 800x600 when it has none.</summary>
+    protected static (int Width, int Height) GetProjectCanvasSize(GumProjectSave project) =>
+        (project.DefaultCanvasWidth > 0 ? project.DefaultCanvasWidth : 800,
+            project.DefaultCanvasHeight > 0 ? project.DefaultCanvasHeight : 600);
 
     /// <summary>
     /// The project's Screen or Component named <see cref="ElementName"/>, or null when there is none.

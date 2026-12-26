@@ -77,6 +77,7 @@ If you run a preview version of the **Gum** tool, use the `gumcli` that matches 
 | `fonts` | Generate missing bitmap font files |
 | `pack` | Pack a project into a single `.gumpkg` bundle |
 | `screenshot` | Render a Screen or Component to a PNG file |
+| `layout` | Print where each instance ends up, and which reach outside the canvas or their parent |
 | `diff-screenshots` | Render every Screen and Component via MonoGame and raylib and report mismatches |
 | `svg` | Render a Screen or Component to an SVG file |
 

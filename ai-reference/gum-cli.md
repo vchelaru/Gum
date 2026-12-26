@@ -12,7 +12,8 @@
 | `check` | `gumcli check <project.gumj> [--json]` | Validate all element files that belong to the project. Outputs human-readable text or JSON. Run this after writing or editing any element file. |
 | `codegen` | `gumcli codegen <project.gumj> [--element <name>...] [--prune]` | Generate C# code for screens and components. Requires `ProjectCodeSettings.codsj` to exist (or be auto-detectable). |
 | `codegen-init` | `gumcli codegen-init <project.gumj> [--force] [--csproj <path>]` | Auto-detect the `.csproj`, derive namespace and output library, and write `ProjectCodeSettings.codsj`. Use `--csproj` when the Gum project is not inside the game project directory. |
-| `screenshot` | `gumcli screenshot <project.gumj> <element> [--output <file.png>]` | Render a Screen or Component to a PNG. |
+| `screenshot` | `gumcli screenshot <project.gumj> <element> [--output <file.png>] [--size <WxH>]... [--zoom]` | Render a Screen or Component to a PNG. Repeat `--size` for one PNG per size; `--zoom` scales the UI to the size as `GumUI.EnableZoomToWindow()` does. |
+| `layout` | `gumcli layout <project.gumj> <element> [--size <WxH>]... [--set <Name=Value>]... [--json]` | Print the final position and size of each instance, and name the ones that reach outside the canvas or their parent. |
 | `svg` | `gumcli svg <project.gumj> <element> [--output <file.svg>]` | Render a Screen or Component to an SVG. |
 | `fonts` | `gumcli fonts <project.gumj>` | Generate missing bitmap font files (`.fnt` + `.png`). |
 | `pack` | `gumcli pack <project.gumj> [-o <file.gumpkg>]` | Bundle a project into a single `.gumpkg` file. |
