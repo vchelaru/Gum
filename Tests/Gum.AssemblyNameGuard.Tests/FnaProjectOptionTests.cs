@@ -15,7 +15,7 @@ public class FnaProjectOptionTests
     [InlineData("Runtimes/GumShadowDusk/FnaGum.ShadowDusk.csproj")]
     public void FnaCoreProject_ReplacesTheSubmoduleReference(string project)
     {
-        GetProjectReferences(project, "").ShouldContain("fna\\\\FNA.Core.csproj");
+        GetProjectReferences(project, "").ShouldContain("fna/FNA.Core.csproj");
 
         string references = GetProjectReferences(project, "-p:FnaCoreProject=OwnFna.csproj");
 
@@ -36,6 +36,7 @@ public class FnaProjectOptionTests
         string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
         process.WaitForExit();
         process.ExitCode.ShouldBe(0, output);
-        return output;
+        // msbuild prints JSON-escaped backslashes on Windows and forward slashes elsewhere.
+        return output.Replace("\\\\", "/");
     }
 }
