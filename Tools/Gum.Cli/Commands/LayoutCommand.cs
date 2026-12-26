@@ -135,6 +135,7 @@ public static class LayoutCommand
         AppendList(text, "Outside the canvas or its parent:", outside);
         text.AppendLine();
         AppendList(text, "Texts that don't fit:", layout.TextProblems.Select(Describe).ToList());
+        text.AppendLine().Append("(A spill no larger than the empty space of a text's line is not listed.)");
         return text.ToString();
     }
 
