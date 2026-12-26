@@ -41,6 +41,10 @@ Categories:
 | `Container default` | The standard element |
 | `state Size/Big of Hud` | A state selected in the default state |
 
+{% hint style="info" %}
+Values, sources and units are available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 Some standard variables need a higher project version than the project has. `describe` leaves these out of the list and names them after the variables, with the version each one needs:
 
 ```
