@@ -350,6 +350,15 @@ public partial class CustomSetPropertyOnRenderable
     // name (issue #4891).
     public static bool SetPropertyOnRenderable(IRenderableIpso renderableIpso, GraphicalUiElement graphicalUiElement, string propertyName, object? value)
     {
+#if !FRB
+        // A component's own Radius variable is not the Circle's, so it does not resize it (#9955).
+        if (propertyName == "Radius"
+            && graphicalUiElement.TrySetDeclaredCustomVariable(propertyName, value, typeof(Gum.GueDeriving.CircleRuntime)))
+        {
+            return true;
+        }
+#endif
+
         bool handled = false;
 
         // The handlers below take a non-null value. They unbox value-typed properties (a null value
