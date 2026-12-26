@@ -106,7 +106,7 @@ Dynamic font generation is not yet available on Sokol. Use the [Build-Time Font 
 The KernSmith packages set themselves up starting in January 2027, or now if building Gum from source. Before this, a game called `GumUI.UseKernSmith();` after `GumUI.Initialize`.
 {% endhint %}
 
-KernSmith builds glyphs with FreeType, or with `StbTrueType` in a browser, where FreeType cannot run. To choose a backend yourself, call `UseKernSmith` with it after `GumUI.Initialize`:
+KernSmith builds glyphs with FreeType, or with `StbTrueType` where FreeType cannot run, such as in a browser. To choose a backend yourself, call `UseKernSmith` with it after `GumUI.Initialize`:
 
 ```csharp
 // Initialize
@@ -534,7 +534,7 @@ foreach (var label in titleLabels)
 * You're loading fonts from a non-standard source (embedded resource, network, custom pipeline) and want to keep the load step out of the property-driven path.
 * You need effects that `TextRuntime` does not expose — outline color, gradient fills, SDF, color fonts, or custom glyph subsets. Baked drop shadow is on the property path. See [Advanced Font Effects](advanced-font-effects.md).
 * You need a custom character set that doesn't match any `BmfcSave.Ranges` value you'd want to ship.
-* You need a different rasterizer backend, such as `RasterizerBackend.StbTrueType` on Blazor WASM, where the native FreeType library is missing. KernSmith starts with FreeType on every platform, so on web this is a step you have to take, not a tweak. See [Backend Selection](advanced-font-effects.md#backend-selection-freetype-vs-stbtruetype).
+* You need a different rasterizer backend than the one Gum picks. `BmFont.Generate` itself starts with FreeType on every platform, so on Blazor WASM, where the native FreeType library is missing, set `RasterizerBackend.StbTrueType` when you call it. See [Backend Selection](advanced-font-effects.md#backend-selection-freetype-vs-stbtruetype).
 
 ## Build-Time Font Cache
 
