@@ -14,6 +14,15 @@ public class ScreenshotResult
     /// <summary>Gets the path the PNG was written to if <see cref="Success"/> is <c>true</c>.</summary>
     public string? OutputPath { get; private init; }
 
+    /// <summary>Gets where everything is, for a successful request with <see cref="ScreenshotRequest.LayoutOnly"/>.</summary>
+    public ElementLayout? Layout { get; private init; }
+
+    /// <summary>
+    /// Creates a successful result that wrote no file, with the element's layout.
+    /// </summary>
+    public static ScreenshotResult LaidOut(ElementLayout layout) =>
+        new() { Success = true, Layout = layout };
+
     /// <summary>
     /// Creates a successful result with the given output path.
     /// </summary>

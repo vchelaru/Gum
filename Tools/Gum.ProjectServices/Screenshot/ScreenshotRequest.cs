@@ -30,6 +30,18 @@ public class ScreenshotRequest : ElementRenderRequest
     public int Scale { get; init; } = 1;
 
     /// <summary>
+    /// True to draw the element the way a game that called <c>EnableZoomToWindow</c> at the project's canvas size shows it
+    /// in a window of <see cref="ElementRenderRequest.ResolveSize"/>, instead of laying it out in a canvas of that size.
+    /// </summary>
+    public bool ZoomToSize { get; init; }
+
+    /// <summary>
+    /// True to only lay the element out: nothing is drawn or written, and the result has
+    /// <see cref="ScreenshotResult.Layout"/>.
+    /// </summary>
+    public bool LayoutOnly { get; init; }
+
+    /// <summary>
     /// Name of one of the element's animations to render frame by frame, or null to render one still image. With an
     /// animation, <see cref="ElementRenderRequest.OutputPath"/> is a .gif file or a folder that receives numbered PNGs.
     /// </summary>
@@ -39,6 +51,27 @@ public class ScreenshotRequest : ElementRenderRequest
     /// How many frames to render per second of <see cref="AnimationName"/>.
     /// </summary>
     public int FramesPerSecond { get; init; } = ScreenshotFrameWriter.DefaultFramesPerSecond;
+
+    /// <summary>
+    /// The camera zoom and the canvas size to lay out in for a picture of <see cref="ElementRenderRequest.ResolveSize"/>.
+    /// The zoom is 1 and the canvas is the picture unless <see cref="ZoomToSize"/> is set.
+    /// </summary>
+    public (float Zoom, float CanvasWidth, float CanvasHeight) ResolveView(GumProjectSave project)
+    {
+        (int width, int height) size = ResolveSize(project);
+        (float Zoom, float CanvasWidth, float CanvasHeight) view = (1, size.width, size.height);
+        if (ZoomToSize)
+        {
+            // What the game's service does: the policy starts in a window of the project's size, which then resizes.
+            (int width, int height) window = GetProjectCanvasSize(project);
+            WindowFitController fit = new WindowFitController(
+                () => window, (zoom, canvasWidth, canvasHeight) => view = (zoom, canvasWidth, canvasHeight));
+            fit.EnableZoomToWindow();
+            window = size;
+            fit.PollAndApplyFit();
+        }
+        return view;
+    }
 
     /// <summary>
     /// Applies <paramref name="project"/>'s whole-pixel layout and <see cref="VariableOverrides"/> to

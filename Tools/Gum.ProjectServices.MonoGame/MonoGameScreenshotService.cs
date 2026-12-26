@@ -111,8 +111,7 @@ public class MonoGameScreenshotService : IScreenshotService
                     InitializeShapes(ShapeRenderer.Self, ShapeRenderer.Self.Initialize);
                 }
 
-                gumService.CanvasWidth = width;
-                gumService.CanvasHeight = height;
+                (gumService.SystemManagers.Renderer.Camera.Zoom, gumService.CanvasWidth, gumService.CanvasHeight) = _request.ResolveView(project);
 
                 var elementSave = _request.FindElement(project);
 

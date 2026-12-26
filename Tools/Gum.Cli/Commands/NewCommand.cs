@@ -1,7 +1,6 @@
 using System;
 using System.CommandLine;
 using System.CommandLine.Invocation;
-using System.Globalization;
 using System.IO;
 using System.Threading;
 using Gum.ProjectServices;
@@ -115,7 +114,7 @@ public static class NewCommand
         (int Width, int Height)? canvasSize = null;
         if (canvas != null)
         {
-            canvasSize = ParseCanvasSize(canvas);
+            canvasSize = PixelSize.Parse(canvas);
             if (canvasSize == null)
             {
                 Console.Error.WriteLine($"--canvas \"{canvas}\" is not a size: use WIDTHxHEIGHT with two positive whole numbers, for example 256x224.");
@@ -171,20 +170,6 @@ public static class NewCommand
         }
 
         return 0;
-    }
-
-    // WIDTHxHEIGHT, both positive; null for anything else.
-    private static (int Width, int Height)? ParseCanvasSize(string text)
-    {
-        string[] parts = text.Split('x', 'X');
-        if (parts.Length == 2
-            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int width)
-            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int height)
-            && width > 0 && height > 0)
-        {
-            return (width, height);
-        }
-        return null;
     }
 
     // Code generation reads the Gum version from the restored package, so restoring now makes the
