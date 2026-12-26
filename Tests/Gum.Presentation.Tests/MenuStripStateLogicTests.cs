@@ -62,6 +62,19 @@ public class MenuStripStateLogicTests
     }
 
     [Fact]
+    public void GetRefreshState_ShouldShowTheStateName_WhenACategoryStateNamedDefaultIsSelected()
+    {
+        StateSave stateSave = new() { Name = "Default" };
+        _selectedState.Setup(x => x.SelectedStateSave).Returns(stateSave);
+        _selectedState.Setup(x => x.SelectedStateCategorySave).Returns(new StateSaveCategory { Name = "Visibility" });
+
+        MenuStripRefreshState result = _sut.GetRefreshState();
+
+        result.RemoveStateHeader.ShouldBe("State Default");
+        result.RemoveStateEnabled.ShouldBeTrue();
+    }
+
+    [Fact]
     public void GetRefreshState_ShouldEnableRemoveState_AndShowCategoryName_WhenOnlyCategorySelected()
     {
         StateSaveCategory category = new() { Name = "Visibility" };
