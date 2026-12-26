@@ -130,7 +130,7 @@ Sets several variables in one operation, with the same rules as `setVariable`.
 - `add`: Numbers to add to the current values. A negative number subtracts. `edit` prints each value before and after.
 - `anchor`: `TopLeft`, `Top`, `TopRight`, `Left`, `Center`, `Right`, `BottomLeft`, `Bottom`, `BottomRight`, `CenterHorizontally` or `CenterVertically`.
 - `dock`: `Top`, `Left`, `Fill`, `Right`, `Bottom`, `FillHorizontally`, `FillVertically` or `SizeToChildren`.
-- `margin`: Pixels to keep free at the edges that `anchor` or `dock` uses, like the tool's **Dock Margin**.
+- `margin`: Pixels to keep free at the edges that `anchor` or `dock` uses, like **Margin** in the tool's **Alignment** tab.
 
 `anchor` and `dock` set the same variables as the tool's **Alignment** tab. `values` can change what they set. `state`, `category` and `allowHidden` work as in `setVariable`.
 
