@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This page assumes you have a C# project in the .NET edition of Godot 4.7 or newer, for Windows, Linux or macOS. Android, iOS and web are not supported. Gum draws over your game and gets its input from Godot.
+This page assumes you have a C# project in the .NET edition of Godot 4.7.2 or newer, for Windows, Linux or macOS. Android, iOS and web are not supported. Gum draws over your game and gets its input from Godot.
 
 {% hint style="info" %}
 Godot support is in preview. The stable package comes in January 2027.
