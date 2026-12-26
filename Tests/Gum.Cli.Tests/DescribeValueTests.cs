@@ -85,6 +85,24 @@ public class DescribeValueTests : BaseTestClass
         DescribeVariable(projectPath, "Health.FillPercent", "Hud", "--instance", "Health").Units.ShouldBe("PercentageOfParent");
     }
 
+    // A file stores an enum as its number, and Percentage is an obsolete name for the same number.
+    [Fact]
+    public void Describe_EnumVariable_ShowsItsValueByItsCurrentName()
+    {
+        string projectPath = CreateProject("empty", """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Bar" },
+              { "op": "addInstance", "element": "Bar", "name": "Fill", "type": "Container" },
+              { "op": "setVariable", "element": "Bar", "name": "Fill.WidthUnits", "value": "PercentageOfParent" }
+            ] }
+            """);
+
+        string text = CliTestHelper.Run("describe", projectPath, "Bar", "--instance", "Fill").StandardOutput;
+
+        text.ShouldContain("DimensionUnitType = \"PercentageOfParent\" [set here]");
+        DescribeVariable(projectPath, "Fill.WidthUnits", "Bar", "--instance", "Fill").Value.GetString().ShouldBe("PercentageOfParent");
+    }
+
     [Fact]
     public void Describe_HumanOutput_PrintsAListOfAllowedValuesOnce()
     {
@@ -121,11 +139,12 @@ public class DescribeValueTests : BaseTestClass
         ObjectFinder.Self.GumProjectSave = project;
         ElementDescriptionService service = new ElementDescriptionService(new VariableDefinedByTypeLogic(), new DefaultTypeResolver());
 
-        List<string> disagreeing = project.Components
+        List<string> disagreeing = project.AllElements
             .SelectMany(element => element.Instances.Select(instance => (InstanceSave?)instance).Prepend(null)
                 .SelectMany(instance => service.Describe(element, instance).Variables
-                    .Where(variable => variable.Value is not null and not System.Collections.IList && variable.Source == null)
-                    .Select(variable => $"{element.Name}: {variable.Name} = {variable.Value}")))
+                    // An explicit null of a nullable type is set, so it has a source.
+                    .Where(variable => variable.Value == null ? variable.Source != null && !variable.Type.EndsWith('?') : variable.Source == null)
+                    .Select(variable => $"{element.Name}: {variable.Name} = {variable.Value} [{variable.Source}]")))
             .ToList();
 
         disagreeing.ShouldBeEmpty();
