@@ -8,7 +8,7 @@ using Shouldly;
 namespace Gum.Cli.Tests;
 
 /// <summary>
-/// <c>duplicateComponent</c> copies a component the way the tool's Duplicate does: the whole element under a new
+/// <c>duplicateScreen</c> and <c>duplicateComponent</c> copy an element the way the tool's Duplicate does: the whole element under a new
 /// name, plus its animation and code settings files.
 /// </summary>
 public class EditDuplicateComponentTests : BaseTestClass
@@ -93,6 +93,31 @@ public class EditDuplicateComponentTests : BaseTestClass
     }
 
     [Fact]
+    public void DuplicateScreen_CopiesTheScreenAndItsAnimationsAndCodeSettings()
+    {
+        string projectPath = CreateEmptyProject();
+        EditOk(projectPath, """
+            { "op": "addScreen", "name": "Menu" },
+            { "op": "addInstance", "element": "Menu", "name": "Title", "type": "Text", "values": { "Text": "Hi" } }
+            """);
+        ElementAnimationsSave animations = new ElementAnimationsSave();
+        animations.Animations.Add(new AnimationSave { Name = "Intro" });
+        string screens = Path.Combine(Folder(projectPath), "Screens");
+        animations.Save(Path.Combine(screens, "MenuAnimations.ganx"));
+        File.WriteAllText(Path.Combine(screens, "Menu.codsj"), """{ "UsingStatements": "using Foo;" }""");
+
+        EditOk(projectPath, """{ "op": "duplicateScreen", "name": "Menu", "newName": "Menus/Pause" }""");
+
+        GumProjectSave project = Load(projectPath);
+        project.ScreenReferences.Select(item => item.Name).ShouldBe(new[] { "Menu", "Menus/Pause" }, ignoreOrder: true);
+        project.GetScreenSave("Menus/Pause")!.DefaultState!.GetValue("Title.Text").ShouldBe("Hi");
+        ElementAnimationsSave.Load(Path.Combine(screens, "Menus", "PauseAnimations.ganx"))
+            .Animations.Select(item => item.Name).ShouldBe(new[] { "Intro" });
+        File.ReadAllText(Path.Combine(screens, "Menus", "Pause.codsj")).ShouldContain("using Foo;");
+        ShouldBeCleanAndStable(projectPath);
+    }
+
+    [Fact]
     public void DuplicateComponent_InAFolder_KeepsTheFolderNamedByNewName()
     {
         string projectPath = CreateEmptyProject();
@@ -152,8 +177,11 @@ public class EditDuplicateComponentTests : BaseTestClass
     [Theory]
     [InlineData("""{ "op": "duplicateComponent", "name": "Nope", "newName": "Other" }""", "no Component named \"Nope\"")]
     [InlineData("""{ "op": "duplicateComponent", "name": "Card", "newName": "Taken" }""", "Taken")]
-    [InlineData("""{ "op": "duplicateComponent", "name": "Menu", "newName": "Other" }""", "no Component named \"Menu\"")]
+    [InlineData("""{ "op": "duplicateComponent", "name": "Menu", "newName": "Other" }""", "\"Menu\" is a Screen. Use duplicateScreen.")]
     [InlineData("""{ "op": "duplicateComponent", "name": "Text", "newName": "Other" }""", "Standard elements cannot be duplicated")]
+    [InlineData("""{ "op": "duplicateScreen", "name": "Nope", "newName": "Other" }""", "no Screen named \"Nope\"")]
+    [InlineData("""{ "op": "duplicateScreen", "name": "Card", "newName": "Other" }""", "\"Card\" is a Component. Use duplicateComponent.")]
+    [InlineData("""{ "op": "duplicateScreen", "name": "Menu", "newName": "Taken" }""", "Taken")]
     public void DuplicateComponent_BadInput_IsRefusedAndWritesNothing(string operation, string expected)
     {
         string projectPath = CreateEmptyProject();

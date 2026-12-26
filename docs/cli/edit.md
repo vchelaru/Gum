@@ -53,13 +53,14 @@ A standard element has no instances or custom variables, so `setVariableReferenc
 
 When `baseType` is a component, the new component gets a copy of each of its instances marked as defined by the base, as the tool does when you pick a base type. You can then `setVariable` and `clearVariable` on those instances.
 
-### duplicateComponent
+### duplicateScreen and duplicateComponent
 
 ```json
+{ "op": "duplicateScreen", "name": "Menu", "newName": "PauseMenu" }
 { "op": "duplicateComponent", "name": "Controls/Counter", "newName": "Controls/CounterCopy" }
 ```
 
-Copies a Component like the tool's **Duplicate**: the copy has the same instances, states, categories, behaviors and variables, plus a copy of the component's animations and code settings. `newName` includes the folder. The op fails if `name` is not a Component or `newName` is already taken. An animation file already at the new name is replaced; the tool asks first.
+Copies a Screen or Component like the tool's **Duplicate**: the copy has the same instances, states, categories, behaviors and variables, plus a copy of its animations and code settings. `newName` includes the folder. The op fails if `name` is not a Screen or Component of that kind or `newName` is already taken. An animation file already at the new name is replaced; the tool asks first.
 
 ### addInstance
 

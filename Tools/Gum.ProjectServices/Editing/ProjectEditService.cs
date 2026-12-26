@@ -268,6 +268,7 @@ public partial class ProjectEditService : IProjectEditService
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
             ["removeComponent"] = new(Strings("name"), None, RemoveComponent),
             ["removeStandard"] = new(Strings("name"), None, RemoveStandard),
+            ["duplicateScreen"] = new(Strings("name", "newName"), None, DuplicateScreen),
             ["duplicateComponent"] = new(Strings("name", "newName"), None, DuplicateComponent),
             ["addBehavior"] = new(Strings("element", "behavior"), None, AddBehavior),
             ["removeBehavior"] = new(Strings("element", "behavior"), None, RemoveBehavior),
@@ -896,11 +897,28 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"\"{name}\" is a standard element. Standard elements cannot be duplicated.");
         }
         ComponentSave source = project.Components.FirstOrDefault(item => item.Name == name)
-            ?? throw new EditException($"The project has no Component named \"{name}\".");
+            ?? throw new EditException(project.Screens.Any(item => item.Name == name)
+                ? $"\"{name}\" is a Screen. Use duplicateScreen."
+                : $"The project has no Component named \"{name}\".");
         ValidateNewElementName(newName);
 
         ComponentSave copy = ElementDuplication.CopyComponent(source, newName);
         _elementCreation.AddComponent(project, copy);
+        _pendingFiles.ElementDuplicated(source, copy);
+    }
+
+    private void DuplicateScreen(GumProjectSave project, JsonElement operation)
+    {
+        string name = GetString(operation, "name");
+        string newName = GetString(operation, "newName");
+        ScreenSave source = project.Screens.FirstOrDefault(item => item.Name == name)
+            ?? throw new EditException(project.Components.Any(item => item.Name == name)
+                ? $"\"{name}\" is a Component. Use duplicateComponent."
+                : $"The project has no Screen named \"{name}\".");
+        ValidateNewElementName(newName);
+
+        ScreenSave copy = ElementDuplication.CopyScreen(source, newName);
+        _elementCreation.AddScreen(project, copy);
         _pendingFiles.ElementDuplicated(source, copy);
     }
 
