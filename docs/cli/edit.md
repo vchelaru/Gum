@@ -53,13 +53,18 @@ A standard element has no instances or custom variables, so `setVariableReferenc
 
 When `baseType` is a component, the new component gets a copy of each of its instances marked as defined by the base, as the tool does when you pick a base type. You can then `setVariable` and `clearVariable` on those instances.
 
-### duplicateComponent
+### duplicateScreen and duplicateComponent
+
+{% hint style="info" %}
+`duplicateScreen` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ```json
+{ "op": "duplicateScreen", "name": "Menu", "newName": "PauseMenu" }
 { "op": "duplicateComponent", "name": "Controls/Counter", "newName": "Controls/CounterCopy" }
 ```
 
-Copies a Component like the tool's **Duplicate**: the copy has the same instances, states, categories, behaviors and variables, plus a copy of the component's animations and code settings. `newName` includes the folder. The op fails if `name` is not a Component or `newName` is already taken. An animation file already at the new name is replaced; the tool asks first.
+Copies a Screen or Component like the tool's **Duplicate**: the copy has the same instances, states, categories, behaviors and variables, plus a copy of its animations and code settings. `newName` includes the folder. The op fails if `name` is not a Screen or Component of that kind or `newName` is already taken. An animation file already at the new name is replaced; the tool asks first.
 
 ### addInstance
 
@@ -99,6 +104,16 @@ A variable that a component hides from its instances, such as `RadioButtonCatego
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
 
 Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
+
+{% hint style="info" %}
+Setting `Points` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+A Polygon's `Points` takes a list of points, at least four, and the last repeats the first to close the outline. `edit` says so when the outline is left open.
+
+```json
+{ "op": "setVariable", "element": "Hud", "name": "Arrow.Points", "value": [[0, 0], [32, 0], [16, 32], [0, 0]] }
+```
 
 A `Parent` names another instance in the same element. When a component exposes the `Parent` of one of its instances, the value names an instance inside that component. A parent that does not exist, forms a loop, or has a **Contained Type** the instance does not match fails.
 
@@ -207,11 +222,16 @@ Takes the behavior off a Component. Like unchecking it in the **Behaviors** tab,
 
 ### removeInstance
 
+{% hint style="info" %}
+`withChildren` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ```json
 { "op": "removeInstance", "element": "Hud", "name": "Panel" }
+{ "op": "removeInstance", "element": "Hud", "name": "Panel", "withChildren": true }
 ```
 
-Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**, and children in one of its slots (`Panel.Slot`) lose their `Parent`. An instance defined in a base element cannot be removed.
+Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**, and children in one of its slots (`Panel.Slot`) lose their `Parent`. `"withChildren": true` removes everything inside it too, like **Delete parent and children**. An instance defined in a base element cannot be removed, and one inside a removed instance stays with its children.
 
 Each component that derives from `element` changes the same way.
 

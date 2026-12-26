@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 
@@ -9,7 +10,7 @@ namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// What <c>gumcli edit</c> prints about the values it set: the result of each relative change, and the units of each size
-/// that is not in pixels.
+/// that is not in pixels, and a polygon outline left open.
 /// </summary>
 internal sealed class EditedValueNotes
 {
@@ -57,6 +58,11 @@ internal sealed class EditedValueNotes
         foreach (EditedValue edited in _values.Where(item => StillExists(project, item)))
         {
             object? value = edited.State.GetValueRecursive(edited.Name);
+            if (value is List<Vector2> points && !PolygonPoints.IsClosed(points))
+            {
+                yield return $"{DescribeOwner(edited)}: {edited.Name} is an open outline. To close it, end with the first point.";
+                continue;
+            }
             SizeUnits? units = DimensionUnits.Find(edited.Element, edited.State, edited.Name);
             bool isRelativeChange = _valuesBefore.TryGetValue(edited, out object? before);
             bool showsUnits = units != null && units.Units != DimensionUnitType.Absolute;

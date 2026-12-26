@@ -21,6 +21,7 @@ description: Using gumcli to build and check Gum screens and components without 
 - `addInstance` takes `values`, `anchor`, `dock` and `margin`, so most objects need one operation.
 - `setVariables` changes several variables on one instance or a list of them. `add` changes a number from its current value, such as 20 wider.
 - `anchor` and `dock` are the Alignment tab's buttons: `"anchor": "Center"`, `"dock": "Fill"`. Text gets its text alignment too.
+- A Polygon's shape is one value: `"Points": [[0, 0], [32, 0], [16, 32], [0, 0]]`. The last point repeats the first.
 
 ## What goes wrong
 
