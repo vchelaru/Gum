@@ -224,9 +224,10 @@ public class PasswordBox : TextBoxBase
     {
         TruncateTextToMaxLength();
         caretIndex = System.Math.Min(caretIndex, SecurePassword.Length);
+        // First: scrolling measures the displayed characters.
+        UpdateDisplayedCharacters();
         UpdateCaretPositionFromCaretIndex();
         OffsetTextToKeepCaretInView();
-        UpdateDisplayedCharacters();
         ClearSelectionAfterTextChange(SecurePassword.Length);
         UpdatePlaceholderVisibility();
         PasswordChanged?.Invoke(this, EventArgs.Empty);
