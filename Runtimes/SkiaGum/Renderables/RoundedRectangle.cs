@@ -55,34 +55,30 @@ public class RoundedRectangle : RenderableShapeBase, IClipPath, ICloneable
 
     protected override bool DrawsBlurredShadow => true;
 
+    protected override bool IsFillInset => IsFilled && FillInset > 0f;
+
     public override void DrawBound(SKRect boundingRect, SKCanvas canvas, float absoluteRotation)
     {
         var paint = GetCachedPaint(boundingRect, absoluteRotation);
-        SKPaint? shadowPaint = GetShadowPaint();
+        SKPaint? shadowPaint = BeginShadow(canvas, paint);
+        if (shadowPaint != null)
+        {
+            DrawRectangle(canvas, boundingRect, 0f, shadowPaint);
+            EndShadow(canvas, paint);
+        }
+        DrawRectangle(canvas, GetFillInsetRect(boundingRect), IsFilled ? FillInset : 0f, paint);
+    }
 
-        float radiusInset = IsFilled ? FillInset : 0f;
-        SKRect effectiveRect = GetFillInsetRect(boundingRect);
-
+    private void DrawRectangle(SKCanvas canvas, SKRect rect, float radiusInset, SKPaint paint)
+    {
         if (CustomRadiusBottomLeft == null && CustomRadiusBottomRight == null && CustomRadiusTopLeft == null && CustomRadiusTopRight == null)
         {
             float radius = System.Math.Max(0f, CornerRadius - radiusInset);
-            if (shadowPaint != null)
-            {
-                SaveAtShadowOffset(canvas);
-                canvas.DrawRoundRect(effectiveRect, radius, radius, shadowPaint);
-                canvas.Restore();
-            }
-            canvas.DrawRoundRect(effectiveRect, radius, radius, paint);
+            canvas.DrawRoundRect(rect, radius, radius, paint);
         }
         else
         {
-            using SKPath path = BuildCustomCornerPath(effectiveRect, radiusInset);
-            if (shadowPaint != null)
-            {
-                SaveAtShadowOffset(canvas);
-                canvas.DrawPath(path, shadowPaint);
-                canvas.Restore();
-            }
+            using SKPath path = BuildCustomCornerPath(rect, radiusInset);
             canvas.DrawPath(path, paint);
         }
     }
