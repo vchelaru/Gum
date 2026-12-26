@@ -23,7 +23,10 @@ public sealed class AutomatedRun
 {
     private static GumService GumUI => GumService.Default;
 
-    private readonly Main _main;
+    // Outlives the scene, which one of the steps changes.
+    private static AutomatedRun? _current;
+
+    private Main _main;
     private readonly string? _screenshotFolder;
     private readonly string _note;
     private readonly List<(string Name, Action Act, Func<bool> Check, string? Screenshot)> _steps = new();
@@ -32,6 +35,7 @@ public sealed class AutomatedRun
     private int _failures;
     private int _framesToWait = 10;
     private bool _hasActed;
+    private bool _hasDrawn = true;
     private bool _isWaitingForScreenshot;
     private MouseButtonMask _heldButtons;
 
@@ -45,13 +49,19 @@ public sealed class AutomatedRun
 
     public static AutomatedRun? FromCommandLine(Main main)
     {
+        if (_current != null)
+        {
+            _current._main = main;
+            return _current;
+        }
+
         string[] args = OS.GetCmdlineUserArgs();
         string? Value(string name)
         {
             int index = Array.IndexOf(args, name);
             return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
         }
-        return args.Contains("--input-test")
+        return _current = args.Contains("--input-test")
             ? new AutomatedRun(main, Value("--screenshots"), Value("--note") ?? "")
             : null;
     }
@@ -122,11 +132,18 @@ public sealed class AutomatedRun
             GumUI.CanvasLayer!.Layer = -1;
             Click(Center(button));
         }, () => godotClicks == 1 && button.Text == "Clicked 3" && _main.WorldClicks == clicksBefore);
+        Step("and closes a drop-down", () =>
+        {
+            // Without the focus moving, which also closes it.
+            godotButton.FocusMode = Control.FocusModeEnum.None;
+            combo.IsDropDownOpen = true;
+            Click(Center(button));
+        }, () => godotClicks == 2 && !combo.IsDropDownOpen);
         Step("back behind Gum it doesn't", () =>
         {
             GumUI.CanvasLayer!.Layer = 1;
             Click(Center(button));
-        }, () => godotClicks == 1 && button.Text == "Clicked 4" && _main.WorldClicks == clicksBefore);
+        }, () => godotClicks == 2 && button.Text == "Clicked 4" && _main.WorldClicks == clicksBefore);
         Step("put it back", () => godotButton.Reparent(_main.GetNode("GodotPanel")), () => true);
 
         Step("make the window smaller", () => _main.GetWindow().Size = new Vector2I(900, 560), () => IsCanvas(900, 560), "6-resized-smaller");
@@ -141,6 +158,71 @@ public sealed class AutomatedRun
         Step("click while stretched", () => Click(Center(button)), () => button.Text == "Clicked 6");
 
         Step("load a res:// project, twice", LoadProjectTwice, () => GumUI.Root.Children.Count == 0);
+
+        GumForms.TextBox lateBox = null!;
+        void FocusNewTextBox()
+        {
+            lateBox = new GumForms.TextBox();
+            lateBox.Visual.AddToRoot();
+            lateBox.IsFocused = true;
+        }
+        Step("a second Initialize takes the focus from the old UI", () =>
+        {
+            FocusNewTextBox();
+            _queued.Enqueue(() => GumUI.Initialize(_main));
+        }, () => InteractiveGue.CurrentInputReceiver == null);
+        Step("a TextBox focused right after it keeps the focus", () =>
+        {
+            FocusNewTextBox();
+            _queued.Enqueue(() =>
+            {
+                GumUI.Initialize(_main);
+                FocusNewTextBox();
+            });
+        }, () => lateBox.IsFocused && _main.GetViewport().GuiGetFocusOwner() != null);
+        Step("removing it gives up Godot's focus too", () => lateBox.Visual.RemoveFromRoot(),
+            () => InteractiveGue.CurrentInputReceiver == null && _main.GetViewport().GuiGetFocusOwner() == null);
+
+        bool isReleased = false;
+        Step("Uninitialize and start again", () =>
+        {
+            GumUI.Uninitialize();
+            isReleased = GumUI.CanvasLayer == null;
+            GumUI.Initialize(_main);
+            GumScreen.Build();
+            Click(Center(Find<GumForms.Button>("ClickButton")));
+        }, () => isReleased && Find<GumForms.Button>("ClickButton").Text == "Clicked 1", "9-started-again");
+        Step("the game goes on after Gum's host is freed", () =>
+        {
+            Node host = new Node();
+            _main.AddChild(host);
+            GumUI.Initialize(host);
+            GumScreen.Build();
+            _queued.Enqueue(host.Free);
+        }, () => GumUI.CanvasLayer == null);
+
+        Main oldMain = null!;
+        Step("a Gum button changes the scene", () =>
+        {
+            oldMain = _main;
+            GumUI.Initialize(_main);
+            GumScreen.Build();
+            GumForms.Button reload = Find<GumForms.Button>("ClickButton");
+            reload.Click += (_, _) => _main.GetTree().ReloadCurrentScene();
+            Click(Center(reload));
+        }, () => _main != oldMain && Find<GumForms.Button>("ClickButton").Text == "Click me", "10-scene-changed");
+        Step("a window that loses the focus releases buttons and keys", () =>
+        {
+            Press(empty / 2);
+            KeyDown(Key.W, 'w');
+            _queued.Enqueue(() => _main.GetTree().Root.PropagateNotification((int)Node.NotificationWMWindowFocusOut));
+        }, () => !GumUI.Cursor.PrimaryDown && !GumUI.Keyboard.KeyDown(Gum.Forms.Input.Keys.W));
+        Step("click in the new scene", () =>
+        {
+            Release(empty / 2);
+            KeyUp(Key.W);
+            Click(Center(Find<GumForms.Button>("ClickButton")));
+        }, () => Find<GumForms.Button>("ClickButton").Text == "Clicked 1");
     }
 
     // Loading a project changes the folder Gum looks in, which must not break the next res:// path.
@@ -169,9 +251,20 @@ public sealed class AutomatedRun
     private void Step(string name, Action act, Func<bool> check, string? screenshot = null) =>
         _steps.Add((name, act, check, screenshot));
 
+    /// <summary>Call every frame after Gum's Draw.</summary>
+    public void AfterDraw() => _hasDrawn = true;
+
     /// <summary>Call every frame before Gum's Update.</summary>
     public void BeforeUpdate()
     {
+        // Godot prints an exception from _Process and goes on with the next frame.
+        if (!_hasDrawn)
+        {
+            GD.Print("FAIL  the last frame threw an exception");
+            _failures++;
+        }
+        _hasDrawn = false;
+
         if (_isWaitingForScreenshot)
         {
             return;

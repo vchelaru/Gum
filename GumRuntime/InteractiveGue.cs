@@ -2011,7 +2011,8 @@ public static class GueInteractiveExtensionMethods
     internal static InteractiveGue? FindVisualOver(IList<GraphicalUiElement> roots, ICursor cursor)
     {
         cursor.VisualOver = null;
-        HandledActions actions = new HandledActions();
+        // The cursor has usually moved since the last hit test, which is not the pointer rolling over anything.
+        HandledActions actions = new HandledActions { HandledRollOver = true };
         DoUiActivityOnRoots(roots, cursor, ref actions);
         return cursor.VisualOver;
     }

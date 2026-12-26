@@ -36,6 +36,7 @@ public partial class Main : Node2D
 
         GumUI.Update(delta);
         GumUI.Draw();
+        _automatedRun?.AfterDraw();
 
         Vector2 direction = new Vector2(
             (GumUI.Keyboard.KeyDown(GumKeys.D) ? 1 : 0) - (GumUI.Keyboard.KeyDown(GumKeys.A) ? 1 : 0),

@@ -105,6 +105,12 @@ internal partial class GumNode : TextureRect
     /// </summary>
     public void SyncFocus()
     {
+        // A scene change from a Gum event takes this control out of the tree before the frame ends.
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
         bool isGumFocused = InteractiveGue.CurrentInputReceiver != null;
         if (isGumFocused && !HasFocus())
         {
@@ -118,9 +124,14 @@ internal partial class GumNode : TextureRect
 
     public override void _Notification(int what)
     {
-        if (what == NotificationFocusExit)
+        if (what == NotificationFocusEnter)
         {
-            // A Godot control took the focus.
+            _service.RestoreIme();
+        }
+        else if (what == NotificationFocusExit && _service.IsShownBy(this))
+        {
+            // A Godot control took the focus. A second Initialize also ends the old control's focus, which must
+            // not clear a focus set since.
             InteractiveGue.CurrentInputReceiver = null;
         }
         else if (what == NotificationWMWindowFocusOut)
@@ -128,9 +139,9 @@ internal partial class GumNode : TextureRect
             _service.HostCursor?.ReleaseAll();
             _service.HostKeyboard?.ReleaseAll();
         }
-        else if (what == NotificationPredelete)
+        else if (what == NotificationPredelete && _service.IsShownBy(this))
         {
-            _service.HandleNodeFreed(this);
+            _service.HandleNodeFreed();
         }
     }
 }

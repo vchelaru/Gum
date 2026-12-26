@@ -40,7 +40,7 @@ public partial class Cursor
                 float notches = sdlEvent.Wheel.Direction == SDL.MouseWheelDirection.Flipped
                     ? -sdlEvent.Wheel.Y
                     : sdlEvent.Wheel.Y;
-                AddScrollUnits((int)(notches * ScrollUnitsPerNotch));
+                AddScrollUnits(notches * ScrollUnitsPerNotch);
                 break;
             case SDL.EventType.WindowFocusLost:
                 // SDL may not send a button-up for a button released outside the window.

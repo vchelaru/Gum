@@ -82,6 +82,24 @@ public class CursorGodotTests : SkiaHostTests.CursorTestsBase
         cursor.Y.ShouldBeLessThan(-10_000);
     }
 
+    [Fact]
+    public void HandleMove_OntoAndOffAGodotControl_ReportsNoMovement()
+    {
+        Cursor cursor = new Cursor();
+        cursor.HandleMove(40, 30, isCovered: false);
+        cursor.Activity(0);
+
+        foreach (bool isCovered in new[] { true, false })
+        {
+            cursor.HandleMove(50, 35, isCovered);
+            cursor.Activity(0.016);
+
+            cursor.XChange.ShouldBe(0);
+            cursor.YChange.ShouldBe(0);
+        }
+        cursor.X.ShouldBe(50);
+    }
+
     [Theory]
     [InlineData(Cursors.SizeNS, Godot.Control.CursorShape.Vsize)]
     [InlineData(Cursors.SizeWE, Godot.Control.CursorShape.Hsize)]

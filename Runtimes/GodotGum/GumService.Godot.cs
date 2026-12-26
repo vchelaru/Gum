@@ -35,6 +35,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     private double _totalSeconds;
     private bool _ownsSkiaRenderer;
     private GodotProjectFiles? _projectFiles;
+    private bool _isImeActive;
     private IReadOnlyList<int> _joypads = Array.Empty<int>();
 
     internal Cursor? HostCursor { get; private set; }
@@ -121,7 +122,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     {
         BeginUpdate(_totalSeconds + delta);
         base.Update(_totalSeconds);
-        _node?.SyncFocus();
+        EndUpdate();
     }
 
     /// <summary>Runs one frame for one root instead of <c>Root</c>. See <see cref="Update(double)"/>.</summary>
@@ -131,7 +132,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     {
         BeginUpdate(_totalSeconds + delta);
         base.Update(_totalSeconds, root);
-        _node?.SyncFocus();
+        EndUpdate();
     }
 
     /// <summary>Runs one frame for the given roots instead of <c>Root</c>. See <see cref="Update(double)"/>.</summary>
@@ -141,7 +142,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     {
         BeginUpdate(_totalSeconds + delta);
         base.Update(_totalSeconds, roots);
-        _node?.SyncFocus();
+        EndUpdate();
     }
 
     // Code that knows only IGumService passes the total time, as on every other runtime.
@@ -149,7 +150,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     {
         BeginUpdate(totalSeconds);
         base.Update(_totalSeconds);
-        _node?.SyncFocus();
+        EndUpdate();
     }
 
     private void BeginUpdate(double totalSeconds)
@@ -161,6 +162,17 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
         }
     }
 
+    private void EndUpdate()
+    {
+        // The shared update takes a position off the UI for one outside the window, where a press closes no popup.
+        // One on a Godot control in front of Gum is a press elsewhere in the window.
+        if (Cursor is { IsCovered: true } cursor)
+        {
+            InteractiveGue.DoNextClickAndPushActions(cursor, isInWindow: true);
+        }
+        _node?.SyncFocus();
+    }
+
     /// <summary>
     /// Draws Gum into its texture, which Godot shows on <see cref="CanvasLayer"/> this frame. Call it from
     /// <c>_Process</c>, after <see cref="Update(double)"/>.
@@ -169,7 +181,16 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     {
         if (_node == null)
         {
-            base.Draw();
+            // Without a node there is a canvas only in unit tests. Freeing the node or Uninitialize releases it.
+            if (SystemManagers.Default?.CanvasOrNull != null)
+            {
+                base.Draw();
+            }
+            return;
+        }
+        if (!_node.IsInsideTree())
+        {
+            // A scene change from a Gum event takes the node out of the tree before the frame ends.
             return;
         }
 
@@ -228,7 +249,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     /// <inheritdoc/>
     protected override (int width, int height) GetWindowSize()
     {
-        if (_node == null)
+        if (_node == null || !_node.IsInsideTree())
         {
             return base.GetWindowSize();
         }
@@ -255,19 +276,42 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
         return FormsUtilities.FindVisualOver(_hitTestCursor) != null;
     }
 
+    /// <summary>Whether a control is the current one, not one a second Initialize replaced.</summary>
+    internal bool IsShownBy(GumNode node) => node == _node;
+
     /// <summary>Drops the node when Godot frees it, with its host or at exit.</summary>
-    internal void HandleNodeFreed(GumNode node)
+    internal void HandleNodeFreed()
     {
-        if (node == _node)
+        _node = null;
+        CanvasLayer = null;
+        ReleaseGraphics();
+    }
+
+    /// <summary>Turns Godot's IME on or off. Tests, which run without the engine, replace it.</summary>
+    internal Action<bool> SetImeActive { get; set; } = isActive => DisplayServer.WindowSetImeActive(isActive);
+
+    // Godot has no way to read whether its IME is on.
+    internal SharedTextInput CreateTextInput() => new SharedTextInput(
+        () => SetImeActive(_isImeActive = true),
+        () => SetImeActive(_isImeActive = false),
+        () => _isImeActive);
+
+    /// <summary>
+    /// Turns the IME back on for a focused Gum text box. A Godot text box that had the focus turns it off when it
+    /// loses it, which is after Gum turned it on.
+    /// </summary>
+    internal void RestoreIme()
+    {
+        if (_isImeActive)
         {
-            _node = null;
-            CanvasLayer = null;
-            ReleaseGraphics();
+            SetImeActive(true);
         }
     }
 
     private void ReleaseNode()
     {
+        // A focused control of the UI a second Initialize replaces.
+        InteractiveGue.CurrentInputReceiver = null;
         CanvasLayer?.QueueFree();
         CanvasLayer = null;
         _node = null;
@@ -276,6 +320,10 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
 
     private void ReleaseGraphics()
     {
+        if (SystemManagers.Default != null)
+        {
+            SystemManagers.Default.CanvasOrNull = null;
+        }
         _targetHolder?.Dispose();
         _targetHolder = null;
         // A game that set up SkiaGameRendering itself, for its own drawing, also disposes it.
@@ -289,10 +337,13 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
     private partial Cursor CreateHostCursor()
     {
         HostCursor = new Cursor();
-        if (_node is { } node)
+        HostCursor.SetCursorShape = shape =>
         {
-            HostCursor.SetCursorShape = shape => node.MouseDefaultCursorShape = shape;
-        }
+            if (_node != null)
+            {
+                _node.MouseDefaultCursorShape = shape;
+            }
+        };
         return HostCursor;
     }
 
@@ -301,12 +352,7 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService
         HostKeyboard = new Keyboard();
         if (_node != null)
         {
-            // Godot has no way to read whether its IME is on.
-            bool isImeActive = false;
-            HostKeyboard.StartableTextInput = new SharedTextInput(
-                () => DisplayServer.WindowSetImeActive(isImeActive = true),
-                () => DisplayServer.WindowSetImeActive(isImeActive = false),
-                () => isImeActive);
+            HostKeyboard.StartableTextInput = CreateTextInput();
         }
         return HostKeyboard;
     }

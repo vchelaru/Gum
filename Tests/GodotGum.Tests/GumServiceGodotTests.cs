@@ -4,7 +4,9 @@ using Gum.Forms.Controls;
 using Gum.Input;
 using Gum.Wireframe;
 using Moq;
+using RenderingLibrary;
 using Shouldly;
+using SkiaSharp;
 
 namespace GodotGum.Tests;
 
@@ -54,14 +56,88 @@ public class GumServiceGodotTests : BaseTestClass
         Button button = AddButton();
         cursor.HandleMove(300, 300, isCovered: false);
         GumService.Default.Update(0.016);
-        int rollOns = 0;
-        ((InteractiveGue)button.Visual).RollOn += (_, _) => rollOns++;
+        int events = 0;
+        button.Visual.RollOn += (_, _) => events++;
+        button.Visual.RollOver += (_, _) => events++;
+        button.Visual.RollOverBubbling += (_, _) => events++;
 
         GumService.Default.IsGumAt(110, 110).ShouldBeTrue();
+        GumService.Default.IsGumAt(115, 112).ShouldBeTrue();
 
-        rollOns.ShouldBe(0);
+        events.ShouldBe(0);
         cursor.X.ShouldBe(300);
         cursor.VisualOver.ShouldBeNull();
+    }
+
+    [Fact]
+    public void PressOnAGodotControlInFrontOfGum_ClosesTheDropDown()
+    {
+        Cursor cursor = GumService.Default.HostCursor!;
+        FormsUtilities.SetCursor(cursor);
+        ComboBox comboBox = new ComboBox();
+        comboBox.AddToRoot();
+        comboBox.IsDropDownOpen = true;
+        cursor.HandleMove(300, 300, isCovered: true);
+        GumService.Default.Update(0.016);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+
+        cursor.HandleButton(Godot.MouseButton.Left, true);
+        GumService.Default.Update(0.016);
+
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+        cursor.ReleaseAll();
+    }
+
+    [Fact]
+    public void Draw_AfterTheNodeIsFreed_LeavesTheReleasedCanvasAlone()
+    {
+        SKCanvas? sharedCanvas = SystemManagers.Default.CanvasOrNull;
+        using SKBitmap bitmap = new SKBitmap(800, 600);
+        using SKCanvas canvas = new SKCanvas(bitmap);
+        try
+        {
+            SystemManagers.Default.Canvas = canvas;
+            AddButton();
+            GumService.Default.Update(0.016);
+            GumService.Default.Draw();
+            bitmap.GetPixel(105, 120).Alpha.ShouldBe((byte)255);
+            bitmap.Erase(SKColors.Transparent);
+
+            GumService.Default.HandleNodeFreed();
+            GumService.Default.Update(0.016);
+            GumService.Default.Draw();
+
+            bitmap.GetPixel(105, 120).Alpha.ShouldBe((byte)0);
+        }
+        finally
+        {
+            SystemManagers.Default.CanvasOrNull = sharedCanvas;
+        }
+    }
+
+    [Fact]
+    public void RestoreIme_TurnsItOnOnlyWhileATextBoxUsesIt()
+    {
+        Action<bool> original = GumService.Default.SetImeActive;
+        List<bool> calls = new List<bool>();
+        GumService.Default.SetImeActive = calls.Add;
+        try
+        {
+            SharedTextInput textInput = GumService.Default.CreateTextInput();
+            GumService.Default.RestoreIme();
+            calls.ShouldBeEmpty();
+
+            textInput.StartTextInput();
+            GumService.Default.RestoreIme();
+            textInput.StopTextInput();
+            GumService.Default.RestoreIme();
+
+            calls.ShouldBe(new[] { true, true, false });
+        }
+        finally
+        {
+            GumService.Default.SetImeActive = original;
+        }
     }
 
     [Fact]

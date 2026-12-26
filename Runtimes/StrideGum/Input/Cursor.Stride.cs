@@ -37,7 +37,7 @@ public partial class Cursor : IInputEventListener<MouseWheelEvent>
     }
 
     void IInputEventListener<MouseWheelEvent>.ProcessEvent(MouseWheelEvent inputEvent) =>
-        AddScrollUnits((int)(inputEvent.WheelDelta * ScrollUnitsPerNotch));
+        AddScrollUnits(inputEvent.WheelDelta * ScrollUnitsPerNotch);
 
     /// <summary>
     /// Reads the mouse for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it to

@@ -11,6 +11,9 @@ public partial class Cursor
     /// <summary>Shows a mouse cursor shape while the pointer is over Gum. Null when no Godot node shows Gum.</summary>
     internal Action<Godot.Control.CursorShape>? SetCursorShape { get; set; }
 
+    /// <summary>Whether a Godot control was in front of Gum's UI at the position of the last <c>Activity</c>.</summary>
+    internal bool IsCovered => _mouseState.X == OffUiCoordinate;
+
     internal bool IsAnyButtonDown => _eventButtons != MouseButtonFlags.None;
 
     /// <summary>

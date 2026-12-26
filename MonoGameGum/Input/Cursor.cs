@@ -147,7 +147,7 @@ public partial class Cursor : ICursor
     /// </summary>
     public Func<Vector2, Vector2?>? PositionMapper { get; set; }
 
-    // Where X and Y go when PositionMapper reports the pointer is not over the UI.
+    // Where X and Y go when PositionMapper or the host reports the pointer is not over the UI.
     const int OffUiCoordinate = -1_000_000;
     bool _isOffUi;
 
@@ -857,8 +857,9 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
 
         if(x != null && y != null)
         {
-            Vector2? mapped = new Vector2(x.Value, y.Value);
-            if (PositionMapper != null)
+            // A host passes OffUiCoordinate where something of its own is in front of the UI.
+            Vector2? mapped = x.Value == OffUiCoordinate ? null : new Vector2(x.Value, y.Value);
+            if (PositionMapper != null && mapped != null)
             {
                 mapped = PositionMapper(mapped.Value);
             }
