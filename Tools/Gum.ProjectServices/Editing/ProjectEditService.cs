@@ -498,6 +498,23 @@ public partial class ProjectEditService : IProjectEditService
             {
                 return $"{op}'s \"{property.Name}\" must be an object of variable names and values.";
             }
+            // These would apply without changing anything, or change one instance twice.
+            if (field.Type == EditFieldType.Object && !property.Value.EnumerateObject().Any())
+            {
+                return $"{op}'s \"{property.Name}\" is empty.";
+            }
+            if (field.Type == EditFieldType.StringOrArray && property.Value.ValueKind == JsonValueKind.Array)
+            {
+                List<string> names = property.Value.EnumerateArray().Select(item => item.GetString()!).ToList();
+                if (names.Count == 0)
+                {
+                    return $"{op}'s \"{property.Name}\" is empty.";
+                }
+                if (names.GroupBy(name => name).FirstOrDefault(group => group.Count() > 1) is { } repeated)
+                {
+                    return $"{op}'s \"{property.Name}\" lists \"{repeated.Key}\" twice.";
+                }
+            }
         }
         foreach (EditField required in spec.Required)
         {

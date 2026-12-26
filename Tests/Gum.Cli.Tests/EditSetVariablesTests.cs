@@ -140,6 +140,31 @@ public class EditSetVariablesTests : BaseTestClass
         File.ReadAllText(screenPath).ShouldBe(before);
     }
 
+    [Theory]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": [], "values": { "X": 1 } }""", "\"instance\" is empty")]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": "Play", "values": {} }""", "\"values\" is empty")]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": "Play", "add": {} }""", "\"add\" is empty")]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": ["Play", "Play"], "add": { "X": 1 } }""", "\"instance\" lists \"Play\" twice")]
+    public void OperationThatNamesNothingOrOneInstanceTwice_IsRefused(string operation, string expectedMessage)
+    {
+        string projectPath = CreateMenuProject();
+
+        CliTestHelper result = Edit(projectPath, operation, expectedExitCode: 2);
+
+        result.StandardError.ShouldContain(expectedMessage);
+    }
+
+    [Fact]
+    public void Values_OfAStandardElement_AreSavedInItsDefaultState()
+    {
+        string projectPath = CreateMenuProject();
+
+        Edit(projectPath, """{ "op": "setVariables", "element": "Text", "values": { "FontSize": 30 } }""");
+
+        new ProjectLoader().Load(projectPath).Project!.StandardElements.Single(item => item.Name == "Text")
+            .DefaultState!.GetValue("FontSize").ShouldBe(30);
+    }
+
     [Fact]
     public void AnchorAndDock_SetWhatTheToolsAlignmentTabSets()
     {

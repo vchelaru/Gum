@@ -226,7 +226,7 @@ public class EditStandardElementsTests : BaseTestClass
             .Select(item => item.GetProperty("op").GetString()!)
             .Order()
             .ToArray();
-        standardOps.ShouldBe(new[] { "addCategory", "addState", "clearVariable", "removeCategory", "removeState", "setVariable", "setVariableReferences" });
+        standardOps.ShouldBe(new[] { "addCategory", "addState", "clearVariable", "removeCategory", "removeState", "setVariable", "setVariableReferences", "setVariables" });
     }
 
     [Fact]
