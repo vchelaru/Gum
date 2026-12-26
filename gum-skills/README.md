@@ -22,7 +22,7 @@ assume — then add the topical skills that match your work:
 | Skill | Use it for |
 |-------|-----------|
 | `gum-overview` | What Gum is, project file types, usage modes, project wiring. **Start here.** |
-| `gumcli` | Scaffolding, code generation, validation, and screenshots from the command line. |
+| `gumcli` | Creating, editing, validating, and rendering a project from the command line, and code generation. |
 | `gum-file-format` | Reading and safely hand-editing `.gumx`/`.gusx`/`.gucx`/`.gutx` XML. |
 | `gum-forms-controls` | Buttons, text boxes, lists, panels, and the state/category styling system. |
 | `gum-layout` | Positioning and sizing — units, anchor/dock, stacking. |
