@@ -12,8 +12,9 @@ public partial class Cursor : IDisposable
     // Undoes the host event subscriptions registered with OnDispose.
     private Action? _unsubscribe;
 
-    // Scroll in XNA units (120 per notch) that does not add up to a whole notch yet.
-    private double _partialScrollUnits;
+    // Running scroll total in XNA units (120 per notch), which the shared ScrollWheelChange math
+    // in Cursor.cs expects. Hosts report notches, not totals.
+    private double _scrollWheelUnits;
 
     // The host's touches for this frame, set by ReadHostTouches or the host's SetTouches. Empty for
     // hosts that don't wire touch.
@@ -21,18 +22,10 @@ public partial class Cursor : IDisposable
 
     private const int ScrollUnitsPerNotch = 120;
 
-    // Running scroll total, which the shared ScrollWheelChange math in Cursor.cs expects. It moves by whole
-    // notches because that math drops what a frame has below one.
-    private int ScrollWheelValue { get; set; }
+    // Rounded down, not toward zero, so a whole notch is 120 units from any total.
+    private int ScrollWheelValue => (int)Math.Floor(_scrollWheelUnits);
 
-    // Trackpads and high-resolution wheels report parts of a notch, which add up here over several frames.
-    private void AddScrollUnits(double units)
-    {
-        _partialScrollUnits += units;
-        int notches = (int)(_partialScrollUnits / ScrollUnitsPerNotch);
-        ScrollWheelValue += notches * ScrollUnitsPerNotch;
-        _partialScrollUnits -= notches * ScrollUnitsPerNotch;
-    }
+    private void AddScrollUnits(double units) => _scrollWheelUnits += units;
 
     // Registers the unsubscribe for a host event subscription made when the cursor is attached.
     private void OnDispose(Action unsubscribe) => _unsubscribe += unsubscribe;
