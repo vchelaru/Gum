@@ -33,7 +33,7 @@ TextRuntime.UseFontOversampling = true;
 TextRuntime.UseFontOversampling = true;
 ```
 
-If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. With no creator set, nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `GlobalFontScale` times zoom, smaller than `FontSize` when the zoom is below 1), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. To put these sizes in a `.gumpkg` bundle, see [Fonts No Element Uses](../../cli/pack.md#fonts-no-element-uses). Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
+If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. With no creator set, nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `GlobalFontScale` times zoom, smaller when the zoom is below 1), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. To put these sizes in a `.gumpkg` bundle, see [Fonts No Element Uses](../../cli/pack.md#fonts-no-element-uses). Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
 
 {% hint style="info" %}
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
@@ -61,7 +61,15 @@ Two kinds of text keep their normal font: text with a custom `.fnt` file, which 
 
 The layer matters here. A layer with `LayerCameraSettings.IsInScreenSpace = true`, which is how most HUDs are set up, keeps its own `Zoom` (1 by default) no matter where the camera goes. Text on that layer never builds a new font, which is right, because it never looks zoomed. Only text on a layer that follows the camera zoom is oversampled. See [Layer, LayerCameraSettings](../gum-code-reference/layer.md#layercamerasettings).
 
-## FontSize and FontScale
+## FontSize, GlobalFontScale and FontScale
+
+`GlobalFontScale` works like a font size, with oversampling on or off. A text with `FontSize` 20 at a `GlobalFontScale` of 1.5 is the same as a text with `FontSize` 30: same wrapping, same size, and just as sharp. Texts pick up a new `GlobalFontScale` the next time they are laid out.
+
+This needs a font of that size, from a creator or from `FontCache`. Text without one, such as text with a custom `.fnt` file, stretches its normal font instead.
+
+{% hint style="info" %}
+**As of January 2027:** `GlobalFontScale` picks a font of the scaled size. Before this, it stretched the normal font. Available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 Gum builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom. `FontScale` is not part of that size, so changing `FontScale` never builds a new font, and the text draws its font `FontScale` times larger. Text that should stay sharp sets `FontSize`. Animated text (popups, bounces, scale-ins) sets `FontSize` to the largest size the animation reaches and animates `FontScale` at or below 1.
 
@@ -77,7 +85,7 @@ When you know where a zoom-in will end, such as an animated zoom to a fixed leve
 
 Once the zoom settles, the automatic path builds fonts only if the size of at least one text moved by `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) or more from the font it has. Then every text at that zoom gets a new font.
 
-With a creator that can add glyphs to a font, such as KernSmith's, oversampled text bakes only the characters it shows, at `FontSize` (used to measure) and at the zoomed size (used to draw). Other characters in the font's ranges are added the first time a text shows them. This keeps startup from rasterizing every character in the ranges twice. Characters outside the ranges are still missing.
+With a creator that can add glyphs to a font, such as KernSmith's, oversampled text bakes only the characters it shows, at `FontSize` times `GlobalFontScale` (used to measure) and at the zoomed size (used to draw). Other characters in the font's ranges are added the first time a text shows them. This keeps startup from rasterizing every character in the ranges twice. Characters outside the ranges are still missing.
 
 {% hint style="info" %}
 **As of January 2027:** oversampled fonts bake only the characters their texts show. Before this, both fonts baked every character in the ranges. Available in January 2027, or now if building Gum from source.

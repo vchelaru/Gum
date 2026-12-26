@@ -44,7 +44,7 @@ This is a preview value and does not change your project. Similarly, this value 
 
 Changing the global Font Scale value does the following to Gum elements:
 
-* Text objects have their Font Scale value multiplied by this value. Note that this does not generate new bitmap fonts
+* Text objects show as if their Font Size were multiplied by this value. This adds no font files to your project
 * Objects which are sized according to the size of Text instances (such as the buttons in the screenshot above) are resized appropriately
 * Objects which use `Width Units` of [Absolute Multiplied by Font Scale](gum-elements/general-properties/width-units.md#absolute-multiplied-by-font-scale) or `Height Units` of [Absolute Multiplied by Font Scale](gum-elements/general-properties/height-units.md#absolute-multiplied-by-font-scale) are resized appropriately.
 

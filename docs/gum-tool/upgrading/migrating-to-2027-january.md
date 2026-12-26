@@ -334,7 +334,7 @@ LottieAnimations now play the same way on every platform.
 
 ### Font Oversampling Ignores FontScale
 
-With `TextRuntime.UseFontOversampling` on, Gum now builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom without `FontScale`, so text with a `FontScale` other than 1 draws its glyphs slightly magnified.
+With `TextRuntime.UseFontOversampling` on, Gum now builds the oversampled font without `FontScale`, so text with a `FontScale` other than 1 draws its glyphs slightly magnified.
 
 For text that keeps a fixed `FontScale`, multiply it into `FontSize` and set `FontScale` back to 1.
 
@@ -354,7 +354,15 @@ text.FontSize = 30;
 text.FontScale = 1;
 ```
 
-Animating `FontScale` no longer rebuilds the font every frame. See [FontSize and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-and-fontscale).
+Animating `FontScale` no longer rebuilds the font every frame. See [FontSize and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-globalfontscale-and-fontscale).
+
+### GlobalFontScale Works Like a Font Size
+
+Text at a `GlobalFontScale` other than 1 now uses a font of the scaled size instead of a stretched one, so it is sharp but may wrap a little differently.
+
+Check your screens at each `GlobalFontScale` your game offers. If your game loads its fonts from `FontCache` without a font creator, add a font for each `FontSize` times `GlobalFontScale` with [gumcli fonts](../../cli/fonts.md). Text without a font of that size is still stretched.
+
+See [FontSize, GlobalFontScale and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-globalfontscale-and-fontscale).
 
 ### Oversampled Outlines and Shadow Blur Grow With the Font
 

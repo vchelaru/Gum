@@ -14,7 +14,7 @@ All tool diagnostics go through `Gum.Diagnostics.ToolLog` (`Tools/Gum.Presentati
 - The agent deletes logs older than a month when it reads logs. The tool does not prune them.
 - Logging grows over time: add stages and events whenever they make the picture clearer. Start lines with a searchable prefix (`texture.drop`) and rename prefixes freely.
 - Never log per frame. Logging in shared runtime code (`GumCommon`, `RenderingLibrary`, `MonoGameGum`, other runtimes) is temporary and comes out once the bug is found; tool-side logging stays.
-- For a setting that seems to have no effect or blurry zoomed text, search for `project.open`, `project.setting`, `project.save`, `font.output` and `zoomfont.` (`ProjectSettingLog`, `ToolFontGenerationCallbacks`, `CanvasZoomFontLog`).
+- For a setting that seems to have no effect or blurry zoomed text, search for `project.open`, `project.setting`, `project.save`, `font.output`, `zoomfont.` and, for the canvas text scale, `scalefont.` (`ProjectSettingLog`, `ToolFontGenerationCallbacks`, `CanvasZoomFontLog`).
 - A test reads lines through `ToolLog.Capture` (`CapturedToolLog` in `Gum.Presentation.Tests`), which also works in Release, where CI runs.
 
 ## Where the files are
