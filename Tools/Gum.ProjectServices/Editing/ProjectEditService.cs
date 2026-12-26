@@ -275,9 +275,9 @@ public partial class ProjectEditService : IProjectEditService
                 new EditField("toFront", EditFieldType.Bool), new EditField("toBack", EditFieldType.Bool),
                 new EditField("index", EditFieldType.Integer)), DerivingMovedInstances(_reorder.MoveInstance)),
             ["copyInstance"] = new(Fields(Str("element"), Instances),
-                Fields(Str("toElement"), NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Anchor, Dock, Margin), CopyInstance),
+                Fields(Str("toElement"), NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Multiply, Anchor, Dock, Margin), CopyInstance),
             ["moveInstanceToElement"] = new(Fields(Str("element"), Instances, Str("toElement")),
-                Fields(NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Anchor, Dock, Margin), MoveInstanceToElement),
+                Fields(NewName, Str("parent"), Str("state"), Str("category"), Values, Add, Multiply, Anchor, Dock, Margin), MoveInstanceToElement),
             ["moveState"] = new(Strings("element", "name"), Fields(Str("category"), Str("toCategory"), Str("before"), Str("after"),
                 new EditField("toStart", EditFieldType.Bool), new EditField("toEnd", EditFieldType.Bool)), _reorder.MoveState),
             ["removeScreen"] = new(Strings("name"), None, RemoveScreen),
@@ -699,6 +699,7 @@ public partial class ProjectEditService : IProjectEditService
         object? value = getValue(variableName, type);
         VariableBehindName behind = new VariableBehindName(VariableSave.GetRootName(variableName), instance);
         value = GetStoredFile(project, behind, value, requestedName);
+        RefuseChannelOutOfRange(element, behind, value, requestedName);
 
         if (variableName == DefaultSlotRule.VariableName)
         {
@@ -732,6 +733,24 @@ public partial class ProjectEditService : IProjectEditService
             && HiddenInstanceVariable.GetWhyComputed(element, instance, variableName, requestedName) is { } whyComputed)
         {
             throw new EditException(whyComputed);
+        }
+    }
+
+    // Drawing wraps such a value, and the Variables tab's sliders and color picker cannot give one.
+    private static void RefuseChannelOutOfRange(ElementSave element, VariableBehindName behind, object? value, string requestedName)
+    {
+        if (value is not int channel || (channel >= ColorChannel.Minimum && channel <= ColorChannel.Maximum)
+            || !ColorChannel.IsChannel(behind.RootName))
+        {
+            return;
+        }
+        // A custom variable can have a channel's name.
+        StandardElementSave? standard = behind.Instance == null
+            ? ObjectFinder.Self.GetRootStandardElementSave(element)
+            : ObjectFinder.Self.GetRootStandardElementSave(behind.Instance);
+        if (standard?.DefaultState?.GetVariableSave(behind.RootName) != null)
+        {
+            throw new EditException($"\"{requestedName}\" cannot be {channel}. A color value goes from {ColorChannel.Minimum} to {ColorChannel.Maximum}.");
         }
     }
 

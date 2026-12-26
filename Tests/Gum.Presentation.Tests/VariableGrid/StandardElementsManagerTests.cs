@@ -35,14 +35,15 @@ public class StandardElementsManagerTests : BaseTestClass
         state.Variables.First().PreferredDisplayer.ShouldBe(typeof(GumDisplayers.ColorOperation));
     }
 
-    // FillAlpha / StrokeAlpha / DropshadowAlpha are 0-255 byte channels just like the legacy
-    // Alpha, so they should get the same SliderDisplay with a [0, 255] range rather than a
-    // plain int textbox.
+    // Every color channel is a byte, so it gets a slider with a [0, 255] range rather than a plain int textbox.
     [Theory]
+    [InlineData("Red")]
+    [InlineData("Alpha2")]
     [InlineData("FillAlpha")]
+    [InlineData("FillRed")]
     [InlineData("StrokeAlpha")]
     [InlineData("DropshadowAlpha")]
-    public void SetPreferredDisplayers_AssignsByteRangeSlider_ToAlphaVariables(string variableName)
+    public void SetPreferredDisplayers_AssignsByteRangeSlider_ToColorChannels(string variableName)
     {
         var state = new StateSave();
         state.Variables.Add(new VariableSave { Type = "int", Name = variableName });

@@ -96,7 +96,7 @@ To set the new instance's variables in the same operation, add `values`, `anchor
 - `newName`: One name for each `instance`. Without it, a taken name gets a number.
 - `parent`: An instance, a slot such as `Tabs.ContentPanelInstance`, or `""` for none. Without it, a copy in the same element keeps its parent.
 - `category` and `state`: Copy the values of this state too, like selecting it in the tool. Values from states only stay when the copy is in the same element.
-- `values`, `add`, `anchor`, `dock` and `margin`: Change the copies, as in [setVariables](#setvariables).
+- `values`, `add`, `multiply`, `anchor`, `dock` and `margin`: Change the copies, as in [setVariables](#setvariables).
 
 `edit` prints the new names, and what the copy does not have: values in other states, exposed names and **Is Slot**.
 
@@ -142,7 +142,7 @@ A `SourceFile` of a type Gum cannot show fails. A `Font` can be a font file, and
 Setting a color as one value is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
-A color the tool shows as one row, such as `Color`, `FillColor` or `StrokeColor`, takes a hex value like the row's hex box: `"#5C3E2C"`. It sets the red, green and blue variables. `"#5C3E2C80"` also sets the alpha.
+A color the tool shows as one row, such as `Color`, `FillColor` or `StrokeColor`, takes a hex value like the row's hex box: `"#5C3E2C"`. It sets the red, green and blue variables. `"#5C3E2C80"` also sets the alpha. Each of these variables takes 0 to 255, and another value fails.
 
 ```json
 { "op": "setVariable", "element": "Hud", "name": "Panel.FillColor", "value": "#5C3E2C" }

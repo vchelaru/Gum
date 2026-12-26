@@ -127,6 +127,65 @@ public class EditColorAndMultiplyTests : BaseTestClass
     }
 
     [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "Title.Red", "value": 400 }""", "Title.Red", 400)]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "Title.Green", "value": -5 }""", "Title.Green", -5)]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": "Title", "values": { "Alpha": 256 } }""", "Title.Alpha", 256)]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": "Box", "multiply": { "FillRed": 4 } }""", "Box.FillRed", 396)]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": "Box", "add": { "FillRed": 400 } }""", "Box.FillRed", 499)]
+    [InlineData("""{ "op": "setVariables", "element": "Menu", "instance": "Box", "values": { "StrokeAlpha": 300 } }""", "Box.StrokeAlpha", 300)]
+    [InlineData("""{ "op": "copyInstance", "element": "Menu", "instance": "Box", "newName": "Box2", "multiply": { "FillRed": 4 } }""", "Box2.FillRed", 396)]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "Info.Tint", "value": 400 }""", "Info.Tint", 400)]
+    [InlineData("""{ "op": "setVariable", "element": "Card", "name": "Tint", "value": 400 }""", "Tint", 400)]
+    [InlineData("""{ "op": "setVariable", "element": "Text", "name": "Blue", "value": 400 }""", "Blue", 400)]
+    public void ColorChannel_OutsideItsRange_Fails(string operation, string name, int value)
+    {
+        string projectPath = CreateProject();
+        Edit(projectPath, """
+            { "op": "addComponent", "name": "Card" },
+            { "op": "addInstance", "element": "Card", "name": "Label", "type": "Text" },
+            { "op": "exposeVariable", "element": "Card", "instance": "Label", "variable": "Red", "name": "Tint" },
+            { "op": "addInstance", "element": "Menu", "name": "Info", "type": "Card" },
+            { "op": "addInstance", "element": "Menu", "name": "Box", "type": "Rectangle", "values": { "FillRed": 99 } }
+            """);
+
+        string error = Edit(projectPath, operation, expectedExitCode: 1).StandardError;
+
+        error.ShouldContain($"\"{name}\" cannot be {value}. A color value goes from 0 to 255.");
+    }
+
+    [Fact]
+    public void ColorChannel_TakesBothEndsOfItsRange_AndACustomVariableOfThatNameTakesAnyNumber()
+    {
+        string projectPath = CreateProject();
+
+        Edit(projectPath, """
+            { "op": "setVariables", "element": "Menu", "instance": "Title", "values": { "Red": 0, "Green": 255 } },
+            { "op": "addVariable", "element": "Menu", "name": "Red", "type": "int", "value": 1 },
+            { "op": "setVariable", "element": "Menu", "name": "Red", "value": 400 }
+            """);
+
+        StateSave menu = LoadMenu(projectPath);
+        menu.GetValue("Title.Red").ShouldBe(0);
+        menu.GetValue("Title.Green").ShouldBe(255);
+        menu.GetValue("Red").ShouldBe(400);
+    }
+
+    [Fact]
+    public void Multiply_OnACopy_ChangesTheCopyOnly()
+    {
+        string projectPath = CreateProject();
+
+        Edit(projectPath, """
+            { "op": "setVariable", "element": "Menu", "name": "Play.Width", "value": 100 },
+            { "op": "copyInstance", "element": "Menu", "instance": "Play", "newName": "Wide", "multiply": { "Width": 1.5 } }
+            """);
+
+        StateSave menu = LoadMenu(projectPath);
+        menu.GetValue("Play.Width").ShouldBe(100f);
+        menu.GetValue("Wide.Width").ShouldBe(150f);
+    }
+
+    [Theory]
     [InlineData("""{ "Text": 2 }""", "\"Title.Text\" is not a number, so it cannot be multiplied.")]
     [InlineData("""{ "Width": "2" }""", "\"Title.Width\" cannot be multiplied by \"2\". Use a number, such as 1.2.")]
     [InlineData("""{ "FontSize": 1000000000000 }""", "\"Title.FontSize\" gets too large when it is multiplied by 1000000000000.")]
