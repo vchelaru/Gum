@@ -317,6 +317,24 @@ public class EditSiblingPlaceTests : BaseTestClass, IClassFixture<PreparedProjec
     public void Edit_MoveInstance_SelectsTheTabNowAtTheIndex(bool hasCategory) =>
         EditSelects(hasCategory, """{ "op": "moveInstance", "element": "Page", "name": "I0", "after": "I2" }""", "I2", "J1");
 
+    // The copy goes right behind its source, so the copy of I0 is TA's second tab. That of I1 is the third.
+    [Theory]
+    [InlineData(false, "I0", "I3")]
+    [InlineData(true, "I0", "I3")]
+    [InlineData(false, "I1", "I1")]
+    [InlineData(true, "I1", "I1")]
+    public void Edit_CopyInstance_SelectsTheTabNowAtTheIndex(bool hasCategory, string copied, string expected) =>
+        EditSelects(hasCategory, $$"""{ "op": "copyInstance", "element": "Page", "instance": "{{copied}}", "newName": "I3" }""", expected, "J1");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Edit_MoveInstanceToElement_SelectsTheTabNowAtTheIndex(bool hasCategory) =>
+        EditSelects(hasCategory, """
+            { "op": "addComponent", "name": "Other" },
+            { "op": "moveInstanceToElement", "element": "Page", "instance": "I0", "toElement": "Other" }
+            """, "I2", "J1");
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

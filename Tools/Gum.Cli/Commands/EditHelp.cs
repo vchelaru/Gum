@@ -68,6 +68,15 @@ public static class EditHelp
         text.AppendLine("  margin        Pixels to keep free at the edges that anchor or dock uses.");
         text.AppendLine("  addInstance takes values, anchor, dock and margin too.");
         text.AppendLine();
+        text.AppendLine("Copying and moving instances (copyInstance, moveInstanceToElement):");
+        text.AppendLine("  { \"op\": \"copyInstance\", \"element\": \"Hud\", \"instance\": \"Player\", \"newName\": \"Second\", \"add\": { \"Y\": 40 } }");
+        text.AppendLine("  Children, values and references come along. moveInstanceToElement takes the instance out of its element.");
+        text.AppendLine("  newName       One name for each instance. Without it, a taken name gets a number.");
+        text.AppendLine("  toElement     The Screen or Component to put it in. copyInstance stays in the same one without it.");
+        text.AppendLine("  parent        An instance, a slot (\"Tabs.ContentPanelInstance\"), or \"\" for none.");
+        text.AppendLine("  category, state  Copy the values of this state too. Without them, only the Default state's values are copied.");
+        text.AppendLine("  Both take values, add, anchor, dock and margin too.");
+        text.AppendLine();
         text.AppendLine("Category states:");
         text.AppendLine("  An instance picks a state through the variable <Category>State, so the category Level gives \"LevelState\": \"Low\".");
         text.AppendLine("  All states of a category set the same variables. Setting one in Low also gives Normal the default state's value.");

@@ -38,6 +38,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     private readonly IDispatcher _dispatcher;
     private readonly IWireframeObjectManager _wireframeObjectManager;
     private readonly Lazy<IUndoManager>? _undoManager;
+    private readonly PastedReferenceFinder _pastedReferences;
 
     #endregion
 
@@ -52,6 +53,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         Lazy<IUndoManager>? undoManager = null)
     {
         _undoManager = undoManager;
+        _pastedReferences = new PastedReferenceFinder();
         _guiCommands = guiCommands;
         _wireframeCommands = wireframeCommands;
         _dialogService =  dialogService;
@@ -504,12 +506,8 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         bool didApply = false;
         foreach (StateSave state in states.ToList())
         {
-            VariableReferenceGraph graph = VariableReferenceGraph.GetForState(element, state);
-            List<ReferenceRow> rows = graph.OrderedRows.Concat(graph.CyclicRows)
-                .Where(row => pastedInstances == null || pastedInstances.Any(pasted => row.SourceObject == pasted.Name ||
-                    row.Reads.Any(read => read.StartsWith(pasted.Name + ".", StringComparison.Ordinal))))
-                .ToList();
-            if (rows.Count == 0)
+            List<EditedMember> edits = _pastedReferences.Find(element, state, pastedInstances);
+            if (edits.Count == 0)
             {
                 continue;
             }
@@ -521,14 +519,6 @@ public class VariableReferenceLogic : IVariableReferenceLogic
                 didApply = true;
             }
 
-            List<EditedMember> edits = rows.Select(row => row.SourceObject).Distinct()
-                .Select(owner => new EditedMember(
-                    string.IsNullOrEmpty(owner) ? null : element.GetInstance(owner),
-                    "VariableReferences",
-                    string.IsNullOrEmpty(owner) ? "VariableReferences" : owner + ".VariableReferences",
-                    // A pasted instance had no rows here before.
-                    OldReferenceRows: pastedInstances?.Any(pasted => pasted.Name == owner) == true ? Array.Empty<string>() : null))
-                .ToList();
             RunStateWideReaction(element, state, VariableReferenceCascade.SnapshotValues(state), edits, trySave: true, isFullCommit: true);
         }
 
