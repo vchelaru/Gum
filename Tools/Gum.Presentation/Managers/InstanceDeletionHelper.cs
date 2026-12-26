@@ -22,7 +22,6 @@ public class InstanceDeletionHelper
     private readonly IWireframeCommands _wireframeCommands;
     private readonly IFileCommands _fileCommands;
     private readonly IInstanceChildDetacher _childDetacher;
-    private readonly InstanceRemovalRule _removalRule;
 
     public InstanceDeletionHelper(
         IDeleteLogic deleteLogic,
@@ -36,7 +35,6 @@ public class InstanceDeletionHelper
         _fileCommands = fileCommands;
         // Pure data logic shared with gumcli; no tool state, so the helper owns one.
         _childDetacher = new InstanceChildDetacher();
-        _removalRule = new InstanceRemovalRule();
     }
 
     /// <summary>
@@ -55,12 +53,9 @@ public class InstanceDeletionHelper
             item.SetsValue &&
             item.Value != null &&
             item.Value is string asString &&
-            IsInstanceOrInside(asString, instanceName) &&
+            InstanceChildren.IsInstanceOrInside(asString, instanceName) &&
             item.GetRootName() == "Parent");
     }
-
-    private static bool IsInstanceOrInside(string parentPath, string instanceName) =>
-        parentPath == instanceName || parentPath.StartsWith(instanceName + ".", StringComparison.Ordinal);
 
     /// <summary>
     /// Checks if any instance in the collection has child instances.
@@ -76,40 +71,7 @@ public class InstanceDeletionHelper
     /// </summary>
     public InstanceSave[] GetChildrenOf(InstanceSave? instance)
     {
-        if (instance?.ParentContainer == null)
-            return System.Array.Empty<InstanceSave>();
-
-        var container = instance.ParentContainer;
-        var defaultState = container.DefaultState;
-
-        if (defaultState == null)
-            return System.Array.Empty<InstanceSave>();
-
-        var variablesUsingInstanceAsParent = defaultState.Variables
-            .Where(item =>
-                item.Value is string asString &&
-                IsInstanceOrInside(asString, instance.Name) &&
-                item.SetsValue &&
-                item.GetRootName() == "Parent");
-
-        var instanceNames = variablesUsingInstanceAsParent
-            .Select(item => item.SourceObject)
-            .Distinct()
-            .ToArray();
-
-        List<InstanceSave> instanceSaveList = new List<InstanceSave>();
-
-        foreach (var instanceName in instanceNames)
-        {
-            var childInstance = container.GetInstance(instanceName);
-
-            if (childInstance != null)
-            {
-                instanceSaveList.Add(childInstance);
-            }
-        }
-
-        return instanceSaveList.ToArray();
+        return instance == null ? Array.Empty<InstanceSave>() : InstanceChildren.GetChildren(instance);
     }
 
     /// <summary>
@@ -135,31 +97,13 @@ public class InstanceDeletionHelper
     /// </summary>
     public void RecursivelyDeleteChildrenOf(InstanceSave? instance)
     {
-        if (instance != null)
+        if (instance?.ParentContainer is not { } parentContainer)
         {
-            RecursivelyDeleteChildrenOf(instance, new HashSet<InstanceSave> { instance });
-        }
-    }
-
-    // A saved project can hold Parents that form a loop, so an instance already visited is not deleted again.
-    private void RecursivelyDeleteChildrenOf(InstanceSave instance, HashSet<InstanceSave> visited)
-    {
-        if (instance.ParentContainer == null)
             return;
+        }
 
-        var childrenOfInstance = GetChildrenOf(instance);
-        var parentContainer = instance.ParentContainer;
-
-        foreach (var child in childrenOfInstance)
+        foreach (InstanceSave child in InstanceChildren.GetRemovableDescendants(instance))
         {
-            if (!visited.Add(child) || _removalRule.GetWhyCannotRemove(child) != null)
-            {
-                continue;
-            }
-
-            // we want to do this bottom up, so go recursively first.
-            RecursivelyDeleteChildrenOf(child, visited);
-
             // This child may have been removed by the main Delete command. If so, then no need
             // to do a full removal, just remove references to it:
             if (parentContainer.Instances.Contains(child))

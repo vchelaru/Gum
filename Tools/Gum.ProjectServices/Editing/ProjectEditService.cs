@@ -272,7 +272,7 @@ public partial class ProjectEditService : IProjectEditService
             ["duplicateComponent"] = new(Strings("name", "newName"), None, DuplicateComponent),
             ["addBehavior"] = new(Strings("element", "behavior"), None, AddBehavior),
             ["removeBehavior"] = new(Strings("element", "behavior"), None, RemoveBehavior),
-            ["removeInstance"] = new(Strings("element", "name"), None, DerivingMovedInstances(RemoveInstance)),
+            ["removeInstance"] = new(Strings("element", "name"), Fields(new EditField("withChildren", EditFieldType.Bool)), DerivingMovedInstances(RemoveInstance)),
             ["removeState"] = new(Strings("element", "name"), Strings("category"), RemoveState, StandardElements: true),
             ["removeCategory"] = new(Strings("element", "name"), None, RemoveCategory, StandardElements: true),
             ["removeVariable"] = new(Strings("element", "name"), None, RemoveVariable),
@@ -933,7 +933,15 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException(whyNot);
         }
 
-        // The tool's default "Delete only parent(s)": children move up to the removed instance's parent.
+        // "Delete parent and children" in the tool. Without it, children move up to the removed instance's parent.
+        if (GetOptionalBool(operation, "withChildren"))
+        {
+            foreach (InstanceSave child in InstanceChildren.GetRemovableDescendants(instance))
+            {
+                _instanceRemoval.RemoveInstance(child, element);
+                _inheritanceSync.RemoveInstance(element, child);
+            }
+        }
         _instanceRemoval.RemoveInstance(instance, element);
         _inheritanceSync.RemoveInstance(element, instance);
     }

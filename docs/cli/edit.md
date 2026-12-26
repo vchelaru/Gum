@@ -55,6 +55,10 @@ When `baseType` is a component, the new component gets a copy of each of its ins
 
 ### duplicateScreen and duplicateComponent
 
+{% hint style="info" %}
+`duplicateScreen` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ```json
 { "op": "duplicateScreen", "name": "Menu", "newName": "PauseMenu" }
 { "op": "duplicateComponent", "name": "Controls/Counter", "newName": "Controls/CounterCopy" }
@@ -100,6 +104,10 @@ A variable that a component hides from its instances, such as `RadioButtonCatego
 A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
 
 Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name. A units variable takes only its own axis' units: `YUnits` takes `PixelsFromTop`, not `PixelsFromLeft`.
+
+{% hint style="info" %}
+Setting `Points` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 A Polygon's `Points` takes a list of points, at least four, and the last repeats the first to close the outline. `edit` says so when the outline is left open.
 
@@ -214,11 +222,16 @@ Takes the behavior off a Component. Like unchecking it in the **Behaviors** tab,
 
 ### removeInstance
 
+{% hint style="info" %}
+`withChildren` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ```json
 { "op": "removeInstance", "element": "Hud", "name": "Panel" }
+{ "op": "removeInstance", "element": "Hud", "name": "Panel", "withChildren": true }
 ```
 
-Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**, and children in one of its slots (`Panel.Slot`) lose their `Parent`. An instance defined in a base element cannot be removed.
+Removes the instance and every variable that sets or names it. Its children move to the instance's own parent, like the tool's default **Delete only parent(s)**, and children in one of its slots (`Panel.Slot`) lose their `Parent`. `"withChildren": true` removes everything inside it too, like **Delete parent and children**. An instance defined in a base element cannot be removed, and one inside a removed instance stays with its children.
 
 Each component that derives from `element` changes the same way.
 
