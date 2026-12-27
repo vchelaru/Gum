@@ -63,6 +63,64 @@ public class ShapeConstructorDefaultsTests : RegistrationIsolatedTest
         AssertSeeded(fill);
     }
 
+    // A setter pushes every value PreRender resolves, so a slot still holding its own default would change
+    // when an unrelated value is set (StandardDefaultDelta then keeps a variable the constructor already holds).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Circle_NewOrCloned_HoldsWhatPreRenderPushes(bool isClone)
+    {
+        CircleRuntime sut = new();
+        if (isClone)
+        {
+            sut.StrokeWidth = 6;
+            sut.StrokeDashLength = 5;
+            sut.StrokeGapLength = 4;
+            sut.IsAntialiased = false;
+            sut = (CircleRuntime)sut.Clone();
+        }
+        Circle fill = (Circle)sut.RenderableComponent;
+        Circle stroke = (Circle)fill.Children[0];
+        string before = Describe(fill) + fill.FillRadiusInset + Describe(stroke);
+
+        sut.PreRender();
+
+        before.ShouldBe(Describe(fill) + fill.FillRadiusInset + Describe(stroke));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rectangle_NewOrCloned_HoldsWhatPreRenderPushes(bool isClone)
+    {
+        RectangleRuntime sut = new();
+        if (isClone)
+        {
+            sut.StrokeWidth = 6;
+            sut.StrokeDashLength = 5;
+            sut.StrokeGapLength = 4;
+            sut.IsAntialiased = false;
+            sut.CornerRadius = 7;
+            sut.CustomRadiusTopLeft = 9;
+            sut = (RectangleRuntime)sut.Clone();
+        }
+        RoundedRectangle fill = (RoundedRectangle)sut.RenderableComponent;
+        RoundedRectangle stroke = (RoundedRectangle)fill.Children[0];
+        string before = Describe(fill) + DescribeCorners(fill) + Describe(stroke) + DescribeCorners(stroke);
+
+        sut.PreRender();
+
+        before.ShouldBe(Describe(fill) + DescribeCorners(fill) + Describe(stroke) + DescribeCorners(stroke));
+    }
+
+    static string Describe(RenderableShapeBase slot) =>
+        $"[{slot.Width}x{slot.Height} stroke {slot.StrokeWidth} dash {slot.StrokeDashLength}/{slot.StrokeGapLength} " +
+        $"aa {slot.IsAntialiased} alpha {slot.StrokeAlphaScale}]";
+
+    static string DescribeCorners(RoundedRectangle slot) =>
+        $"[corners {slot.CornerRadius} {slot.CustomRadiusTopLeft} {slot.CustomRadiusTopRight} " +
+        $"{slot.CustomRadiusBottomLeft} {slot.CustomRadiusBottomRight} inset {slot.FillInset}]";
+
     static void AssertRuntimeDropshadow(Color color, int alpha, float offsetX, float offsetY, float blur, bool hasDropshadow)
     {
         color.ShouldBe(new Color(0, 0, 0, 255));

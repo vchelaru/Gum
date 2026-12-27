@@ -1757,6 +1757,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         // onto the freshly-built slots too. See CircleRuntime.Clone for the full rationale.
         toReturn._gradientState.PushAll(toReturn._fill as IGradientedRenderable, toReturn._stroke as IGradientedRenderable, toReturn._isFilled, toReturn._fillColor, toReturn._strokeColor);
         toReturn._dropshadowState.PushAll(toReturn._fill as IDropshadowRenderable, toReturn._stroke as IDropshadowRenderable, toReturn._isFilled);
+        toReturn.PushPreRenderValues();
         // base.Clone cleared the clone's handlers.
         toReturn.SizeChanged += PushSizeToStrokeHandler;
         return toReturn;
@@ -2095,7 +2096,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
             // produces a visible shadow without further setup.
             _dropshadowState.SeedConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
-            PushSizeToStroke();
+            PushPreRenderValues();
             SizeChanged += PushSizeToStrokeHandler;
 #elif SKIA
             // Issue #2814: two-slot fill+stroke composition for Skia (mirrors the CircleRuntime

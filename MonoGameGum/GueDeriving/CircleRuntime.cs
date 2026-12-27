@@ -1453,6 +1453,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         {
             toReturn._stroke.Radius = toReturn._fill.Radius;
         }
+        toReturn.PushPreRenderValues();
         // base.Clone cleared the clone's handlers.
         toReturn.SizeChanged += PushSizeToStrokeHandler;
 
@@ -1947,10 +1948,9 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             // setup. Issue #2797.
             _dropshadowState.SeedConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
-            // Mirror initial size to the stroke renderable when it's a child of fill — see
-            // SyncStrokeSize comment in PreRender. Layout pushed Width/Height to fill but not
-            // through to stroke (it's not a GraphicalUiElement, doesn't auto-track its parent).
-            PushSizeToStroke();
+            // Layout pushed Width/Height to the fill only. The rest goes with it, so the slots hold what the setters
+            // and PreRender push and setting one value later changes nothing else.
+            PushPreRenderValues();
             SizeChanged += PushSizeToStrokeHandler;
 #else
             var circle = new ContainedCircleType();
