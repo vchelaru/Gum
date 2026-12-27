@@ -988,6 +988,7 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
         RectangleRuntime sut = new();
         sut.IsFilled = false;
         sut.HasDropshadow = true;
+        sut.StrokeWidth = 3; // the slot holds 2: Apos adds 1 px of antialiasing
 
         sut.SetProperty("DropshadowOffsetX", 19f);
         sut.SetProperty("DropshadowOffsetY", 11f);
@@ -997,7 +998,7 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
         RoundedRectangle stroke = (RoundedRectangle)fill.Children[0];
         stroke.DropshadowOffsetX.ShouldBe(19f);
         stroke.DropshadowOffsetY.ShouldBe(11f);
-        // #7292: blur + StrokeWidth / 2 = 4 for a thin stroke (was blur: 3).
+        // #7292: blur + the slot's StrokeWidth / 2 = 4 (was blur: 3).
         stroke.GetShadowAntiAliasSize(cameraZoom: 1f).ShouldBe(4);
     }
 
