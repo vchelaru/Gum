@@ -62,6 +62,27 @@ public class TouchTextInputBrowserTests : IClassFixture<GumBrowserFixture>
     });
 
     [Fact]
+    public Task Composition_EndsWhenTheGameOrMaxLengthChangesTheText() => WithPageAsync(async page =>
+    {
+        ICDPSession session = await page.Context.NewCDPSessionAsync(page);
+        await TapAsync(page, "TextBox1");
+        await ComposeAsync(session, "cat");
+        await WaitForTextAsync(page, "TextBox1", "cat");
+        await page.GumSetAsync("TextBox1.TextInstance", "Text", "");
+        await WaitForFieldAsync(page, "");
+        await ComposeAsync(session, "d");
+        await WaitForTextAsync(page, "TextBox1", "d");
+        await WaitForFieldAsync(page, "d");
+
+        await TapAsync(page, "PasswordBox");
+        await ComposeAsync(session, "abcdefgh");
+        await WaitForFieldAsync(page, "abcdef");
+        await page.Keyboard.PressAsync("Backspace");
+        await WaitForTextAsync(page, "PasswordBox", "*****");
+        await WaitForFieldAsync(page, "abcde");
+    });
+
+    [Fact]
     public Task Selection_ShowsInTheGame_AndTypingReplacesIt() => WithPageAsync(async page =>
     {
         await TapAsync(page, "TextBox1");

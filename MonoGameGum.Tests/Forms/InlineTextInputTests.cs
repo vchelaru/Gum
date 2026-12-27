@@ -51,19 +51,122 @@ public class InlineTextInputTests : BaseTestClass
     }
 
     [Fact]
-    public void CopyToField_ShouldWriteBackWhatMaxLengthCut_AfterCompositionEnds()
+    public void Composing_ShouldKeepTheField_WhileTheTextBoxTakesTheWord()
+    {
+        TextBox textBox = Open(new TextBox());
+        FakeField field = _fields[0];
+        field.IsComposing = true;
+
+        foreach (string text in new[] { "に", "にほ", "にほん", "日本" })
+        {
+            Type(field, textBox, text);
+            textBox.Text.ShouldBe(text);
+        }
+        // The game moves the caret, which does not change the word.
+        textBox.CaretIndex = 0;
+        _input.CopyToField(textBox);
+
+        field.WriteCount.ShouldBe(0, "writing would cut the composition short");
+    }
+
+    [Fact]
+    public void Composing_ShouldNotBringBackText_TheGameReplaced()
+    {
+        TextBox textBox = Open(new TextBox());
+        FakeField field = _fields[0];
+        field.IsComposing = true;
+        Type(field, textBox, "cat");
+
+        textBox.Text = "";
+        _input.CopyToField(textBox);
+        field.State.Text.ShouldBe("");
+        Type(field, textBox, "d");
+        textBox.Text.ShouldBe("d");
+
+        // The same, with the letter typed before the field got the game's text.
+        textBox.Text = "";
+        Type(field, textBox, "de");
+        textBox.Text.ShouldBe("e");
+        field.State.Text.ShouldBe("e");
+    }
+
+    [Fact]
+    public void Composing_ShouldTakeOutOfTheField_WhatMaxLengthCut()
     {
         TextBox textBox = Open(new TextBox { MaxLength = 3 });
         FakeField field = _fields[0];
         field.IsComposing = true;
+
         Type(field, textBox, "abcde");
-
         textBox.Text.ShouldBe("abc");
-        field.State.Text.ShouldBe("abcde", "writing would cancel the composition");
-
-        field.IsComposing = false;
-        _input.CopyToField(textBox);
         field.State.Text.ShouldBe("abc");
+
+        Type(field, textBox, field.State.Text.Substring(0, 2));
+        textBox.Text.ShouldBe("ab");
+    }
+
+    [Fact]
+    public void Composing_ShouldTakeOutOfTheField_WhatPreviewTextInputRejected()
+    {
+        TextBox textBox = Open(new TextBox());
+        textBox.PreviewTextInput += (_, args) => args.Handled = !Regex.IsMatch(args.Text, "^[0-9]+$");
+        FakeField field = _fields[0];
+        field.IsComposing = true;
+
+        Type(field, textBox, field.State.Text + "a");
+        Type(field, textBox, field.State.Text + "5");
+
+        textBox.Text.ShouldBe("5");
+        field.State.Text.ShouldBe("5");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void Disabling_ShouldStopTyping(bool isPassword, bool disablesParent)
+    {
+        TextBoxBase control = isPassword ? new PasswordBox() : new TextBox();
+        StackPanel panel = new StackPanel();
+        panel.AddChild(control);
+        _input.Open(control);
+        control.IsFocused = true;
+        FakeField field = _fields[0];
+        Type(field, control, "ab");
+
+        if (disablesParent)
+        {
+            // The control keeps focus.
+            panel.IsEnabled = false;
+        }
+        else
+        {
+            control.IsEnabled = false;
+        }
+        Type(field, control, "abc");
+
+        (control is PasswordBox passwordBox ? passwordBox.Password : ((TextBox)control).Text).ShouldBe("ab");
+        field.IsRemoved.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Emoji_ShouldBeTypedAndDeletedWhole()
+    {
+        TextBox textBox = Open(new TextBox { MaxLength = 3 });
+        FakeField field = _fields[0];
+
+        Type(field, textBox, "a😀");
+        textBox.Text.ShouldBe("a😀");
+        textBox.CaretIndex.ShouldBe(3);
+
+        Type(field, textBox, "a");
+        textBox.Text.ShouldBe("a");
+
+        // The second half would not fit.
+        Type(field, textBox, "ab😀");
+        textBox.Text.ShouldBe("ab");
+        field.State.Text.ShouldBe("ab");
     }
 
     [Fact]
@@ -217,14 +320,14 @@ public class InlineTextInputTests : BaseTestClass
         return textBox;
     }
 
-    private void Type(FakeField field, TextBox textBox, string text)
+    private void Type(FakeField field, TextBoxBase textBox, string text)
     {
         field.State = new InlineTextState(text, text.Length, text.Length, IsBackward: false);
         Sync(field, textBox);
     }
 
     // One frame after the player changed the field.
-    private void Sync(FakeField field, TextBox textBox)
+    private void Sync(FakeField field, TextBoxBase textBox)
     {
         field.IsChanged = true;
         _input.CopyToControl(textBox);
@@ -237,6 +340,7 @@ public class InlineTextInputTests : BaseTestClass
         public bool IsChanged { get; set; }
         public bool IsRemoved { get; private set; }
         public bool IsComposing { get; set; }
+        public int WriteCount { get; private set; }
 
         public InlineTextState? ReadChange()
         {
@@ -245,7 +349,12 @@ public class InlineTextInputTests : BaseTestClass
             return change;
         }
 
-        public void Write(InlineTextState state) => State = state;
+        public void Write(InlineTextState state)
+        {
+            State = state;
+            WriteCount++;
+        }
+
         public void PlaceOver(GraphicalUiElement visual) { }
         public void Remove() => IsRemoved = true;
     }

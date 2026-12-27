@@ -2183,7 +2183,7 @@ public abstract class TextBoxBase :
         string oldFieldText = ToInlineLineBreaks(text);
         if (state.Text != oldFieldText)
         {
-            (int start, int oldEnd, string inserted) = GetChange(oldFieldText, state.Text);
+            (int start, int oldEnd, string inserted) = GetInlineChange(oldFieldText, state.Text);
             if (inserted.Length > 0 && !AcceptsInlineInsertion(inserted))
             {
                 return;
@@ -2224,7 +2224,7 @@ public abstract class TextBoxBase :
     private protected virtual bool AcceptsInlineInsertion(string inserted) => true;
 
     // The part of the old text that was replaced, and what replaced it.
-    private static (int Start, int OldEnd, string Inserted) GetChange(string oldText, string newText)
+    internal static (int Start, int OldEnd, string Inserted) GetInlineChange(string oldText, string newText)
     {
         int shorter = System.Math.Min(oldText.Length, newText.Length);
         int start = 0;

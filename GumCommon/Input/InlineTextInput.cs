@@ -18,7 +18,7 @@ internal interface IInlineTextField
 {
     /// <summary>
     /// Whether the player is in the middle of composing a word (Japanese, or any word on an Android keyboard).
-    /// Writing to the field then would cancel the composition.
+    /// Writing to the field then ends the composition.
     /// </summary>
     bool IsComposing { get; }
 
@@ -74,7 +74,7 @@ internal sealed class InlineTextInput : INativeTextInput
     /// <summary>The control got focus. Opens a field if the control asks for one on any focus.</summary>
     public void HandleGotFocus(TextBoxBase control)
     {
-        if (_control != control && !control.IsReadOnly)
+        if (_control != control && control.CanOpenInlineTextInput)
         {
             Open(control);
         }
@@ -106,14 +106,35 @@ internal sealed class InlineTextInput : INativeTextInput
             return;
         }
 
-        if (control.IsReadOnly)
+        if (!control.CanOpenInlineTextInput)
         {
             Close();
         }
         else if (_field!.ReadChange() is { } typed && typed != _synced)
         {
+            InlineTextState before = _synced;
             _synced = typed;
-            control.ApplyInlineText(typed);
+            InlineTextState current = control.InlineText;
+            if (current.Text == before.Text)
+            {
+                control.ApplyInlineText(typed);
+            }
+            else
+            {
+                InsertTyped(control, current, before.Text, typed.Text);
+            }
+        }
+    }
+
+    // The game replaced the text after the last copy, so only what was typed since then goes in, at the caret.
+    private static void InsertTyped(TextBoxBase control, InlineTextState current, string oldFieldText, string newFieldText)
+    {
+        (_, _, string inserted) = TextBoxBase.GetInlineChange(oldFieldText, newFieldText);
+        if (inserted.Length > 0)
+        {
+            string text = current.Text.Remove(current.Start, current.End - current.Start).Insert(current.Start, inserted);
+            int caret = current.Start + inserted.Length;
+            control.ApplyInlineText(new InlineTextState(text, caret, caret, IsBackward: false));
         }
     }
 
@@ -126,13 +147,9 @@ internal sealed class InlineTextInput : INativeTextInput
         }
 
         _field!.PlaceOver(control.Visual);
-        if (_field.IsComposing)
-        {
-            return;
-        }
-
         InlineTextState current = control.InlineText;
-        if (current != _synced)
+        // A composition goes on while both hold the same text. Text the control does not have must not stay in the field.
+        if (current != _synced && (!_field.IsComposing || current.Text != _synced.Text))
         {
             _synced = current;
             _field.Write(current);
