@@ -57,16 +57,19 @@ public class ClipboardBrowserTests : IClassFixture<GumBrowserFixture>
     }
 
     [Fact]
-    public async Task CopyAndPaste_ClipboardPermissionRefused_KeepsTheGameRunning()
+    public async Task ClipboardPermissionRefused_CutKeepsTheTextAndTheGameKeepsRunning()
     {
         // Granting no permission refuses all of them.
         IPage page = await OpenPageAsync();
         try
         {
-            Assert.Equal("denied", await page.EvaluateAsync<string>(
-                "async () => (await navigator.permissions.query({ name: 'clipboard-read' })).state"));
+            foreach (string permission in new[] { "clipboard-read", "clipboard-write" })
+            {
+                Assert.Equal("denied", await page.EvaluateAsync<string>(
+                    "async name => (await navigator.permissions.query({ name })).state", permission));
+            }
 
-            await AssertCopyAndPasteDoNothingAsync(page);
+            await AssertClipboardKeysDoNothingAsync(page);
         }
         finally
         {
@@ -76,14 +79,14 @@ public class ClipboardBrowserTests : IClassFixture<GumBrowserFixture>
 
     // A page served over plain http from another computer has no navigator.clipboard.
     [Fact]
-    public async Task CopyAndPaste_PageHasNoClipboard_KeepsTheGameRunning()
+    public async Task PageHasNoClipboard_CutKeepsTheTextAndTheGameKeepsRunning()
     {
         IPage page = await OpenPageAsync();
         try
         {
             await page.EvaluateAsync("() => Object.defineProperty(navigator, 'clipboard', { value: undefined })");
 
-            await AssertCopyAndPasteDoNothingAsync(page);
+            await AssertClipboardKeysDoNothingAsync(page);
         }
         finally
         {
@@ -91,22 +94,26 @@ public class ClipboardBrowserTests : IClassFixture<GumBrowserFixture>
         }
     }
 
-    async Task AssertCopyAndPasteDoNothingAsync(IPage page)
+    async Task AssertClipboardKeysDoNothingAsync(IPage page)
     {
         await TypeAndSelectAllAsync(page, "hello");
         await page.Keyboard.PressAsync("Control+c");
+        await WaitForFramesAsync(page, 10);
+        await page.Keyboard.PressAsync("Control+x");
+        await WaitForFramesAsync(page, 10);
         await ClickAsync(page, "TextBox2");
         await page.Keyboard.TypeAsync("a");
         await WaitForTextAsync(page, "TextBox2", "a");
 
         // Twice, because a failed read must not break the next one.
         await page.Keyboard.PressAsync("Control+v");
-        await Task.Delay(300);
+        await WaitForFramesAsync(page, 10);
         await page.Keyboard.PressAsync("Control+v");
-        await Task.Delay(300);
+        await WaitForFramesAsync(page, 10);
 
         await page.Keyboard.TypeAsync("b");
         await WaitForTextAsync(page, "TextBox2", "ab");
+        Assert.Equal("hello", await page.GumGetTextAsync("TextBox1.TextInstance", "Text"));
         Assert.Empty(_pageErrors);
     }
 
@@ -141,8 +148,15 @@ public class ClipboardBrowserTests : IClassFixture<GumBrowserFixture>
         await page.WaitForFunctionAsync("n => window.gumAutomation.focused() === n", name,
             new PageWaitForFunctionOptions { Timeout = 5000 });
         // The press and release play out one per frame; text typed while the button is held gets selected.
-        await Task.Delay(500);
+        await WaitForFramesAsync(page, 3);
+        await page.WaitForFunctionAsync("() => !window.gumAutomation.cursor().primaryDown", null,
+            new PageWaitForFunctionOptions { Timeout = 5000 });
     }
+
+    // The game runs once per browser frame.
+    static Task WaitForFramesAsync(IPage page, int count) =>
+        page.EvaluateAsync(
+            "async count => { for (let i = 0; i < count; i++) await new Promise(done => requestAnimationFrame(done)); }", count);
 
     Task WaitForTextAsync(IPage page, string textBox, string expected) =>
         WaitForAsync(() => page.GumGetTextAsync(textBox + ".TextInstance", "Text"), expected, textBox + " text");

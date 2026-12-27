@@ -28,9 +28,18 @@ public class ClipboardImplementationTests : BaseTestClass
         // What a missing navigator.clipboard does: the call itself throws, before there is a task.
         public bool ThrowsBeforeTask;
         public int WriteAttempts;
+        // The next read finishes when this does.
+        public TaskCompletionSource<string?>? HeldRead;
 
-        public Task<string?> GetTextAsync(CancellationToken cancellation = default) =>
-            Refuse() is { } refused ? Task.FromException<string?>(refused) : Task.FromResult<string?>(Text);
+        public Task<string?> GetTextAsync(CancellationToken cancellation = default)
+        {
+            if (HeldRead is { } held)
+            {
+                HeldRead = null;
+                return held.Task;
+            }
+            return Refuse() is { } refused ? Task.FromException<string?>(refused) : Task.FromResult<string?>(Text);
+        }
 
         public Task SetTextAsync(string text, CancellationToken cancellation = default)
         {
@@ -96,6 +105,34 @@ public class ClipboardImplementationTests : BaseTestClass
         clipboard.IsRefused = false;
         clipboard.ThrowsBeforeTask = false;
         (await ReadAsync()).ShouldBe("hello");
+    }
+
+    [Fact]
+    public async Task GetText_EarlierReadNeverFinishes_TheNextReadWorksAndTheLateResultIsDropped()
+    {
+        TaskCompletionSource<string?> held = new TaskCompletionSource<string?>();
+        FakeClipboard clipboard = new FakeClipboard { Text = "new", HeldRead = held };
+        Use(clipboard, isInjected: true);
+        int lateCallbacks = 0;
+        ClipboardImplementation.GetText(() => lateCallbacks++).ShouldBeNull();
+        await WaitUntilAsync(() => clipboard.HeldRead == null);
+
+        (await ReadAsync()).ShouldBe("new");
+
+        held.SetResult("old");
+        await Task.Delay(100);
+        lateCallbacks.ShouldBe(0);
+        (await ReadAsync()).ShouldBe("new");
+    }
+
+    // The read starts on another thread.
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 1000 && !condition(); i++)
+        {
+            await Task.Delay(5);
+        }
+        condition().ShouldBeTrue();
     }
 
     [Theory]
