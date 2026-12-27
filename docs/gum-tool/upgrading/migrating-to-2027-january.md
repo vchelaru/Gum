@@ -429,6 +429,10 @@ This matches the other platforms, and raylib rectangles without a `CornerRadius`
 
 A `RectangleRuntime` with a `CornerRadius` now has round corners when its fill is a gradient or its outline is dashed. Before, those corners were square. Set `CornerRadius` to `0` to keep them square.
 
+### Outlines Cast an Outline as Shadow
+
+A `RectangleRuntime` or `CircleRuntime` with an outline and no fill now casts the shadow of its outline when `DropshadowBlur` is `0`. Before, that shadow was a filled shape. The shadow of a dashed outline is now dashed, with or without blur.
+
 ## States
 
 ### Empty Nullable Variables Set Null
@@ -480,6 +484,83 @@ Visible = !(IsBusy && IsReady)
 ```
 
 This makes a row give the value C# gives. See [Variable References](../gum-elements/general-properties/variable-references.md).
+
+## Shapes
+
+### ArcRuntime No Longer Derives From AposShapeRuntime
+
+`ArcRuntime` moved from the `Gum.Shapes` package to the core Gum package on MonoGame and KNI, and it no longer derives from `AposShapeRuntime`, so a cast from one to the other no longer compiles.
+
+Update the core Gum package and `Gum.Shapes` to the same version together, and use `ArcRuntime` where the code used `AposShapeRuntime` for an arc.
+
+❌ Old:
+
+```csharp
+// Initialize
+var arc = (AposShapeRuntime)screen.GetGraphicalUiElementByName("ArcInstance");
+arc.Color = Color.Red;
+```
+
+✅ New:
+
+```csharp
+// Initialize
+var arc = (ArcRuntime)screen.GetGraphicalUiElementByName("ArcInstance");
+arc.Color = Color.Red;
+```
+
+This lets a game draw an [ArcRuntime](../../code/standard-visuals/arcruntime.md) without `Gum.Shapes`.
+
+A class derived from `ArcRuntime` no longer has `ContainedRenderable` or `SetContainedShape`. Set the arc's own properties, which have the same names, and replace `SetContainedShape` with `SetContainedObject`, passing an object that implements `IArcRenderable`.
+
+❌ Old:
+
+```csharp
+public class ProgressArc : ArcRuntime
+{
+    public void ShowDone()
+    {
+        ContainedRenderable.Color = Color.Green;
+    }
+}
+```
+
+✅ New:
+
+```csharp
+public class ProgressArc : ArcRuntime
+{
+    public void ShowDone()
+    {
+        Color = Color.Green;
+    }
+}
+```
+
+### Create an ArcRuntime After Gum Is Initialized
+
+An `ArcRuntime` created before `GumUI.Initialize` (or before `ShapeRenderer.Self.Initialize`, for a game that calls it) now stays a plain arc, without gradient, rounded ends or drop shadow, even with `Gum.Shapes`.
+
+Create the arc after that call.
+
+❌ Old:
+
+```csharp
+// Class scope
+ArcRuntime arc = new ArcRuntime { IsEndRounded = true };
+```
+
+✅ New:
+
+```csharp
+// Class scope
+ArcRuntime arc;
+
+// Initialize
+arc = new ArcRuntime { IsEndRounded = true };
+```
+
+`ArcRuntime` now chooses how it draws when it is created, as `CircleRuntime` and `RectangleRuntime` do.
 
 ## Bundles
 

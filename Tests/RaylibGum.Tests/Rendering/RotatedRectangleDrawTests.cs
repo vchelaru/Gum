@@ -18,7 +18,8 @@ public class RotatedRectangleDrawTests : BaseTestClass
 
     private static readonly Color Backdrop = new((byte)30, (byte)30, (byte)30, (byte)255);
 
-    public enum Style { Fill, Stroke, FillAndStroke, DashedStroke, HardShadow, BlurredShadow, StrokeBlurredShadow }
+    public enum Style { Fill, Stroke, FillAndStroke, DashedStroke, HardShadow, BlurredShadow, StrokeBlurredShadow,
+        StrokeHardShadow, DashedStrokeHardShadow, DashedStrokeBlurredShadow }
 
     [Theory]
     [InlineData(Style.Fill, 0)]
@@ -34,6 +35,12 @@ public class RotatedRectangleDrawTests : BaseTestClass
     [InlineData(Style.BlurredShadow, 14)]
     [InlineData(Style.StrokeBlurredShadow, 0)]
     [InlineData(Style.StrokeBlurredShadow, 14)]
+    [InlineData(Style.StrokeHardShadow, 0)]
+    [InlineData(Style.StrokeHardShadow, 14)]
+    [InlineData(Style.DashedStrokeHardShadow, 0)]
+    [InlineData(Style.DashedStrokeHardShadow, 14)]
+    [InlineData(Style.DashedStrokeBlurredShadow, 0)]
+    [InlineData(Style.DashedStrokeBlurredShadow, 14)]
     public void Draw_Rotated_MatchesTheUnrotatedDrawTurned(Style style, float cornerRadius)
     {
         foreach ((float own, float parent) in new[] { (20f, 0f), (90f, 0f), (-20f, 0f), (0f, 20f), (25f, 20f) })
@@ -108,6 +115,9 @@ public class RotatedRectangleDrawTests : BaseTestClass
     private static PixelGrid Draw(Style style, float cornerRadius, float rotation, float parentRotation) =>
         RaylibPixelHarness.Render(CanvasSize, CanvasSize, Backdrop, container =>
         {
+            bool isDashed = style is Style.DashedStroke or Style.DashedStrokeHardShadow or Style.DashedStrokeBlurredShadow;
+            bool isHardShadow = style is Style.HardShadow or Style.StrokeHardShadow or Style.DashedStrokeHardShadow;
+            bool isBlurredShadow = style is Style.BlurredShadow or Style.StrokeBlurredShadow or Style.DashedStrokeBlurredShadow;
             ContainerRuntime parent = new()
             {
                 X = PivotX, Y = PivotY, Width = 0, Height = 0, Rotation = parentRotation,
@@ -121,12 +131,12 @@ public class RotatedRectangleDrawTests : BaseTestClass
                 IsFilled = style is Style.Fill or Style.FillAndStroke or Style.HardShadow or Style.BlurredShadow,
                 FillColor = new Color((byte)0, (byte)200, (byte)0, (byte)255),
                 StrokeColor = Color.White,
-                StrokeWidth = style is Style.Stroke or Style.FillAndStroke or Style.DashedStroke or Style.StrokeBlurredShadow ? 6 : 0,
-                StrokeDashLength = style == Style.DashedStroke ? 12 : 0,
-                StrokeGapLength = style == Style.DashedStroke ? 7 : 0,
-                HasDropshadow = style is Style.HardShadow or Style.BlurredShadow or Style.StrokeBlurredShadow,
+                StrokeWidth = style is Style.Fill or Style.HardShadow or Style.BlurredShadow ? 0 : 6,
+                StrokeDashLength = isDashed ? 12 : 0,
+                StrokeGapLength = isDashed ? 7 : 0,
+                HasDropshadow = isHardShadow || isBlurredShadow,
                 DropshadowColor = new Color((byte)255, (byte)0, (byte)0, (byte)255),
-                DropshadowBlur = style == Style.HardShadow ? 0 : 10,
+                DropshadowBlur = isHardShadow ? 0 : 10,
                 DropshadowOffsetX = 12,
                 DropshadowOffsetY = 8,
             };

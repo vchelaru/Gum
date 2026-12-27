@@ -65,12 +65,14 @@ using ResolvedFont = Raylib_cs.Font;
 // The type of InMemoryFontCreator below. On Raylib it produces a live Raylib_cs.Font resource;
 // on the XNA-family backends it produces a pre-baked BitmapFont glyph atlas.
 using FontCreatorType = RaylibGum.Renderables.IRaylibFontCreator;
+using RuntimeColor = Raylib_cs.Color;
 namespace RaylibGum.Renderables;
 #else
 using RenderingLibrary.Math.Geometry;
 using Microsoft.Xna.Framework.Graphics;
 using ResolvedFont = RenderingLibrary.Graphics.BitmapFont;
 using FontCreatorType = RenderingLibrary.Graphics.Fonts.IInMemoryFontCreator;
+using RuntimeColor = Microsoft.Xna.Framework.Color;
 namespace Gum.Wireframe;
 #endif
 
@@ -393,17 +395,12 @@ public partial class CustomSetPropertyOnRenderable
         {
             handled = TrySetPropertyOnRectangleRuntime(rectangleRuntime, propertyName, dispatchValue);
         }
-#if RAYLIB
-        // #7296 — raylib's ArcRuntime keeps Thickness on the runtime (PreRender resolves
-        // StrokeWidthUnits and pushes it to the LineArc every frame). Without this dispatch the
-        // variable fell to SetPropertyThroughReflection, landed on the LineArc, and was
-        // overwritten by the runtime's default 10 on the next PreRender, so every loaded Arc drew
-        // at the default thickness.
+        // Before the InvisibleRenderable branch, which would take core's DefaultArcRenderable. A value written
+        // to the renderable instead is overwritten by the runtime's PreRender (#7296).
         else if (graphicalUiElement is Gum.GueDeriving.ArcRuntime arcRuntime)
         {
             handled = TrySetPropertyOnArcRuntime(arcRuntime, propertyName, dispatchValue);
         }
-#endif
 #endif
 #if !RAYLIB
         else if (renderableIpso is LineCircle)
@@ -4007,49 +4004,77 @@ public partial class CustomSetPropertyOnRenderable
         }
     }
 
-#if RAYLIB
+#if !FRB
     private static bool TrySetPropertyOnArcRuntime(Gum.GueDeriving.ArcRuntime arcRuntime, string propertyName, object value)
     {
-        if (propertyName == "Thickness")
+#pragma warning disable CS0618 // older projects save the obsolete names
+        try
         {
-            arcRuntime.Thickness = System.Convert.ToSingle(value);
-            return true;
+            switch (propertyName)
+            {
+                case "Thickness": arcRuntime.Thickness = System.Convert.ToSingle(value); return true;
+                case "StartAngle": arcRuntime.StartAngle = System.Convert.ToSingle(value); return true;
+                case "SweepAngle": arcRuntime.SweepAngle = System.Convert.ToSingle(value); return true;
+                case "IsEndRounded": arcRuntime.IsEndRounded = System.Convert.ToBoolean(value); return true;
+                case "Color" when TryGetRuntimeColor(value, out RuntimeColor color): arcRuntime.Color = color; return true;
+                case "Alpha": arcRuntime.Alpha = System.Convert.ToInt32(value); return true;
+                case "Red": arcRuntime.Red = System.Convert.ToInt32(value); return true;
+                case "Green": arcRuntime.Green = System.Convert.ToInt32(value); return true;
+                case "Blue": arcRuntime.Blue = System.Convert.ToInt32(value); return true;
+                // The old gradient start colors. They set the arc's color.
+                case "Alpha1": arcRuntime.Alpha1 = System.Convert.ToInt32(value); return true;
+                case "Red1": arcRuntime.Red1 = System.Convert.ToInt32(value); return true;
+                case "Green1": arcRuntime.Green1 = System.Convert.ToInt32(value); return true;
+                case "Blue1": arcRuntime.Blue1 = System.Convert.ToInt32(value); return true;
+                case "Blend": arcRuntime.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value); return true;
+                case "StrokeWidth": arcRuntime.StrokeWidth = System.Convert.ToSingle(value); return true;
+                case "StrokeDashLength": arcRuntime.StrokeDashLength = System.Convert.ToSingle(value); return true;
+                case "StrokeGapLength": arcRuntime.StrokeGapLength = System.Convert.ToSingle(value); return true;
+                case "StrokeWidthUnits": arcRuntime.StrokeWidthUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
+#if !RAYLIB
+                case "IsAntialiased": arcRuntime.IsAntialiased = System.Convert.ToBoolean(value); return true;
+                case "IsFilled": arcRuntime.IsFilled = System.Convert.ToBoolean(value); return true;
+#endif
+                case "HasDropshadow": arcRuntime.HasDropshadow = System.Convert.ToBoolean(value); return true;
+                case "DropshadowColor" when TryGetRuntimeColor(value, out RuntimeColor dropshadowColor): arcRuntime.DropshadowColor = dropshadowColor; return true;
+                case "DropshadowAlpha": arcRuntime.DropshadowAlpha = System.Convert.ToInt32(value); return true;
+                case "DropshadowRed": arcRuntime.DropshadowRed = System.Convert.ToInt32(value); return true;
+                case "DropshadowGreen": arcRuntime.DropshadowGreen = System.Convert.ToInt32(value); return true;
+                case "DropshadowBlue": arcRuntime.DropshadowBlue = System.Convert.ToInt32(value); return true;
+                case "DropshadowOffsetX": arcRuntime.DropshadowOffsetX = System.Convert.ToSingle(value); return true;
+                case "DropshadowOffsetY": arcRuntime.DropshadowOffsetY = System.Convert.ToSingle(value); return true;
+                case "DropshadowBlur": arcRuntime.DropshadowBlur = System.Convert.ToSingle(value); return true;
+                case "DropshadowBlurX": arcRuntime.DropshadowBlurX = System.Convert.ToSingle(value); return true;
+                case "DropshadowBlurY": arcRuntime.DropshadowBlurY = System.Convert.ToSingle(value); return true;
+            }
         }
-        return TrySetGradientUnit(arcRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value);
-    }
-
-    // The gradient *Units variables arrive as PositionUnitType (endpoints) or DimensionUnitType
-    // (radii). With no dispatch they fell to SetPropertyThroughReflection and were lost, so a
-    // percent-authored gradient was read as raw pixels (#7306, #7312). Arc only: Circle and Rectangle
-    // use TrySetGradientProperty, with the same endpoint-unit conversion.
-    private static bool TrySetGradientUnit(Gum.Renderables.GradientShapeRenderable? renderable, string propertyName, object value)
-    {
-        if (renderable == null)
+        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
         {
             return false;
         }
-        switch (propertyName)
+#pragma warning restore CS0618
+        return Gum.GueDeriving.ShapeGradientProperties.TrySetGradientProperty(arcRuntime, propertyName, value);
+    }
+
+    // The runtimes' colors are each backend's own type; a loaded project's are System.Drawing's.
+    private static bool TryGetRuntimeColor(object value, out RuntimeColor color)
+    {
+        switch (value)
         {
-            case "GradientX1Units":
-                renderable.GradientX1Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
+            case RuntimeColor runtimeColor:
+                color = runtimeColor;
                 return true;
-            case "GradientY1Units":
-                renderable.GradientY1Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
+            case System.Drawing.Color drawingColor:
+#if RAYLIB
+                color = drawingColor.ToRaylib();
+#else
+                color = new RuntimeColor(drawingColor.R, drawingColor.G, drawingColor.B, drawingColor.A);
+#endif
                 return true;
-            case "GradientX2Units":
-                renderable.GradientX2Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
-                return true;
-            case "GradientY2Units":
-                renderable.GradientY2Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
-                return true;
-            case "GradientInnerRadiusUnits":
-                renderable.GradientInnerRadiusUnits = (DimensionUnitType)value;
-                return true;
-            case "GradientOuterRadiusUnits":
-                renderable.GradientOuterRadiusUnits = (DimensionUnitType)value;
-                return true;
+            default:
+                color = default;
+                return false;
         }
-        return false;
     }
 #endif
 
@@ -4064,34 +4089,12 @@ public partial class CustomSetPropertyOnRenderable
 #pragma warning disable CS0618 // legacy obsolete properties are the public surface this dispatch was written against
         switch (propertyName)
         {
-            // #4176: CircleRuntime.Color is backend-typed (Raylib_cs.Color on raylib,
-            // Microsoft.Xna.Framework.Color elsewhere), so the conversion branches by platform.
-            // Mirrors the raylib NineSlice/Sprite/Text "Color" cases elsewhere in this file: only
-            // System.Drawing.Color arrives from a loaded project, so that's the only branch needed.
             case "Color":
-#if RAYLIB
-                if (value is System.Drawing.Color raylibDrawingColor)
-                {
-                    circleRuntime.Color = raylibDrawingColor.ToRaylib();
-                }
-                else
+                if (!TryGetRuntimeColor(value, out RuntimeColor color))
                 {
                     return false;
                 }
-#else
-                if (value is System.Drawing.Color drawingColor)
-                {
-                    circleRuntime.Color = new Microsoft.Xna.Framework.Color(drawingColor.R, drawingColor.G, drawingColor.B, drawingColor.A);
-                }
-                else if (value is Microsoft.Xna.Framework.Color xnaColor)
-                {
-                    circleRuntime.Color = xnaColor;
-                }
-                else
-                {
-                    return false;
-                }
-#endif
+                circleRuntime.Color = color;
                 return true;
             case "Alpha":
                 circleRuntime.Alpha = (int)value;
@@ -4152,31 +4155,12 @@ public partial class CustomSetPropertyOnRenderable
             case "HasDropshadow":
                 circleRuntime.HasDropshadow = (bool)value;
                 return true;
-            // DropshadowColor is backend-typed same as "Color" above.
             case "DropshadowColor":
-#if RAYLIB
-                if (value is System.Drawing.Color raylibDropshadowDrawingColor)
-                {
-                    circleRuntime.DropshadowColor = raylibDropshadowDrawingColor.ToRaylib();
-                }
-                else
+                if (!TryGetRuntimeColor(value, out RuntimeColor dropshadowColor))
                 {
                     return false;
                 }
-#else
-                if (value is System.Drawing.Color dropshadowDrawingColor)
-                {
-                    circleRuntime.DropshadowColor = new Microsoft.Xna.Framework.Color(dropshadowDrawingColor.R, dropshadowDrawingColor.G, dropshadowDrawingColor.B, dropshadowDrawingColor.A);
-                }
-                else if (value is Microsoft.Xna.Framework.Color xnaDropshadowColor)
-                {
-                    circleRuntime.DropshadowColor = xnaDropshadowColor;
-                }
-                else
-                {
-                    return false;
-                }
-#endif
+                circleRuntime.DropshadowColor = dropshadowColor;
                 return true;
             case "DropshadowAlpha":
                 circleRuntime.DropshadowAlpha = (int)value;
@@ -4290,34 +4274,12 @@ public partial class CustomSetPropertyOnRenderable
 #pragma warning disable CS0618
         switch (propertyName)
         {
-            // #4176: RectangleRuntime.Color is backend-typed (Raylib_cs.Color on raylib,
-            // Microsoft.Xna.Framework.Color elsewhere), so the conversion branches by platform.
-            // Mirrors the raylib NineSlice/Sprite/Text "Color" cases elsewhere in this file: only
-            // System.Drawing.Color arrives from a loaded project, so that's the only branch needed.
             case "Color":
-#if RAYLIB
-                if (value is System.Drawing.Color raylibDrawingColor)
-                {
-                    rectangleRuntime.Color = raylibDrawingColor.ToRaylib();
-                }
-                else
+                if (!TryGetRuntimeColor(value, out RuntimeColor color))
                 {
                     return false;
                 }
-#else
-                if (value is System.Drawing.Color drawingColor)
-                {
-                    rectangleRuntime.Color = new Microsoft.Xna.Framework.Color(drawingColor.R, drawingColor.G, drawingColor.B, drawingColor.A);
-                }
-                else if (value is Microsoft.Xna.Framework.Color xnaColor)
-                {
-                    rectangleRuntime.Color = xnaColor;
-                }
-                else
-                {
-                    return false;
-                }
-#endif
+                rectangleRuntime.Color = color;
                 return true;
             case "Alpha":
                 rectangleRuntime.Alpha = (int)value;
@@ -4390,31 +4352,12 @@ public partial class CustomSetPropertyOnRenderable
             case "HasDropshadow":
                 rectangleRuntime.HasDropshadow = (bool)value;
                 return true;
-            // DropshadowColor is backend-typed same as "Color" above.
             case "DropshadowColor":
-#if RAYLIB
-                if (value is System.Drawing.Color raylibDropshadowDrawingColor)
-                {
-                    rectangleRuntime.DropshadowColor = raylibDropshadowDrawingColor.ToRaylib();
-                }
-                else
+                if (!TryGetRuntimeColor(value, out RuntimeColor dropshadowColor))
                 {
                     return false;
                 }
-#else
-                if (value is System.Drawing.Color dropshadowDrawingColor)
-                {
-                    rectangleRuntime.DropshadowColor = new Microsoft.Xna.Framework.Color(dropshadowDrawingColor.R, dropshadowDrawingColor.G, dropshadowDrawingColor.B, dropshadowDrawingColor.A);
-                }
-                else if (value is Microsoft.Xna.Framework.Color xnaDropshadowColor)
-                {
-                    rectangleRuntime.DropshadowColor = xnaDropshadowColor;
-                }
-                else
-                {
-                    return false;
-                }
-#endif
+                rectangleRuntime.DropshadowColor = dropshadowColor;
                 return true;
             case "DropshadowAlpha":
                 rectangleRuntime.DropshadowAlpha = (int)value;
