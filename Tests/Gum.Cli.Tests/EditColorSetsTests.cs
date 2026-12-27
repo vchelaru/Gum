@@ -160,13 +160,13 @@ public class EditColorSetsTests : BaseTestClass, IClassFixture<PreparedProjectFi
     [Theory]
     [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "Background.Color", "value": "COLOR" }""", "Background.Color")]
     [InlineData("""{ "op": "setVariables", "element": "BUTTON", "instance": "Background", "values": { "Color": "COLOR" } }""", "Background.Color")]
-    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "BackColor", "value": "COLOR" }""", "BackColor", false)]
+    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "BackColor", "value": "COLOR" }""", "BackColor")]
     [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "Play.BackColor", "value": "COLOR" }""", "Play.BackColor")]
     [InlineData("""{ "op": "addInstance", "element": "Menu", "name": "Quit", "type": "BUTTON", "values": { "BackColor": "COLOR" } }""", "Quit.BackColor")]
     [InlineData("""{ "op": "addInstance", "element": "Menu", "name": "Row", "type": "Container", "children": [ { "name": "Quit", "type": "BUTTON", "values": { "BackColor": "COLOR" } } ] }""", "Quit.BackColor")]
     [InlineData("""{ "op": "copyInstance", "element": "Menu", "instance": "Play", "newName": "Quit", "values": { "BackColor": "COLOR" } }""", "Quit.BackColor")]
     [InlineData("""{ "op": "addScreen", "name": "Other" }, { "op": "moveInstanceToElement", "element": "Menu", "instance": "Play", "toElement": "Other", "values": { "BackColor": "COLOR" } }""", "Play.BackColor")]
-    public void AColorAnAlwaysAppliedCategorySets_IsRefused(string operations, string name, bool isHexRefused = true)
+    public void AColorAnAlwaysAppliedCategorySets_IsRefusedLikeAHexValue(string operations, string name)
     {
         const string button = "Controls/ButtonStandard";
         const string reason = "a \"ButtonCategory\" state is always applied on top of this state and sets it.";
@@ -183,12 +183,9 @@ public class EditColorSetsTests : BaseTestClass, IClassFixture<PreparedProjectFi
                 """);
         });
         string withName = operations.Replace("BUTTON", button).Replace("COLOR", "@accent");
+        string withHex = operations.Replace("BUTTON", button).Replace("COLOR", "#3FA7D6");
 
-        // edit accepts a hex value for the button's own exposed name.
-        if (isHexRefused)
-        {
-            ShouldFail(projectPath, null, operations.Replace("BUTTON", button).Replace("COLOR", "#3FA7D6"), exitCode: 1, reason);
-        }
+        ShouldFail(projectPath, null, withHex, exitCode: 1, reason);
         ShouldFail(projectPath, Sets, withName, exitCode: 1, $"\"{name}\" can't be set: {reason}");
     }
 

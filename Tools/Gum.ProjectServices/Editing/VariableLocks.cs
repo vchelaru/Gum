@@ -129,10 +129,11 @@ public class VariableLocks
             : null;
     }
 
-    // An instance's look comes from a category of its type.
+    // An instance's look comes from a category of its type, and an exposed variable's from one of the control behind it.
     private ElementSave? FindOwner(StateSaveCategory category) =>
         new[] { _element, _shownElement }.OfType<ElementSave>()
             .SelectMany(element => new[] { element }.Concat(ObjectFinder.Self.GetBaseElements(element)))
+            .Concat(ObjectFinder.Self.GumProjectSave?.Components ?? Enumerable.Empty<ElementSave>())
             .FirstOrDefault(element => element.Categories.Contains(category));
 
     /// <summary>Whether <paramref name="variableName"/> can't be edited.</summary>

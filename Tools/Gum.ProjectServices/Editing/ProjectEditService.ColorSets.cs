@@ -208,12 +208,10 @@ public partial class ProjectEditService
     }
 
     // A color line replaces the instance's own line for the color, and wins over the lines of its type and its base.
-    private void RefuseColorLineThatNeverShows(ElementSave element, InstanceSave? instance, StateSave state, string name,
+    private static void RefuseColorLineThatNeverShows(ElementSave element, InstanceSave? instance, StateSave state, string name,
         IReadOnlyList<string> channels)
     {
-        // The category sets the variable behind an exposed name.
-        (string storedName, InstanceSave? storedInstance) = _values.ResolveVariable(element, channels[0], "set");
-        if (new VariableLocks(element, storedInstance, state).FindForcedCategory(VariableSave.GetRootName(storedName)) is { } locked)
+        if (new VariableLocks(element, instance, state).FindForcedCategory(VariableSave.GetRootName(channels[0])) is { } locked)
         {
             throw LockedVariable(name, locked);
         }

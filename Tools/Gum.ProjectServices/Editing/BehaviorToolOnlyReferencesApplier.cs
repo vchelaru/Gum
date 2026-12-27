@@ -909,8 +909,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <summary>
     /// For each variable a forced category state sets over the values shown for <paramref name="selectedState"/>,
     /// the category that sets it, keyed by the variable's name in <paramref name="element"/> (<c>Ring.Visible</c>,
-    /// or <c>ButtonInstance.FocusVisible</c> for an instance's exposed variable). These are the states the canvas
-    /// layers on top: <see cref="GetActiveCategoryStates"/> on a Default selection, and the state
+    /// or <c>ButtonInstance.FocusVisible</c> for an instance's exposed variable; <c>FocusVisible</c> for the element's own).
+    /// These are the states the canvas layers on top: <see cref="GetActiveCategoryStates"/> on a Default selection, and the state
     /// <see cref="GetFormsDefaultCategoryStates"/> picks for each Forms control instance. A value set in
     /// <paramref name="selectedState"/> for one of these names never shows.
     /// </summary>
@@ -938,43 +938,85 @@ public static class BehaviorToolOnlyReferencesApplier
             }
         }
 
-        if (instance == null || ObjectFinder.Self.GetElementSave(instance) is not ComponentSave component ||
-            component.DefaultState == null || !GetReferenceLines(component).Any())
+        // The exposed names count in Default only: a state applied after the control picked its own shows its value.
+        bool isDefault = selectedState == null || selectedState == element.DefaultState;
+        List<VariableSave> exposures = isDefault && instance == null ? ExposedVariableLookup.GetExposures(element) : new List<VariableSave>();
+        foreach (VariableSave exposure in exposures)
         {
-            return result;
+            if (result.TryGetValue(exposure.Name, out StateSaveCategory? category))
+            {
+                result.TryAdd(exposure.ExposedAsName!, category);
+            }
         }
 
-        foreach (VariableSave picked in GetFormsDefaultCategoryStates(element, selectedState, new[] { instance }, isDeep: false).Variables)
+        InstanceSave[] instances = instance != null
+            ? new[] { instance }
+            : element.Instances.Where(item => exposures.Any(exposure => exposure.SourceObject == item.Name)).ToArray();
+        foreach (InstanceSave item in instances)
         {
-            if (picked.Value is not string stateName ||
-                GetCategoryWrittenBy(component, VariableSave.GetRootName(picked.Name)) is not { } category ||
-                category.States.FirstOrDefault(item => item.Name == stateName) is not { } state)
+            if (ObjectFinder.Self.GetElementSave(item) is not ComponentSave component || component.DefaultState == null)
             {
                 continue;
             }
-
-            foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue))
+            bool exposesInnerInstances = isDefault && ExposedVariableLookup.GetExposures(component)
+                .Any(exposure => component.GetInstance(exposure.SourceObject!) is { } inner && ObjectFinder.Self.GetElementSave(inner) is ComponentSave);
+            if (exposesInnerInstances || GetReferenceLines(component).Any())
             {
-                // An instance row shows the component's own variables and the ones it exposes.
-                string? shownName = variable.Name.Contains('.')
-                    ? GetExposedName(component, variable.Name)
-                    : variable.Name;
-                if (shownName != null)
-                {
-                    result.TryAdd($"{instance.Name}.{shownName}", category);
-                }
+                AddVariablesSetInside(element, instance, item, selectedState, exposesInnerInstances, result);
             }
         }
 
         return result;
     }
 
-    /// <summary>The name <paramref name="component"/> or a base of it exposes <paramref name="variableName"/> as, or null.</summary>
-    private static string? GetExposedName(ComponentSave component, string variableName) =>
-        new ElementSave[] { component }.Concat(ObjectFinder.Self.GetBaseElements(component))
-            .SelectMany(element => element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
-            .FirstOrDefault(item => item.Name == variableName && !string.IsNullOrEmpty(item.ExposedAsName))
-            ?.ExposedAsName;
+    // The variables of element's rows that the states picked for the control behind item set, and with isDeep the controls inside it.
+    private static void AddVariablesSetInside(ElementSave element, InstanceSave? selectedInstance, InstanceSave item, StateSave? selectedState,
+        bool isDeep, Dictionary<string, StateSaveCategory> result)
+    {
+        foreach (VariableSave picked in GetFormsDefaultCategoryStates(element, selectedState, new[] { item }, isDeep).Variables)
+        {
+            // Such as One.Inner.ButtonCategoryState. The containers are the elements holding One and Inner.
+            string[] path = picked.Name.Split('.');
+            List<ElementSave> containers = new List<ElementSave> { element };
+            foreach (string name in path.SkipLast(1))
+            {
+                if (containers.Last().GetInstance(name) is { } inner && ObjectFinder.Self.GetElementSave(inner) is { } type)
+                {
+                    containers.Add(type);
+                }
+            }
+            if (containers.Count != path.Length || containers.Last() is not ComponentSave component || picked.Value is not string stateName ||
+                GetCategoryWrittenBy(component, path.Last()) is not { } category ||
+                category.States.FirstOrDefault(state => state.Name == stateName) is not { } pickedState)
+            {
+                continue;
+            }
+
+            foreach (VariableSave variable in pickedState.Variables.Where(variable => variable.SetsValue))
+            {
+                // A row shows the component's own variables and the ones it exposes, at every level.
+                string? shownName = GetShownName(component, variable.Name);
+                for (int i = path.Length - 2; i > 0 && shownName != null; i--)
+                {
+                    shownName = GetShownName(containers[i], $"{path[i]}.{shownName}");
+                }
+                if (shownName != null && selectedInstance == null)
+                {
+                    shownName = GetShownName(element, $"{path[0]}.{shownName}");
+                }
+                if (shownName != null)
+                {
+                    result.TryAdd(selectedInstance == null ? shownName : $"{selectedInstance.Name}.{shownName}", category);
+                }
+            }
+        }
+    }
+
+    // The name an instance of element shows variableName by, or null when it doesn't.
+    private static string? GetShownName(ElementSave element, string variableName) =>
+        variableName.Contains('.')
+            ? ExposedVariableLookup.GetExposures(element).FirstOrDefault(item => item.Name == variableName)?.ExposedAsName
+            : variableName;
 
     private static List<(StateSaveCategory Category, StateSave State)> GetActiveCategories(ElementSave element)
     {

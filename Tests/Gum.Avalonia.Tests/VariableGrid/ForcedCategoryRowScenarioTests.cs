@@ -64,6 +64,120 @@ public class ForcedCategoryRowScenarioTests
         grid.Member("X").IsReadOnly.ShouldBeFalse();
     }
 
+    // Button exposes three variables of Ring: its states set Visible and StrokeRed, and leave Y. FancyButton derives from it, Card
+    // exposes those of the button in it again, and Board those of Card.
+    [AvaloniaTheory]
+    [InlineData("Button", null)]
+    [InlineData("FancyButton", null)]
+    [InlineData("Card", null)]
+    [InlineData("Board", null)]
+    [InlineData("MenuScreen", "OneFancyButton")]
+    [InlineData("MenuScreen", "OneCard")]
+    [InlineData("MenuScreen", "OneBoard")]
+    public void ExposedVariableAForcedCategorySets_RowIsReadOnly_AndTheOneItLeavesIsNot(string elementName, string? instanceName)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddExposures(grid);
+        ElementSave element = grid.Project.Project.AllElements.Single(item => item.Name == elementName);
+        InstanceSave? instance = instanceName == null ? null : element.GetInstance(instanceName);
+
+        grid.Select(element);
+        if (instance != null)
+        {
+            grid.Select(instance);
+        }
+
+        VariableLocks locks = new VariableLocks(element, instance, element.GetDefaultStateOrThrow());
+        foreach ((string name, bool isLocked) in new[] { ("RingVisible", true), ("RingRed", true), ("RingY", false), ("Width", false) })
+        {
+            grid.Member(name).IsReadOnly.ShouldBe(isLocked, name + " in the grid");
+            locks.IsLocked(name).ShouldBe(isLocked, name + " in the locks");
+        }
+        grid.Member("RingVisible").ToolTipText.ShouldNotBeNull().ShouldContain("Edit it in the \"ButtonCategory\" states");
+        locks.Find("RingVisible").ShouldNotBeNull().Describe().ShouldContain("Edit it in the \"ButtonCategory\" states of \"Button\": Enabled, Disabled.");
+    }
+
+    // A state applied after the control picked its own shows its value.
+    [AvaloniaTheory]
+    [InlineData("Button", null)]
+    [InlineData("Card", null)]
+    [InlineData("MenuScreen", "OneCard")]
+    public void ExposedVariableInAStateOfAnotherCategory_RowIsEditable(string elementName, string? instanceName)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddExposures(grid);
+        ElementSave element = grid.Project.Project.AllElements.Single(item => item.Name == elementName);
+        InstanceSave? instance = instanceName == null ? null : element.GetInstance(instanceName);
+        StateSave big = grid.Project.AddState(element, grid.Project.AddCategory(element, "Looks"), "Big");
+
+        grid.Select(element);
+        if (instance != null)
+        {
+            grid.Select(instance);
+        }
+        grid.Select(big);
+
+        grid.Member("RingVisible").IsReadOnly.ShouldBeFalse();
+        new VariableLocks(element, instance, big).IsLocked("RingVisible").ShouldBeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Button")]
+    [InlineData("Card")]
+    public void NoBehaviorLinePicksTheCategory_ExposedRowIsEditable(string elementName)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddExposures(grid, behaviorLine: null);
+        ElementSave element = grid.Project.Project.AllElements.Single(item => item.Name == elementName);
+
+        grid.Select(element);
+
+        grid.Member("RingVisible").IsReadOnly.ShouldBeFalse();
+        new VariableLocks(element, null, element.GetDefaultStateOrThrow()).IsLocked("RingVisible").ShouldBeFalse();
+    }
+
+    // The button in Card is disabled, and only Enabled sets X.
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ExposedVariableOnlyOneStateSets_RowIsReadOnlyWhenTheControlPicksThatState(bool isDisabled, bool isReadOnly)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddExposures(grid);
+        ComponentSave button = grid.Project.Project.Components.Single(item => item.Name == "Button");
+        ComponentSave card = grid.Project.Project.Components.Single(item => item.Name == "Card");
+        Expose(button, "Ring.X", 1f, "float", "RingX");
+        button.Categories.Single().States.Single(item => item.Name == "Enabled").SetValue("Ring.X", 2f, "float");
+        Expose(card, "Inner.RingX", 1f, "float", "RingX");
+        if (isDisabled)
+        {
+            card.GetDefaultStateOrThrow().SetValue("Inner.IsEnabled", false, "bool");
+        }
+
+        grid.Select(card);
+
+        grid.Member("RingX").IsReadOnly.ShouldBe(isReadOnly);
+        new VariableLocks(card, null, card.GetDefaultStateOrThrow()).IsLocked("RingX").ShouldBe(isReadOnly);
+    }
+
+    [AvaloniaFact]
+    public void MakeDefault_OnACoveredExposedRow_RemovesTheValue_AndUndoRestoresIt()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        AddExposures(grid);
+        ComponentSave card = grid.Project.Project.Components.Single(item => item.Name == "Card");
+        grid.Select(card);
+
+        grid.PickRowMenuItem("RingVisible", grid.RowMenu("RingVisible").Single(header => header.StartsWith("Make Default")));
+
+        VariableGridHarness.StoredValue(card, "Inner.RingVisible").ShouldBeNull();
+        grid.Member("RingVisible").IsReadOnly.ShouldBeTrue();
+
+        grid.Undo();
+        VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Inner.RingVisible").ShouldBe(true);
+        grid.Member("RingVisible").IsReadOnly.ShouldBeTrue();
+    }
+
     // The control picks its state from IsEnabled whatever the instance's default stores (#9717, #9747); a selected state storing one
     // shows its own, unless it also disables the control.
     [AvaloniaTheory]
@@ -287,6 +401,35 @@ public class ForcedCategoryRowScenarioTests
         VariableGridHarness.StoredValue(screen, "One.RingX", big).ShouldBe(5f);
         VariableGridHarness.StoredValue(screen, "One.RingX").ShouldBe(5f);
         grid.Member("RingX").IsReadOnly.ShouldBeTrue();
+    }
+
+    private static void AddExposures(VariableGridHarness grid, string? behaviorLine = ButtonLine)
+    {
+        (ComponentSave button, _) = AddButton(grid, behaviorLine);
+        grid.Project.AddComponent("FancyButton", "Button");
+        ComponentSave card = grid.Project.AddComponent("Card");
+        grid.Project.AddInstance(card, "Inner", "Button");
+        ComponentSave board = grid.Project.AddComponent("Board");
+        grid.Project.AddInstance(board, "Inner", "Card");
+        ScreenSave screen = grid.Project.AddScreen("MenuScreen");
+        foreach (string type in new[] { "FancyButton", "Card", "Board" })
+        {
+            grid.Project.AddInstance(screen, "One" + type, type);
+        }
+        foreach ((string name, object value, string type, string exposedName) in new (string, object, string, string)[]
+            { ("Visible", true, "bool", "RingVisible"), ("StrokeRed", 1, "int", "RingRed"), ("Y", 3f, "float", "RingY") })
+        {
+            Expose(button, "Ring." + name, value, type, exposedName);
+            Expose(card, "Inner." + exposedName, value, type, exposedName);
+            Expose(board, "Inner." + exposedName, value, type, exposedName);
+        }
+    }
+
+    private static void Expose(ComponentSave component, string name, object value, string type, string exposedName)
+    {
+        StateSave state = component.GetDefaultStateOrThrow();
+        state.SetValue(name, value, type);
+        state.GetVariableSave(name).ExposedAsName = exposedName;
     }
 
     private static readonly string[] StrokeChannels = { "Ring.StrokeRed", "Ring.StrokeGreen", "Ring.StrokeBlue" };
