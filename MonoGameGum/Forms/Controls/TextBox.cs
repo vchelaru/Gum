@@ -386,35 +386,94 @@ public class TextBox : TextBoxBase
 
     protected override void HandleCopy()
     {
-        CopySelectionToClipboard();
+        if (GetSelectedText() is { } whatToCopy)
+        {
+#if FRB
+            ClipboardImplementation.PushStringToClipboard(whatToCopy);
+#else
+            global::RenderingLibrary.IGumService.Default?.Clipboard?.SetText(whatToCopy);
+#endif
+        }
     }
 
     protected override void HandleCut()
     {
-        if (CopySelectionToClipboard())
+        if (GetSelectedText() is { } whatToCut)
         {
+#if FRB
+            ClipboardImplementation.PushStringToClipboard(whatToCut);
             DeleteSelection();
+#else
+            // The text goes only once it is on the clipboard.
+            switch (global::RenderingLibrary.IGumService.Default?.Clipboard)
+            {
+                case IReportingClipboard reportingClipboard:
+                    CutOnceWritten(reportingClipboard, whatToCut);
+                    break;
+                case { } clipboard:
+                    clipboard.SetText(whatToCut);
+                    DeleteSelection();
+                    break;
+            }
+#endif
         }
     }
 
-    // Copies the selected text, widened to whole characters like DeleteSelection, so Cut removes
-    // exactly what it copied. Returns false when nothing is selected.
-    private bool CopySelectionToClipboard()
+    // The selected text, widened to whole characters like DeleteSelection, so Cut removes
+    // exactly what it copied. Null when nothing is selected.
+    private string? GetSelectedText()
     {
         if (selectionLength == 0 || DisplayedText is not { } displayedText)
         {
-            return false;
+            return null;
         }
 
         var (start, length) = GetWholeCharacterSelection(displayedText, selectionStart, selectionLength);
-        var whatToCopy = displayedText.Substring(start, length);
-#if FRB
-        ClipboardImplementation.PushStringToClipboard(whatToCopy);
-#else
-        global::RenderingLibrary.IGumService.Default?.Clipboard?.SetText(whatToCopy);
-#endif
-        return true;
+        return displayedText.Substring(start, length);
     }
+
+#if !FRB
+    // Goes up with every text change, so a cut still waiting for the clipboard can tell the text was edited.
+    private int _textVersion;
+
+    private void CutOnceWritten(IReportingClipboard clipboard, string whatToCut)
+    {
+        int cutStart = selectionStart;
+        int cutLength = selectionLength;
+        int textVersion = _textVersion;
+        clipboard.SetText(whatToCut, isWritten =>
+        {
+            // After an edit the positions no longer point at the text that was cut, so it stays.
+            if (isWritten && textVersion == _textVersion)
+            {
+                DeleteCutText(cutStart, cutLength);
+            }
+        });
+    }
+
+    // Deletes the cut selection. If the caret or selection moved since, they stay on the text they were on.
+    private void DeleteCutText(int cutStart, int cutLength)
+    {
+        if (selectionStart == cutStart && selectionLength == cutLength)
+        {
+            DeleteSelection();
+            return;
+        }
+
+        string text = Text ?? "";
+        var (start, length) = GetWholeCharacterSelection(text, cutStart, cutLength);
+        int IndexAfterCut(int index) => index <= start ? index : System.Math.Max(start, index - length);
+        int newCaretIndex = IndexAfterCut(caretIndex);
+        int newSelectionStart = IndexAfterCut(selectionStart);
+        int newSelectionLength = IndexAfterCut(selectionStart + selectionLength) - newSelectionStart;
+
+        SelectionLength = 0;
+        SetTextFromUi(text.Remove(start, length));
+        CaretIndex = newCaretIndex;
+        SelectionStart = newSelectionStart;
+        SelectionLength = newSelectionLength;
+    }
+#endif
 
     protected override void HandlePaste()
     {
@@ -504,6 +563,9 @@ public class TextBox : TextBoxBase
 
     protected override void OnTextChanged(string? value)
     {
+#if !FRB
+        _textVersion++;
+#endif
 
         CaretIndex = System.Math.Min(CaretIndex, value?.Length ?? 0);
         ClearSelectionAfterTextChange(value?.Length ?? 0);

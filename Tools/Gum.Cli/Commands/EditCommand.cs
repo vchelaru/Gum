@@ -86,8 +86,12 @@ public static class EditCommand
         return command;
     }
 
-    private static int Execute(string projectPath, string operationsPath, bool json,
-        Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates)
+    /// <summary>
+    /// Applies the operations file and saves the project. Returns the exit code. Without <paramref name="reportsSuccess"/>
+    /// it leaves out the lines that only say that the edit worked.
+    /// </summary>
+    internal static int Execute(string projectPath, string operationsPath, bool json,
+        Func<string, IReadOnlyList<StoredState>, IReadOnlyList<ReplacedState>> findReplacedStates, bool reportsSuccess = true)
     {
         string fullPath = Path.GetFullPath(projectPath);
         if (!File.Exists(operationsPath))
@@ -127,7 +131,10 @@ public static class EditCommand
         PendingFileChanges? pendingFiles = editResult.PendingFiles;
         HeadlessErrorChecker checkerAfter = pendingFiles?.HasChanges == true ? CheckCommand.CreateChecker(pendingFiles) : checker;
         List<ErrorResult> newErrors = GetNewErrors(errorsBefore, checkerAfter.GetAllErrors(project));
-        CheckCommand.WriteReport(newErrors, json);
+        if (reportsSuccess || newErrors.Count > 0)
+        {
+            CheckCommand.WriteReport(newErrors, json);
+        }
         if (newErrors.Any(error => error.Severity == ErrorSeverity.Error))
         {
             return 1;
@@ -176,7 +183,7 @@ public static class EditCommand
         {
             notesWriter.WriteLine(DescribeAlsoChanged(alsoChanged));
         }
-        if (!json)
+        if (!json && reportsSuccess)
         {
             Console.WriteLine($"Saved {fullPath}");
         }

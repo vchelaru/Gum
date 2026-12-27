@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.CommandLine;
 using System.CommandLine.Invocation;
-using System.IO;
-using System.Linq;
 using Gum.ProjectServices.Screenshot;
 
 namespace Gum.Cli.Commands;
@@ -40,17 +38,11 @@ public static class ScreenshotCommand
             "--output",
             "Path for the output PNG file. Defaults to <element>.png in the current directory.");
 
-        Option<int?> widthOption = new Option<int?>(
-            "--width",
-            "Width of the output image in pixels. Defaults to the project canvas width.");
+        Option<int?> widthOption = RenderOptions.CreateWidthOption();
 
-        Option<int?> heightOption = new Option<int?>(
-            "--height",
-            "Height of the output image in pixels. Defaults to the project canvas height.");
+        Option<int?> heightOption = RenderOptions.CreateHeightOption();
 
-        Option<string[]> sizeOption = RenderOptions.CreateSizeOption(
-            "Size of the output image as WIDTHxHEIGHT, such as 1280x720, instead of --width and --height. Repeat it for one "
-                + "image per size, each with the size in its file name (Hud_1280x720.png).");
+        Option<string[]> sizeOption = RenderOptions.CreateImageSizeOption();
 
         Option<bool> zoomOption = RenderOptions.CreateZoomOption(
             "Show the element as a game that calls GumUI.EnableZoomToWindow() does in a window of the given size: "
@@ -58,10 +50,7 @@ public static class ScreenshotCommand
 
         Option<string> backendOption = RenderOptions.CreateBackendOption();
 
-        Option<string?> backgroundOption = new Option<string?>(
-            "--background",
-            "Background color to clear to before rendering, as 6-digit (RRGGBB) or 8-digit "
-                + "(RRGGBBAA) hex, with or without a leading '#'. Defaults to fully transparent.");
+        Option<string?> backgroundOption = RenderOptions.CreateBackgroundOption();
 
         Option<string?> scaleOption = new Option<string?>(
             "--scale",
@@ -126,13 +115,8 @@ public static class ScreenshotCommand
         string projectPath, string elementName, string outputPath, int? width, int? height, string[] sizeTexts, bool zoom,
         string backend, string? background, string? scaleText, string[] sets, string? animation, string? fpsText)
     {
-        if (RenderOptions.ParseSizes(sizeTexts) is not { } sizes)
+        if (RenderOptions.ParseImageSizes(sizeTexts, width, height) is not { } sizes)
         {
-            return 2;
-        }
-        if (sizes.Count > 0 && (width != null || height != null))
-        {
-            Console.Error.WriteLine("error: --size cannot be combined with --width or --height.");
             return 2;
         }
         if (!RenderOptions.HasSizeForZoom(zoom, sizes.Count > 0 || (width != null && height != null)))
@@ -168,18 +152,9 @@ public static class ScreenshotCommand
             return 2;
         }
 
-        ScreenshotColor? backgroundColor = null;
-        if (background != null)
+        if (!RenderOptions.TryParseBackground(background, out ScreenshotColor? backgroundColor))
         {
-            if (!ScreenshotColor.TryParse(background, out ScreenshotColor parsedColor))
-            {
-                Console.Error.WriteLine(
-                    $"error: Invalid --background value '{background}'. Expected 6-digit (RRGGBB) or "
-                        + "8-digit (RRGGBBAA) hex, with or without a leading '#'.");
-                return 2;
-            }
-
-            backgroundColor = parsedColor;
+            return 2;
         }
 
         if (RenderOptions.FindProject(projectPath) is not { } fullProjectPath
@@ -203,22 +178,11 @@ public static class ScreenshotCommand
             FramesPerSecond = fps,
         };
 
-        IEnumerable<ScreenshotRequest> requests = sizes.Count == 0
-            ? new[] { CreateRequest(width, height, outputPath) }
-            : sizes.Select(size => CreateRequest(size.Width, size.Height,
-                sizes.Count == 1 ? outputPath : AddSizeToName(outputPath, size.Width, size.Height)));
+        IEnumerable<ScreenshotRequest> requests = RenderOptions.CreateRequests(sizes, width, height, outputPath, CreateRequest);
 
         return RenderOptions.Run(service, requests, fullProjectPath, overrides.Count > 0, result =>
             Console.WriteLine(animation != null
                 ? $"Animation written to: {result.OutputPath}"
                 : $"Screenshot written to: {result.OutputPath}"));
-    }
-
-    // Hud.png becomes Hud_1280x720.png, and a folder of frames becomes frames_1280x720.
-    private static string AddSizeToName(string outputPath, int width, int height)
-    {
-        string path = Path.TrimEndingDirectorySeparator(outputPath);
-        string extension = Path.GetExtension(path);
-        return $"{path.Substring(0, path.Length - extension.Length)}_{width}x{height}{extension}";
     }
 }
