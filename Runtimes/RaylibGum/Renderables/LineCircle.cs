@@ -127,7 +127,7 @@ public class LineCircle : GradientShapeRenderable
     /// <summary>Color of the dropshadow disk (alpha channel scales the falloff).</summary>
     public Color DropshadowColor { get; set; } = new Color((byte)0, (byte)0, (byte)0, (byte)255);
 
-    /// <summary>X offset of the dropshadow center in world-space pixels.</summary>
+    /// <summary>X offset of the dropshadow center in world-space pixels. The offset turns with the shape.</summary>
     public float DropshadowOffsetX { get; set; }
 
     /// <summary>Y offset of the dropshadow center in world-space pixels.</summary>
@@ -321,8 +321,9 @@ public class LineCircle : GradientShapeRenderable
         // solid core disk. Anisotropic blur collapses to max(BlurX, BlurY).
         if (HasDropshadow && Radius > 0f)
         {
-            float shadowCx = cx + DropshadowOffsetX;
-            float shadowCy = cy + DropshadowOffsetY;
+            (float offsetX, float offsetY) = GetRotatedDropshadowOffset(DropshadowOffsetX, DropshadowOffsetY, rotDegForCenter);
+            float shadowCx = cx + offsetX;
+            float shadowCy = cy + offsetY;
             float blur = System.MathF.Max(DropshadowBlurX, DropshadowBlurY);
 
             // Issue #2851: scale shadow alpha by the body's effective alpha so fading the

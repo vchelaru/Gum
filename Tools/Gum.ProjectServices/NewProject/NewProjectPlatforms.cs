@@ -16,6 +16,7 @@ public static class NewProjectPlatforms
     {
         ("monogame", HostPlatform.MonoGame),
         ("kni", HostPlatform.Kni),
+        ("kniweb", HostPlatform.KniWeb),
         ("kniskia", HostPlatform.KniSkia),
         ("raylib", HostPlatform.Raylib),
         ("stride", HostPlatform.Stride),
