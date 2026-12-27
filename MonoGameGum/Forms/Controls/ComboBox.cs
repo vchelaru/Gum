@@ -820,6 +820,14 @@ public class ComboBox :
 
     private void HandleClick(object? sender, EventArgs args)
     {
+#if !FRB
+        // A click raised from code or by a gamepad does not end the touch push that set the flag.
+        if (_opensOnClick && args is InputEventArgs { InputDevice: ICursor })
+        {
+            _opensOnClick = false;
+            IsDropDownOpen = true;
+        }
+#endif
         UpdateState();
     }
 
@@ -835,8 +843,21 @@ public class ComboBox :
     }
 #endif
 
+#if !FRB
+    // Set by a touch push that may start a scroll, so the drop-down opens only if a click follows.
+    private bool _opensOnClick;
+#endif
+
     private void HandlePush(object? sender, EventArgs args)
     {
+#if !FRB
+        _opensOnClick = !IsDropDownOpen && ScrollViewer.IsPossibleScrollStart(Visual, args);
+        if (_opensOnClick)
+        {
+            UpdateState();
+            return;
+        }
+#endif
         if (IsDropDownOpen)
         {
             HideListBox();
