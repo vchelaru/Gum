@@ -31,8 +31,9 @@ permissions:
   contents: write
 
 # A new push to a PR cancels the run it supersedes; manual releases are never cancelled.
+# A draft has its own group; see build-and-test.yaml.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Define the jobs to run
