@@ -29,31 +29,26 @@ internal static class GumProjectTemplateWriter
             new ProjectCreator().Create(gumProjectPath);
         }
 
-        NewProjectDefaults.ApplyToFile(gumProjectPath);
-
+        GumProjectSave project = NewProjectDefaults.Load(gumProjectPath);
+        bool isChanged = NewProjectDefaults.Apply(project);
         if (!includeDemoScreen)
         {
-            RemoveDemoScreen(gumProjectPath);
+            isChanged |= project.ScreenReferences.RemoveAll(reference => DemoScreenRule.IsDemoScreenName(reference.Name)) > 0;
         }
-    }
-
-    // Drops the demo screen's reference from the project, then every file under Screens named for it (the screen and its
-    // animation sidecar) and any folder that leaves empty (a theme's Screens/<Theme>).
-    private static void RemoveDemoScreen(string gumProjectPath)
-    {
-        ProjectLoadResult loadResult = new ProjectLoader().Load(gumProjectPath);
-        if (!loadResult.Success || loadResult.Project == null)
-        {
-            throw new System.InvalidOperationException(
-                $"Failed to load the new project to remove the demo screen: {loadResult.ErrorMessage}");
-        }
-
-        GumProjectSave project = loadResult.Project;
-        if (project.ScreenReferences.RemoveAll(reference => DemoScreenRule.IsDemoScreenName(reference.Name)) > 0)
+        if (isChanged)
         {
             project.Save(gumProjectPath, saveElements: false);
         }
+        if (!includeDemoScreen)
+        {
+            DeleteDemoScreenFiles(gumProjectPath);
+        }
+    }
 
+    // Deletes every file under Screens named for the demo screen (the screen and its animation sidecar) and any folder
+    // that leaves empty (a theme's Screens/<Theme>).
+    private static void DeleteDemoScreenFiles(string gumProjectPath)
+    {
         string projectDirectory = Path.GetDirectoryName(gumProjectPath) ?? "";
         string screensDirectory = Path.Combine(projectDirectory, "Screens");
         if (!Directory.Exists(screensDirectory))

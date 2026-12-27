@@ -11,16 +11,6 @@ namespace Gum.ProjectServices;
 /// </summary>
 internal static class NewProjectDefaults
 {
-    /// <summary>Resets the owned settings of the project at <paramref name="gumProjectPath"/> and re-saves it if any changed.</summary>
-    internal static void ApplyToFile(string gumProjectPath)
-    {
-        GumProjectSave project = Load(gumProjectPath);
-        if (Apply(project))
-        {
-            project.Save(gumProjectPath, saveElements: false);
-        }
-    }
-
     /// <summary>Sets the canvas size of the project at <paramref name="gumProjectPath"/> and re-saves it.</summary>
     internal static void ApplyCanvasSizeToFile(string gumProjectPath, int width, int height)
     {
@@ -30,7 +20,7 @@ internal static class NewProjectDefaults
         project.Save(gumProjectPath, saveElements: false);
     }
 
-    private static GumProjectSave Load(string gumProjectPath)
+    internal static GumProjectSave Load(string gumProjectPath)
     {
         ProjectLoadResult loadResult = new ProjectLoader().Load(gumProjectPath);
         if (!loadResult.Success || loadResult.Project == null)
@@ -41,6 +31,7 @@ internal static class NewProjectDefaults
         return loadResult.Project;
     }
 
+    /// <summary>Resets the owned settings of <paramref name="project"/>.</summary>
     /// <returns>True when a value changed.</returns>
     internal static bool Apply(GumProjectSave project)
     {
