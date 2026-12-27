@@ -8,6 +8,7 @@ using Gum.Themes.Mainframe;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Shouldly;
+using Mainframe = Gum.Themes.Mainframe;
 using V3 = Gum.Forms.DefaultVisuals.V3;
 
 namespace Gum.Themes.Tests;
@@ -179,5 +180,72 @@ public class MainframeThemeTests : IDisposable
         slider.Value = 20;
 
         slider.Visual.GetGraphicalUiElementByName("SliderFill")!.Width.ShouldBe(40);
+    }
+
+    [Theory]
+    [InlineData(0, 50, 20, 40)]
+    [InlineData(10, 100, 55, 50)]
+    [InlineData(10, 50, 20, 25)]
+    [InlineData(30, 50, 30, 0)]
+    public void Slider_RangeSetAfterValue_FillsTheTrackUpToTheThumb(double minimum, double maximum, double value, float expected)
+    {
+        Slider slider = new() { Value = value };
+
+        slider.Maximum = maximum;
+        slider.Minimum = minimum;
+
+        slider.Visual.GetGraphicalUiElementByName("ThumbInstance")!.X.ShouldBe(expected, 0.001f);
+        slider.Visual.GetGraphicalUiElementByName("SliderFill")!.Width.ShouldBe(expected, 0.001f);
+    }
+
+    [Fact]
+    public void ScrollBar_ShowFrame_DrawsTheFrameAndKeepsTheSize()
+    {
+        Mainframe.ScrollBarVisual visual = new() { Height = 300 };
+        float travelTopBefore = visual.ThumbContainer.AbsoluteTop;
+
+        visual.ShowFrame = true;
+
+        visual.GetGraphicalUiElementByName("ScrollBarFrameFill")!.Visible.ShouldBeTrue();
+        visual.GetGraphicalUiElementByName("ScrollBarFrameBorder")!.Visible.ShouldBeTrue();
+        visual.Height.ShouldBe(300);
+        visual.ThumbContainer.AbsoluteTop.ShouldBe(travelTopBefore + 1);
+        // 14 wide, less 4 on each side.
+        visual.GetGraphicalUiElementByName("ThumbInstance")!.GetAbsoluteWidth().ShouldBe(6);
+    }
+
+    [Fact]
+    public void ListBoxItem_Selected_IsASolidRowWithInverseText()
+    {
+        ListBox listBox = new();
+        listBox.Items.Add("one");
+
+        listBox.SelectedIndex = 0;
+
+        Mainframe.ListBoxItemVisual row = (Mainframe.ListBoxItemVisual)listBox.ListBoxItems[0].Visual;
+        RectangleRuntime fill = (RectangleRuntime)row.GetGraphicalUiElementByName("ListItemFill")!;
+        fill.Visible.ShouldBeTrue();
+        fill.FillColor.ShouldBe(MainframeStyling.ActiveStyle.Colors.Accent);
+        row.TextInstance.Color.ShouldBe(MainframeStyling.ActiveStyle.Colors.InverseText);
+    }
+
+    [Fact]
+    public void Colors_DimShades_FollowTheMainColors()
+    {
+        MainframeColors colors = new()
+        {
+            Background = new Color(0, 14, 4),
+            Border = new Color(0, 104, 0),
+            Accent = new Color(0, 246, 0),
+            Text = new Color(0, 246, 0),
+        };
+
+        colors.DisabledFill.ShouldBe(colors.Background);
+        foreach (Color shade in new[] { colors.Placeholder, colors.TextSelection, colors.DisabledBorder, colors.DisabledText })
+        {
+            shade.R.ShouldBe((byte)0);
+            shade.B.ShouldBe((byte)0);
+            shade.G.ShouldBeInRange((byte)40, (byte)200);
+        }
     }
 }

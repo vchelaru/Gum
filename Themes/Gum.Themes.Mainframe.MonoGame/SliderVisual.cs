@@ -1,4 +1,3 @@
-using System;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Forms.Controls;
@@ -44,6 +43,7 @@ public class SliderVisual : BaseSliderVisual
         _valueFill = MainframeShapes.Fill(colors.Accent, "SliderFill");
         _valueFill.XUnits = GeneralUnitType.PixelsFromSmall;
         _valueFill.XOrigin = HorizontalAlignment.Left;
+        _valueFill.Width = 0;
         _valueFill.WidthUnits = DimensionUnitType.PercentageOfParent;
         AddToTrack(_valueFill);
 
@@ -56,6 +56,8 @@ public class SliderVisual : BaseSliderVisual
         thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
         thumb.XOrigin = HorizontalAlignment.Center;
         thumb.YOrigin = VerticalAlignment.Center;
+        // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
+        thumb.PositionChanged += (_, _) => _valueFill.Width = thumb.X;
         TrackInstance.AddChild(thumb);
 
         // Keyboard focus belongs to the Slider, so the Slider's states show the ring around the thumb.
@@ -75,40 +77,6 @@ public class SliderVisual : BaseSliderVisual
         shape.Height = TrackHeight;
         shape.HeightUnits = DimensionUnitType.Absolute;
         TrackInstance.AddChild(shape);
-    }
-
-    /// <summary>The Slider this visual belongs to. The amber fill follows its value.</summary>
-    public override object? FormsControlAsObject
-    {
-        get => base.FormsControlAsObject;
-        set
-        {
-            if (base.FormsControlAsObject is Slider previous)
-            {
-                previous.ValueChanged -= HandleValueChanged;
-            }
-            base.FormsControlAsObject = value;
-            if (value is Slider current)
-            {
-                current.ValueChanged += HandleValueChanged;
-                UpdateFillWidth(current);
-            }
-        }
-    }
-
-    private void HandleValueChanged(object? sender, EventArgs e)
-    {
-        if (sender is Slider slider)
-        {
-            UpdateFillWidth(slider);
-        }
-    }
-
-    private void UpdateFillWidth(Slider slider)
-    {
-        double range = slider.Maximum - slider.Minimum;
-        double ratio = range <= 0 ? 0 : Math.Clamp((slider.Value - slider.Minimum) / range, 0, 1);
-        _valueFill.Width = (float)(ratio * 100);
     }
 
     private void WireStates()

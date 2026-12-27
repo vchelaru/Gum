@@ -1,3 +1,4 @@
+using Gum.Forms.DefaultVisuals.V3;
 #if RAYLIB
 using Raylib_cs;
 #elif SKIA
@@ -63,23 +64,23 @@ public class MainframeColors
     /// <summary>Secondary text (<c>#B87A20</c>).</summary>
     public Color Muted { get; set; } = new Color(184, 122, 32);
 
-    /// <summary>Placeholder text (<c>#946018</c>).</summary>
-    public Color Placeholder { get; set; } = new Color(148, 96, 24);
+    /// <summary>Placeholder text. A dimmed <see cref="Text"/>.</summary>
+    public Color Placeholder => Text.Adjust(-42f);
 
     /// <summary>
-    /// Highlight behind selected text in a TextBox. Dim because the selected text keeps its amber color
-    /// (<c>#6A420E</c>).
+    /// Highlight behind selected text in a TextBox. A dimmed <see cref="Accent"/>, because the selected text keeps its
+    /// color.
     /// </summary>
-    public Color TextSelection { get; set; } = new Color(106, 66, 14);
+    public Color TextSelection => Accent.Adjust(-58f);
 
-    /// <summary>Fill of a disabled control (<c>#120900</c>).</summary>
-    public Color DisabledFill { get; set; } = new Color(18, 9, 0);
+    /// <summary>Fill of a disabled control. Same as <see cref="Background"/>.</summary>
+    public Color DisabledFill => Background;
 
-    /// <summary>Outline and marks of a disabled control (<c>#5C3A0C</c>).</summary>
-    public Color DisabledBorder { get; set; } = new Color(92, 58, 12);
+    /// <summary>Outline and marks of a disabled control. A dimmed <see cref="Border"/>.</summary>
+    public Color DisabledBorder => Border.Adjust(-25f);
 
-    /// <summary>Text of a disabled control (<c>#946018</c>).</summary>
-    public Color DisabledText { get; set; } = new Color(148, 96, 24);
+    /// <summary>Text of a disabled control. A dimmed <see cref="Text"/>.</summary>
+    public Color DisabledText => Text.Adjust(-42f);
 
     /// <summary>Same as <see cref="Text"/>. <see cref="MainframeTheme.Apply()"/> copies it to the V3 styling, which Label reads.</summary>
     public Color TextPrimary => Text;

@@ -555,7 +555,7 @@ For the intended look, clear the back buffer to `MainframeStyling.ActiveStyle.Co
 // Initialize
 using Gum.Themes.Mainframe;
 
-// Every token is its own shade of one color, so they all move together.
+// The disabled, placeholder and text selection colors are derived from these.
 MainframeStyling.ActiveStyle.Colors.Background = new Color(0, 14, 4);
 MainframeStyling.ActiveStyle.Colors.Surface1 = new Color(0, 20, 6);
 MainframeStyling.ActiveStyle.Colors.Surface2 = new Color(0, 36, 12);

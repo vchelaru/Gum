@@ -362,7 +362,7 @@ public static class Program
         var colors = MainframeStyling.ActiveStyle.Colors;
         if (customized)
         {
-            // Green phosphor. Every token is a shade of one hue, so all of them move together.
+            // Green phosphor. The disabled, placeholder and text selection colors are derived from these.
             colors.Background = new Color(0, 14, 4);
             colors.Surface1 = new Color(0, 20, 6);
             colors.Surface2 = new Color(0, 36, 12);
