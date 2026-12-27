@@ -9,7 +9,10 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
 `dotnet tool install -g GumCli`. Every command that takes a project accepts a
 `.gumj` (JSON, what `gumcli new` creates) or `.gumx` (XML) file.
 
-`gumcli <command> --help` is the reference for your version. The online one is
+This skill describes the newest `gumcli`, so an installed release may lack some of
+its commands, options and operations. `gumcli <command> --help` and
+`gumcli edit --schema` are the reference for your version. When an operation is
+missing, use the ones the schema lists. The online reference is
 <https://docs.flatredball.com/gum/cli>.
 
 ## The loop
