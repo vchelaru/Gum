@@ -111,6 +111,28 @@ public class StateVariableWriterTests : BaseTestClass
         categoryState.GetVariableSave("Inner.Setting")!.Value.ShouldBe(value);
     }
 
+    [Theory]
+    [InlineData("Orientation", global::Gum.Forms.Controls.Orientation.Horizontal)]
+    [InlineData("double?", 5.0)]
+    public void SetVariable_ExposedFormsPropertyInACategoryState_HasTheDeclaredType(string declaredType, object value)
+    {
+        BehaviorSave behavior = new BehaviorSave { Name = "ControlBehavior" };
+        behavior.FormsProperties.Add(new VariableSave { Name = "Setting", Type = declaredType });
+        Project.Behaviors.Add(behavior);
+        ComponentSave control = EditingTestProject.AddComponent(Project, "Control");
+        control.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ControlBehavior" });
+        ComponentSave wrapper = EditingTestProject.AddComponent(Project, "Wrapper");
+        EditingTestProject.AddInstance(wrapper, "Inner", "Control");
+        wrapper.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.Setting", Type = declaredType, ExposedAsName = "InnerSetting" });
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave instance = EditingTestProject.AddInstance(hud, "Wrapped", "Wrapper");
+        StateSave categoryState = EditingTestProject.AddCategory(hud, "Sizes", "Big").States[0];
+
+        new StateVariableWriter().SetVariable(hud, categoryState, "Wrapped.InnerSetting", value, instance, fallbackType: null);
+
+        categoryState.GetVariableSave("Wrapped.InnerSetting")!.Type.ShouldBe(declaredType);
+    }
+
     [Fact]
     public void SetValue_DoubleThatNothingDeclares_IsStoredAsDouble()
     {

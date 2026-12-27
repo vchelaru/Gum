@@ -179,6 +179,35 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
         settings.Categories.Single().States.Single().GetValue("VolumeSlider.Value").ShouldBe(9.0);
     }
 
+    [Fact]
+    public void Edit_SetExposedFormsPropertyOnlyInACategoryState_StoresItWithTheDeclaredType()
+    {
+        string projectPath = CreateFormsProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Volume" },
+              { "op": "addInstance", "element": "Volume", "name": "Bar", "type": "Controls/Slider" },
+              { "op": "exposeVariable", "element": "Volume", "instance": "Bar", "variable": "Maximum", "name": "Loudest" },
+              { "op": "addComponent", "name": "VolumePanel" },
+              { "op": "addInstance", "element": "VolumePanel", "name": "Inner", "type": "Volume" },
+              { "op": "exposeVariable", "element": "VolumePanel", "instance": "Inner", "variable": "Loudest", "name": "PanelLoudest" },
+              { "op": "addInstance", "element": "Settings", "name": "Direct", "type": "Volume" },
+              { "op": "addInstance", "element": "Settings", "name": "Nested", "type": "VolumePanel" },
+              { "op": "addCategory", "element": "Settings", "name": "Mode" },
+              { "op": "addState", "element": "Settings", "category": "Mode", "name": "Loud" },
+              { "op": "setVariable", "element": "Settings", "category": "Mode", "state": "Loud", "name": "Direct.Loudest", "value": 9 },
+              { "op": "setVariable", "element": "Settings", "category": "Mode", "state": "Loud", "name": "Nested.PanelLoudest", "value": 11 }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0);
+        StateSave loud = new ProjectLoader().Load(projectPath).Project!.Screens.Single(item => item.Name == "Settings").Categories.Single().States.Single();
+        loud.Variables.Select(item => (item.Name, item.Type, item.Value)).ShouldBe(
+            new (string, string?, object?)[] { ("Direct.Loudest", "double", 9.0), ("Nested.PanelLoudest", "double", 11.0) }, ignoreOrder: true);
+    }
+
     [Theory]
     [InlineData("VolumeSlider.Maximum", "\"loud\"", "double")]
     [InlineData("MuteCheck.IsChecked", "1", "bool")]

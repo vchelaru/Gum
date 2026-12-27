@@ -51,16 +51,23 @@ public class StateVariableWriter : IStateVariableWriter
         return UnitVariableTypes.GetDeclaredType(variableType, variableName, element);
     }
 
-    // A Forms property (a Slider's Maximum) that nothing sets yet is declared only by a behavior.
+    // A Forms property (a Slider's Maximum) that nothing sets yet is declared only by a behavior, also when the
+    // variable is a name that exposes it.
     private static string? GetFormsPropertyType(ElementSave element, string variableName)
     {
         string? instanceName = VariableSave.GetSourceObject(variableName);
         ElementSave? typeElement = string.IsNullOrEmpty(instanceName)
             ? element
             : ObjectFinder.Self.GetElementSave(element.GetInstance(instanceName)?.BaseType);
-        string? declaredType = typeElement == null
+        if (typeElement == null)
+        {
+            return null;
+        }
+        (ElementSave? declaringElement, string propertyName) =
+            FormsSetterProperties.GetVariableBehindExposed(typeElement, VariableSave.GetRootName(variableName));
+        string? declaredType = declaringElement == null
             ? null
-            : FormsBehaviorChain.FindFormsPropertyDeclaration(typeElement, VariableSave.GetRootName(variableName))?.Type;
+            : FormsBehaviorChain.FindFormsPropertyDeclaration(declaringElement, propertyName)?.Type;
         return string.IsNullOrEmpty(declaredType) ? null : declaredType;
     }
 
