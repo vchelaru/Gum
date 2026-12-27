@@ -144,6 +144,8 @@ public class MainErrorsPlugin : CorePriorityPlugin
     {
         // The previous project's rows must not show while the new project's pass is queued.
         _projectErrors = [];
+        // A load deselects everything.
+        UpdateErrorsForElement(null);
         ScheduleProjectErrorRefresh();
     }
 
