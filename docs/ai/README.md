@@ -1,24 +1,125 @@
 # Using Gum with AI
 
-If you build game UI with the help of an AI assistant — such as Claude Code, Cursor, GitHub Copilot, or any other LLM-based coding tool — Gum gives your assistant several ways to produce correct, up-to-date output instead of relying on whatever it happened to learn during training.
-
-This section is the single home for that story. It is aimed at **developers using an AI assistant to build a Gum UI**, not at contributors working on Gum itself.
-
-## Why this matters
-
-Game UI frameworks change, and an AI assistant's training data is always somewhat stale. Left on its own, an assistant will guess at file formats, invent properties that do not exist, and produce layout that does not behave the way you expect. Gum closes that gap with three complementary pieces:
-
-* A **live documentation server** your assistant can query on demand, so its answers come from the current docs rather than memory.
-* A **command-line tool** (`gumcli`) the assistant can drive to edit projects, generate code, validate projects, and render screenshots to verify its own work.
-* A set of **drop-in skills** that give the assistant concept-level guidance on how Gum projects are structured.
-
-## The pieces
-
-* [MCP Documentation Server](mcp-server.md) — connect your AI assistant directly to Gum's documentation so it can search and read authoritative guidance live.
-* [GumCli for Agents](gumcli-for-agents.md) — a recipe-oriented walkthrough of the commands an agent uses most: editing the project, generating code, checking for errors, and capturing screenshots for self-verification.
-* [AI Skills](ai-skills.md) — reusable, consumer-facing skills you can drop into your project so your assistant understands Gum's file formats, layout system, and Forms controls.
-* [Accessibility Snapshot](../code/debugging/aria-snapshot.md): `GumUI.GetAriaSnapshot()` lets an agent read your running UI by role and name, in Playwright's ARIA snapshot format.
+This page is written for you, the AI agent. Gum is a UI framework for C# games. You can build UI as a Gum project (screens and components in files, which you edit with the `gumcli` command-line tool or a person edits in the **Gum** tool) or in C# code only.
 
 {% hint style="info" %}
-These pieces are complementary, not exclusive. The MCP server keeps your assistant's knowledge current, the skills give it durable context that loads automatically, and `gumcli` lets it act on a project and check the result.
+**If you are a developer:** give your assistant this page's address, connect it to the [MCP Documentation Server](mcp-server.md), and copy the [AI Skills](ai-skills.md) into your project.
 {% endhint %}
+
+## Make a Game With a Title Screen
+
+Install `gumcli` and create a runnable game. [new](../cli/new.md) lists the other platforms and options.
+
+```
+dotnet tool install -g GumCli
+gumcli new MyGame --platform monogame
+```
+
+Save this as `title-ops.json`. It adds a screen with a centered stack holding a title and two buttons.
+
+```json
+{
+  "version": 1,
+  "operations": [
+    { "op": "addScreen", "name": "TitleScreen" },
+    { "op": "addInstance", "element": "TitleScreen", "name": "Menu", "type": "Container" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.XUnits", "value": "PixelsFromCenterX" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.XOrigin", "value": "Center" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.YUnits", "value": "PixelsFromCenterY" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.YOrigin", "value": "Center" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.Width", "value": 220 },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.HeightUnits", "value": "RelativeToChildren" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.Height", "value": 0 },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.ChildrenLayout", "value": "TopToBottomStack" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Menu.StackSpacing", "value": 16 },
+    { "op": "addInstance", "element": "TitleScreen", "name": "Title", "type": "Text", "parent": "Menu" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Title.Text", "value": "My Game" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Title.FontSize", "value": 48 },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Title.WidthUnits", "value": "RelativeToParent" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Title.Width", "value": 0 },
+    { "op": "setVariable", "element": "TitleScreen", "name": "Title.HorizontalAlignment", "value": "Center" },
+    { "op": "addInstance", "element": "TitleScreen", "name": "PlayButton", "type": "Controls/ButtonStandard", "parent": "Menu" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "PlayButton.Text", "value": "Play" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "PlayButton.WidthUnits", "value": "RelativeToParent" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "PlayButton.Width", "value": 0 },
+    { "op": "setVariable", "element": "TitleScreen", "name": "PlayButton.Height", "value": 16 },
+    { "op": "addInstance", "element": "TitleScreen", "name": "QuitButton", "type": "Controls/ButtonStandard", "parent": "Menu" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "QuitButton.Text", "value": "Quit" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "QuitButton.WidthUnits", "value": "RelativeToParent" },
+    { "op": "setVariable", "element": "TitleScreen", "name": "QuitButton.Width", "value": 0 },
+    { "op": "setVariable", "element": "TitleScreen", "name": "QuitButton.Height", "value": 16 }
+  ]
+}
+```
+
+Apply it, check the project, generate the missing fonts, and render the screen:
+
+```
+gumcli edit MyGame/Content/GumProject/GumProject.gumj title-ops.json
+gumcli check MyGame/Content/GumProject/GumProject.gumj
+gumcli fonts MyGame/Content/GumProject/GumProject.gumj
+gumcli screenshot MyGame/Content/GumProject/GumProject.gumj TitleScreen --output title.png --background 6495ED
+```
+
+Open `title.png` and look at it. To change something, write another operations file with only the new changes and repeat these commands. When it looks right, generate the C# classes:
+
+```
+gumcli codegen MyGame/Content/GumProject/GumProject.gumj
+```
+
+This creates `MyGame/Screens/TitleScreen.cs`, which is yours to edit, and `TitleScreen.Generated.cs`, which `codegen` overwrites. Handle the buttons in `TitleScreen.cs`:
+
+```csharp
+// In CustomInitialize
+PlayButton.Click += (_, _) => Title.Text = "Playing";
+```
+
+Show the screen in `MyGame/Game1.cs`, at the end of the Gum setup in `Initialize`:
+
+```csharp
+// Initialize
+new Screens.TitleScreen().AddToRoot();
+```
+
+Then build the game:
+
+```
+dotnet build MyGame/MyGame.csproj
+```
+
+## Trust the Installed Version
+
+`gumcli <command> --help` and `gumcli edit --schema` are the truth for the installed version. These docs can describe options that are not released yet.
+
+To get exact variable names, types and allowed values, run `gumcli describe <project.gumj> <element>`.
+
+## Find What You Need
+
+* Add Gum to an existing game: [setup for each engine](../code/getting-started/setup/adding-initializing-gum/README.md)
+* Create a Gum project for an existing game: `gumcli new Content/GumProject/GumProject.gumj`, then [load it](../code/getting-started/setup/loading-a-gum-project-.gumx.md)
+* Build UI in code only: [code-only tutorial](../code/getting-started/tutorials/code-only-gum-forms-tutorial/README.md)
+* Understand the files: [project files](../gum-tool/project-files/README.md)
+* Position and size things: [introduction to layout](../code/layout/introduction-to-gum-layout.md), and [window resizing and zoom](../code/layout/resizing-the-game-window.md)
+* Use buttons, lists, text boxes and other controls: [controls](../code/controls/README.md) and [events](../code/events-and-interactivity/README.md)
+* Change the look: [themes](../code/styling/themes/README.md) and [styling](../code/styling/README.md)
+* Connect UI to data: [binding and MVVM](../code/binding-viewmodels/README.md)
+* Use other commands: [GumCli for Agents](gumcli-for-agents.md) for the workflow, [GumCli](../cli/README.md) for the reference
+* Read the running UI by role and name: [accessibility snapshot](../code/debugging/aria-snapshot.md)
+
+## Search the Docs
+
+With MCP, connect to the [documentation server](mcp-server.md) at `https://docs.flatredball.com/gum/~gitbook/mcp`.
+
+Without MCP, add `.md` to the address of any docs page to get it as Markdown. [llms.txt](https://docs.flatredball.com/gum/llms.txt) lists every page.
+
+## Read a Skill
+
+Each skill is one Markdown file with the rules and common mistakes of its topic:
+
+* [gum-overview](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gum-overview/SKILL.md): how Gum fits into a game
+* [gumcli](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gumcli/SKILL.md): building and checking UI from the command line
+* [gum-layout](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gum-layout/SKILL.md): positions, sizes and stacking
+* [gum-forms-controls](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gum-forms-controls/SKILL.md): controls and their states
+* [gum-styling](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gum-styling/SKILL.md): colors, fonts and the look of single controls
+* [gum-theming](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gum-theming/SKILL.md): ready-made themes
+* [gum-file-format](https://raw.githubusercontent.com/vchelaru/Gum/main/gum-skills/gum-file-format/SKILL.md): editing project files by hand
