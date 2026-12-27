@@ -133,10 +133,7 @@ public static class NewCommand
             return 0;
         }
 
-        INewProjectService service = new NewProjectService(
-            themeLocator,
-            new DotnetRestoreRunner(),
-            new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() });
+        INewProjectService service = CreateService(themeLocator);
 
         NewProjectValidation validation = service.Validate(new NewProjectRequest
         {
@@ -182,6 +179,12 @@ public static class NewCommand
 
         return 0;
     }
+
+    /// <summary>The service that creates projects, looking for a Gum checkout from gumcli's folder and the current one.</summary>
+    internal static INewProjectService CreateService(IFormsThemeLocator themeLocator) => new NewProjectService(
+        themeLocator,
+        new DotnetRestoreRunner(),
+        new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() });
 
     // Code generation reads the Gum version from the restored package, so restoring now makes the
     // first generation target the right syntax. A failure (offline, no SDK on PATH) is not fatal.
