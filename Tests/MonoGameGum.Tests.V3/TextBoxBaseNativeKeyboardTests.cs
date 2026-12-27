@@ -139,6 +139,36 @@ public class TextBoxBaseNativeKeyboardTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TryShowNativeKeyboard_WhenReadOnly_ShowsNeitherDialogNorInlineKeyboard(bool supportsInlineKeyboard)
+    {
+        StubNativeTextInput stubInput = new StubNativeTextInput();
+        StubGumService stubService = new StubGumService { NativeTextInput = stubInput };
+        StubKeyboard stubKeyboard = new StubKeyboard { SupportsInlineKeyboard = supportsInlineKeyboard };
+        IGumService? prior = IGumService.Default;
+        IInputReceiverKeyboard? priorKeyboard = FrameworkElement.MainKeyboard;
+        IGumService.Default = stubService;
+        FrameworkElement.MainKeyboard = stubKeyboard;
+        try
+        {
+            TextBox textBox = new TextBox();
+            textBox.ShowNativeKeyboardOnFocus = true;
+            textBox.IsReadOnly = true;
+
+            textBox.TryShowNativeKeyboard();
+
+            stubInput.CallCount.ShouldBe(0);
+            stubKeyboard.ShowCallCount.ShouldBe(0);
+        }
+        finally
+        {
+            IGumService.Default = prior;
+            FrameworkElement.MainKeyboard = priorKeyboard;
+        }
+    }
+
     [Fact]
     public void TryShowNativeKeyboard_WhenShowOnFocusFalse_DoesNotCallNativeTextInput()
     {

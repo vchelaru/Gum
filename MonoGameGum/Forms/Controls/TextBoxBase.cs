@@ -142,6 +142,7 @@ public abstract class TextBoxBase :
     ///   <item><description>Web (KNI and MonoGame): a browser runs on phones and computers alike. Until this is set, tapping the control by touch opens an HTML text box over the game, and mouse and keyboard users type directly. If this is <c>true</c>, any focus opens it. If this is set to <c>false</c>, it never opens.</description></item>
     /// </list>
     /// You can override the default by setting this property explicitly after the control is created.
+    /// A control whose <see cref="IsReadOnly"/> is <c>true</c> never opens it.
     /// </summary>
     public bool ShowNativeKeyboardOnFocus
     {
@@ -2104,7 +2105,8 @@ public abstract class TextBoxBase :
             return;
         }
 
-        if (!ShowNativeKeyboardOnFocus)
+        // Accepting the dialog replaces the text, which a read-only control must not allow.
+        if (!ShowNativeKeyboardOnFocus || IsReadOnly)
         {
             return;
         }
