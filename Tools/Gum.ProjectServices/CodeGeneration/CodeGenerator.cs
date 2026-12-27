@@ -1510,6 +1510,19 @@ public class CodeGenerator
         }
         //////////////End Early Out///////////////////
 
+        if (FindExposedFormsProperty(container, exposedVariable.ExposedAsName!, context.CodeOutputProjectSettings.OutputLibrary) is { } formsProperty)
+        {
+            // The class already has the property when its control has one of that name, or when a base element exposes it too.
+            ElementSave? baseElement = ObjectFinder.Self.GetBaseElement(container);
+            bool isInherited = HasFormsControlMember(container, exposedVariable.ExposedAsName!) ||
+                (baseElement != null && ElementSaveExtensionMethods.FindExposedVariable(baseElement, exposedVariable.ExposedAsName!, out _) != null);
+            if (!isInherited)
+            {
+                FillWithExposedFormsProperty(exposedVariable, formsProperty.Property, context);
+            }
+            return;
+        }
+
         var sourceObject = exposedVariable.SourceObject!;
 
         var bindingBehavior = GetBindingBehavior(container, sourceObject);
@@ -1676,7 +1689,7 @@ public class CodeGenerator
                                     }
                                 }
                             }
-                            sourceObjectCast = textRuntimeCast ?? GetVisualCast(exposedVariable, context.Element, context);
+                            sourceObjectCast = setDirect ? null : textRuntimeCast ?? GetVisualCast(exposedVariable, context.Element, context);
                         }
                     }
 
@@ -6149,7 +6162,8 @@ public class CodeGenerator
                         shouldInclude = false;
                     }
 
-                    if (GetIfFormsPropertyIsAssignedOnControl(element, rootName, context.CodeOutputProjectSettings.OutputLibrary))
+                    if (GetIfFormsPropertyIsAssignedOnControl(element, rootName, context.CodeOutputProjectSettings.OutputLibrary) ||
+                        FindExposedFormsProperty(element, rootName, context.CodeOutputProjectSettings.OutputLibrary) != null)
                     {
                         shouldInclude = false;
                     }
@@ -7627,7 +7641,8 @@ public class CodeGenerator
         {
             // A Forms property is assigned on the control by FillWithFormsPropertyAssignments; this pass would
             // write it through Visual, which does not have it.
-            shouldInclude = !GetIfFormsPropertyIsAssignedOnControl(formsControlElement, item.GetRootName(), outputLibrary);
+            shouldInclude = !GetIfFormsPropertyIsAssignedOnControl(formsControlElement, item.GetRootName(), outputLibrary) &&
+                FindExposedFormsProperty(formsControlElement, item.GetRootName(), outputLibrary) == null;
         }
 
         if (shouldInclude)
@@ -7676,10 +7691,10 @@ public class CodeGenerator
     /// A declaration's default is not written, so output for a project that authors nothing is unchanged. A
     /// name that is a visual or exposed variable stays with the regular variable pass (see
     /// <see cref="GetIfFormsPropertyIsAssignedOnControl"/>, which that pass consults too), and a value that does
-    /// not convert is skipped.
+    /// not convert is skipped. <paramref name="appliesState"/> writes only the properties whose setter applies a
+    /// category state (true), which go ahead of the instance's other values, or only the rest (false). Null writes all.
+    /// An exposed Forms property is written through its exposed name.
     /// </summary>
-    /// <param name="appliesState">Writes only the properties whose setter applies a category state (true), which go ahead of the
-    /// instance's other values, or only the rest (false). Null writes all.</param>
     private void FillWithFormsPropertyAssignments(CodeGenerationContext context, StringBuilder stringBuilder, InstanceSave? instance, StateSave state,
         bool? appliesState = null)
     {
@@ -7708,37 +7723,131 @@ public class CodeGenerator
             ? "this"
             : "this." + _codeGenerationNameVerifier.ToCSharpMemberName(instance.Name);
 
-        foreach (VariableSave declaration in FormsBehaviorChain.GetFormsPropertyDeclarations(controlElement))
-        {
-            VariableSave? authored = state.Variables.FirstOrDefault(item =>
+        List<VariableSave> authoredVariables = state.Variables
+            .Where(item =>
                 item.Value != null &&
                 item.SetsValue &&
                 !item.IsCustomVariable &&
-                item.GetRootName() == declaration.Name &&
                 (instance == null
                     ? string.IsNullOrEmpty(item.SourceObject)
-                    : item.SourceObject == instance.Name));
+                    : item.SourceObject == instance.Name))
+            .ToList();
 
-            if (authored == null || GetIfNameIsVisualOrExposedVariable(controlElement, declaration.Name) ||
-                (appliesState != null && appliesState != (FormsSetterProperties.FindStateVariable(controlElement, declaration.Name) != null)))
+        foreach (VariableSave declaration in FormsBehaviorChain.GetFormsPropertyDeclarations(controlElement))
+        {
+            VariableSave? authored = authoredVariables.FirstOrDefault(item => item.GetRootName() == declaration.Name);
+            if (authored == null || GetIfNameIsVisualOrExposedVariable(controlElement, declaration.Name))
             {
                 continue;
             }
 
             PropertyInfo? property = FindWritableProperty(controlType, declaration.Name);
-            if (property == null)
+            if (property != null)
             {
-                continue;
+                FillWithAssignment(authored, declaration, property, declaration.Name);
             }
+        }
 
+        foreach (VariableSave authored in authoredVariables.DistinctBy(item => item.GetRootName()))
+        {
+            string name = authored.GetRootName();
+            if (FindExposedFormsProperty(controlElement, name, context.CodeOutputProjectSettings.OutputLibrary) is { } exposed)
+            {
+                FillWithAssignment(authored, exposed.Declaration, exposed.Property, GetExposedFormsPropertyPath(controlElement, name));
+            }
+        }
+
+        void FillWithAssignment(VariableSave authored, VariableSave declaration, PropertyInfo property, string member)
+        {
+            if (appliesState != null && appliesState != (FormsSetterProperties.FindStateVariable(controlElement, authored.GetRootName()) != null))
+            {
+                return;
+            }
             string? valueInCode = declaration.Type == ComponentVariableType.Name
                 ? ComponentTemplateToCode(context, property.PropertyType, authored.Value!)
                 : FormsPropertyValueToCode(property.PropertyType, declaration.Type, authored.Value!);
             if (valueInCode != null)
             {
-                stringBuilder.AppendLine($"{context.Tabs}{target}.{declaration.Name} = {valueInCode};");
+                stringBuilder.AppendLine($"{context.Tabs}{target}.{member} = {valueInCode};");
             }
         }
+    }
+
+    /// <summary>
+    /// The property of the Forms control behind <paramref name="name"/> when <paramref name="element"/> exposes it, with its
+    /// behavior declaration. Null when <paramref name="name"/> is not exposed or stands for a visual variable.
+    /// </summary>
+    private (PropertyInfo Property, VariableSave Declaration)? FindExposedFormsProperty(ElementSave element, string name, OutputLibrary outputLibrary)
+    {
+        if (outputLibrary != OutputLibrary.GumForms || ElementSaveExtensionMethods.FindExposedVariable(element, name, out _) == null)
+        {
+            return null;
+        }
+
+        (ElementSave? controlElement, string property) = FormsSetterProperties.GetVariableBehindExposed(element, name);
+        if (!GetIfFormsPropertyIsAssignedOnControl(controlElement, property, outputLibrary))
+        {
+            return null;
+        }
+        return (FindWritableProperty(GetFormsControlType(controlElement!, AreBehaviorsDisabledByEngineProfile)!, property)!,
+            FormsBehaviorChain.FindFormsPropertyDeclaration(controlElement!, property)!);
+    }
+
+    private bool HasFormsControlMember(ElementSave element, string name) =>
+        GetFormsControlType(element, AreBehaviorsDisabledByEngineProfile)?.GetMember(name).Length > 0;
+
+    /// <summary>
+    /// The code after the dot that sets the exposed Forms property <paramref name="name"/> on an object of the generated
+    /// class of <paramref name="element"/>. A name the class's own control has too (IsEnabled) means that control there, so
+    /// it is reached through the instance that is exposed, which is what loading the project sets.
+    /// </summary>
+    private string GetExposedFormsPropertyPath(ElementSave element, string name)
+    {
+        string path = "";
+        while (HasFormsControlMember(element, name) &&
+            ElementSaveExtensionMethods.FindExposedVariable(element, name, out _) is { } exposed)
+        {
+            path += _codeGenerationNameVerifier.ToCSharpMemberName(exposed.SourceObject!) + ".";
+            element = ObjectFinder.Self.GetElementSave(element.GetInstance(exposed.SourceObject)!)!;
+            name = exposed.GetRootName();
+        }
+        return path + _codeGenerationNameVerifier.ToCSharpMemberName(name);
+    }
+
+    /// <summary>Writes the property for an exposed variable that is a property of the instance's Forms control.</summary>
+    private void FillWithExposedFormsProperty(VariableSave exposedVariable, PropertyInfo property, CodeGenerationContext context)
+    {
+        string name = _codeGenerationNameVerifier.ToCSharpMemberName(exposedVariable.ExposedAsName!);
+        string source = _codeGenerationNameVerifier.ToCSharpMemberName(exposedVariable.SourceObject!) + "." +
+            GetExposedFormsPropertyPath(ObjectFinder.Self.GetElementSave(context.Instance!)!, exposedVariable.GetRootName());
+        StringBuilder stringBuilder = context.StringBuilder;
+        stringBuilder.AppendLine($"{context.Tabs}public {FormsPropertyTypeToCode(property.PropertyType)} {name}");
+        stringBuilder.AppendLine(context.Tabs + "{");
+        stringBuilder.AppendLine($"{ToTabs(context.TabCount + 1)}get => {source};");
+        stringBuilder.AppendLine($"{ToTabs(context.TabCount + 1)}set => {source} = value;");
+        stringBuilder.AppendLine(context.Tabs + "}");
+    }
+
+    private static string FormsPropertyTypeToCode(Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } underlying)
+        {
+            return FormsPropertyTypeToCode(underlying) + "?";
+        }
+        if (type.IsEnum)
+        {
+            return "global::" + type.FullName;
+        }
+        return Type.GetTypeCode(type) switch
+        {
+            TypeCode.Boolean => "bool",
+            TypeCode.String => "string",
+            TypeCode.Int32 => "int",
+            TypeCode.Int64 => "long",
+            TypeCode.Single => "float",
+            TypeCode.Double => "double",
+            _ => type == typeof(object) ? "object" : "global::" + type.FullName,
+        };
     }
 
     /// <summary>

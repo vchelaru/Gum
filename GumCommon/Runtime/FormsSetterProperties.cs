@@ -30,28 +30,11 @@ internal static class FormsSetterProperties
     /// </summary>
     public static string? FindStateVariable(ElementSave element, string name)
     {
-        for (int depth = 0; depth < MaxDepth; depth++)
-        {
-            VariableSave? exposed = ElementSaveExtensionMethods.FindExposedVariable(element, name, out _);
-            if (exposed == null || string.IsNullOrEmpty(exposed.SourceObject))
-            {
-                break;
-            }
-            InstanceSave? instance = element.GetInstance(exposed.SourceObject);
-            ElementSave? type = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
-            if (type == null)
-            {
-                return null;
-            }
-            element = type;
-            name = exposed.GetRootName();
-        }
-
+        (ElementSave? current, name) = GetVariableBehindExposed(element, name);
         if (ObjectFinder.Self.GumProjectSave == null)
         {
             return null;
         }
-        ElementSave? current = element;
         for (int depth = 0; current != null && depth < MaxDepth; depth++)
         {
             List<ElementBehaviorReference> references = current.Behaviors;
@@ -69,6 +52,31 @@ internal static class FormsSetterProperties
             current = ObjectFinder.Self.GetBaseElement(current);
         }
         return null;
+    }
+
+    /// <summary>
+    /// The element and variable that <paramref name="name"/> sets on <paramref name="element"/>, with every exposed name
+    /// followed to the variable behind it. The element is null when an instance on the way has no type.
+    /// </summary>
+    public static (ElementSave? Element, string Name) GetVariableBehindExposed(ElementSave element, string name)
+    {
+        for (int depth = 0; depth < MaxDepth; depth++)
+        {
+            VariableSave? exposed = ElementSaveExtensionMethods.FindExposedVariable(element, name, out _);
+            if (exposed == null || string.IsNullOrEmpty(exposed.SourceObject))
+            {
+                break;
+            }
+            InstanceSave? instance = element.GetInstance(exposed.SourceObject);
+            ElementSave? type = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
+            name = exposed.GetRootName();
+            if (type == null)
+            {
+                return (null, name);
+            }
+            element = type;
+        }
+        return (element, name);
     }
 
     private static string? FindStateVariableInLine(string line, string property)
