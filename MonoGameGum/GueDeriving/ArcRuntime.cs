@@ -508,7 +508,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX1"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX1"/>
     public float GradientX1
     {
         get => ContainedLineArc.GradientX1;
@@ -519,7 +519,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY1"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY1"/>
     public float GradientY1
     {
         get => ContainedLineArc.GradientY1;
@@ -530,7 +530,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX2"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX2"/>
     public float GradientX2
     {
         get => ContainedLineArc.GradientX2;
@@ -541,7 +541,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY2"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY2"/>
     public float GradientY2
     {
         get => ContainedLineArc.GradientY2;
@@ -552,7 +552,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientInnerRadius"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientInnerRadius"/>
     public float GradientInnerRadius
     {
         get => ContainedLineArc.GradientInnerRadius;
@@ -563,7 +563,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientOuterRadius"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientOuterRadius"/>
     public float GradientOuterRadius
     {
         get => ContainedLineArc.GradientOuterRadius;
@@ -574,7 +574,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX1Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX1Units"/>
     public Gum.Converters.GeneralUnitType GradientX1Units
     {
         get => ContainedLineArc.GradientX1Units;
@@ -585,7 +585,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY1Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY1Units"/>
     public Gum.Converters.GeneralUnitType GradientY1Units
     {
         get => ContainedLineArc.GradientY1Units;
@@ -596,7 +596,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX2Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX2Units"/>
     public Gum.Converters.GeneralUnitType GradientX2Units
     {
         get => ContainedLineArc.GradientX2Units;
@@ -607,7 +607,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY2Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY2Units"/>
     public Gum.Converters.GeneralUnitType GradientY2Units
     {
         get => ContainedLineArc.GradientY2Units;
@@ -618,7 +618,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientInnerRadiusUnits"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientInnerRadiusUnits"/>
     public DimensionUnitType GradientInnerRadiusUnits
     {
         get => ContainedLineArc.GradientInnerRadiusUnits;
@@ -629,7 +629,7 @@ public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientOuterRadiusUnits"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientOuterRadiusUnits"/>
     public DimensionUnitType GradientOuterRadiusUnits
     {
         get => ContainedLineArc.GradientOuterRadiusUnits;

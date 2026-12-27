@@ -104,13 +104,13 @@ public class OldGameCompatibilityTests : RegistrationIsolatedTest
         AposShapeRuntime shape = RunOldGame("UseGameShape").ShouldBeAssignableTo<AposShapeRuntime>()!;
 
         shape.Red.ShouldBe(42);
-        ((RenderableShapeBase)shape.RenderableComponent).UseGradient.ShouldBeTrue();
+        shape.RenderableComponent.ShouldBeOfType<Circle>().UseGradient.ShouldBeTrue();
     }
 
     private static object RunOldGame(string method)
     {
         // Without the core runtime, so the compiler doesn't find its ArcRuntime.
-        List<MetadataReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+        List<MetadataReference> references = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!.ToString()!
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is not ("MonoGameGum.dll" or "MonoGameGumShapes.dll"))
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
