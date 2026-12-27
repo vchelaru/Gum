@@ -25,7 +25,7 @@ namespace Gum.Renderables;
 // shared base. The base no longer participates in any renderable-registry contract — only
 // the concrete shape classes do.
 public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBlendedRenderable, global::RenderingLibrary.Graphics.IStencilRenderable, Gum.GueDeriving.IPreRenderOwnedRenderable,
-    global::RenderingLibrary.Graphics.IRedrawFingerprintRenderable
+    global::RenderingLibrary.Graphics.IRedrawFingerprintRenderable, Gum.GueDeriving.IShapeValues
 {
     protected ShapeRenderer ShapeRenderer => ShapeRenderer.Self;
 
@@ -881,11 +881,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     void PreRenderCore(global::RenderingLibrary.ISystemManagers? drawingManagers)
     {
         OnPreRender?.Invoke(drawingManagers);
-        Gum.Wireframe.GraphicalUiElement? owner = PreRenderOwner;
-        if (owner != null && ReferenceEquals(owner.RenderableComponent, this))
-        {
-            owner.PreRender(drawingManagers);
-        }
+        Gum.GueDeriving.PreRenderOwnership.PreRenderOwnerOf(this, drawingManagers);
     }
 
     protected Gradient GetGradient(float absoluteLeft, float absoluteTop, float rotationRadians = 0f)
@@ -1263,6 +1259,12 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     }
 
     /// <summary>
+    /// The drop shadow's offset on screen: it turns with the shape, as on Skia and as Text's does (#9953).
+    /// </summary>
+    protected Vector2 GetRotatedDropshadowOffset(float rotationRadians) =>
+        RotateAround(new Vector2(DropshadowOffsetX, DropshadowOffsetY), Vector2.Zero, rotationRadians);
+
+    /// <summary>
     /// Rotates <paramref name="point"/> around <paramref name="pivot"/> by
     /// <paramref name="rotationRadians"/>. Shared math used by the dashed-stroke perimeter
     /// walk (RoundedRectangle) and by <see cref="GetGradient"/> when rotating gradient
@@ -1369,7 +1371,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         hash = RedrawFingerprint.Mix(hash, IsFilled);
         // The stroke values reach this shape only in the runtime's PreRender, which runs during Draw, after the
         // fingerprint is read, so they are read from the runtime when there is one.
-        if ((drawnAs as AposShapeRuntime ?? PreRenderOwner as AposShapeRuntime) is AposShapeRuntime owner && ReferenceEquals(owner.RenderableComponent, this))
+        if ((drawnAs as Gum.GueDeriving.CoreShapeRuntime ?? PreRenderOwner as Gum.GueDeriving.CoreShapeRuntime) is { } owner && ReferenceEquals(owner.RenderableComponent, this))
         {
             hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeWidth), (int)owner.StrokeWidthUnits);
             hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeDashLength), owner.StrokeGapLength);

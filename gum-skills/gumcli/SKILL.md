@@ -82,6 +82,14 @@ of deleted or renamed elements.
   A single channel, such as `FillRed`, takes 0 to 255.
 - **Change numbers from their current value.** In `setVariables`, `add` makes something
   20 wider, for example, and `multiply` scales it, such as `1.2` for 20% wider.
+- **Nest instances with `children`** in `addInstance`, which is shorter than one operation
+  for each. A child takes the same fields, without `element` and `parent`:
+
+  ```json
+  { "op": "addInstance", "element": "Menu", "name": "Panel", "type": "Container", "children": [
+    { "name": "Title", "type": "Text", "values": { "Text": "Paused" } } ] }
+  ```
+
 - **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
   so a later size change is one edit.
 - **For an icon that grows with its parent, make your own copy of `Elements/Icon`.**

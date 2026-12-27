@@ -17,7 +17,7 @@ namespace Gum.Renderables;
 /// thicker along the long axis (Skia's pen is uniform). Strokes under 2 world units draw as 2 in that case.
 /// Dash and gap lengths, round caps and a radial gradient stretch with the arc.
 /// </summary>
-internal class Arc : RenderableShapeBase
+internal class Arc : RenderableShapeBase, Gum.GueDeriving.IArcRenderable, ICloneable
 {
     public Arc()
     {
@@ -28,6 +28,20 @@ internal class Arc : RenderableShapeBase
         // so PreRender doesn't overwrite this.
         StrokeWidth = 10;
         IsFilled = false;
+    }
+
+    /// <summary>
+    /// Copies the arc for <c>ArcRuntime.Clone</c>, without its children, parent and PreRender hooks. The
+    /// cloned runtime sets its own hook when the copy becomes its contained object.
+    /// </summary>
+    public object Clone()
+    {
+        Arc clone = (Arc)MemberwiseClone();
+        clone._children = new();
+        clone._parent = null;
+        clone.OnPreRender = null;
+        clone.PreRenderOwner = null;
+        return clone;
     }
 
     public float StartAngle
@@ -155,19 +169,18 @@ internal class Arc : RenderableShapeBase
 
         if(HasDropshadow)
         {
-            var shadowLeft = absoluteLeft + DropshadowOffsetX + DropshadowBlurX / 2f;
-            var shadowTop = absoluteTop + DropshadowOffsetY + DropshadowBlurX / 2f;
+            Vector2 shadowOffset = GetRotatedDropshadowOffset(rotationRadians);
+            var shadowLeft = absoluteLeft + shadowOffset.X + DropshadowBlurX / 2f;
+            var shadowTop = absoluteTop + shadowOffset.Y + DropshadowBlurX / 2f;
 
-            var dropshadowCenter = center;
-            dropshadowCenter.X += DropshadowOffsetX;
-            dropshadowCenter.Y += DropshadowOffsetY;
+            Vector2 dropshadowCenter = center + shadowOffset;
 
             // Issue #2950 — stroke-only fade + world-anchored aaSize scaling (mirrors Circle).
             (float shadowLineThickness, Color shadowColor) =
                 ComputeStrokeShadowDrawParameters(EffectiveDropshadowColor);
             int shadowAaSize = GetShadowAntiAliasSize(cameraZoom);
 
-            // The shadow offset is a world-space shift, so the stretch is centered on the shadow.
+            // The stretch is centered on the shadow.
             Matrix? shadowStretch = stretchesToBox
                 ? CreateStretchToBoxMatrix(Width, Height, dropshadowCenter, rotationRadians,
                     GetAntiAliasWorldOffset(shadowAaSize, cameraZoom))

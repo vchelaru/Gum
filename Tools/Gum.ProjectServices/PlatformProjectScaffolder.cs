@@ -39,7 +39,7 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
             return Fail(preflightError.Message);
         }
 
-        (string csprojPath, string gumProjectPath) = GetProjectPaths(fullDirectory, useXmlFormat);
+        (string csprojPath, string gumProjectPath) = GetProjectPaths(fullDirectory, platform, useXmlFormat);
         string gumFolder = Path.GetDirectoryName(gumProjectPath)!;
 
         (string packageName, string runtimeProjectPath) = GetGumRuntime(platform);
@@ -169,15 +169,11 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
     internal static string GetFullDirectory(string projectDirectory) =>
         Path.GetFullPath(projectDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-    internal static (string CsprojPath, string GumProjectPath) GetProjectPaths(string fullDirectory, bool useXmlFormat)
+    internal static (string CsprojPath, string GumProjectPath) GetProjectPaths(string fullDirectory, HostPlatform platform, bool useXmlFormat)
     {
         string projectName = Path.GetFileName(fullDirectory);
-        string extension = useXmlFormat ? GumProjectSave.ProjectExtension : GumProjectSave.ProjectJsonExtension;
-        return (
-            Path.Combine(fullDirectory, projectName + ".csproj"),
-            Path.Combine(
-                fullDirectory, NewProjectLayout.ContentFolderName, NewProjectLayout.GumProjectFolderName,
-                NewProjectLayout.GumProjectFolderName + "." + extension));
+        string gumProjectFile = NewProjectLayout.GetGumProjectFile(platform, useXmlFormat).Replace('/', Path.DirectorySeparatorChar);
+        return (Path.Combine(fullDirectory, projectName + ".csproj"), Path.Combine(fullDirectory, gumProjectFile));
     }
 
     internal static string GetSolutionPath(string fullDirectory) =>
@@ -197,7 +193,7 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
             return new NewProjectError(NewProjectErrorKind.InvalidProjectName, nameError);
         }
 
-        (string csprojPath, string gumProjectPath) = GetProjectPaths(fullDirectory, useXmlFormat: false);
+        (string csprojPath, string gumProjectPath) = GetProjectPaths(fullDirectory, platform, useXmlFormat: false);
         if (File.Exists(csprojPath))
         {
             return new NewProjectError(NewProjectErrorKind.ProjectAlreadyExists, $"Project already exists: {csprojPath}");
@@ -213,7 +209,7 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
         // Either format counts: a .gumx beside a new .gumj would leave two Gum projects in one folder.
         foreach (bool useXmlFormat in new[] { false, true })
         {
-            string existing = GetProjectPaths(fullDirectory, useXmlFormat).GumProjectPath;
+            string existing = GetProjectPaths(fullDirectory, platform, useXmlFormat).GumProjectPath;
             if (File.Exists(existing))
             {
                 return new NewProjectError(NewProjectErrorKind.ProjectAlreadyExists, $"Gum project already exists: {existing}");
@@ -287,6 +283,14 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
 
         File.WriteAllText(csprojPath, csproj);
 
+        foreach (string pageFile in NewProjectLayout.GetPageFiles(platform))
+        {
+            string path = Path.Combine(directory, pageFile.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(
+                path, ReadTemplate(platform.ToString(), Path.GetFileName(path) + ".template", projectName, rootNamespace, gumProjectFileName));
+        }
+
         // The game comes first so it is the startup project. The linked Gum projects and everything they reference follow,
         // as `dotnet sln add` lists them, so building the solution builds them.
         IEnumerable<string> solutionProjects = GetProjectClosure(linkedProjects)
@@ -346,9 +350,9 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
     {
         string platformFolder = platform.ToString();
         // The XNA-style hosts (KNI Skia included, since its service owns the Skia target) share Program.cs
-        // and Game1.cs.
+        // and Game1.cs. A browser host starts Blazor instead, so only its Game1.cs is shared.
         bool isXnaGame = NewProjectLayout.WritesGame1(platform);
-        string programFolder = isXnaGame ? "Xna" : platformFolder;
+        string programFolder = isXnaGame && platform != HostPlatform.KniWeb ? "Xna" : platformFolder;
 
         string gum = PlatformHostContent.GetGumReceiver(platform);
         string Fill(string folder, string fileName)

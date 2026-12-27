@@ -40,6 +40,7 @@ public class ThemeRangePreviewTests : BaseTestClass
     public static IEnumerable<object[]> Themes => new[]
     {
         new object[] { "FormsTemplate", "Controls/" },
+        new object[] { "FormsThemes/Base", "Base/" },
         new object[] { "FormsThemes/Bubblegum", "Bubblegum/" },
         new object[] { "FormsThemes/DarkPro", "DarkPro/" },
         new object[] { "FormsThemes/Meadow", "Meadow/" },

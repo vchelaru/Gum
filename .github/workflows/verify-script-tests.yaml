@@ -24,8 +24,9 @@ on:
       - '.github/scripts/test-sharded.sh'
       - '.github/workflows/**'
 
+# A draft has its own group; see build-and-test.yaml.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: true
 
 jobs:

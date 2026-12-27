@@ -95,7 +95,7 @@
 		<!-- The staging logic lives here, and Gum.FormsStaging.dll is not rewritten when it changes. -->
 		<FormsThemeStagingInput Include="$(SolutionDir)Tools/Gum.ProjectServices/bin/$(Configuration)/net10.0/Gum.ProjectServices.dll" />
 	</ItemGroup>
-	<!-- Incremental: staging nine themes launches the staging tool nine times, which made every build
+	<!-- Incremental: staging ten themes launches the staging tool ten times, which made every build
 	     of anything referencing this plugin pay about 10 seconds even with nothing changed. -->
 	<Target Name="StageFormsThemes" AfterTargets="PostBuildEvent"
 	        Inputs="@(FormsThemeStagingInput)"
@@ -110,6 +110,7 @@
 		     shared behaviors (SourcePath links in the templates can't be plain-copied - #4070). -->
 		<ItemGroup>
 			<StandardThemeFiles Include="$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsTemplate/**/*.*" />
+			<BaseThemeFiles Include="$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsThemes/Base/**/*.*" />
 			<BubblegumThemeFiles Include="$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsThemes/Bubblegum/**/*.*" />
 			<HazardThemeFiles Include="$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsThemes/Hazard/**/*.*" />
 			<DarkProThemeFiles Include="$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsThemes/DarkPro/**/*.*" />
@@ -123,6 +124,10 @@
 		<RemoveDir Directories="$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Standard" Condition="Exists('$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Standard')" />
 		<Copy SourceFiles="@(StandardThemeFiles)" DestinationFolder="$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Standard/%(RecursiveDir)" />
 		<Exec Command="$(DotNetHost) &quot;$(SolutionDir)Tools/Gum.FormsStaging/bin/$(ConfigurationName)/net10.0/Gum.FormsStaging.dll&quot; &quot;$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsTemplate/GumProject.gumx&quot; &quot;$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Standard/Behaviors&quot;" />
+
+		<RemoveDir Directories="$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Base" Condition="Exists('$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Base')" />
+		<Copy SourceFiles="@(BaseThemeFiles)" DestinationFolder="$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Base/%(RecursiveDir)" />
+		<Exec Command="$(DotNetHost) &quot;$(SolutionDir)Tools/Gum.FormsStaging/bin/$(ConfigurationName)/net10.0/Gum.FormsStaging.dll&quot; &quot;$(SolutionDir)Tools/Gum.ProjectServices/Templates/FormsThemes/Base/GumProject.gumx&quot; &quot;$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Base/Behaviors&quot;" />
 
 		<RemoveDir Directories="$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Bubblegum" Condition="Exists('$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Bubblegum')" />
 		<Copy SourceFiles="@(BubblegumThemeFiles)" DestinationFolder="$(SolutionDir)Gum/bin/$(ConfigurationName)/Content/FormsThemes/Bubblegum/%(RecursiveDir)" />

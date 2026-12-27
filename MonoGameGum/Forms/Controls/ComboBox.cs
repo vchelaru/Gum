@@ -1480,7 +1480,17 @@ public class ComboBox :
 
     // Queued by a cursor push on a row; created once, on first use.
     Action? _hideListBoxAction;
-    Action HideListBoxAction => _hideListBoxAction ??= () => HideListBox();
+    Action HideListBoxAction => _hideListBoxAction ??= HideListBoxFromClick;
+
+    private void HideListBoxFromClick()
+    {
+        // Lifting the finger after scrolling the list picks no row, so the drop-down stays open (#9995).
+        if (MainCursor.LastInputDevice == InputDevice.TouchScreen && !MainCursor.PrimaryClickNoSlide)
+        {
+            return;
+        }
+        HideListBox();
+    }
 
     private void HandleListBoxItemPushed(object? sender, EventArgs args)
     {

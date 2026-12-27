@@ -89,6 +89,12 @@ public class NewProjectEdgeCaseTests : BaseTestClass
                 yield return new object[] { platform, name };
             }
         }
+
+        // The browser host shares Game1.cs, so only the names its own Program.cs and App.cs use are left.
+        foreach (string name in new[] { "App", "Game", "Game1", "Microsoft", "System", "builder", "args", "class" })
+        {
+            yield return new object[] { "kniweb", name };
+        }
     }
 
     [Theory]
@@ -101,12 +107,8 @@ public class NewProjectEdgeCaseTests : BaseTestClass
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Host",
-            new[]
-            {
-                CSharpSyntaxTree.ParseText(XnaStubs),
-                CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(_folder, name, "Game1.cs"))),
-                CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(_folder, name, "Program.cs")))
-            },
+            Directory.GetFiles(Path.Combine(_folder, name), "*.cs").Select(File.ReadAllText).Append(XnaStubs).Append(BlazorStubs)
+                .Select(source => CSharpSyntaxTree.ParseText(source)),
             ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
                 .Select(path => MetadataReference.CreateFromFile(path)),
             new CSharpCompilationOptions(OutputKind.ConsoleApplication, nullableContextOptions: NullableContextOptions.Disable));
@@ -121,6 +123,7 @@ public class NewProjectEdgeCaseTests : BaseTestClass
     [Theory]
     [InlineData("monogame")]
     [InlineData("kni")]
+    [InlineData("kniweb")]
     public async Task UpdateHost_WithTheAddOnPackages_GeneratesCodeThatCompiles(string platform)
     {
         NewProjectService service = CreateService();
@@ -142,9 +145,10 @@ public class NewProjectEdgeCaseTests : BaseTestClass
             new[]
             {
                 CSharpSyntaxTree.ParseText(XnaStubs),
-                CSharpSyntaxTree.ParseText(game),
-                CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(_folder, "WithAddOns", "Program.cs")))
-            },
+                CSharpSyntaxTree.ParseText(BlazorStubs),
+                CSharpSyntaxTree.ParseText(game)
+            }.Concat(Directory.GetFiles(Path.Combine(_folder, "WithAddOns"), "*.cs").Where(file => Path.GetFileName(file) != "Game1.cs")
+                .Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file)))),
             ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
                 .Select(path => MetadataReference.CreateFromFile(path)),
             new CSharpCompilationOptions(OutputKind.ConsoleApplication, nullableContextOptions: NullableContextOptions.Disable));
@@ -155,6 +159,37 @@ public class NewProjectEdgeCaseTests : BaseTestClass
 
         errors.ShouldBeEmpty(string.Join(Environment.NewLine, errors));
     }
+
+    // Small stand-ins for the Blazor types the browser host's App and Program templates use. The global using is one of the
+    // implicit usings the real project has.
+    private const string BlazorStubs = @"
+global using System.Threading.Tasks;
+namespace Microsoft.JSInterop
+{
+    public interface IJSRuntime { }
+    public class JSInvokableAttribute : System.Attribute { }
+    public static class DotNetObjectReference { public static object Create<T>(T value) => value; }
+    public static class JSRuntimeExtensions
+    {
+        public static ValueTask InvokeVoidAsync(this IJSRuntime runtime, string identifier, params object[] args) => default;
+    }
+}
+namespace Microsoft.AspNetCore.Components
+{
+    public class InjectAttribute : System.Attribute { }
+    public class ComponentBase { protected virtual Task OnAfterRenderAsync(bool firstRender) => Task.CompletedTask; }
+}
+namespace Microsoft.AspNetCore.Components.WebAssembly.Hosting
+{
+    public class WebAssemblyHost { public Task RunAsync() => Task.CompletedTask; }
+    public class RootComponentMappingCollection { public void Add<T>(string selector) where T : ComponentBase { } }
+    public class WebAssemblyHostBuilder
+    {
+        public static WebAssemblyHostBuilder CreateDefault(string[] args) => new WebAssemblyHostBuilder();
+        public RootComponentMappingCollection RootComponents { get; } = new RootComponentMappingCollection();
+        public WebAssemblyHost Build() => new WebAssemblyHost();
+    }
+}";
 
     // Small stand-ins for the Xna/KNI and Gum types the Game1/Program templates use.
     private const string XnaStubs = @"
@@ -186,6 +221,7 @@ namespace Microsoft.Xna.Framework
         protected virtual void Draw(GameTime gameTime) { }
         protected virtual void UnloadContent() { }
         public void Run() { }
+        public void Tick() { }
         public void Dispose() { }
     }
 }
@@ -219,6 +255,7 @@ namespace Gum.Forms.Controls
     [Theory]
     [InlineData("monogame")]
     [InlineData("kni")]
+    [InlineData("kniweb")]
     [InlineData("kniskia")]
     [InlineData("raylib")]
     [InlineData("stride")]
@@ -246,6 +283,7 @@ namespace Gum.Forms.Controls
     [Theory]
     [InlineData("monogame")]
     [InlineData("kni")]
+    [InlineData("kniweb")]
     [InlineData("kniskia")]
     [InlineData("raylib")]
     [InlineData("stride")]
@@ -515,6 +553,7 @@ namespace Gum.Forms.Controls
     [Theory]
     [InlineData("monogame")]
     [InlineData("kni")]
+    [InlineData("kniweb")]
     [InlineData("kniskia")]
     [InlineData("raylib")]
     [InlineData("stride")]

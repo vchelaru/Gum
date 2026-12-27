@@ -10,8 +10,15 @@ namespace MonoGameGum.Shapes.Tests;
 /// A shape whose project never sets DropshadowBlur must draw the tool's authored default (3, an
 /// isotropic soft shadow) on every shape, not a hard edge on one axis (#7299).
 /// </summary>
-public class DefaultDropshadowBlurTests
+public class DefaultDropshadowBlurTests : RegistrationIsolatedTest
 {
+    public DefaultDropshadowBlurTests()
+    {
+        AposShapeRuntime.RegisterRuntimeTypes();
+        // Arc takes the Apos renderable only once the shape renderer is initialized.
+        ShapeRenderer.Self.SetIsInitializedForTesting(true);
+    }
+
     [Fact]
     public void Arc_DefaultBlur_IsIsotropic3()
     {

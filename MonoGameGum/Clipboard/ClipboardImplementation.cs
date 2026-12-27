@@ -1,7 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 #if !IOS
 using TextCopy;
@@ -13,33 +10,54 @@ public class ClipboardImplementation
 {
 #if !IOS
     public static IClipboard? InjectedClipboard { get; set; }
-    private static Task<string?>? _injectedClipboardTask;
+
+    // The browser's clipboard in a web build, null elsewhere. A game's InjectedClipboard goes first.
+    internal static IClipboard? PlatformClipboard { get; set; } = CreatePlatformClipboard();
+    private static Task<string?>? _asyncReadTask;
+
+    private static IClipboard? CreatePlatformClipboard()
+    {
+#if XNALIKE
+        if (OperatingSystem.IsBrowser())
+        {
+            return new BrowserClipboard();
+        }
+#endif
+        return null;
+    }
 #endif
 
     /// <summary>
-    /// Returns the clipboard text, or null while an injected clipboard's asynchronous read is still
-    /// pending. <paramref name="callback"/> is invoked when that read completes.
+    /// Returns the clipboard text, or null while an asynchronous read (an injected clipboard's or a
+    /// browser's) is still pending. <paramref name="callback"/> is invoked when that read completes.
+    /// A read that fails, such as one the browser refuses, returns null. A call with a callback replaces a
+    /// read that is still pending, which may never finish; the replaced read's callback is not invoked.
     /// </summary>
     public static string? GetText(Action? callback)
     {
 #if IOS
         return string.Empty;
 #else
-        if (InjectedClipboard != null)
+        if ((InjectedClipboard ?? PlatformClipboard) is { } clipboard)
         {
-            if (_injectedClipboardTask == null)
+            if (_asyncReadTask?.IsCompleted == true)
             {
-                _injectedClipboardTask = Task.Run(async () => await InjectedClipboard.GetTextAsync());
-                _injectedClipboardTask.ContinueWith((t) => callback?.Invoke());
+                string? result = _asyncReadTask.Result;
+                _asyncReadTask = null;
+                return result;
             }
-            else
+
+            if (_asyncReadTask == null || callback != null)
             {
-                if (_injectedClipboardTask.IsCompleted)
+                Task<string?> read = Task.Run(() => ReadOrNullAsync(clipboard));
+                _asyncReadTask = read;
+                read.ContinueWith(_ =>
                 {
-                    string? result = _injectedClipboardTask.Result;
-                    _injectedClipboardTask = null;
-                    return result;
-                }
+                    if (_asyncReadTask == read)
+                    {
+                        callback?.Invoke();
+                    }
+                });
             }
 
             return null;
@@ -49,19 +67,50 @@ public class ClipboardImplementation
 #endif
     }
 
-    public static void PushStringToClipboard(string text)
+    public static void PushStringToClipboard(string text) => _ = WriteAsync(text);
+
+    // Whether the text reached the clipboard. Already completed when the clipboard answers at once.
+    internal static Task<bool> WriteAsync(string text)
     {
 #if IOS
         // todo - do we care to fix this?
+        return Task.FromResult(false);
 #else
-        if (InjectedClipboard != null)
+        if ((InjectedClipboard ?? PlatformClipboard) is { } clipboard)
         {
-            InjectedClipboard.SetTextAsync(text);
-            return;
+            return TryWriteAsync(clipboard, text);
         }
 
         ClipboardService.SetText(text);
+        return Task.FromResult(true);
 #endif
-
     }
+
+#if !IOS
+    // A browser may refuse the clipboard at any time, and that must never reach the game loop.
+    private static async Task<string?> ReadOrNullAsync(IClipboard clipboard)
+    {
+        try
+        {
+            return await clipboard.GetTextAsync();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<bool> TryWriteAsync(IClipboard clipboard, string text)
+    {
+        try
+        {
+            await clipboard.SetTextAsync(text).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+#endif
 }

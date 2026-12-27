@@ -56,7 +56,6 @@ public class LineRectangle : GradientShapeRenderable
     /// <c>RectangleRuntime.CornerRadius</c>, MG's Apos.Shapes <c>RoundedRectangle</c>). A
     /// value of 0 (the default) draws hard corners. The radius is the one of the rectangle's own
     /// edge, which is also the stroke's outer edge, and is limited to half the smaller side.
-    /// Gradient fills and dashed strokes ignore it and draw hard corners.
     /// </summary>
     public float CornerRadius { get; set; }
 
@@ -126,7 +125,7 @@ public class LineRectangle : GradientShapeRenderable
     /// <summary>Color of the dropshadow rectangle (alpha channel scales the falloff).</summary>
     public Color DropshadowColor { get; set; } = new Color((byte)0, (byte)0, (byte)0, (byte)255);
 
-    /// <summary>X offset of the dropshadow center in world-space pixels.</summary>
+    /// <summary>X offset of the dropshadow center in world-space pixels. The offset turns with the shape.</summary>
     public float DropshadowOffsetX { get; set; }
 
     /// <summary>Y offset of the dropshadow center in world-space pixels.</summary>
@@ -263,16 +262,21 @@ public class LineRectangle : GradientShapeRenderable
         int roundedSegments = useRounded
             ? Math.Max(8, (int)(CornerRadius * 0.75f))
             : 0;
+        if (UseGradient)
+        {
+            roundedSegments = Math.Min(roundedSegments, MaxGradientGridCount);
+        }
 
         // Dropshadow pre-pass — runs first so the shape draws over it. raylib has no
         // SKImageFilter.CreateDropShadow equivalent and no shader-free blur primitive, so the
         // blurred edge is approximated by N concentric rectangles of decreasing alpha around a
-        // solid core. Anisotropic blur collapses to max(BlurX, BlurY). The shadow turns with the
-        // shape about its own top-left; its offset stays in screen space, as on MonoGame.
+        // solid core. Anisotropic blur collapses to max(BlurX, BlurY). The shadow and its
+        // offset turn with the shape.
         if (HasDropshadow && w > 0f && h > 0f)
         {
-            float shadowX = ox + DropshadowOffsetX;
-            float shadowY = oy + DropshadowOffsetY;
+            (float offsetX, float offsetY) = GetRotatedDropshadowOffset(DropshadowOffsetX, DropshadowOffsetY, rotDeg);
+            float shadowX = ox + offsetX;
+            float shadowY = oy + offsetY;
             float blur = MathF.Max(DropshadowBlurX, DropshadowBlurY);
 
             // Issue #2851: scale shadow alpha by the body's effective alpha so fading the
@@ -289,6 +293,9 @@ public class LineRectangle : GradientShapeRenderable
                 DropshadowColor.B,
                 (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(DropshadowColor.A * bodyAlpha / 255));
 
+            // Issues #7297, #9959: a hollow shape's shadow is the shadow of its stroke only, dashes included,
+            // as MonoGame and Skia draw it, not the whole silhouette.
+            bool hollow = !(FillColor.HasValue || IsFilled);
             if (blur > 0f)
             {
                 // Issue #2865: render-to-texture + separable Gaussian replaces the 32-concentric-
@@ -299,7 +306,6 @@ public class LineRectangle : GradientShapeRenderable
                 // the full rationale; the helper paints the silhouette into an offscreen RT,
                 // blurs it H+V with a Gaussian shader, and composites with the tint.
                 Color silhouetteColor = new Color((byte)255, (byte)255, (byte)255, (byte)255);
-                bool hollow = !(FillColor.HasValue || IsFilled);
                 global::RenderingLibrary.Graphics.Renderer.Self.ShadowBlur.Draw(
                     this,
                     shadowX,
@@ -314,16 +320,7 @@ public class LineRectangle : GradientShapeRenderable
                     {
                         if (hollow)
                         {
-                            // Issue #7297: a hollow shape's shadow is the blurred stroke ring only,
-                            // as MonoGame and Skia draw it, not the whole silhouette.
-                            if (useRounded)
-                            {
-                                DrawRoundedStroke(new Rectangle(px, py, w, h), roundedSegments, silhouetteColor);
-                            }
-                            else
-                            {
-                                DrawRectangleLinesEx(new Rectangle(px, py, w, h), LinePixelWidth, silhouetteColor);
-                            }
+                            DrawStroke(new Rectangle(px, py, w, h), useRounded, roundedSegments, silhouetteColor);
                         }
                         else if (useRounded)
                         {
@@ -338,16 +335,21 @@ public class LineRectangle : GradientShapeRenderable
                             DrawRectangleV(new Vector2(px, py), new Vector2(w, h), silhouetteColor);
                         }
                     },
-                    new ShadowMaskKey(useRounded ? 2 : 1, hollow, roundness, roundedSegments, LinePixelWidth),
+                    new ShadowMaskKey(useRounded ? 2 : 1, hollow, roundness, roundedSegments, LinePixelWidth,
+                        StrokeDashLength, StrokeGapLength, IsDotted ? DashLength : 0f),
                     rotDeg);
             }
             else
             {
                 // blur = 0: hard offset silhouette, no fade.
                 (float shadowDrawX, float shadowDrawY) = BeginTurn(shadowX, shadowY, rotDeg);
-                if (useRounded)
+                Rectangle shadowRect = new Rectangle(shadowDrawX, shadowDrawY, w, h);
+                if (hollow)
                 {
-                    Rectangle shadowRect = new Rectangle(shadowDrawX, shadowDrawY, w, h);
+                    DrawStroke(shadowRect, useRounded, roundedSegments, effectiveDropshadowColor);
+                }
+                else if (useRounded)
+                {
                     DrawRectangleRounded(shadowRect, roundness, roundedSegments, effectiveDropshadowColor);
                 }
                 else
@@ -373,9 +375,7 @@ public class LineRectangle : GradientShapeRenderable
         // up the appropriate layers.
         bool runFill = FillColor.HasValue || IsFilled;
         bool runStroke = WillRenderStroke;
-        bool dashed =
-            (StrokeDashLength > 0f && StrokeGapLength > 0f) ||
-            IsDotted;
+        bool dashed = IsDashed;
         if (runFill)
         {
             Color fillColor = (FillColor ?? Color).WithContainerAlpha();
@@ -395,6 +395,11 @@ public class LineRectangle : GradientShapeRenderable
                 if (!ShouldPaintFillGradient)
                 {
                     // No visible gradient stop — skip both the gradient and the solid path.
+                }
+                else if (useRounded)
+                {
+                    float inset = runStroke && !dashed ? StrokeInset(new Rectangle(x, y, w, h)) : 0f;
+                    DrawRoundedGradient(new Rectangle(x, y, w, h), roundedSegments, inset);
                 }
                 else if (GradientType == GradientType.Linear)
                 {
@@ -442,57 +447,72 @@ public class LineRectangle : GradientShapeRenderable
         if (runStroke)
         {
             Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
-
-            // The stroke is inset: its outer edge sits at the (x, y, w, h) rectangle, matching
-            // Skia's RenderableShapeBase.IsOffsetAppliedForStroke (#2814).
-            //
-            //   - DrawRectangleLinesEx already insets internally, so it gets the full rect.
-            //   - DrawLineEx (dashes) centers the line on its endpoints, so the corners are inset
-            //     by half the stroke.
-            //   - DrawRoundedStroke insets by itself. raylib's DrawRectangleRoundedLinesEx draws
-            //     its stroke outside the rectangle it gets.
-
-            if (!dashed && useRounded)
-            {
-                DrawRoundedStroke(new Rectangle(x, y, w, h), roundedSegments, strokeColor);
-            }
-            else if (!dashed)
-            {
-                DrawRectangleLinesEx(new Rectangle(x, y, w, h), LinePixelWidth, strokeColor);
-            }
-            else
-            {
-                // Dashed perimeter — pixel dash/gap lengths translate into segment lengths along
-                // each edge. The new StrokeDashLength + StrokeGapLength pair (#2757) takes
-                // precedence over the legacy IsDotted flag, which collapses to a "DashLength /
-                // DashLength" pattern. Inset corners again because DrawDashedSegment uses
-                // DrawLineEx internally.
-                float dashLen;
-                float gapLen;
-                if (StrokeDashLength > 0f && StrokeGapLength > 0f)
-                {
-                    dashLen = StrokeDashLength;
-                    gapLen = StrokeGapLength;
-                }
-                else
-                {
-                    dashLen = MathF.Max(DashLength, 1f);
-                    gapLen = dashLen;
-                }
-                float halfStroke = LinePixelWidth * 0.5f;
-                Vector2 stl = new Vector2(x + halfStroke, y + halfStroke);
-                Vector2 str = new Vector2(x + (w - halfStroke), y + halfStroke);
-                Vector2 sbr = new Vector2(x + (w - halfStroke), y + (h - halfStroke));
-                Vector2 sbl = new Vector2(x + halfStroke, y + (h - halfStroke));
-                DrawDashedSegment(stl, str, dashLen, gapLen, strokeColor);
-                DrawDashedSegment(str, sbr, dashLen, gapLen, strokeColor);
-                DrawDashedSegment(sbr, sbl, dashLen, gapLen, strokeColor);
-                DrawDashedSegment(sbl, stl, dashLen, gapLen, strokeColor);
-            }
+            DrawStroke(new Rectangle(x, y, w, h), useRounded, roundedSegments, strokeColor);
         }
 
         EndTurn(rotDeg);
         EndBlend();
+    }
+
+    private bool IsDashed => (StrokeDashLength > 0f && StrokeGapLength > 0f) || IsDotted;
+
+    // Shared by the body and by the shadow of a shape without a fill.
+    private void DrawStroke(Rectangle bounds, bool useRounded, int roundedSegments, Color color)
+    {
+        // The stroke is inset: its outer edge sits at the bounds rectangle, matching
+        // Skia's RenderableShapeBase.IsOffsetAppliedForStroke (#2814).
+        //
+        //   - DrawRectangleLinesEx already insets internally, so it gets the full rect.
+        //   - DrawLineEx (dashes) centers the line on its endpoints, so the corners are inset
+        //     by half the stroke.
+        //   - DrawRoundedStroke insets by itself. raylib's DrawRectangleRoundedLinesEx draws
+        //     its stroke outside the rectangle it gets.
+
+        if (!IsDashed && useRounded)
+        {
+            DrawRoundedStroke(bounds, roundedSegments, color);
+        }
+        else if (!IsDashed)
+        {
+            // Limited to half the smaller side, or a translucent color is drawn twice where opposite sides meet.
+            DrawRectangleLinesEx(bounds, StrokeInset(bounds), color);
+        }
+        else
+        {
+            // Dashed perimeter — pixel dash/gap lengths translate into segment lengths along
+            // each edge. The new StrokeDashLength + StrokeGapLength pair (#2757) takes
+            // precedence over the legacy IsDotted flag, which collapses to a "DashLength /
+            // DashLength" pattern. Inset corners again because DrawDashedSegment uses
+            // DrawLineEx internally.
+            float dashLen;
+            float gapLen;
+            if (StrokeDashLength > 0f && StrokeGapLength > 0f)
+            {
+                dashLen = StrokeDashLength;
+                gapLen = StrokeGapLength;
+            }
+            else
+            {
+                dashLen = MathF.Max(DashLength, 1f);
+                gapLen = dashLen;
+            }
+            if (useRounded)
+            {
+                DrawRoundedDashes(bounds, roundedSegments, dashLen, gapLen, color);
+            }
+            else
+            {
+                float halfStroke = LinePixelWidth * 0.5f;
+                Vector2 stl = new Vector2(bounds.X + halfStroke, bounds.Y + halfStroke);
+                Vector2 str = new Vector2(bounds.X + (bounds.Width - halfStroke), bounds.Y + halfStroke);
+                Vector2 sbr = new Vector2(bounds.X + (bounds.Width - halfStroke), bounds.Y + (bounds.Height - halfStroke));
+                Vector2 sbl = new Vector2(bounds.X + halfStroke, bounds.Y + (bounds.Height - halfStroke));
+                DrawDashedSegment(stl, str, dashLen, gapLen, color);
+                DrawDashedSegment(str, sbr, dashLen, gapLen, color);
+                DrawDashedSegment(sbr, sbl, dashLen, gapLen, color);
+                DrawDashedSegment(sbl, stl, dashLen, gapLen, color);
+            }
+        }
     }
 
     // raylib's rounded rectangle and rectangle outline take no rotation, so the unrotated shape is drawn in
@@ -526,7 +546,7 @@ public class LineRectangle : GradientShapeRenderable
     /// </summary>
     private void DrawRoundedStroke(Rectangle bounds, int segments, Color color)
     {
-        float inset = RoundedStrokeInset(bounds);
+        float inset = StrokeInset(bounds);
         int pointCount = 4 * (segments + 1);
         Rlgl.Begin((int)DrawMode.Triangles);
         Vector2 outer = RoundedEdgePoint(bounds, segments, 0, inset: 0f);
@@ -554,7 +574,7 @@ public class LineRectangle : GradientShapeRenderable
     /// </summary>
     private void DrawFillInsideRoundedStroke(Rectangle bounds, int segments, Color color)
     {
-        float inset = RoundedStrokeInset(bounds);
+        float inset = StrokeInset(bounds);
         int pointCount = 4 * (segments + 1);
         Vector2 center = new Vector2(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
         Rlgl.Begin((int)DrawMode.Triangles);
@@ -570,7 +590,70 @@ public class LineRectangle : GradientShapeRenderable
         Rlgl.End();
     }
 
-    private float RoundedStrokeInset(Rectangle bounds) =>
+    /// <summary>
+    /// Draws the dashes of <see cref="DrawRoundedStroke"/>'s band. The pattern runs clockwise around the whole
+    /// edge, measured along the middle of the band, as on MonoGame and Skia.
+    /// </summary>
+    private void DrawRoundedDashes(Rectangle bounds, int segments, float dashLength, float gapLength, Color color)
+    {
+        float inset = StrokeInset(bounds);
+        int pointCount = 4 * (segments + 3);
+        float pattern = dashLength + gapLength;
+        // Where the current piece of the edge starts inside the pattern.
+        float phase = 0f;
+        Rlgl.Begin((int)DrawMode.Triangles);
+        (Vector2 outer, Vector2 inner) = DashEdgePoints(bounds, segments, 0, inset);
+        for (int i = 1; i <= pointCount; i++)
+        {
+            (Vector2 nextOuter, Vector2 nextInner) = DashEdgePoints(bounds, segments, i % pointCount, inset);
+            float length = Vector2.Distance((outer + inner) / 2f, (nextOuter + nextInner) / 2f);
+            for (float dashStart = -phase; dashStart < length; dashStart += pattern)
+            {
+                float from = MathF.Max(dashStart, 0f) / length;
+                float to = MathF.Min(dashStart + dashLength, length) / length;
+                if (to > from)
+                {
+                    Vector2 fromOuter = Vector2.Lerp(outer, nextOuter, from);
+                    Vector2 toOuter = Vector2.Lerp(outer, nextOuter, to);
+                    Vector2 fromInner = Vector2.Lerp(inner, nextInner, from);
+                    Vector2 toInner = Vector2.Lerp(inner, nextInner, to);
+                    // CCW front-facing under default culling.
+                    EmitVertexColored(fromOuter, color);
+                    EmitVertexColored(toInner, color);
+                    EmitVertexColored(toOuter, color);
+                    EmitVertexColored(fromOuter, color);
+                    EmitVertexColored(fromInner, color);
+                    EmitVertexColored(toInner, color);
+                }
+            }
+            phase = (phase + length) % pattern;
+            outer = nextOuter;
+            inner = nextInner;
+        }
+        Rlgl.End();
+    }
+
+    // The outer and inner edge points of the dashed band. Each corner has one more point at both ends, straight
+    // out from the inner edge, so that dashes on the sides have square ends when the stroke is wider than the radius.
+    private (Vector2 Outer, Vector2 Inner) DashEdgePoints(Rectangle bounds, int segments, int index, float inset)
+    {
+        int corner = index / (segments + 3);
+        int step = index % (segments + 3);
+        int edgeIndex = (corner * (segments + 1)) + Math.Clamp(step - 1, 0, segments);
+        Vector2 inner = RoundedEdgePoint(bounds, segments, edgeIndex, inset);
+        bool isStart = step == 0;
+        if (!isStart && step != segments + 2)
+        {
+            return (RoundedEdgePoint(bounds, segments, edgeIndex, inset: 0f), inner);
+        }
+        bool isOnLeftOrRightSide = isStart == (corner is 0 or 2);
+        Vector2 outer = isOnLeftOrRightSide
+            ? new Vector2(corner is 1 or 2 ? bounds.X + bounds.Width : bounds.X, inner.Y)
+            : new Vector2(inner.X, corner is 2 or 3 ? bounds.Y + bounds.Height : bounds.Y);
+        return (outer, inner);
+    }
+
+    private float StrokeInset(Rectangle bounds) =>
         MathF.Min(LinePixelWidth, MathF.Min(bounds.Width, bounds.Height) / 2f);
 
     // A point on the rounded rectangle's edge after moving the edge in by inset, clockwise on screen from the
@@ -623,8 +706,8 @@ public class LineRectangle : GradientShapeRenderable
     private void DrawGradientGrid(Vector2 topLeft, float w, float h,
         Func<float, float, Color> colorAt)
     {
-        int columns = Math.Clamp((int)MathF.Ceiling(w / 4f), 1, 96);
-        int rows = Math.Clamp((int)MathF.Ceiling(h / 4f), 1, 96);
+        int columns = GradientGridCount(w);
+        int rows = GradientGridCount(h);
 
         Rlgl.Begin((int)DrawMode.Triangles);
         for (int row = 0; row < rows; row++)
@@ -654,6 +737,12 @@ public class LineRectangle : GradientShapeRenderable
         }
         Rlgl.End();
     }
+
+    // The most columns, rows or corner arc pieces of a gradient, so its cost stays bounded at any size.
+    private const int MaxGradientGridCount = 96;
+
+    private static int GradientGridCount(float length) =>
+        Math.Clamp((int)MathF.Ceiling(length / 4f), 1, MaxGradientGridCount);
 
     private Func<float, float, Color> RadialColorAt(float w, float h)
     {
@@ -689,47 +778,126 @@ public class LineRectangle : GradientShapeRenderable
     /// </summary>
     private void DrawLinearGradient(Vector2 topLeft, float w, float h)
     {
+        Span<Vector2> corners = stackalloc Vector2[4];
+        corners[0] = new Vector2(0f, 0f);
+        corners[1] = new Vector2(w, 0f);
+        corners[2] = new Vector2(w, h);
+        corners[3] = new Vector2(0f, h);
+        (float a, float b, float c) = LinearGradientPlane();
+
+        Rlgl.Begin((int)DrawMode.Triangles);
+        LastLinearGradientVertexCount = EmitLinearGradientPieces(corners, topLeft, a, b, c);
+        Rlgl.End();
+    }
+
+    /// <summary>
+    /// Draws the gradient inside the rounded rectangle's edge moved in by <paramref name="inset"/>, as
+    /// horizontal bands between the edge points <see cref="DrawRoundedStroke"/> and
+    /// <see cref="DrawFillInsideRoundedStroke"/> use, so it meets the stroke exactly.
+    /// </summary>
+    private void DrawRoundedGradient(Rectangle bounds, int segments, float inset)
+    {
+        int pointCount = 4 * (segments + 1);
+        Vector2 topLeft = new Vector2(bounds.X, bounds.Y);
+        bool isLinear = GradientType == GradientType.Linear;
+        (float a, float b, float c) = LinearGradientPlane();
+        Func<float, float, Color>? colorAt = isLinear ? null : RadialColorAt(bounds.Width, bounds.Height);
+        int columns = GradientGridCount(bounds.Width);
+        float rowHeight = bounds.Height / GradientGridCount(bounds.Height);
+        Span<Vector2> band = stackalloc Vector2[4];
+
+        Rlgl.Begin((int)DrawMode.Triangles);
+        // Left points run up the left side from the top, right points down the right side.
+        Vector2 left = RoundedEdgePoint(bounds, segments, segments, inset);
+        Vector2 right = RoundedEdgePoint(bounds, segments, segments + 1, inset);
+        for (int i = 1; i < pointCount / 2; i++)
+        {
+            Vector2 nextLeft = RoundedEdgePoint(bounds, segments, (pointCount + segments - i) % pointCount, inset);
+            Vector2 nextRight = RoundedEdgePoint(bounds, segments, segments + 1 + i, inset);
+            if (isLinear)
+            {
+                band[0] = left;
+                band[1] = right;
+                band[2] = nextRight;
+                band[3] = nextLeft;
+                EmitLinearGradientPieces(band, Vector2.Zero, a, b, c - (a * topLeft.X) - (b * topLeft.Y));
+            }
+            else
+            {
+                int rows = Math.Max(1, (int)MathF.Ceiling((nextLeft.Y - left.Y) / rowHeight));
+                for (int row = 0; row < rows; row++)
+                {
+                    float from = row / (float)rows;
+                    float to = (row + 1) / (float)rows;
+                    EmitGradientRow(Vector2.Lerp(left, nextLeft, from), Vector2.Lerp(right, nextRight, from),
+                        Vector2.Lerp(left, nextLeft, to), Vector2.Lerp(right, nextRight, to), columns, topLeft, colorAt!);
+                }
+            }
+            left = nextLeft;
+            right = nextRight;
+        }
+        Rlgl.End();
+    }
+
+    private static void EmitGradientRow(Vector2 topLeft, Vector2 topRight, Vector2 bottomLeft, Vector2 bottomRight,
+        int columns, Vector2 gradientOrigin, Func<float, float, Color> colorAt)
+    {
+        Vector2 top = topLeft;
+        Vector2 bottom = bottomLeft;
+        Color topColor = colorAt(top.X - gradientOrigin.X, top.Y - gradientOrigin.Y);
+        Color bottomColor = colorAt(bottom.X - gradientOrigin.X, bottom.Y - gradientOrigin.Y);
+        for (int column = 1; column <= columns; column++)
+        {
+            Vector2 nextTop = Vector2.Lerp(topLeft, topRight, column / (float)columns);
+            Vector2 nextBottom = Vector2.Lerp(bottomLeft, bottomRight, column / (float)columns);
+            Color nextTopColor = colorAt(nextTop.X - gradientOrigin.X, nextTop.Y - gradientOrigin.Y);
+            Color nextBottomColor = colorAt(nextBottom.X - gradientOrigin.X, nextBottom.Y - gradientOrigin.Y);
+            // CCW front-facing under default culling.
+            EmitVertexColored(top, topColor);
+            EmitVertexColored(nextBottom, nextBottomColor);
+            EmitVertexColored(nextTop, nextTopColor);
+            EmitVertexColored(top, topColor);
+            EmitVertexColored(bottom, bottomColor);
+            EmitVertexColored(nextBottom, nextBottomColor);
+            top = nextTop;
+            bottom = nextBottom;
+            topColor = nextTopColor;
+            bottomColor = nextBottomColor;
+        }
+    }
+
+    // The gradient's fraction is t = A x + B y + C in rectangle-local coordinates.
+    private (float A, float B, float C) LinearGradientPlane()
+    {
         float x1 = EffectiveGradientX1;
         float y1 = EffectiveGradientY1;
         float dx = EffectiveGradientX2 - x1;
         float dy = EffectiveGradientY2 - y1;
         float lenSq = dx * dx + dy * dy;
-
-        // t = a x + b y + c in rectangle-local coordinates.
-        float a = lenSq > 0f ? dx / lenSq : 0f;
-        float b = lenSq > 0f ? dy / lenSq : 0f;
         // A zero length gradient is all Color2, like Skia's clamp.
-        float c = lenSq > 0f ? -(x1 * dx + y1 * dy) / lenSq : 1f;
+        return lenSq > 0f ? (dx / lenSq, dy / lenSq, -(x1 * dx + y1 * dy) / lenSq) : (0f, 0f, 1f);
+    }
 
-        Span<Vector2> source = stackalloc Vector2[8];
+    // Emits a convex shape of four points, split at t = 0 and t = 1. Returns the vertex count.
+    private int EmitLinearGradientPieces(ReadOnlySpan<Vector2> source, Vector2 topLeft, float a, float b, float c)
+    {
+        if (a == 0f && b == 0f)
+        {
+            return EmitGradientFan(source, 4, topLeft, a, b, c);
+        }
         Span<Vector2> first = stackalloc Vector2[8];
         Span<Vector2> second = stackalloc Vector2[8];
-        source[0] = new Vector2(0f, 0f);
-        source[1] = new Vector2(w, 0f);
-        source[2] = new Vector2(w, h);
-        source[3] = new Vector2(0f, h);
-
-        int vertices = 0;
-        Rlgl.Begin((int)DrawMode.Triangles);
-        if (lenSq <= 0f)
-        {
-            vertices += EmitGradientFan(source, 4, topLeft, a, b, c);
-        }
-        else
-        {
-            // t <= 0
-            int count = ClipHalfPlane(source, 4, first, -a, -b, -c);
-            vertices += EmitGradientFan(first, count, topLeft, a, b, c);
-            // 0 <= t <= 1
-            count = ClipHalfPlane(source, 4, first, a, b, c);
-            count = ClipHalfPlane(first, count, second, -a, -b, 1f - c);
-            vertices += EmitGradientFan(second, count, topLeft, a, b, c);
-            // t >= 1
-            count = ClipHalfPlane(source, 4, first, a, b, c - 1f);
-            vertices += EmitGradientFan(first, count, topLeft, a, b, c);
-        }
-        Rlgl.End();
-        LastLinearGradientVertexCount = vertices;
+        // t <= 0
+        int count = ClipHalfPlane(source, 4, first, -a, -b, -c);
+        int vertices = EmitGradientFan(first, count, topLeft, a, b, c);
+        // 0 <= t <= 1
+        count = ClipHalfPlane(source, 4, first, a, b, c);
+        count = ClipHalfPlane(first, count, second, -a, -b, 1f - c);
+        vertices += EmitGradientFan(second, count, topLeft, a, b, c);
+        // t >= 1
+        count = ClipHalfPlane(source, 4, first, a, b, c - 1f);
+        vertices += EmitGradientFan(first, count, topLeft, a, b, c);
+        return vertices;
     }
 
     // Sutherland-Hodgman against the half plane p.x * px + p.y * py + pc >= 0. Keeps the winding.
