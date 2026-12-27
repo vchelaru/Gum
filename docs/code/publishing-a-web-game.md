@@ -6,6 +6,8 @@ This page covers putting a KNI or MonoGame web game online once it runs on your 
 
 ## Publishing
 
+These steps assume your Gum project is in `wwwroot/Content/GumProject`, as set up in [Loading a Gum Project](getting-started/setup/loading-a-gum-project-.gumx.md).
+
 1. Pack your Gum project into one file, so the browser downloads one file instead of many. [Install gumcli](../cli/README.md), then run this in your web project's folder before every publish:
 
     ```
@@ -36,7 +38,7 @@ Do not upload the output of `dotnet build`, even a Release build. It ran 3 to 4 
 
 Players download the full-size files unless your web host sends compressed ones. To check, open the uploaded game with your browser's network tools showing. The files in `_framework` ending in `.wasm` should have a `content-encoding` response header of `br` or `gzip`.
 
-If your host cannot do this, a game made from the KNI template can decompress the files itself. Set `enableBrotliDecompression` to `true` in `wwwroot/index.html`.
+If your host cannot do this, a game made from the KNI template can decompress the files itself. Set `enableBrotliDecompression` to `true` in `wwwroot/index.html`. The setting does nothing on `localhost`. On your host, the downloaded file names then end in `.br`.
 
 ## Add-ons That Make the Download Larger
 
