@@ -75,9 +75,20 @@ public sealed partial class BrowserInputEvents
         return true;
     }
 
+#if MONOGAME || KNI
+    // Opens the on-screen keyboard when a touch taps a text control.
+    BrowserTextTap? _textTap;
+
+    /// <summary>Makes this the one that receives the browser's taps, replacing any earlier one.</summary>
+    internal void Attach(BrowserTextTap textTap) => _textTap = textTap;
+#endif
+
     /// <summary>Stops delivering events to any cursor or keyboard.</summary>
     internal void Detach()
     {
+#if MONOGAME || KNI
+        _textTap = null;
+#endif
         _cursor = null;
         _keyboard = null;
     }
@@ -339,11 +350,23 @@ public sealed partial class BrowserInputEvents
             if (reachesGame)
             {
                 RaiseTouchDown(x, y, surfaceSize);
+#if MONOGAME || KNI
+                if (remainingTouches == 1 && _cursor != null)
+                {
+                    _textTap?.HandleTouchDown(_cursor, x, y);
+                }
+#endif
             }
         }
         else if (remainingTouches == 0)
         {
             RaiseTouchUp(x, y, surfaceSize);
+#if MONOGAME || KNI
+            if (reachesGame && _cursor != null)
+            {
+                _textTap?.HandleTouchUp(_cursor, x, y);
+            }
+#endif
         }
     }
 
@@ -390,6 +413,21 @@ public sealed partial class BrowserInputEvents
 #endif
         return true;
     }
+
+    // The canvas the game draws to, or null before the engine has one.
+    [SupportedOSPlatform("browser")]
+    internal static JSObject? FindGameCanvas() =>
+        // Not disposed: see SharedProxyNote.
+#if KNI
+        // KNI looks its canvas up by this id.
+        FindElementById("theCanvas");
+
+    [SupportedOSPlatform("browser")]
+    [JSImport("globalThis.document.getElementById")]
+    private static partial JSObject? FindElementById(string id);
+#else
+        JSHost.GlobalThis.GetPropertyAsJSObject("Module")?.GetPropertyAsJSObject("canvas");
+#endif
 
 #if !KNI
     // The game canvas's drawing-buffer size now, or null before the engine has a canvas.

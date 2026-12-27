@@ -76,6 +76,22 @@ public class TextBoxPasteMaxLengthTests : BaseTestClass
     }
 
     [Fact]
+    public void Paste_ShouldKeepTheCaretInFrontOfTheSameText_WhenTextChangedFiltersThePaste()
+    {
+        Gum.Clipboard.ClipboardImplementation.PushStringToClipboard("x9y");
+        TextBox textBox = new();
+        textBox.IsFocused = true;
+        textBox.Text = "abcd";
+        textBox.TextChanged += (_, _) => textBox.Text = textBox.Text?.Replace("9", "");
+        textBox.CaretIndex = 2;
+
+        textBox.HandleKeyDown(Keys.V, false, false, true);
+
+        textBox.Text.ShouldBe("abxycd");
+        textBox.CaretIndex.ShouldBe(4);
+    }
+
+    [Fact]
     public void Paste_Crlf_ShouldCountAsOneCharacterTowardMaxLength()
     {
         Gum.Clipboard.ClipboardImplementation.PushStringToClipboard("x\r\ny");

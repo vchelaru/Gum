@@ -1,4 +1,6 @@
 using Gum.DataTypes;
+using Gum.Forms.Controls;
+using Gum.Input;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
@@ -271,6 +273,40 @@ public class GumServiceContextLifecycleTests : BaseTestClass
         game.ServiceB.PopupRoot.ShouldBeNull();
         game.ServiceB.ModalRoot.ShouldBeNull();
         game.ServiceA.PopupRoot.ShouldNotBeNull("the first service is unaffected");
+    }
+
+    #endregion
+
+    #region Uninitialize while a phone's keyboard types into a TextBox
+
+    [Fact]
+    public void Uninitialize_ShouldRemoveTheOpenInlineTextField()
+    {
+        using CollisionGame game = CreateGame();
+        game.InitializeA(WriteProject("A"));
+        global::RenderingLibrary.IGumService.Default = game.ServiceA;
+        FakeInlineTextField field = new FakeInlineTextField();
+        InlineTextInput textInput = new InlineTextInput((_, _) => field);
+        game.ServiceA.NativeTextInput = textInput;
+        TextBox textBox = new TextBox();
+        game.ServiceA.Root.AddChild(textBox.Visual);
+        textInput.Open(textBox);
+        textBox.IsFocused = true;
+        field.IsRemoved.ShouldBeFalse("setup");
+
+        game.ServiceA.Uninitialize();
+
+        field.IsRemoved.ShouldBeTrue();
+    }
+
+    private sealed class FakeInlineTextField : IInlineTextField
+    {
+        public bool IsComposing => false;
+        public bool IsRemoved { get; private set; }
+        public InlineTextState? ReadChange() => null;
+        public void Write(InlineTextState state) { }
+        public void PlaceOver(GraphicalUiElement visual) { }
+        public void Remove() => IsRemoved = true;
     }
 
     #endregion

@@ -15,7 +15,7 @@ namespace Gum.Forms.Controls
     /// simply leave <c>IGumService.NativeTextInput</c> null and callers
     /// no-op. The MonoGame implementation wraps
     /// <c>Microsoft.Xna.Framework.Input.KeyboardInput.Show</c>, and MonoGame and KNI web builds
-    /// open an HTML text field over the game.
+    /// type through an invisible HTML field instead of a dialog.
     /// </remarks>
     public interface INativeTextInput
     {
