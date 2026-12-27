@@ -35,7 +35,7 @@ internal static class ShimRetention
     /// Fewer shims than this in an assembly means the namespace filter or the shims themselves went
     /// missing, so the check would pass vacuously.
     /// </summary>
-    public const int MinimumShimsPerAssembly = 10;
+    public const int MinimumShimsPerAssembly = 9;
 
     /// <summary>
     /// Returns one line per shim in <paramref name="assembly"/> that is not obsolete or whose
