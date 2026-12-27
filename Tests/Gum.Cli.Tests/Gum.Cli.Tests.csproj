@@ -50,6 +50,7 @@
     <Compile Include="..\Shared\ObjectFinderStateAssert.cs" Link="Shared\ObjectFinderStateAssert.cs" />
     <Compile Include="..\Shared\LeftoverVariablesProject.cs" Link="Shared\LeftoverVariablesProject.cs" />
     <Compile Include="..\Shared\StrandedExposures.cs" Link="Shared\StrandedExposures.cs" />
+    <Compile Include="..\Gum.Presentation.Tests\ValueUnderCategoryStateCase.cs" Link="Shared\ValueUnderCategoryStateCase.cs" />
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

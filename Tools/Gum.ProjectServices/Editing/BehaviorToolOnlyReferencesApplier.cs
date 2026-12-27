@@ -290,9 +290,9 @@ public static class BehaviorToolOnlyReferencesApplier
                     bool isStoredBySelected = selectedState != null && selectedState != defaultState &&
                         selectedState.Variables.Any(item => item.Name == line.EffectiveLeft && item.SetsValue);
                     if (setterStates != null && category != null && CategoriesAppliedOnlyBySetter.Contains(category.Name) &&
-                        Equals(FindSetValue(effective, line.EffectiveLeft), line.Value))
+                        (!isStoredBySelected || Equals(FindSetValue(effective, line.EffectiveLeft), line.Value)))
                     {
-                        // The stored state and the property agree, and what a game makes of them is on the canvas already.
+                        // What a game makes of the property and a stored state is on the canvas already, under the instance's values.
                         continue;
                     }
                     object value = GetValueInGame(line.Value, instanceComponent, category, left, right, values, instance.Name + ".", fallback,
@@ -404,7 +404,8 @@ public static class BehaviorToolOnlyReferencesApplier
             Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(innerComponent, instance: null);
             foreach ((string left, string right, StateSaveCategory? category) in pass.GetLines(innerComponent))
             {
-                if (!ReadIdentifiers(right).Any(identifier => innerState.Variables.Any(item => item.Name == identifier)))
+                if (!ReadIdentifiers(right).Any(identifier => innerState.Variables.Any(item => item.Name == identifier)) ||
+                    (category != null && CategoriesAppliedOnlyBySetter.Contains(category.Name)))
                 {
                     continue;
                 }
@@ -438,7 +439,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// defaults gives Enabled). Covers the element's own instances and the instances nested inside its component
     /// instances, at any depth. The control's Forms values, set or at their defaults, win over a category state stored in a
     /// Default state, as the control applies its own state last (#9717, #9747). A stored category state is kept, and left out
-    /// of the result, when:
+    /// of the result, when one of these holds. For a category of the last kind the result is always empty: its state goes under
+    /// the instance's values, not over them.
     /// <list type="bullet">
     /// <item>a non-default <paramref name="selectedState"/> stores it, unless the same state also changes a Forms value the
     /// line reads: a game applies that state after creating the control;</item>
@@ -669,7 +671,7 @@ public static class BehaviorToolOnlyReferencesApplier
                 Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
                 foreach ((string left, string right, StateSaveCategory? category) in pass.GetLines(component))
                 {
-                    if (category == null || category.States.Count == 0)
+                    if (category == null || category.States.Count == 0 || !IsAppliedAfterStoredValues(component, left, category))
                     {
                         continue;
                     }
@@ -695,7 +697,7 @@ public static class BehaviorToolOnlyReferencesApplier
                         stored = null;
                         isSetBySelected = false;
                     }
-                    bool isReplacedBySelected = isSetBySelected && IsAppliedAfterStoredValues(component, left, category) &&
+                    bool isReplacedBySelected = isSetBySelected &&
                         ReadIdentifiers(right).Any(name => setBySelectedState.Contains($"{instance.Name}.{name}") &&
                             ownerValues.IsSetBesideStored(ownerName, $"{instance.Name}.{name}") &&
                             IsChanged(name, component, instance.Name + ".", valuesBefore.Value, ownerValues, fallback));
@@ -904,7 +906,8 @@ public static class BehaviorToolOnlyReferencesApplier
     /// The category states a running game has applied on top of <paramref name="element"/>'s Default values:
     /// each category-state reference line of its behaviors (<c>ButtonCategoryState = IsEnabled ? ...</c>)
     /// evaluated against the Default state, with unset Forms values at their declared defaults. The
-    /// canvas layers these on a Default selection (#6857); the project data is not touched.
+    /// canvas layers these on a Default selection (#6857); the project data is not touched. A category no Forms
+    /// control applies is left out.
     /// </summary>
     public static IReadOnlyList<StateSave> GetActiveCategoryStates(ElementSave element) =>
         GetActiveCategories(element).Select(item => item.State).ToList();
@@ -934,10 +937,6 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             foreach ((StateSaveCategory category, StateSave state) in GetActiveCategories(element))
             {
-                if (!IsAppliedByControl((ComponentSave)element, category.Name + "State"))
-                {
-                    continue;
-                }
                 foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue))
                 {
                     result.TryAdd(variable.Name, category);
@@ -994,7 +993,6 @@ public static class BehaviorToolOnlyReferencesApplier
             }
             if (containers.Count != path.Length || containers.Last() is not ComponentSave component || picked.Value is not string stateName ||
                 GetCategoryWrittenBy(component, path.Last()) is not { } category ||
-                !IsAppliedAfterStoredValues(component, path.Last(), category) ||
                 category.States.FirstOrDefault(state => state.Name == stateName) is not { } pickedState)
             {
                 continue;
@@ -1050,7 +1048,8 @@ public static class BehaviorToolOnlyReferencesApplier
                 continue;
             }
 
-            if (EvaluateLine(left, right, instance: null, defaultState, fallback)?.Value is string stateName &&
+            if (IsAppliedByControl(component, left) &&
+                EvaluateLine(left, right, instance: null, defaultState, fallback)?.Value is string stateName &&
                 GetStateInGame(category, stateName, component, right, values, prefix: "", fallback, stored: null) is { } shownName &&
                 category.States.FirstOrDefault(item => item.Name == shownName) is { } state)
             {

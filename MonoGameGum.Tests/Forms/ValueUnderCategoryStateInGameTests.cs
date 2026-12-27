@@ -26,10 +26,7 @@ public class ValueUnderCategoryStateInGameTests : FileThemeInputTestBase
         for (int i = 0; i < 5; i++)
         {
             // Each edit is on a project of its own, so one value can't stand in for another.
-            GumProjectSave project = GumProjectSave.Load(Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates",
-                "FormsTemplate", "GumProject.gumx"), out _)!;
-            project.Initialize();
-            Gum.Managers.ObjectFinder.Self.GumProjectSave = project;
+            GumProjectSave project = LoadProject();
             (string place, ElementSave element, InstanceSave? instance, string row, ScreenSave screen, bool shows) = stateCase.AddTo(project)[i];
             ValueUnderCategoryStateCase.SetOwn(element, instance, row);
 
@@ -41,5 +38,25 @@ public class ValueUnderCategoryStateInGameTests : FileThemeInputTestBase
             }
         }
         string.Join(", ", places).ShouldBe("", stateCase.ToString());
+    }
+
+    [Theory]
+    [InlineData(true, ValueUnderCategoryStateCase.Own)]
+    [InlineData(false, ValueUnderCategoryStateCase.InStates)]
+    public void Width_WithTheOrientationSetThroughAnExposedVariable_ShowsWhenSetLast(bool isWidthLast, float expected)
+    {
+        LoadTheme("");
+        ScreenSave screen = ValueUnderCategoryStateCase.AddExposedOrientationTo(LoadProject(), isWidthLast);
+
+        ValueUnderCategoryStateCase.GetControl(screen.ToGraphicalUiElement()).Width.ShouldBe(expected);
+    }
+
+    private static GumProjectSave LoadProject()
+    {
+        GumProjectSave project = GumProjectSave.Load(Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates",
+            "FormsTemplate", "GumProject.gumx"), out _)!;
+        project.Initialize();
+        Gum.Managers.ObjectFinder.Self.GumProjectSave = project;
+        return project;
     }
 }
