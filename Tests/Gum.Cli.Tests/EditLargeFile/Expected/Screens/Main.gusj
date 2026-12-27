@@ -1,0 +1,1016 @@
+{
+  "Name": "Main",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Btn.ButtonCategoryState",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Disabled"
+        },
+        {
+          "Name": "Btn.IsEnabled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "Btn.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C0.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C0.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C0.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36
+        },
+        {
+          "Name": "C1.BgHeight",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 52
+        },
+        {
+          "Name": "C1.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C1.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 13
+        },
+        {
+          "Name": "C1.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 41
+        },
+        {
+          "Name": "C10.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C10.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C10.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100
+        },
+        {
+          "Name": "C11.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C11.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110
+        },
+        {
+          "Name": "C12.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C12.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C12.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 120
+        },
+        {
+          "Name": "C13.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C13.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 130
+        },
+        {
+          "Name": "C14.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C14.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C14.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140
+        },
+        {
+          "Name": "C15.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C15.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150
+        },
+        {
+          "Name": "C16.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C16.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C16.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 160
+        },
+        {
+          "Name": "C17.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C17.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170
+        },
+        {
+          "Name": "C18.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C18.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C18.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 180
+        },
+        {
+          "Name": "C19.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C19.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 190
+        },
+        {
+          "Name": "C2.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C2.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C2.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 23
+        },
+        {
+          "Name": "C2.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 171
+        },
+        {
+          "Name": "C20.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C20.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C20.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 200
+        },
+        {
+          "Name": "C21.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C21.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 210
+        },
+        {
+          "Name": "C22.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C22.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C22.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 220
+        },
+        {
+          "Name": "C23.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C23.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230
+        },
+        {
+          "Name": "C24.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C24.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C24.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 240
+        },
+        {
+          "Name": "C25.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C25.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250
+        },
+        {
+          "Name": "C26.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C26.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C26.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 260
+        },
+        {
+          "Name": "C27.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C27.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 270
+        },
+        {
+          "Name": "C28.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C28.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C28.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280
+        },
+        {
+          "Name": "C29.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C29.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 290
+        },
+        {
+          "Name": "C3.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C3.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30
+        },
+        {
+          "Name": "C3.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 342
+        },
+        {
+          "Name": "C30.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C30.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C30.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300
+        },
+        {
+          "Name": "C31.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C31.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 310
+        },
+        {
+          "Name": "C32.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C32.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C32.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 320
+        },
+        {
+          "Name": "C33.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C33.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330
+        },
+        {
+          "Name": "C34.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C34.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C34.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 340
+        },
+        {
+          "Name": "C35.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C35.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 350
+        },
+        {
+          "Name": "C36.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C36.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C36.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360
+        },
+        {
+          "Name": "C37.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C37.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 370
+        },
+        {
+          "Name": "C38.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C38.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C38.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 380
+        },
+        {
+          "Name": "C39.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C39.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 390
+        },
+        {
+          "Name": "C4.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C4.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C4.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40
+        },
+        {
+          "Name": "C5.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C5.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 50
+        },
+        {
+          "Name": "C6.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Sp"
+        },
+        {
+          "Name": "C6.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Small"
+        },
+        {
+          "Name": "C6.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 60
+        },
+        {
+          "Name": "C8.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C8.SizeState",
+          "Type": "Size",
+          "SetsValue": true,
+          "ValueAsString": "Big"
+        },
+        {
+          "Name": "C8.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80
+        },
+        {
+          "Name": "C9.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "C9.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 90
+        },
+        {
+          "Name": "Chk.CheckBoxCategoryState",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "EnabledOn"
+        },
+        {
+          "Name": "Chk.IsChecked",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "Chk.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "Inner.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Sp"
+        },
+        {
+          "Name": "Lb.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "Lb.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 412
+        },
+        {
+          "Name": "ModeState",
+          "Type": "Mode",
+          "SetsValue": true
+        },
+        {
+          "Name": "Sld.Maximum",
+          "Type": "double",
+          "SetsValue": true,
+          "ValueAsDouble": 70
+        },
+        {
+          "Name": "Sld.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "Sld.ThumbInstance.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.285714
+        },
+        {
+          "Name": "Sld.Value",
+          "Type": "double",
+          "SetsValue": true,
+          "ValueAsDouble": 10
+        },
+        {
+          "Name": "Sp.ChildrenLayout",
+          "Type": "Gum.Managers.ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsString": "LeftToRightStack"
+        },
+        {
+          "Name": "Sp.IsEnabled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": false
+        },
+        {
+          "Name": "Sp.Orientation",
+          "Type": "Orientation",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Sp.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        },
+        {
+          "Name": "Stack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 500
+        },
+        {
+          "Name": "Stack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 600
+        },
+        {
+          "Name": "Tb.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Stack"
+        }
+      ],
+      "VariableLists": [
+        {
+          "Name": "C1.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "Y = C0.X \u002B 5",
+            "BgHeight = Components/Styles/Look.Gap * 4"
+          ]
+        },
+        {
+          "Name": "C2.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "Y = C1.Y \u002B C0.BgHeight"
+          ]
+        },
+        {
+          "Name": "C3.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "Y = C2.Y * 2"
+          ]
+        },
+        {
+          "Name": "Lb.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "X = Sld.Maximum \u002B C3.Y"
+          ]
+        }
+      ]
+    }
+  ],
+  "Categories": [
+    {
+      "Name": "Mode",
+      "States": [
+        {
+          "Name": "Off",
+          "Variables": [
+            {
+              "Name": "Btn.Visible",
+              "Type": "bool",
+              "SetsValue": true,
+              "ValueAsBool": false
+            },
+            {
+              "Name": "C0.X",
+              "Type": "float",
+              "SetsValue": true,
+              "ValueAsFloat": 99
+            },
+            {
+              "Name": "C4.Parent",
+              "Type": "string",
+              "SetsValue": true,
+              "ValueAsString": "Sp"
+            },
+            {
+              "Name": "C5.X",
+              "Type": "float",
+              "SetsValue": true,
+              "ValueAsFloat": 99
+            }
+          ],
+          "VariableLists": [
+            {
+              "Name": "C5.VariableReferences",
+              "Type": "string",
+              "StringValues": [
+                "X = C0.X"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "Instances": [
+    {
+      "Name": "Stack",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "C0",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C1",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C2",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C3",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C4",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C5",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C8",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C9",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C10",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C11",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C12",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C13",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C14",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C15",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C16",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C17",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C18",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C19",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C20",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C21",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C22",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C23",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C24",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C25",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C26",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C27",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C28",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C29",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C30",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C31",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C32",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C33",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C34",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C35",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C36",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C37",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "C38",
+      "BaseType": "Card"
+    },
+    {
+      "Name": "C39",
+      "BaseType": "FancyCard"
+    },
+    {
+      "Name": "Btn",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "Chk",
+      "BaseType": "Controls/CheckBox"
+    },
+    {
+      "Name": "Sld",
+      "BaseType": "Controls/Slider"
+    },
+    {
+      "Name": "Tb",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "Sp",
+      "BaseType": "Controls/StackPanel"
+    },
+    {
+      "Name": "Lb",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Inner",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "C6",
+      "BaseType": "Card"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}
