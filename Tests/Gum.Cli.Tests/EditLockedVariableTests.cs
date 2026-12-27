@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.ProjectServices;
 using Shouldly;
 
@@ -201,6 +202,40 @@ public class EditLockedVariableTests : BaseTestClass
         CliTestHelper result = Edit(project, operation.Replace("BUTTON", Button));
 
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+    }
+
+    // Refusing the button's own IconColor takes nothing away: Default's value never shows, only the state the control picks does.
+    [Theory]
+    [InlineData("ButtonClose", "Icon")]
+    [InlineData("ButtonIcon", "Icon")]
+    [InlineData("ButtonStandardIcon", "Icon")]
+    [InlineData("ScrollBarButton", "Icon")]
+    [InlineData("TreeViewToggle", "IconInstance")]
+    public void AnIconColorStoredOnAStockIconButton_NeverShows(string buttonName, string iconName)
+    {
+        string path = CreateFormsProject();
+        GumProjectSave project = new ProjectLoader().Load(path).Project!;
+        ComponentSave button = project.Components.Single(item => item.Name == "Controls/" + buttonName);
+        string original = Draw(path, button.Name);
+
+        button.DefaultState!.SetValue(iconName + ".ColorCategoryState", "Danger", "ColorCategory");
+        project.Save(path, saveElements: true);
+        Draw(path, button.Name).ShouldBe(original);
+
+        foreach (StateSave state in button.Categories.Single().States)
+        {
+            state.SetValue(iconName + ".ColorCategoryState", "Danger", "ColorCategory");
+        }
+        project.Save(path, saveElements: true);
+        Draw(path, button.Name).ShouldNotBe(original);
+    }
+
+    private string Draw(string project, string element)
+    {
+        string picture = Path.Combine(TempDirectory, "Button.png");
+        CliTestHelper result = CliTestHelper.Run("screenshot", project, element, "--output", picture, "--backend", "skia");
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        return Convert.ToBase64String(File.ReadAllBytes(picture));
     }
 
     private void AddExposures(string project)
