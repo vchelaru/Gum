@@ -5,7 +5,7 @@
   <State>
     <Name>Default</Name>
     <Variable Type="int" Name="ArrowIndicator.Blue" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable IsFont="true" Type="string" Name="ArrowIndicator.Font" SetsValue="true">
       <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
@@ -14,7 +14,7 @@
       <Value xsi:type="xsd:int">14</Value>
     </Variable>
     <Variable Type="int" Name="ArrowIndicator.Green" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable Type="float" Name="ArrowIndicator.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -35,7 +35,7 @@
       <Value xsi:type="xsd:string">HeaderContainer</Value>
     </Variable>
     <Variable Type="int" Name="ArrowIndicator.Red" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable Type="string" Name="ArrowIndicator.Text" SetsValue="true">
       <Value xsi:type="xsd:string">+</Value>
@@ -174,7 +174,7 @@
       <Value xsi:type="xsd:string">Default</Value>
     </Variable>
     <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable IsFont="true" Type="string" Name="TextInstance.Font" SetsValue="true">
       <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
@@ -183,7 +183,7 @@
       <Value xsi:type="xsd:int">14</Value>
     </Variable>
     <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -204,7 +204,7 @@
       <Value xsi:type="xsd:string">HeaderContainer</Value>
     </Variable>
     <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable Type="string" Name="TextInstance.Text" ExposedAsName="Header" SetsValue="true">
       <Value xsi:type="xsd:string">Expander</Value>

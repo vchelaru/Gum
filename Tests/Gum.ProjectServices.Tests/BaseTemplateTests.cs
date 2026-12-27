@@ -73,7 +73,7 @@ public class BaseTemplateTests : BaseTestClass
                 }
 
                 checkedColors++;
-                string color = $"{red.Value},{state.GetValue(prefix + "Green")},{state.GetValue(prefix + "Blue")}";
+                string color = ColorOf(state, prefix);
                 if (!newColors.Contains(color))
                 {
                     kept.Add($"{element.Name} [{state.Name}] {prefix}: {color}");
@@ -83,6 +83,34 @@ public class BaseTemplateTests : BaseTestClass
 
         kept.ShouldBeEmpty();
         checkedColors.ShouldBeGreaterThan(200);
+    }
+
+    // The Enabled state always covers these values, so no reference updates them and a leftover from another theme
+    // is easy to miss.
+    [Fact]
+    public void Colors_OfDefaultCoveredByEnabled_ShouldBeStylesColors()
+    {
+        HashSet<string> stylesColors = Swatches.Select(swatch => ColorOf(_styles.DefaultState!, swatch + ".Fill")).ToHashSet();
+        List<string> leftovers = new List<string>();
+        int checkedColors = 0;
+        foreach (ComponentSave component in _base.Components.Where(component => component != _styles))
+        {
+            StateSave state = component.DefaultState!;
+            foreach (VariableSave red in state.Variables.Where(variable => variable.SetsValue && variable.Name.EndsWith("Red")
+                && EnabledStateReferenceRule.IsDefaultValueReferencedByEnabled(_base, component, state, variable.Name)))
+            {
+                checkedColors++;
+                string prefix = red.Name.Substring(0, red.Name.Length - "Red".Length);
+                string color = ColorOf(state, prefix);
+                if (!stylesColors.Contains(color))
+                {
+                    leftovers.Add($"{component.Name} {prefix}: {color}");
+                }
+            }
+        }
+
+        leftovers.ShouldBeEmpty();
+        checkedColors.ShouldBeGreaterThan(0);
     }
 
     [Fact]
@@ -220,6 +248,9 @@ public class BaseTemplateTests : BaseTestClass
     private IEnumerable<(ElementSave Element, StateSave State)> ControlStates() =>
         _base.Components.Where(component => component != _styles).Cast<ElementSave>().Concat(_base.Screens)
             .SelectMany(element => element.AllStates.Select(state => (element, state)));
+
+    private static string ColorOf(StateSave state, string prefix) =>
+        $"{state.GetValue(prefix + "Red")},{state.GetValue(prefix + "Green")},{state.GetValue(prefix + "Blue")}";
 
     private double Luminance(string swatch)
     {
