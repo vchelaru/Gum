@@ -70,14 +70,20 @@ public static class FontsCommand
             Console.Error.WriteLine($"warning: {loadError.ElementName}: {loadError.Message}");
         }
 
-        GumProjectSave project = loadResult.Project!;
+        return await Generate(loadResult.Project!, fullPath, extraFonts, Console.Out);
+    }
+
+    /// <summary>Generates the fonts <paramref name="project"/> lacks and writes the progress to <paramref name="output"/>. Returns the exit code.</summary>
+    internal static async System.Threading.Tasks.Task<int> Generate(
+        GumProjectSave project, string fullPath, IReadOnlyCollection<ExtraFontRequest> extraFonts, TextWriter output)
+    {
         string projectDirectory = Path.GetDirectoryName(fullPath)! + Path.DirectorySeparatorChar;
 
         StandardElementsManager.Self.Initialize();
         ObjectFinder.Self.GumProjectSave = project;
         FileManager.RelativeDirectory = projectDirectory;
 
-        IFontGenerationCallbacks callbacks = new ConsoleFontGenerationCallbacks();
+        IFontGenerationCallbacks callbacks = new WriterFontGenerationCallbacks(output);
         IFontFileGenerator fontFileGenerator = CreateFontFileGenerator(project, callbacks);
         IHeadlessFontGenerationService fontService = new HeadlessFontGenerationService(fontFileGenerator, callbacks);
 
@@ -108,10 +114,17 @@ public static class FontsCommand
     }
 
     /// <summary>
-    /// Routes font generation output to the console.
+    /// Routes font generation output to a writer, such as the console's.
     /// </summary>
-    private sealed class ConsoleFontGenerationCallbacks : IFontGenerationCallbacks
+    private sealed class WriterFontGenerationCallbacks : IFontGenerationCallbacks
     {
-        public void OnOutput(string message) => Console.WriteLine(message);
+        private readonly TextWriter _output;
+
+        public WriterFontGenerationCallbacks(TextWriter output)
+        {
+            _output = output;
+        }
+
+        public void OnOutput(string message) => _output.WriteLine(message);
     }
 }

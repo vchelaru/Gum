@@ -11,6 +11,8 @@
 		<Version>2026.4.5.1</Version>
 		<PackAsTool>true</PackAsTool>
 		<ToolCommandName>gumcli</ToolCommandName>
+		<!-- A run lasts seconds, so collecting profiles for faster code costs more than it saves. -->
+		<TieredPGO>false</TieredPGO>
 		<PackageId>GumCli</PackageId>
 		<PackageTags>gum;ui;game-ui;cli;codegen</PackageTags>
 		<Description>CLI for Gum UI projects — create projects, check errors, generate C# code</Description>
