@@ -210,9 +210,8 @@ public class ArcRuntimeTests : RegistrationIsolatedTest
         var renderable = (IRenderable)sut.RenderableComponent;
         var shape = (RenderableShapeBase)sut.RenderableComponent;
 
-        // Sanity: pristine renderable still has its hardcoded default of 2 - the runtime
-        // value has not yet propagated.
-        shape.StrokeWidth.ShouldBe(2);
+        // The setters push the value too, so put a wrong one on the renderable: only PreRender can correct it.
+        shape.StrokeWidth = 2;
 
         // Simulate the renderer's PreRender walk over layer.Renderables, which dispatches
         // on the renderable, not the GUE.
@@ -224,9 +223,8 @@ public class ArcRuntimeTests : RegistrationIsolatedTest
 
     // Same propagation guard as StrokeWidth: dashed-stroke values live on the runtime so the
     // ScreenPixel scaling in AposShapeRuntime.PreRender stays in sync with StrokeWidth, then get
-    // pushed to the renderable each frame. If this test starts seeing the dashed values arrive
-    // pre-PreRender, somebody simplified the runtime to a passthrough and the screen-pixel
-    // scaling will silently stop working at non-1.0 camera zoom.
+    // pushed to the renderable when set and again each frame. Without the push in PreRender the
+    // screen-pixel scaling would silently stop following the camera zoom.
     [Fact]
     public void StrokeDashAndGap_ShouldPropagateToRenderable_WhenRenderablePreRenderCalled()
     {
@@ -241,9 +239,9 @@ public class ArcRuntimeTests : RegistrationIsolatedTest
         var renderable = (IRenderable)sut.RenderableComponent;
         var shape = (RenderableShapeBase)sut.RenderableComponent;
 
-        // Sanity: pristine renderable defaults are 0 - the runtime values have not yet propagated.
-        shape.StrokeDashLength.ShouldBe(0);
-        shape.StrokeGapLength.ShouldBe(0);
+        // The setters push the values too, so put wrong ones on the renderable: only PreRender can correct them.
+        shape.StrokeDashLength = 0;
+        shape.StrokeGapLength = 0;
 
         renderable.PreRender();
 
