@@ -26,6 +26,9 @@ public class PasswordBox : TextBoxBase
     /// </summary>
     protected override bool UseNativeKeyboardPasswordMode => true;
 
+    // The dialog masks the text itself. Given DisplayedText, accepting it unchanged would make the mask the password.
+    private protected override string NativeKeyboardInitialText => Password;
+
     /// <summary>
     /// Applies text returned from the native on-screen keyboard dialog to
     /// <see cref="Password"/>.

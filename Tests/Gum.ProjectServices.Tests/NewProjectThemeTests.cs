@@ -20,18 +20,19 @@ public class NewProjectThemeTests : NewProjectServiceTestBase
         for (int i = 0; i < allThemes.Length; i++)
         {
             string theme = allThemes[i];
-            string name = Platforms.ElementAt(i % Platforms.Count()).Name;
+            (string name, HostPlatform platform) = Platforms.ElementAt(i % Platforms.Count());
             string folderName = $"{theme}_{name}";
             string label = $"theme={theme} platform={name}";
             NewProjectResult result = await Run(Request(name, folderName, theme: theme, channel: WorkingChannel(name)));
 
             result.Files.Success.ShouldBeTrue(label + " " + result.Files.ErrorMessage);
-            string gumFolder = Path.Combine(Game(folderName), "Content", "GumProject");
-            File.Exists(Path.Combine(gumFolder, "GumProject.gumj")).ShouldBeTrue(label);
-            Gum.DataTypes.GumProjectSave project = Gum.DataTypes.GumProjectSave.Load(Path.Combine(gumFolder, "GumProject.gumj"));
+            string gumProjectFile = Path.Combine(Game(folderName), NewProjectLayout.GetGumProjectFile(platform, useXmlFormat: false));
+            string gumFolder = Path.GetDirectoryName(gumProjectFile)!;
+            File.Exists(gumProjectFile).ShouldBeTrue(label);
+            Gum.DataTypes.GumProjectSave project = Gum.DataTypes.GumProjectSave.Load(gumProjectFile);
             project.Screens.Count.ShouldBe(1, label);
             project.Components.Count.ShouldBeGreaterThan(10, label);
-            missingFonts.AddRange(MissingCachedFonts.Find(Path.Combine(gumFolder, "GumProject.gumj")).Select(fileName => $"{label}: {fileName}"));
+            missingFonts.AddRange(MissingCachedFonts.Find(gumProjectFile).Select(fileName => $"{label}: {fileName}"));
 
             if (theme != "Standard")
             {
@@ -43,8 +44,10 @@ public class NewProjectThemeTests : NewProjectServiceTestBase
             }
 
             string csproj = File.ReadAllText(Path.Combine(Game(folderName), folderName + ".csproj"));
-            csproj.ShouldContain(@"Content\**\*.*", Case.Sensitive, label);
-            csproj.ShouldContain("CopyToOutputDirectory", Case.Sensitive, label);
+            // The web SDK serves and publishes wwwroot by itself; every other project copies its content to the output.
+            bool copiesContent = platform != HostPlatform.KniWeb;
+            csproj.Contains(@"Content\**\*.*").ShouldBe(copiesContent, label);
+            csproj.Contains("CopyToOutputDirectory").ShouldBe(copiesContent, label);
             Directory.Delete(Game(folderName), recursive: true);
         }
 

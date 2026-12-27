@@ -19,6 +19,7 @@ public class MenuFocusTemplateTests
     public static IEnumerable<object[]> Menus()
     {
         yield return new object[] { "FormsTemplate", "Controls/Menu" };
+        yield return new object[] { "FormsThemes/Base", "Base/Menu" };
         yield return new object[] { "FormsThemes/Bubblegum", "Bubblegum/Menu" };
         yield return new object[] { "FormsThemes/DarkPro", "DarkPro/Menu" };
         yield return new object[] { "FormsThemes/Editor", "Editor/Menu" };

@@ -20,7 +20,7 @@ public class ColorPickerMarkersReceiveClicksTests : BeginnerDriverTestBase
 {
     public static TheoryData<string> Themes => new()
     {
-        "", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95",
+        "", "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95",
     };
 
     [Fact]

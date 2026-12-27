@@ -11,6 +11,9 @@ public enum HostPlatform
     /// <summary>KNI DesktopGL, referencing the <c>Gum.KNI</c> package.</summary>
     Kni,
 
+    /// <summary>KNI in a web browser (Blazor WebAssembly), referencing the <c>Gum.KNI</c> package.</summary>
+    KniWeb,
+
     /// <summary>raylib-cs, referencing the <c>Gum.raylib</c> package.</summary>
     Raylib,
 
