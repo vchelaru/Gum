@@ -1130,6 +1130,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeWidth = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1143,6 +1144,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeWidthUnits = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1169,6 +1171,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _isAntialiased = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1186,8 +1189,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _cornerRadius = value;
-            if (_fill != null) _fill.CornerRadius = value;
-            _stroke.CornerRadius = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1207,6 +1209,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _cornerRadiusUnits = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1223,8 +1226,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusTopLeft = value;
-            if (_fill != null) _fill.CustomRadiusTopLeft = value;
-            _stroke.CustomRadiusTopLeft = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1237,8 +1239,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusTopRight = value;
-            if (_fill != null) _fill.CustomRadiusTopRight = value;
-            _stroke.CustomRadiusTopRight = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1251,8 +1252,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusBottomLeft = value;
-            if (_fill != null) _fill.CustomRadiusBottomLeft = value;
-            _stroke.CustomRadiusBottomLeft = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1265,8 +1265,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusBottomRight = value;
-            if (_fill != null) _fill.CustomRadiusBottomRight = value;
-            _stroke.CustomRadiusBottomRight = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1598,6 +1597,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeDashLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1610,6 +1610,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeGapLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1617,8 +1618,18 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     #endregion
 
     /// <inheritdoc cref="CircleRuntime.PreRender()"/>
-    public override void PreRender()
+    public override void PreRender() => PushPreRenderValues();
+
+    // The setters of the values read here call this too: IsRedrawNeeded compares what the renderables hold before
+    // PreRender runs. Not virtual, so a PreRender override still runs once per frame.
+    void PushPreRenderValues()
     {
+        if (_stroke == null)
+        {
+            // Created with fullInstantiation: false.
+            return;
+        }
+
         // Resolve the camera once up front — drives both the ScreenPixel → world conversion
         // for StrokeWidth and the screen → world conversion for aposAaContribution (#2936).
         // Mirrors CircleRuntime.PreRender.
@@ -1655,10 +1666,8 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 
         // Issue #2925 (Phase 0) — resolve unit-aware corner radii each frame so ScreenPixel
         // holds a constant on-screen size at non-1 camera zoom. Mirrors the Skia branch in
-        // RoundedRectangleRuntime.PreRender / RectangleRuntime SKIA PreRender. The setters
-        // already pushed the raw values into both slots; this pass overwrites them with the
-        // resolved values when the camera is available. Under Absolute (or with no camera)
-        // the resolved values equal the raw values so the slot state is unchanged.
+        // RoundedRectangleRuntime.PreRender / RectangleRuntime SKIA PreRender. Under Absolute
+        // (or with no camera) the resolved values equal the raw values.
         float cornerRadius = _cornerRadius;
         float? topLeft = _customRadiusTopLeft;
         float? topRight = _customRadiusTopRight;

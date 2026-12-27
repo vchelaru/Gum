@@ -11,6 +11,7 @@ using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System;
+using System.Collections.Generic;
 
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
@@ -443,6 +444,230 @@ public class GumServiceRedrawTests : BaseTestClass
         shape.CornerRadius = 12;
 
         game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    // PreRender, which runs during Draw, resolves these against the camera zoom (200% here).
+    [Theory]
+    [InlineData("in the root", true)]
+    [InlineData("in the root", false)]
+    [InlineData("in a render target", true)]
+    [InlineData("on a layer", true)]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterEachCirclePreRenderValueChanges(string where, bool isFilled)
+    {
+        FindMissedRedraws(where, () => new CircleRuntime
+        {
+            Width = 80, Height = 80, IsFilled = isFilled, StrokeWidth = 4, StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            StrokeDashLength = 5, StrokeGapLength = 5,
+        },
+            (nameof(CircleRuntime.StrokeWidth), circle => circle.StrokeWidth = 7),
+            ("stroke hidden", circle => circle.StrokeWidth = 0),
+            ("stroke shown", circle => circle.StrokeWidth = 4),
+            ("dash off", circle => circle.StrokeDashLength = 0),
+            ("dash on", circle => circle.StrokeDashLength = 5),
+            (nameof(CircleRuntime.StrokeWidthUnits), circle => circle.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.Absolute),
+            (nameof(CircleRuntime.StrokeDashLength), circle => circle.StrokeDashLength = 9),
+            (nameof(CircleRuntime.StrokeGapLength), circle => circle.StrokeGapLength = 9),
+            (nameof(CircleRuntime.IsAntialiased), circle => circle.IsAntialiased = false)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("in the root", true)]
+    [InlineData("in the root", false)]
+    [InlineData("in a render target", true)]
+    [InlineData("on a layer", true)]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterEachRectanglePreRenderValueChanges(string where, bool isFilled)
+    {
+        // Each corner's second value is the first one halved, which is what the last Draw left on the renderable.
+        FindMissedRedraws(where, () => new RectangleRuntime
+        {
+            Width = 80, Height = 80, IsFilled = isFilled, StrokeWidth = 4, StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            StrokeDashLength = 5, StrokeGapLength = 5, CornerRadius = 12, CornerRadiusUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            CustomRadiusTopLeft = 20, CustomRadiusTopRight = 20, CustomRadiusBottomLeft = 20, CustomRadiusBottomRight = 20,
+        },
+            (nameof(RectangleRuntime.StrokeWidth), rectangle => rectangle.StrokeWidth = 7),
+            ("stroke hidden", rectangle => rectangle.StrokeWidth = 0),
+            ("stroke shown", rectangle => rectangle.StrokeWidth = 4),
+            ("dash off", rectangle => rectangle.StrokeDashLength = 0),
+            ("dash on", rectangle => rectangle.StrokeDashLength = 5),
+            (nameof(RectangleRuntime.StrokeWidthUnits), rectangle => rectangle.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.Absolute),
+            (nameof(RectangleRuntime.StrokeDashLength), rectangle => rectangle.StrokeDashLength = 9),
+            (nameof(RectangleRuntime.StrokeGapLength), rectangle => rectangle.StrokeGapLength = 9),
+            (nameof(RectangleRuntime.IsAntialiased), rectangle => rectangle.IsAntialiased = false),
+            (nameof(RectangleRuntime.CornerRadius), rectangle => rectangle.CornerRadius = 6),
+            (nameof(RectangleRuntime.CustomRadiusTopLeft), rectangle => rectangle.CustomRadiusTopLeft = 10),
+            (nameof(RectangleRuntime.CustomRadiusTopRight), rectangle => rectangle.CustomRadiusTopRight = 10),
+            (nameof(RectangleRuntime.CustomRadiusBottomLeft), rectangle => rectangle.CustomRadiusBottomLeft = 10),
+            (nameof(RectangleRuntime.CustomRadiusBottomRight), rectangle => rectangle.CustomRadiusBottomRight = 10),
+            (nameof(RectangleRuntime.CornerRadiusUnits), rectangle => rectangle.CornerRadiusUnits = Gum.DataTypes.DimensionUnitType.Absolute)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterEachPolygonPreRenderValueChanges()
+    {
+        FindMissedRedraws("in the root", () =>
+        {
+            PolygonRuntime polygon = new PolygonRuntime { StrokeWidth = 4, StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel };
+            polygon.SetPoints(new System.Numerics.Vector2[] { new(0, 0), new(60, 0), new(30, 50), new(0, 0) });
+            return polygon;
+        },
+            (nameof(PolygonRuntime.StrokeWidth), polygon => polygon.StrokeWidth = 7),
+            (nameof(PolygonRuntime.StrokeWidthUnits), polygon => polygon.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.Absolute)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("in the root")]
+    [InlineData("on a layer")]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterStrokeWidthChangesOnRectangleWithoutGumShapes(string where)
+    {
+        FindMissedRedraws(where, () =>
+        {
+            // With no factory registered the rectangle uses the renderables core ships.
+            RenderableRegistry.Reset();
+            RectangleRuntime rectangle = new RectangleRuntime { Width = 80, Height = 80, StrokeWidth = 4 };
+            rectangle.RenderableComponent.ShouldBeOfType<Gum.Renderables.DefaultFilledRectangleRenderable>();
+            return rectangle;
+        },
+            (nameof(RectangleRuntime.StrokeWidth), rectangle => rectangle.StrokeWidth = 7)).ShouldBeEmpty();
+    }
+
+    // Nothing calls PreRender for a core renderable placed straight on a layer, so only the setter can apply the width.
+    [Fact]
+    public void Draw_ShouldUseStrokeWidth_OnShapesWithoutGumShapesPlacedOnALayer()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        RenderableRegistry.Reset();
+        RectangleRuntime rectangle = new RectangleRuntime { StrokeWidth = 4 };
+        PolygonRuntime polygon = new PolygonRuntime { StrokeWidth = 4 };
+        rectangle.AddToManagers(game.A.SystemManagers, null);
+        polygon.AddToManagers(game.A.SystemManagers, null);
+
+        game.Settle(game.A);
+
+        ((IRenderableIpso)rectangle.RenderableComponent!).Children[0]
+            .ShouldBeOfType<Gum.Renderables.DefaultStrokedRectangleRenderable>().LinePixelWidth.ShouldBe(4);
+        polygon.OutlinePolygon.LinePixelWidth.ShouldBe(4);
+    }
+
+    // The setter resolves against the zoom of the moment, so the draw has to resolve again.
+    [Fact]
+    public void Draw_ShouldResolveScreenPixelValuesAgainstTheZoomItDrawsWith_WhenTheyWereSetAtAnotherZoom()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        // The first values are set before the shape is added anywhere.
+        RectangleRuntime rectangle = new RectangleRuntime
+        {
+            Width = 80, Height = 80, IsAntialiased = false, StrokeWidth = 4, StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            CornerRadius = 12, CornerRadiusUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+        };
+        game.A.Root.Children.Add(rectangle);
+        Gum.Renderables.RoundedRectangle stroke = ((IRenderableIpso)rectangle.RenderableComponent!).Children[0]
+            .ShouldBeOfType<Gum.Renderables.RoundedRectangle>();
+        RenderingLibrary.Camera camera = game.A.SystemManagers.Renderer.Camera;
+
+        camera.Zoom = 2;
+        game.Settle(game.A);
+        (stroke.StrokeWidth, stroke.CornerRadius).ShouldBe((2f, 6f));
+
+        rectangle.StrokeWidth = 8;
+        rectangle.CornerRadius = 20;
+        camera.Zoom = 4;
+        game.Settle(game.A);
+        (stroke.StrokeWidth, stroke.CornerRadius).ShouldBe((2f, 5f));
+    }
+
+    [Fact]
+    public void PreRenderValueSetters_ShouldNotThrow_OnShapesWithoutRenderables()
+    {
+        Should.NotThrow(() => new CircleRuntime(fullInstantiation: false) { StrokeWidth = 4 });
+        Should.NotThrow(() => new RectangleRuntime(fullInstantiation: false) { StrokeWidth = 4 });
+        Should.NotThrow(() => new PolygonRuntime(fullInstantiation: false) { StrokeWidth = 4 });
+    }
+
+    // States and animations set these every frame.
+    [Fact]
+    public void PreRenderValueSetters_ShouldRunNoLayoutAndAllocateNothing()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        CircleRuntime circle = new CircleRuntime();
+        RectangleRuntime rectangle = new RectangleRuntime();
+        PolygonRuntime polygon = new PolygonRuntime();
+        game.A.Root.Children.Add(circle);
+        game.A.Root.Children.Add(rectangle);
+        game.A.Root.Children.Add(polygon);
+        game.Settle(game.A);
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+        float value = 1;
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () =>
+            {
+                value++;
+                circle.StrokeWidth = value;
+                circle.StrokeDashLength = value;
+                rectangle.StrokeWidth = value;
+                rectangle.CornerRadius = value;
+                polygon.StrokeWidth = value;
+            },
+            warmupIterations: 30,
+            measuredIterations: 20);
+
+        result.TotalBytes.ShouldBe(0, $"measured {result.BytesPerIteration:N0} bytes/iteration");
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore);
+    }
+
+    /// <summary>Changes one value at a time and lists the ones IsRedrawNeeded does not report. Before the first change
+    /// and after each one is drawn it has to go back to false.</summary>
+    private static List<string> FindMissedRedraws<T>(string where, Func<T> create, params (string Name, Action<T> Change)[] changes)
+        where T : GraphicalUiElement
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        T shape = create();
+        if (where == "on a layer")
+        {
+            shape.AddToManagers(game.A.SystemManagers, null);
+        }
+        else if (where == "in a render target")
+        {
+            ContainerRuntime container = new ContainerRuntime { IsRenderTarget = true, Width = 200, Height = 200 };
+            container.Children.Add(shape);
+            game.A.Root.Children.Add(container);
+        }
+        else
+        {
+            game.A.Root.Children.Add(shape);
+        }
+        game.A.SystemManagers.Renderer.Camera.Zoom = 2;
+        List<string> missed = new List<string>();
+        string lastDrawn = "the first frame";
+        foreach ((string name, Action<T> change) in changes)
+        {
+            SettleAndCheckIdle();
+            change(shape);
+            if (!game.A.IsRedrawNeeded)
+            {
+                missed.Add(name);
+            }
+            lastDrawn = name;
+        }
+        SettleAndCheckIdle();
+        return missed;
+
+        void SettleAndCheckIdle()
+        {
+            // Two draws: the values a draw puts on the renderables count as one more change.
+            game.Settle(game.A);
+            game.Settle(game.A);
+            game.Tick(game.A);
+            game.A.IsRedrawNeeded.ShouldBeFalse($"nothing changed after {lastDrawn}");
+        }
     }
 
     [Fact]

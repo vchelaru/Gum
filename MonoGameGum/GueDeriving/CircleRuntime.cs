@@ -841,6 +841,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeWidth = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -867,6 +868,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _isAntialiased = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -884,6 +886,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeWidthUnits = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1271,6 +1274,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeDashLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1286,6 +1290,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeGapLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1299,8 +1304,18 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// core defaults don't wire it but the value still gets pushed when layout invokes
     /// PreRender.
     /// </summary>
-    public override void PreRender()
+    public override void PreRender() => PushPreRenderValues();
+
+    // The setters of the values read here call this too: IsRedrawNeeded compares what the renderables hold before
+    // PreRender runs. Not virtual, so a PreRender override still runs once per frame.
+    void PushPreRenderValues()
     {
+        if (_stroke == null)
+        {
+            // Created with fullInstantiation: false.
+            return;
+        }
+
         // Resolve the camera once up front. It drives two unit conversions below: the
         // ScreenPixel → world division for StrokeWidth (and dash/gap), and the screen → world
         // division for aposAaContribution (which represents Apos's hardcoded 1-pixel AA halo,
