@@ -291,6 +291,8 @@ public abstract class AposShapeRuntime : CoreShapeRuntime
     {
         SetContainedObject(shape);
         shape.OnPreRender = PreRender;
+        // Otherwise the shape holds its own defaults, and setting one value later changes the others too.
+        PushPreRenderValues(shape);
     }
 
     public override GraphicalUiElement Clone()

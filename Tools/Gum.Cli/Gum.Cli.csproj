@@ -13,6 +13,8 @@
 		<ToolCommandName>gumcli</ToolCommandName>
 		<!-- A run lasts seconds, so collecting profiles for faster code costs more than it saves. -->
 		<TieredPGO>false</TieredPGO>
+		<!-- Published builds are compiled ahead of time: a run is too short to earn back compiling at startup (#9992). -->
+		<PublishReadyToRun>true</PublishReadyToRun>
 		<PackageId>GumCli</PackageId>
 		<PackageTags>gum;ui;game-ui;cli;codegen</PackageTags>
 		<Description>CLI for Gum UI projects — create projects, check errors, generate C# code</Description>

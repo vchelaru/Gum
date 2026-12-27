@@ -324,7 +324,7 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
     {
         hash = RedrawFingerprint.Mix(hash, (int)Color.PackedValue);
         hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, StartAngle), SweepAngle);
-        // The runtime's PreRender sets StrokeWidth during Draw, after the fingerprint is read.
+        // A draw at another zoom resolves StrokeWidth again, after the fingerprint is read.
         if (_preRenderOwner is CoreShapeRuntime owner && ReferenceEquals(owner.RenderableComponent, this))
         {
             return RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeWidth), (int)owner.StrokeWidthUnits);

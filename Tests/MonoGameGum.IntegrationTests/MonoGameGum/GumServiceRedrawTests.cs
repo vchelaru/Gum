@@ -534,6 +534,75 @@ public class GumServiceRedrawTests : BaseTestClass
             (nameof(RectangleRuntime.StrokeWidth), rectangle => rectangle.StrokeWidth = 7)).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("in the root", true)]
+    [InlineData("in the root", false)]
+    [InlineData("in a render target", false)]
+    [InlineData("on a layer", true)]
+    [InlineData("on a layer", false)]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterEachPreRenderValueChangesOnGumShapesShapes(string where, bool isFilled)
+    {
+#pragma warning disable CS0618 // The older shapes are obsolete, and games still use them.
+        Func<CoreShapeRuntime>[] createShapes =
+        {
+            () => new RoundedRectangleRuntime(), () => new ColoredCircleRuntime(), () => new ArcRuntime(), () => new GameShapeRuntime(),
+        };
+#pragma warning restore CS0618
+        List<string> missed = new List<string>();
+        foreach (Func<CoreShapeRuntime> createShape in createShapes)
+        {
+            string shapeName = "";
+            List<string> missedByShape = FindMissedRedraws(where, () =>
+            {
+                CoreShapeRuntime shape = createShape();
+                shapeName = shape.GetType().Name;
+                shape.Width = 80;
+                shape.Height = 80;
+                shape.IsFilled = isFilled;
+                shape.StrokeWidth = 4;
+                shape.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel;
+                shape.StrokeDashLength = 5;
+                shape.StrokeGapLength = 5;
+                return shape;
+            },
+                (nameof(CoreShapeRuntime.Width), shape => shape.Width = 120),
+                (nameof(CoreShapeRuntime.Height), shape => shape.Height = 120),
+                (nameof(CoreShapeRuntime.StrokeWidth), shape => shape.StrokeWidth = 7),
+                ("stroke hidden", shape => shape.StrokeWidth = 0),
+                ("stroke shown", shape => shape.StrokeWidth = 4),
+                ("dash off", shape => shape.StrokeDashLength = 0),
+                ("dash on", shape => shape.StrokeDashLength = 5),
+                (nameof(CoreShapeRuntime.StrokeWidthUnits), shape => shape.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.Absolute),
+                (nameof(CoreShapeRuntime.StrokeDashLength), shape => shape.StrokeDashLength = 9),
+                (nameof(CoreShapeRuntime.StrokeGapLength), shape => shape.StrokeGapLength = 9),
+                (nameof(CoreShapeRuntime.IsAntialiased), shape => shape.IsAntialiased = false));
+            foreach (string value in missedByShape)
+            {
+                missed.Add($"{shapeName}: {value}");
+            }
+        }
+
+        missed.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("in the root")]
+    [InlineData("on a layer")]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterThicknessOrSizeChangesOnArcWithoutGumShapes(string where)
+    {
+        FindMissedRedraws(where, () =>
+        {
+            RenderableRegistry.Reset();
+            ArcRuntime arc = new ArcRuntime { Width = 80, Height = 80, Thickness = 4 };
+            arc.RenderableComponent.ShouldBeOfType<Gum.Renderables.DefaultArcRenderable>();
+            return arc;
+        },
+            (nameof(ArcRuntime.Width), arc => arc.Width = 120),
+            (nameof(ArcRuntime.Height), arc => arc.Height = 120),
+            ("stroke hidden", arc => arc.Thickness = 0),
+            ("stroke shown", arc => arc.Thickness = 4)).ShouldBeEmpty();
+    }
+
     // The parent draws nothing itself, so only the outline can report the new size.
     [Theory]
     [InlineData(false)]
@@ -671,11 +740,41 @@ public class GumServiceRedrawTests : BaseTestClass
     }
 
     [Fact]
+    public void Draw_ShouldResolveScreenPixelStrokeAgainstTheZoomItDrawsWith_OnAGameShapeSetAtAnotherZoom()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        GameShapeRuntime shape = new GameShapeRuntime
+        {
+            Width = 80, Height = 80, IsAntialiased = false, StrokeWidth = 4, StrokeDashLength = 10,
+            StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+        };
+        game.A.Root.Children.Add(shape);
+        Gum.Renderables.Circle circle = shape.RenderableComponent.ShouldBeOfType<Gum.Renderables.Circle>();
+        RenderingLibrary.Camera camera = game.A.SystemManagers.Renderer.Camera;
+
+        camera.Zoom = 2;
+        game.Settle(game.A);
+        (circle.StrokeWidth, circle.StrokeDashLength).ShouldBe((2f, 5f));
+
+        shape.StrokeWidth = 8;
+        shape.StrokeDashLength = 40;
+        camera.Zoom = 4;
+        game.Settle(game.A);
+        (circle.StrokeWidth, circle.StrokeDashLength).ShouldBe((2f, 10f));
+    }
+
+    [Fact]
     public void PreRenderValueSetters_ShouldNotThrow_OnShapesWithoutRenderables()
     {
         Should.NotThrow(() => new CircleRuntime(fullInstantiation: false) { StrokeWidth = 4 });
         Should.NotThrow(() => new RectangleRuntime(fullInstantiation: false) { StrokeWidth = 4 });
         Should.NotThrow(() => new PolygonRuntime(fullInstantiation: false) { StrokeWidth = 4 });
+#pragma warning disable CS0618 // Obsolete, and games still use it.
+        Should.NotThrow(() => new RoundedRectangleRuntime(fullInstantiation: false) { StrokeWidth = 4 });
+#pragma warning restore CS0618
+        Should.NotThrow(() => new ArcRuntime(fullInstantiation: false) { Thickness = 4 });
     }
 
     // States and animations set these every frame.
@@ -688,9 +787,11 @@ public class GumServiceRedrawTests : BaseTestClass
         CircleRuntime circle = new CircleRuntime();
         RectangleRuntime rectangle = new RectangleRuntime();
         PolygonRuntime polygon = new PolygonRuntime();
+        ArcRuntime arc = new ArcRuntime();
         game.A.Root.Children.Add(circle);
         game.A.Root.Children.Add(rectangle);
         game.A.Root.Children.Add(polygon);
+        game.A.Root.Children.Add(arc);
         game.Settle(game.A);
         int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
         float value = 1;
@@ -704,6 +805,8 @@ public class GumServiceRedrawTests : BaseTestClass
                 rectangle.StrokeWidth = value;
                 rectangle.CornerRadius = value;
                 polygon.StrokeWidth = value;
+                arc.Thickness = value;
+                arc.StrokeDashLength = value;
             },
             warmupIterations: 30,
             measuredIterations: 20);
@@ -1200,6 +1303,20 @@ public class GumServiceRedrawTests : BaseTestClass
         source.SetData(pixels);
         using System.IO.FileStream stream = System.IO.File.Create(path);
         source.SaveAsPng(stream, 4, 4);
+    }
+
+    /// <summary>A shape as a game writes it, on one of Gum.Shapes' renderables.</summary>
+    private sealed class GameShapeRuntime : AposShapeRuntime
+    {
+        private readonly Gum.Renderables.Circle _circle;
+
+        protected override Gum.Renderables.RenderableShapeBase ContainedRenderable => _circle;
+
+        public GameShapeRuntime()
+        {
+            _circle = new Gum.Renderables.Circle();
+            SetContainedShape(_circle);
+        }
     }
 
     private sealed class RedrawGame : SharedGameLease
