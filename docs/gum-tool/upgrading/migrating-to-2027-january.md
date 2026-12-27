@@ -244,6 +244,12 @@ GumUI.RefreshStyles();
 volumeSlider.Value = 50;
 ```
 
+### A Horizontal ScrollBar Shows Its Own Height
+
+A `ScrollBar` with `Orientation` set to `Horizontal` used to ignore a `Height` set on it in the Gum tool. It now shows that `Height` when the project loads, so a scroll bar can change size after updating. If your project generates code with **Fully In Code**, generate it again; its `Width` was ignored too.
+
+To get the old size back, right-click the variable on the scroll bar and select **Make Default**.
+
 ### Typed Characters on FNA Need a Focused Text Control
 
 On FNA, Gum now turns on text input when a `TextBox` or `PasswordBox` gets focus and turns it off when it loses focus, so an on-screen keyboard no longer opens with nothing to type into. Before, it was on from startup.

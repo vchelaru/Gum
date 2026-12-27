@@ -41,14 +41,14 @@ public class ValueUnderCategoryStateInGameTests : FileThemeInputTestBase
     }
 
     [Theory]
-    [InlineData(true, ValueUnderCategoryStateCase.Own)]
-    [InlineData(false, ValueUnderCategoryStateCase.InStates)]
-    public void Width_WithTheOrientationSetThroughAnExposedVariable_ShowsWhenSetLast(bool isWidthLast, float expected)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Width_WithTheOrientationSetThroughAnExposedVariable_ShowsInAnyOrder(bool isWidthLast)
     {
         LoadTheme("");
         ScreenSave screen = ValueUnderCategoryStateCase.AddExposedOrientationTo(LoadProject(), isWidthLast);
 
-        ValueUnderCategoryStateCase.GetControl(screen.ToGraphicalUiElement()).Width.ShouldBe(expected);
+        ValueUnderCategoryStateCase.GetControl(screen.ToGraphicalUiElement()).Width.ShouldBe(ValueUnderCategoryStateCase.Own);
     }
 
     private static GumProjectSave LoadProject()

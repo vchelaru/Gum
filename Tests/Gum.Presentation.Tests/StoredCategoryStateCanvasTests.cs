@@ -147,6 +147,45 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
         StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Bar")!.Height.ShouldBe(40f);
     }
 
+    /// <summary>A game runs the same in <c>OwnValueBesideSetterStateTests</c>.</summary>
+    [Theory]
+    [InlineData("Vertical", false, "60 x 70")]
+    [InlineData("Horizontal", false, "60 x 70")]
+    [InlineData("Horizontal", true, "40 x 70")]
+    public void Canvas_PickedSizeState_ShowsOverOrientationsState_AndUnderOwnValues(string orientation, bool isHeightSet, string expected)
+    {
+        ComponentSave scrollBar = _project.Components.Single(item => item.Name == "Controls/ScrollBar");
+        StateSave big = new StateSave { Name = "Big", ParentContainer = scrollBar };
+        big.SetValue("Height", 60f, "float");
+        big.SetValue("Width", 70f, "float");
+        StateSaveCategory category = new StateSaveCategory { Name = "SizeCategory" };
+        category.States.Add(big);
+        scrollBar.Categories.Add(category);
+        ScreenSave screen = new ScreenSave { Name = "Bars" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Bar", BaseType = scrollBar.Name, ParentContainer = screen });
+        _project.Screens.Add(screen);
+        if (isHeightSet)
+        {
+            state.SetValue("Bar.Height", 40f, "float");
+        }
+        state.SetValue("Bar.Orientation", Enum.Parse<Gum.Forms.Controls.Orientation>(orientation), "Orientation");
+        if (orientation == "Horizontal")
+        {
+            state.SetValue("Bar.OrientationCategoryState", "Horizontal", "string");
+        }
+        state.SetValue("Bar.SizeCategoryState", "Big", "SizeCategory");
+
+        StateSelectionCanvasHarness.CanvasSession session = new StateSelectionCanvasHarness.CanvasSession(screen, state);
+        GraphicalUiElement bar = session.Root!.GetGraphicalUiElementByName("Bar")!;
+        string afterBuild = $"{bar.Height} x {bar.Width}";
+        session.ReapplyStateLayers();
+
+        afterBuild.ShouldBe(expected);
+        $"{bar.Height} x {bar.Width}".ShouldBe(expected);
+    }
+
     [Fact]
     public void Canvas_TreeViewItself_ShowsItsOwnWidth()
     {
@@ -176,15 +215,15 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
 
     /// <summary>A game runs the same in <c>ValueUnderCategoryStateInGameTests</c>.</summary>
     [Theory]
-    [InlineData(true, ValueUnderCategoryStateCase.Own)]
-    [InlineData(false, ValueUnderCategoryStateCase.InStates)]
-    public void Canvas_OrientationSetThroughAnExposedVariable_ShowsTheWidthWhenSetLast(bool isWidthLast, float expected)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Canvas_OrientationSetThroughAnExposedVariable_ShowsTheWidthInAnyOrder(bool isWidthLast)
     {
         ScreenSave screen = ValueUnderCategoryStateCase.AddExposedOrientationTo(_project, isWidthLast);
 
         GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, screen.DefaultState!);
 
-        ValueUnderCategoryStateCase.GetControl(root).Width.ShouldBe(expected);
+        ValueUnderCategoryStateCase.GetControl(root).Width.ShouldBe(ValueUnderCategoryStateCase.Own);
     }
 
     [Theory]

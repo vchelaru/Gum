@@ -33,10 +33,6 @@ public static class BehaviorToolOnlyReferencesApplier
 {
     private static readonly BehaviorAncestorFinder AncestorFinder = new BehaviorAncestorFinder();
 
-    // A control applies its category states after an instance's stored values, except these: only a property setter
-    // applies them (TextBox.TextWrapping and AcceptsReturn, ScrollBar.Orientation), so in a game a stored one stays.
-    private static readonly HashSet<string> CategoriesAppliedOnlyBySetter = new HashSet<string> { "LineModeCategory", "OrientationCategory" };
-
     // A ScrollViewer picks its scroll bar state again on each layout, over the one a state sets through an exposed variable.
     private const string CategoryAppliedOnEachLayout = "ScrollBarVisibility";
 
@@ -289,7 +285,7 @@ public static class BehaviorToolOnlyReferencesApplier
                 {
                     bool isStoredBySelected = selectedState != null && selectedState != defaultState &&
                         selectedState.Variables.Any(item => item.Name == line.EffectiveLeft && item.SetsValue);
-                    if (setterStates != null && category != null && CategoriesAppliedOnlyBySetter.Contains(category.Name) &&
+                    if (setterStates != null && category != null && FormsSetterProperties.Categories.Contains(category.Name) &&
                         (!isStoredBySelected || Equals(FindSetValue(effective, line.EffectiveLeft), line.Value)))
                     {
                         // What a game makes of the property and a stored state is on the canvas already, under the instance's values.
@@ -405,7 +401,7 @@ public static class BehaviorToolOnlyReferencesApplier
             foreach ((string left, string right, StateSaveCategory? category) in pass.GetLines(innerComponent))
             {
                 if (!ReadIdentifiers(right).Any(identifier => innerState.Variables.Any(item => item.Name == identifier)) ||
-                    (category != null && CategoriesAppliedOnlyBySetter.Contains(category.Name)))
+                    (category != null && FormsSetterProperties.Categories.Contains(category.Name)))
                 {
                     continue;
                 }
@@ -773,7 +769,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>Whether a game's control applies <paramref name="category"/> after an instance's stored values.</summary>
     private static bool IsAppliedAfterStoredValues(ComponentSave component, string left, StateSaveCategory category) =>
-        !CategoriesAppliedOnlyBySetter.Contains(category.Name) && IsAppliedByControl(component, left);
+        !FormsSetterProperties.Categories.Contains(category.Name) && IsAppliedByControl(component, left);
 
     /// <summary>
     /// Whether a game's control applies the category state <paramref name="left"/> names. False for a line of a behavior no
@@ -803,7 +799,7 @@ public static class BehaviorToolOnlyReferencesApplier
         List<SetterLine> lines = new List<SetterLine>();
         foreach ((string left, string right) in component.DefaultState == null ? Enumerable.Empty<(string, string)>() : GetReferenceLines(component))
         {
-            if (GetCategoryWrittenBy(component, left) is { } category && CategoriesAppliedOnlyBySetter.Contains(category.Name))
+            if (GetCategoryWrittenBy(component, left) is { } category && FormsSetterProperties.Categories.Contains(category.Name))
             {
                 Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null);
                 lines.Add(new SetterLine(component, left, right, category,

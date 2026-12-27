@@ -988,6 +988,44 @@ public class CodeGeneratorFormsPropertyTests : BaseTestClass
         throw new InvalidOperationException("Templates directory not found");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetGeneratedCodeForElement_Orientation_IsAssignedBeforePickedStatesAndOwnValues(bool isInCategoryState)
+    {
+        // The setter applies a state, which must not go over what the instance sets. Runtime: OwnValueBesideSetterStateTests.
+        BehaviorSave behavior = AddBehavior("ScrollBarBehavior", Declare("Orientation", "Orientation"));
+        behavior.ToolOnlyVariableReferences.Add("OrientationCategoryState = Orientation == \"Horizontal\" ? \"Horizontal\" : \"Vertical\"");
+        ComponentSave scrollBar = AddComponent("ScrollBar", "Container", "ScrollBarBehavior");
+        scrollBar.Categories.Add(new StateSaveCategory { Name = "SizeCategory", States = { new StateSave { Name = "Big", ParentContainer = scrollBar } } });
+        scrollBar.DefaultState!.Variables.Add(new VariableSave { Name = "SizeCategoryState", Type = "SizeCategory", SetsValue = true });
+        ScreenSave screen = new ScreenSave { Name = "MainScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        Project.Screens.Add(screen);
+        AddInstance(screen, "Bar", "ScrollBar");
+        StateSave state = screen.DefaultState!;
+        if (isInCategoryState)
+        {
+            state = new StateSave { Name = "Wide", ParentContainer = screen };
+            StateSaveCategory category = new StateSaveCategory { Name = "Layout" };
+            category.States.Add(state);
+            screen.Categories.Add(category);
+        }
+        state.Variables.Add(new VariableSave { Name = "Bar.Width", Type = "float", Value = 77f, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "Bar.SizeCategoryState", Type = "SizeCategory", Value = "Big", SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "Bar.Orientation", Type = "Orientation", Value = Gum.Forms.Controls.Orientation.Horizontal, SetsValue = true });
+
+        string code = GenerateElement(screen);
+
+        int orientation = code.IndexOf("Orientation.Horizontal;", StringComparison.Ordinal);
+        int pick = code.IndexOf(".Big;", StringComparison.Ordinal);
+        int width = code.IndexOf("Width = 77", StringComparison.Ordinal);
+        orientation.ShouldBeGreaterThan(0, code);
+        pick.ShouldBeGreaterThan(orientation, code);
+        width.ShouldBeGreaterThan(pick, code);
+        code.LastIndexOf("Orientation.Horizontal;", StringComparison.Ordinal).ShouldBe(orientation, code);
+    }
+
     [Fact]
     public void GetCodeForInstance_ComponentTypedTemplate_AssignsFrameworkElementTemplateOfGeneratedClass()
     {

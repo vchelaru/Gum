@@ -9,7 +9,9 @@ namespace GumRuntime;
 /// Orders a state's value-setting variables for ApplyState: Parent variables first, by the index of the instance
 /// they move (stable), so children are added in instance order; then every other variable once (a variable object
 /// listed twice applies at its first position), with category-state variables ahead of the rest (stable), so a plain
-/// variable overrides what a state it is listed with sets. Instances are pooled per nesting level, because ApplyState
+/// variable overrides what a state it is listed with sets. An instance's Forms property whose setter applies a category
+/// state (a ScrollBar's Orientation) goes ahead of the other states picked for that instance and of every plain variable,
+/// so what the instance sets shows over that state (<see cref="SetterEnd"/>). Instances are pooled per nesting level, because ApplyState
 /// re-enters through a state variable.
 /// </summary>
 internal sealed class StateApplyOrder
@@ -19,6 +21,8 @@ internal sealed class StateApplyOrder
 
     public readonly List<VariableSave> Ordered;
     private readonly List<VariableSave> _plain;
+    // The properties whose setter applies a state, with the state variable each one writes.
+    private readonly List<(VariableSave Variable, string StateVariable)> _setters;
     private readonly List<int> _parentKeys;
     // A 1024-bit filter over the variables already ordered, keyed by identity hash. A clear bit proves the
     // variable is new; a set bit is confirmed by scanning the lists. Cheaper than a HashSet for a state's
@@ -34,6 +38,12 @@ internal sealed class StateApplyOrder
     // Looked up on first use.
     private bool? _runNullNamedCategoryFound;
 
+    /// <summary>
+    /// How many of <see cref="Ordered"/> come up to and including the last property whose setter applies a state; 0 when
+    /// there is none.
+    /// </summary>
+    public int SetterEnd { get; private set; }
+
     // ThreadStatic because screens can be built on a loading thread while the game thread changes states.
     [System.ThreadStatic]
     private static List<StateApplyOrder>? _pool;
@@ -44,6 +54,7 @@ internal sealed class StateApplyOrder
     {
         Ordered = new List<VariableSave>();
         _plain = new List<VariableSave>();
+        _setters = new List<(VariableSave, string)>();
         _parentKeys = new List<int>();
         _seenBits = new ulong[16];
     }
@@ -63,6 +74,8 @@ internal sealed class StateApplyOrder
         // Cleared so the pool does not keep a removed element's variables alive.
         order.Ordered.Clear();
         order._plain.Clear();
+        order._setters.Clear();
+        order.SetterEnd = 0;
         order._parentKeys.Clear();
         order.ResetRun();
         _depth--;
@@ -118,11 +131,59 @@ internal sealed class StateApplyOrder
             else
             {
                 _plain.Add(variable);
+#if !FRB
+                // IsState has looked up the instance's element. The element's own variables have none: its control
+                // does not exist yet when they apply.
+                if (container != null && _runElement != null && variable.SourceObject == _runSourceObject &&
+                    Gum.ProjectServices.FormsSetterProperties.FindStateVariable(_runElement, variable.GetRootName()) is { } stateVariable)
+                {
+                    _setters.Add((variable, stateVariable));
+                }
+#endif
             }
         }
 
+        if (_setters.Count > 0)
+        {
+            MoveSettersAheadOfOtherPicks(parentCount, container!);
+        }
         Ordered.AddRange(_plain);
     }
+
+    // A stored state of the setter's own category stays ahead of it, as the setter replaces that one.
+    private void MoveSettersAheadOfOtherPicks(int firstState, ElementSave container)
+    {
+        HashSet<string> written = new HashSet<string>();
+        HashSet<string> owners = new HashSet<string>();
+        foreach ((VariableSave setter, string stateVariable) in _setters)
+        {
+            string owner = GetOwner(ElementSaveExtensionMethods.GetPathBehindExposed(container, setter.Name));
+            owners.Add(owner);
+            written.Add(owner + stateVariable);
+        }
+
+        List<VariableSave> otherPicks = new List<VariableSave>();
+        for (int i = firstState; i < Ordered.Count; i++)
+        {
+            string path = ElementSaveExtensionMethods.GetPathBehindExposed(container, Ordered[i].Name);
+            if (owners.Contains(GetOwner(path)) && !written.Contains(path))
+            {
+                otherPicks.Add(Ordered[i]);
+                Ordered.RemoveAt(i--);
+            }
+        }
+
+        foreach ((VariableSave setter, _) in _setters)
+        {
+            _plain.Remove(setter);
+            Ordered.Add(setter);
+        }
+        SetterEnd = Ordered.Count;
+        Ordered.AddRange(otherPicks);
+    }
+
+    // The path of the visual a variable is on, with the last dot.
+    private static string GetOwner(string path) => path.Substring(0, path.LastIndexOf('.') + 1);
 
     // False when variable is already in Ordered (past the Parent variables) or _plain.
     private bool AddSeen(VariableSave variable, int parentCount)
