@@ -1561,7 +1561,7 @@ public class Text : IVisible, IRenderableIpso,
 
             if (substrings == null || substrings.Count == 0)
             {
-                DrawPlainLine(fontValue, GetFirstLetters(line, lettersToDraw), linePosition, absoluteLeft, origin.Y);
+                DrawPlainLine(fontValue, line, lettersToDraw, linePosition, absoluteLeft, origin.Y);
             }
             else
             {
@@ -1763,9 +1763,10 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     /// <summary>
-    /// Draws a single line with no inline styling, honoring horizontal alignment and pixel snapping.
+    /// Draws the first <paramref name="lettersToDraw"/> letters of a line with no inline styling, honoring horizontal
+    /// alignment and pixel snapping. The whole line is aligned, so its letters do not move during a reveal (#9973).
     /// </summary>
-    private void DrawPlainLine(Font fontValue, string line, Vector2 linePosition, float absoluteLeft, float originY)
+    private void DrawPlainLine(Font fontValue, string line, int lettersToDraw, Vector2 linePosition, float absoluteLeft, float originY)
     {
         var origin = new Vector2(0, originY);
         linePosition.X = absoluteLeft;
@@ -1780,6 +1781,7 @@ public class Text : IVisible, IRenderableIpso,
             linePosition.X += this.Width ?? 32;
             origin.X = MeasureDrawnString(line, HorizontalMeasurementStyle.TrimRight);
         }
+        line = GetFirstLetters(line, lettersToDraw);
 
         linePosition = SnapToPixelIfNeeded(linePosition);
         origin = SnapOriginIfNeeded(origin);
@@ -1963,19 +1965,21 @@ public class Text : IVisible, IRenderableIpso,
         float maxBaseline = PlacedBaseline * MeasurementFontScale;
 
         // Only the runs holding the first lettersToDraw letters of the line are drawn (the MaxLettersToShow
-        // reveal), the last of them cut short.
+        // reveal), the last of them cut short. The hidden ones still count toward the line's width and baseline,
+        // so the drawn letters are where the whole line has them (#9973).
         int runCount = 0;
         int lettersLeft = lettersToDraw;
         bool lineHasLetter = false;
 
-        for (int s = 0; s < substrings.Count && lettersLeft > 0; s++)
+        for (int s = 0; s < substrings.Count; s++)
         {
             var run = substrings[s];
             var runColor = Color;
             var resolvedFont = ResolveRunFont(run.Variables, _font, _oversampleCompensationScale);
-            var runText = GetFirstLetters(run.Substring, lettersLeft);
+            bool isHidden = lettersLeft <= 0;
+            bool isCutShort = !isHidden && lettersLeft < run.Substring.Length;
+            var runText = isHidden ? run.Substring : GetFirstLetters(run.Substring, lettersLeft);
             lettersLeft -= run.Substring.Length;
-            runCount++;
             // LetterSpacing at the run's own scale, inside the run (raylib's spacing argument) and before its
             // first letter when an earlier run on the line has one, as SumStyledRunWidths measures it.
             float runSpacing = LetterSpacing * resolvedFont.SpacingScale;
@@ -1983,6 +1987,24 @@ public class Text : IVisible, IRenderableIpso,
             float gapBefore = runHasLetter && lineHasLetter ? runSpacing : 0;
             lineHasLetter |= runHasLetter;
             totalWidth += gapBefore;
+            ref StyledRunDraw drawRun = ref runs[s];
+            drawRun.Font = resolvedFont.Font;
+            // A [Custom] scale or rotation changes only how the letter is drawn, so it sizes nothing here.
+            drawRun.DrawSize = resolvedFont.DrawSize;
+            drawRun.Scale = resolvedFont.LayoutScale;
+            SetRunLineMetrics(ref drawRun);
+            maxBaseline = System.Math.Max(maxBaseline, drawRun.BaselineFromTop);
+            if (isHidden)
+            {
+                // Not drawn, so its [Custom] functions are not called.
+                totalWidth += MeasureBlankedText(resolvedFont.Font, runText, drawRun.DrawSize, runSpacing).X;
+                if (!IsOnlyLineBreak(runText.AsSpan()))
+                {
+                    trailingWhitespace = MeasureTrailingWhitespace(resolvedFont.Font, runText.AsSpan(), drawRun.DrawSize);
+                }
+                continue;
+            }
+            runCount++;
             float xOffset = 0;
             float yOffset = 0;
             float rotationDegrees = 0;
@@ -2091,14 +2113,8 @@ public class Text : IVisible, IRenderableIpso,
             }
             BuiltInEffectRunObserver?.Invoke(runText, xOffset, yOffset, runColor);
 
-            ref StyledRunDraw drawRun = ref runs[s];
             drawRun.Color = runColor;
-            drawRun.Font = resolvedFont.Font;
-            // A [Custom] scale or rotation changes only how the letter is drawn, so it sizes nothing here.
-            drawRun.DrawSize = resolvedFont.DrawSize;
-            drawRun.Scale = resolvedFont.LayoutScale;
             drawRun.OutlineScale = resolvedFont.OutlineScale;
-            SetRunLineMetrics(ref drawRun);
             drawRun.Text = runText;
             drawRun.XOffset = xOffset;
             drawRun.YOffset = yOffset;
@@ -2110,12 +2126,14 @@ public class Text : IVisible, IRenderableIpso,
             drawRun.Spacing = runSpacing;
             drawRun.GapBefore = gapBefore;
             drawRun.Width = MeasureBlankedText(resolvedFont.Font, runText, drawRun.DrawSize, runSpacing).X;
-            totalWidth += drawRun.Width;
-            if (!IsOnlyLineBreak(runText.AsSpan()))
+            string wholeRunText = isCutShort ? run.Substring : runText;
+            totalWidth += isCutShort
+                ? MeasureBlankedText(resolvedFont.Font, wholeRunText, drawRun.DrawSize, runSpacing).X
+                : drawRun.Width;
+            if (!IsOnlyLineBreak(wholeRunText.AsSpan()))
             {
-                trailingWhitespace = MeasureTrailingWhitespace(resolvedFont.Font, runText.AsSpan(), drawRun.DrawSize);
+                trailingWhitespace = MeasureTrailingWhitespace(resolvedFont.Font, wholeRunText.AsSpan(), drawRun.DrawSize);
             }
-            maxBaseline = System.Math.Max(maxBaseline, drawRun.BaselineFromTop);
         }
 
         // The line is aligned on the same width SumStyledRunWidths gives hit testing for TrimRight.

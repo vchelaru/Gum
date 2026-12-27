@@ -1348,10 +1348,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             }
 
             // MaxLettersToShow (issue #3678): the paint block reveals only the first N letters, but
-            // vertical alignment above was computed from the full block so the revealed letters stay in
+            // the alignment above was computed from the full block so the revealed letters stay in
             // their final positions (typewriter reveal). Null MaxLettersToShow returns the full block.
             var paintBlock = GetPaintTextBlock(textBlock);
-            _blobCache.BeginFrame(paintBlock, _effectLetters);
+            _blobCache.BeginFrame(paintBlock, _effectLetters, ReferenceEquals(paintBlock, _revealBlock) ? _revealLineShifts : null);
             _blobCache.SvgRecorder = ((SystemManagers)managers).SvgRecorderFor(canvas);
 
             // Drop shadow and Blend are canvas effects (not RichTextKit Style properties): paint the
@@ -2097,11 +2097,12 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <summary>
     /// The <c>TextBlock</c> that <see cref="Render"/> actually paints. When <see cref="MaxLettersToShow"/>
     /// is null (or already covers the whole text) this is the full cached block, leaving the render
-    /// fast path unchanged. Otherwise a throwaway block is built from the revealed prefix's styled runs
-    /// (<see cref="GetVisibleStyledRuns"/>) so only the first N letters are drawn; because each revealed
-    /// line is a prefix of a full wrapped line and the soft breaks are re-inserted as hard newlines, the
-    /// revealed lines land in the same positions as in the full layout. The cached block
-    /// (used for measurement / caret math) is untouched. Exposed internally for unit testing.
+    /// fast path unchanged. Otherwise a second block, kept while the reveal is held, is built from the revealed
+    /// prefix's styled runs (<see cref="GetVisibleStyledRuns"/>) so only the first N letters are drawn. The soft
+    /// breaks are re-inserted as hard newlines, so it has the full layout's lines, but RichTextKit places a partly
+    /// revealed line by its revealed letters alone; <see cref="MoveRevealedLines"/> moves each line to where the
+    /// full layout has it (#9973). The cached block (used for measurement, caret and hit testing) is untouched.
+    /// Exposed internally for unit testing.
     /// </summary>
     internal TextBlock GetPaintTextBlock(TextBlock fullBlock)
     {
@@ -2145,12 +2146,73 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         FillVisibleStyledRuns(fullBlock, buffers.VisibleRuns, buffers.VisibleSourceRuns, buffers.VisibleFittedRuns);
         _revealBlock = BuildTextBlockFromRuns(buffers.VisibleRuns, LineWrapWidth, _revealBlock);
         buffers.ReleaseVisibleRuns();
+        MoveRevealedLines(fullBlock, _revealBlock);
         _revealBlockSource = fullBlock;
         _revealBlockLetters = MaxLettersToShow.Value;
         _revealBlockWidth = LineWrapWidth;
         return _revealBlock;
     }
 
+    /// <summary>
+    /// Moves the glyphs of each line of <paramref name="revealBlock"/> so its first letter is where
+    /// <paramref name="fullBlock"/> has it. The hidden rest of a line can change its horizontal alignment, its
+    /// baseline (a taller run) and, for right-to-left text, the side its first letter is on.
+    /// </summary>
+    private void MoveRevealedLines(TextBlock fullBlock, TextBlock revealBlock)
+    {
+        _revealLineShifts.Clear();
+        _transformedLetters.TryGetValue(revealBlock, out List<TransformedLetter>? transformedLetters);
+        // Indexed, since a foreach over the IReadOnlyList boxes its enumerator.
+        IReadOnlyList<TextLine> fullLines = fullBlock.Lines;
+        IReadOnlyList<TextLine> lines = revealBlock.Lines;
+        int lineCount = System.Math.Min(lines.Count, fullLines.Count);
+        for (int l = 0; l < lineCount; l++)
+        {
+            TextLine line = lines[l];
+            TextLine fullLine = fullLines[l];
+            float dx = GetFirstLetterX(fullLine) - GetFirstLetterX(line);
+            float dy = fullLine.YCoord + fullLine.BaseLine - (line.YCoord + line.BaseLine);
+            _revealLineShifts.Add(dx);
+            if (dx == 0 && dy == 0)
+            {
+                continue;
+            }
+
+            IReadOnlyList<FontRun> runs = line.Runs;
+            for (int r = 0; r < runs.Count; r++)
+            {
+                runs[r].MoveGlyphs(dx, dy);
+            }
+            if (transformedLetters != null)
+            {
+                foreach (TransformedLetter letter in transformedLetters)
+                {
+                    if (letter.Start >= line.Start && letter.Start < line.End)
+                    {
+                        letter.Move(dx, dy);
+                    }
+                }
+            }
+        }
+    }
+
+    // The edge a line's first letter starts from: its left, or its right when it is right-to-left.
+    private static float GetFirstLetterX(TextLine line)
+    {
+        IReadOnlyList<FontRun> runs = line.Runs;
+        for (int r = 0; r < runs.Count; r++)
+        {
+            FontRun run = runs[r];
+            if (run.Start == line.Start)
+            {
+                return run.Direction == TextDirection.RTL ? run.XCoord + run.Width : run.XCoord;
+            }
+        }
+        return 0;
+    }
+
+    // How far MoveRevealedLines moved each line of _revealBlock sideways. MoveGlyphs leaves FontRun.XCoord as it was.
+    private List<float> _revealLineShifts = new();
     private TextBlock? _revealBlock;
     private TextBlock? _revealBlockSource;
     private int _revealBlockLetters;
@@ -2312,6 +2374,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             Start = fontRun.Start;
             LineX = glyph.X - GetLineStartX(fontRun.Line);
         }
+
+        /// <summary>Moves the letter with the rest of its line, which leaves <see cref="LineX"/> as it was.</summary>
+        public void Move(float dx, float dy) => Matrix = Matrix.PostConcat(SKMatrix.CreateTranslation(dx, dy));
     }
 
     // The scaled or rotated letters of each block BuildTextBlockFromRuns made. The block lays them out invisibly so
@@ -2401,6 +2466,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         public TextBlock? Block { get; private set; }
 
         private Dictionary<int, ParameterizedLetterCustomizationCall>? _effects;
+        // How far each line's glyphs were moved sideways after layout, or null when they were not.
+        private List<float>? _lineShifts;
         // The effect clock, read once per frame so every letter of a text moves together.
         private double _effectTime;
 
@@ -2424,8 +2491,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         /// Called once per frame before the block's passes paint. The first frame of a block paints through
         /// RichTextKit, so text that changes every frame never pays for building blobs it would not draw again (#7818).
         /// </summary>
-        public void BeginFrame(TextBlock block, Dictionary<int, ParameterizedLetterCustomizationCall>? effects)
+        public void BeginFrame(TextBlock block, Dictionary<int, ParameterizedLetterCustomizationCall>? effects, List<float>? lineShifts)
         {
+            _lineShifts = lineShifts;
             if (!ReferenceEquals(Block, block) || !ReferenceEquals(_effects, effects))
             {
                 Drop();
@@ -2963,7 +3031,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             for (int l = 0; l < lines.Count; l++)
             {
                 TextLine line = lines[l];
-                float lineStartX = GetLineStartX(line);
+                float lineStartX = GetLineStartX(line) + (!hasMatrix && _lineShifts != null && l < _lineShifts.Count ? _lineShifts[l] : 0);
                 IReadOnlyList<FontRun> lineRuns = line.Runs;
                 for (int r = 0; r < lineRuns.Count; r++)
                 {
@@ -4454,6 +4522,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         newInstance._blendOnlyPaint = null;
         newInstance._revealBlock = null;
         newInstance._revealBlockSource = null;
+        newInstance._revealLineShifts = new();
         newInstance._lineBreakLayout = null;
         newInstance._reusedBlocks = new TextBlock?[2];
         newInstance._plainRuns = new(1);
