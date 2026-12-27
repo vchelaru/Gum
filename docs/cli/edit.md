@@ -80,6 +80,23 @@ Components that derive from `element` get a copy of the new instance. The op fai
 
 To set the new instance's variables in the same operation, add `values`, `anchor`, `dock` or `margin`, which work as in [setVariables](#setvariables).
 
+{% hint style="info" %}
+`children` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+To add instances inside the new one, list them in `children`:
+
+```json
+{ "op": "addInstance", "element": "Hud", "name": "Panel", "type": "Container", "children": [
+  { "name": "Title", "type": "Text", "values": { "Text": "Score" } },
+  { "name": "Row", "type": "Container", "children": [
+    { "name": "Coin", "type": "Sprite" }
+  ] }
+] }
+```
+
+A child takes the same fields as `addInstance`, except `op`, `element` and `parent`. It can have its own `children`. The saved project is the same as with one `addInstance` for each.
+
 ### copyInstance and moveInstanceToElement
 
 {% hint style="info" %}
@@ -498,6 +515,8 @@ An operation that cannot apply prints its position in the list, its element and 
 ```
 error: operations[3] (setVariable "Hud" "Widht"): "Hud" has no variable named "Widht".
 ```
+
+An instance in `children` is named by its place, such as `operations[3].children[0]`.
 
 ## Exit Codes
 
