@@ -1,0 +1,35 @@
+namespace {{RootNamespace}};
+
+// The usings are inside the namespace so a project named like one of these types still finds them.
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+/// <summary>Starts the game and runs it from the browser's frame loop. The canvas and the loop are in wwwroot/index.html.</summary>
+public class App : ComponentBase
+{
+    private Game1? _game;
+
+    [Inject]
+    public IJSRuntime JsRuntime { get; set; } = null!;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JsRuntime.InvokeVoidAsync("initRenderJS", DotNetObjectReference.Create(this));
+        }
+    }
+
+    // wwwroot/index.html calls this once per browser frame.
+    [JSInvokable]
+    public void TickDotNet()
+    {
+        if (_game == null)
+        {
+            _game = new Game1();
+            _game.Run();
+        }
+
+        _game.Tick();
+    }
+}

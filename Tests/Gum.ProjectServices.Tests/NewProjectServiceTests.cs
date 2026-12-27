@@ -76,7 +76,7 @@ public class NewProjectServiceTests : BaseTestClass
 
                 result.Files.Success.ShouldBeTrue($"{name}: {result.Files.ErrorMessage}");
                 Path.GetFileName(result.Files.GumProjectPath).ShouldBe(chosen, name);
-                File.Exists(Path.Combine(game, "Content", "GumProject", other)).ShouldBeFalse(name);
+                File.Exists(Path.Combine(game, NewProjectLayout.GetContentFolder(platform), "GumProject", other)).ShouldBeFalse(name);
                 string code = string.Concat(Directory.GetFiles(game, "*.cs").Select(File.ReadAllText));
                 code.ShouldContain(chosen, customMessage: name);
                 code.ShouldNotContain(other, customMessage: name);

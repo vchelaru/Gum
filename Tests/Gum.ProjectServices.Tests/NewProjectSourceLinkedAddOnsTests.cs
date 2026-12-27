@@ -48,6 +48,7 @@ public class NewProjectSourceLinkedAddOnsTests : BaseTestClass
     [Theory]
     [InlineData(HostPlatform.MonoGame, "Gum.Shapes.MonoGame,KernSmith.MonoGameGum,Gum.MonoGame.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.Kni, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.KNI.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
+    [InlineData(HostPlatform.KniWeb, "Gum.Shapes.KNI,KernSmith.KniGum,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.Raylib, "KernSmith.RaylibGum,Gum.raylib.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.SilkNet, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]
     [InlineData(HostPlatform.Stride, "Gum.SkiaSharp.ShadowDusk,Gum.Expressions,Gum.DesignTokens")]

@@ -6,7 +6,7 @@ gumcli new [<path>] [--template <name>] [--theme <name>] [--platform <name>] [--
 
 Creates a new Gum project. The path is optional — when omitted, a `GumProject` subdirectory is created in the current directory.
 
-Add `--platform` to also create a runnable game project for MonoGame, KNI, KNI with Skia, raylib, Stride, Silk.NET, or BRUTAL. Without it, only a Gum project is created.
+Add `--platform` to also create a runnable game project for MonoGame, KNI, KNI on web, KNI with Skia, raylib, Stride, Silk.NET, or BRUTAL. Without it, only a Gum project is created.
 
 The New Project dialog in the Gum tool shows the matching command under **Command line**. See [Creating a Project](../gum-tool/setup/creating-a-project.md).
 
@@ -15,7 +15,7 @@ The New Project dialog in the Gum tool shows the matching command under **Comman
 - `<path>` *(optional)* — Path for the new project. Pass a `.gumj` (JSON) or `.gumx` (XML) extension to choose the format. If no extension is given, creates `<path>/<name>.gumj` inside a new folder named `<name>`. If omitted, the project is created at `./GumProject/GumProject.gumj`. With `--platform`, the path names the game project folder instead, and defaults to `MyGumGame`.
 - `--template` / `-t` — Template to use. Default: `forms`.
 - `--theme`: With the `forms` template, starts from a bundled Forms theme instead of the plain Forms controls. The `GumCli` NuGet package carries the themes. `list` prints their names and creates nothing.
-- `--platform` / `-p` *(optional)*: Creates a full game project, not just a Gum project. Accepted values: `monogame`, `kni`, `kniskia`, `raylib`, `stride`, `silknet`, `brutal`.
+- `--platform` / `-p` *(optional)*: Creates a full game project, not just a Gum project. Accepted values: `monogame`, `kni`, `kniweb`, `kniskia`, `raylib`, `stride`, `silknet`, `brutal`.
 - `--source-linked`: With `--platform`, references the platform's runtime project in a Gum source checkout instead of the NuGet package. See [Linking to Gum Source](#linking-to-gum-source).
 - `--preview`: With `--platform`, references the newest preview (prerelease) Gum NuGet packages instead of the stable ones. Preview packages may be unstable. Cannot be combined with `--source-linked`.
 - `--no-restore`: With `--platform`, skips the `dotnet restore` that otherwise runs after the project is created.
@@ -68,6 +68,12 @@ MyGame/
 
 The Silk.NET project runs on Windows, macOS, and Linux. It creates its window with SDL and draws through SkiaSharp on desktop OpenGL 3.3, so its NuGet packages bring every native library it needs and it does not use ANGLE. It requires a graphics driver that supports OpenGL 3.3. For the window and input setup in `Program.cs`, see [Silk.NET](../code/getting-started/setup/adding-initializing-gum/silk.net.md).
 
+`kniweb` creates a KNI game that runs in the browser. It has the same `Game1.cs`, plus the page in `wwwroot/index.html` and an `App.cs` that starts the game from it. The Gum project is in `wwwroot/Content/GumProject/` instead of `Content/GumProject/`. After `dotnet run`, open `http://localhost:5259`. See [KNI on Web](../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md#kni-on-web).
+
+{% hint style="info" %}
+`kniweb` is available starting in January 2027, or now if building Gum from source.
+{% endhint %}
+
 The Gum project uses the `forms` template unless you pass `-t empty`. `ProjectCodeSettings.codsj` already points at `MyGame.csproj` and uses the **Gum Forms** Output Library, so open `Content/GumProject/GumProject.gumj` in the Gum tool, add a screen, and run [`codegen`](codegen.md) to generate classes into the game project.
 
 `gumcli` runs `dotnet restore` after creating the files. [`codegen`](codegen.md) reads the installed Gum version from the restored package to decide which code to generate, so restore must finish before the first code generation. With `--no-restore`, run `dotnet restore` yourself first. If the restore fails (for example when offline), `gumcli` prints a warning and still exits with code 0.
@@ -97,6 +103,7 @@ gumcli new MyProject --demo
 gumcli new MyProject -t empty
 gumcli new MyGame --platform monogame
 gumcli new MyGame -p kni
+gumcli new MyGame -p kniweb --demo
 gumcli new MyGame -p kniskia --source-linked
 gumcli new MyGame -p raylib -t empty
 gumcli new MyGame -p silknet
