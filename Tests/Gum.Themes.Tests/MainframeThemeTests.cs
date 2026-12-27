@@ -211,7 +211,7 @@ public class MainframeThemeTests : IDisposable
         visual.Height.ShouldBe(300);
         visual.ThumbContainer.AbsoluteTop.ShouldBe(travelTopBefore + 1);
         // 14 wide, less 4 on each side.
-        visual.GetGraphicalUiElementByName("ThumbInstance")!.GetAbsoluteWidth().ShouldBe(6);
+        visual.GetGraphicalUiElementByName("ThumbInstance")!.AbsoluteWidth.ShouldBe(6);
     }
 
     [Fact]
