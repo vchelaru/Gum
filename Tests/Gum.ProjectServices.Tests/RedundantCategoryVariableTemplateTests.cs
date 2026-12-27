@@ -21,7 +21,7 @@ public class RedundantCategoryVariableTemplateTests
     public static IEnumerable<object[]> TemplateDirectories()
     {
         yield return new object[] { "FormsTemplate" };
-        foreach (string theme in new[] { "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" })
+        foreach (string theme in new[] { "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" })
         {
             yield return new object[] { Path.Combine("FormsThemes", theme) };
         }
