@@ -740,6 +740,32 @@ public class GumServiceRedrawTests : BaseTestClass
     }
 
     [Fact]
+    public void Draw_ShouldResolveScreenPixelStrokeAgainstTheZoomItDrawsWith_OnAGameShapeSetAtAnotherZoom()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        GameShapeRuntime shape = new GameShapeRuntime
+        {
+            Width = 80, Height = 80, IsAntialiased = false, StrokeWidth = 4, StrokeDashLength = 10,
+            StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+        };
+        game.A.Root.Children.Add(shape);
+        Gum.Renderables.Circle circle = shape.RenderableComponent.ShouldBeOfType<Gum.Renderables.Circle>();
+        RenderingLibrary.Camera camera = game.A.SystemManagers.Renderer.Camera;
+
+        camera.Zoom = 2;
+        game.Settle(game.A);
+        (circle.StrokeWidth, circle.StrokeDashLength).ShouldBe((2f, 5f));
+
+        shape.StrokeWidth = 8;
+        shape.StrokeDashLength = 40;
+        camera.Zoom = 4;
+        game.Settle(game.A);
+        (circle.StrokeWidth, circle.StrokeDashLength).ShouldBe((2f, 10f));
+    }
+
+    [Fact]
     public void PreRenderValueSetters_ShouldNotThrow_OnShapesWithoutRenderables()
     {
         Should.NotThrow(() => new CircleRuntime(fullInstantiation: false) { StrokeWidth = 4 });
