@@ -14,6 +14,23 @@ If you plan to use a Gum project, the easiest start is a new game that Gum creat
 
 The rest of this page adds Gum to a game you already have.
 
+### KNI on Web
+
+Create a KNI game that runs in the browser with [`gumcli`](../../../../../cli/new.md):
+
+```
+gumcli new MyGame --platform kniweb --demo
+dotnet run --project MyGame/MyGame.csproj
+```
+
+Then open `http://localhost:5259`. The page shows a sample screen of Gum controls. Leave out `--demo` to start with an empty screen.
+
+To put the game online, see [Publishing a Web Game](../../../../publishing-a-web-game.md).
+
+{% hint style="info" %}
+`--platform kniweb` is available starting in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Adding Gum NuGet Packages
 
 The easiest way to add Gum to your project is to use NuGet. Open your project in your preferred IDE, or add packages through the command line. Each Gum NuGet package works on any platform. For example, MonoGame Desktop and Android project types use the same Gum NuGet package.
