@@ -11,10 +11,11 @@ namespace Gum.Forms.Controls
     /// </summary>
     /// <remarks>
     /// Concrete implementations are supplied by each runtime that has a native
-    /// text-input story; runtimes that don't (Raylib, FNA, Sokol, browser, etc.)
+    /// text-input story; runtimes that don't (Raylib, FNA, Sokol, etc.)
     /// simply leave <c>IGumService.NativeTextInput</c> null and callers
     /// no-op. The MonoGame implementation wraps
-    /// <c>Microsoft.Xna.Framework.Input.KeyboardInput.Show</c>.
+    /// <c>Microsoft.Xna.Framework.Input.KeyboardInput.Show</c>, and MonoGame and KNI web builds
+    /// open an HTML text field over the game.
     /// </remarks>
     public interface INativeTextInput
     {

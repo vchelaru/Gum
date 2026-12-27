@@ -19,6 +19,7 @@ namespace MonoGameGum.Tests.Forms;
 public class ThemedTextBoxSelectionTests : BaseTestClass
 {
     [Theory]
+    [InlineData("Base", "TextBox")]
     [InlineData("Bubblegum", "TextBox")]
     [InlineData("DarkPro", "TextBox")]
     [InlineData("Editor", "TextBox")]
@@ -27,6 +28,7 @@ public class ThemedTextBoxSelectionTests : BaseTestClass
     [InlineData("Meadow", "TextBox")]
     [InlineData("Neon", "TextBox")]
     [InlineData("Retro95", "TextBox")]
+    [InlineData("Base", "PasswordBox")]
     [InlineData("Bubblegum", "PasswordBox")]
     [InlineData("DarkPro", "PasswordBox")]
     [InlineData("Editor", "PasswordBox")]
@@ -72,6 +74,7 @@ public class ThemedTextBoxSelectionTests : BaseTestClass
     [Theory]
     [InlineData("", "TextBox")]
     [InlineData("", "PasswordBox")]
+    [InlineData("Base", "TextBox")]
     [InlineData("Bubblegum", "TextBox")]
     [InlineData("DarkPro", "TextBox")]
     [InlineData("Editor", "TextBox")]
@@ -80,6 +83,7 @@ public class ThemedTextBoxSelectionTests : BaseTestClass
     [InlineData("Meadow", "TextBox")]
     [InlineData("Neon", "TextBox")]
     [InlineData("Retro95", "TextBox")]
+    [InlineData("Base", "PasswordBox")]
     [InlineData("Bubblegum", "PasswordBox")]
     [InlineData("DarkPro", "PasswordBox")]
     [InlineData("Editor", "PasswordBox")]

@@ -22,7 +22,7 @@ namespace MonoGameGum.Tests.Forms;
 public abstract class FileThemeInputTestBase : BeginnerDriverTestBase
 {
     private static readonly string[] ThemeNames =
-        { "", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" };
+        { "", "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" };
 
     // Names that differ in the plain FormsTemplate (the "" theme).
     private static readonly Dictionary<string, string> TemplateNames = new Dictionary<string, string>

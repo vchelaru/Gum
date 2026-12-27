@@ -108,6 +108,7 @@ public class FormsAndImportScenarioTests
     /// <summary>No theme leaves a behavior whose default is a component the project lacks (GUM0054, #9469).</summary>
     [AvaloniaTheory]
     [InlineData("Standard")]
+    [InlineData("Base")]
     [InlineData("Bubblegum")]
     [InlineData("DarkPro")]
     [InlineData("Editor")]
