@@ -360,7 +360,11 @@ public partial class GraphicalUiElement
         foreach (KeyValuePair<string, object?> variable in pending)
         {
             TrySetPropertyThroughReflection(GetFormsControlType(formsControl), formsControl, variable.Key, variable.Value);
-            RecordBuiltFormsValue(variable.Key, variable.Value);
+            // The control can be made after the build that gave the value.
+            if (Array.IndexOf(ProjectValueRule.KeptFormsProperties, variable.Key) >= 0)
+            {
+                RecordProjectFormsValue(variable.Key, variable.Value);
+            }
         }
     }
 
@@ -2910,6 +2914,7 @@ public partial class GraphicalUiElement
             // element's values are left as the state set them.
             if (reassert && !(assignedHere && path.Contains('.')))
             {
+                ReassertPickedStates(state, categoryName, stateName, containerElement, path + ".");
                 ReassertExplicitValues(state, containerElement, path + ".");
             }
 
@@ -2920,6 +2925,82 @@ public partial class GraphicalUiElement
             path = containerInstance.Name + "." + path;
             container = container.ElementGueContainingThis;
             containerElement = container?.ElementSave ?? containerInstance.ParentContainer;
+        }
+    }
+
+    private static Stack<StateSave> GetDefaultStatesBaseFirst(ElementSave? element)
+    {
+        Stack<StateSave> baseFirst = new Stack<StateSave>();
+        for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
+        {
+            if (current.DefaultState is { } defaultState)
+            {
+                baseFirst.Push(defaultState);
+            }
+        }
+        return baseFirst;
+    }
+
+    // The states of other categories that the element picks for this visual apply over the state, except those it picks
+    // before the state itself.
+    private void ReassertPickedStates(StateSave state, string categoryName, string stateName, ElementSave element, string prefix)
+    {
+        Dictionary<string, object?>? values = null;
+        foreach (StateSave defaultState in GetDefaultStatesBaseFirst(element))
+        {
+            StateApplyOrder order = StateApplyOrder.Rent();
+            try
+            {
+                order.Fill(defaultState, element);
+                foreach (VariableSave pick in order.Ordered)
+                {
+                    if (pick.Value is not string pickedName || !pick.IsAppliedWhenStateApplies(defaultState)
+                        || !pick.Name.EndsWith("State", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    string path = ElementSaveExtensionMethods.GetPathBehindExposed(element, pick.Name);
+                    if (!path.StartsWith(prefix, StringComparison.Ordinal) || !path.EndsWith("State", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    string pickedCategory = path.Substring(prefix.Length, path.Length - prefix.Length - "State".Length);
+                    if (pickedCategory == categoryName)
+                    {
+                        if (pickedName == stateName)
+                        {
+                            values?.Clear();
+                        }
+                        continue;
+                    }
+                    // A state code applied since is not the one the project picks.
+                    if (GetAppliedState(pickedCategory) != pickedName || !TryGetCategory(pickedCategory, out StateSaveCategory? category)
+                        || category.States.FindByName(pickedName) is not { } picked)
+                    {
+                        continue;
+                    }
+                    foreach (VariableSave variable in picked.Variables)
+                    {
+                        if (variable.IsAppliedWhenStateApplies(picked)
+                            && state.Variables.Any(own => own.Name == variable.Name && own.IsAppliedWhenStateApplies(state)))
+                        {
+                            (values ??= new Dictionary<string, object?>())[variable.Name] = variable.Value;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                StateApplyOrder.Return(order);
+            }
+        }
+
+        if (values != null)
+        {
+            foreach (KeyValuePair<string, object?> value in values)
+            {
+                SetProperty(value.Key, value.Value);
+            }
         }
     }
 
@@ -3096,15 +3177,7 @@ public partial class GraphicalUiElement
         for (GraphicalUiElement? visual = this; visual != null; visual = visual.ElementGueContainingThis)
         {
             inside.Add((visual, pathToThis));
-            Stack<StateSave> baseFirst = new Stack<StateSave>();
-            for (ElementSave? current = visual.ElementSave; current != null; current = ObjectFinder.Self.GetBaseElement(current))
-            {
-                if (current.DefaultState is { } defaultState)
-                {
-                    baseFirst.Push(defaultState);
-                }
-            }
-            foreach (StateSave state in baseFirst)
+            foreach (StateSave state in GetDefaultStatesBaseFirst(visual.ElementSave))
             {
                 AddVariables(state, visual.ElementSave!, inside.Count - 1);
             }

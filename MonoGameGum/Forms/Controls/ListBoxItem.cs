@@ -344,9 +344,19 @@ public class ListBoxItem :
         }
     }
 
-    // What the row shows, for a text component a hot reload adds or replaces.
+    // What the row shows, for a refresh, and for a text component a hot reload adds or replaces.
     object? _shownObject;
     bool _hasShownObject;
+
+    /// <inheritdoc/>
+    public override void ApplyRuntimeProperties()
+    {
+        if (_hasShownObject)
+        {
+            UpdateToObject(_shownObject);
+        }
+        base.ApplyRuntimeProperties();
+    }
 
     public override void UpdateState()
     {

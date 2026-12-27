@@ -456,12 +456,20 @@ public class MenuItem : ItemsControl
         RefreshSubmenuIndicatorVisibility();
         RefreshScrollBars();
 
-        if (IsRefreshingAfterReload && text != previousText && _hasShownObject)
+        if (IsRefreshingAfterReload && text != previousText)
+        {
+            RestoreShownText();
+        }
+    }
+
+    private void RestoreShownText()
+    {
+        if (_hasShownObject)
         {
             UpdateToObject(_shownObject);
-            // A header set in code wins over the item's text.
-            _codeText.Restore(text);
         }
+        // A header set in code wins over the item's text.
+        _codeText.Restore(text);
     }
 
     // Sub-items are out of the tree or in a popup, so their order comes from the project and not from a panel.
@@ -1865,7 +1873,7 @@ public class MenuItem : ItemsControl
         }
     }
 
-    // What the item shows, for a text component a hot reload adds or replaces.
+    // What the item shows, for a refresh, and for a text component a hot reload adds or replaces.
     object? _shownObject;
     bool _hasShownObject;
 
@@ -1922,7 +1930,7 @@ public class MenuItem : ItemsControl
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()
     {
-        _codeText.Restore(text);
+        RestoreShownText();
         RefreshSubmenuIndicatorVisibility();
 #if !FRB
         // Refreshing styles restyles the controls in the tree; a closed popup is not in it.
