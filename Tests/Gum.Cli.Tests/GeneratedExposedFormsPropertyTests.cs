@@ -1,11 +1,13 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.ProjectServices;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Wireframe;
 using Shouldly;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -71,6 +73,71 @@ public class GeneratedExposedFormsPropertyTests : GeneratedFormsConstructionHarn
                 differences.Add($"{label}: expected {expected} but was {actual ?? "null"}");
             }
         }
+    }
+
+    // Loading a project doesn't set a template through an exposed name, so there is no By Name case.
+    [Fact]
+    public void FullyInCode_TemplateSetThroughAnExposedName_BuildsThatComponent()
+    {
+        Assembly generated = GenerateAndCompile(editProject: project =>
+        {
+            AddComponent(project, "FancyItem", "Controls/ListBoxItem", ("Extra", "Container"));
+            AddWrapper(project, "Holder", "Controls/ListBox", new[] { ("FrameworkElementTemplate", (string?)"Component") });
+            ScreenSave screen = AddInstance(project, null, "HolderInstance", "Holder");
+            SetValue(screen, "HolderInstance.InnerFrameworkElementTemplate", "Component", "FancyItem");
+        });
+
+        object template = InnerOf(Child(RootVisual(Construct(generated, ScreenName)), "HolderInstance"), "FrameworkElementTemplate").ShouldNotBeNull();
+
+        object item = template.GetType().GetMethod("CreateContent", Type.EmptyTypes)!.Invoke(template, null)!;
+        item.GetType().ShouldBe(TypeNamed(generated, "FancyItem"));
+    }
+
+    [Fact]
+    public void DerivedComponentThatExposesTheSamePropertyAgain_DoesNotDeclareItAgain()
+    {
+        Assembly generated = GenerateAndCompile(editProject: project =>
+        {
+            AddWrapper(project, "WrapScrollBar", "Controls/ScrollBar", new[] { ("Orientation", (string?)"Orientation") });
+            ComponentSave derived = AddComponent(project, "DerivedWrap", "WrapScrollBar", ("Extra", "Container"));
+            Expose(derived, "Inner.Orientation", "Orientation", "InnerOrientation");
+        });
+
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        TypeNamed(generated, "WrapScrollBar").GetProperty("InnerOrientation", declared).ShouldNotBeNull();
+        TypeNamed(generated, "DerivedWrap").GetProperty("InnerOrientation", declared).ShouldBeNull();
+    }
+
+    // The generated code is compiled without DEBUG, as a release build is.
+    [Theory]
+    [InlineData(ObjectInstantiationType.FullyInCode)]
+    [InlineData(ObjectInstantiationType.FindByName)]
+    public void ExposedPropertyOfADebugOnlyControl_CompilesInRelease(ObjectInstantiationType instantiationType)
+    {
+        GenerateAndCompile(OutputLibrary.GumForms, instantiationType, editProject: project =>
+        {
+            ComponentSave debugBar = AddComponent(project, "DebugBar", "Controls/ScrollBar", ("Extra", "Container"));
+            new CodeOutputElementSettingsManager(new FixedProjectDirectoryProvider(TempDirectory + Path.DirectorySeparatorChar))
+                .WriteSettingsForElement(debugBar, new CodeOutputElementSettings { DebugOnly = true });
+            AddWrapper(project, "Holder", "DebugBar", new[] { ("Orientation", (string?)"Orientation"), ("Maximum", "double") });
+            ComponentSave outer = AddComponent(project, "Outer", "Container", ("Middle", "Holder"));
+            Expose(outer, "Middle.InnerOrientation", "Orientation", "MiddleOrientation");
+            ScreenSave screen = AddInstance(project, null, "HolderInstance", "Holder");
+            AddInstance(project, screen, "OuterInstance", "Outer");
+            SetValue(screen, "HolderInstance.InnerOrientation", "Orientation", 1);
+            SetValue(screen, "OuterInstance.MiddleOrientation", "Orientation", 1);
+            AddCategory(screen, "Mode", ("Wide", new[] { ("HolderInstance.InnerMaximum", "double", (object)70d) }));
+        });
+
+        ReadGenerated("Outer").ShouldContain("Orientation MiddleOrientation");
+        if (instantiationType == ObjectInstantiationType.FullyInCode)
+        {
+            ReadGenerated(ScreenName).ShouldContain("OuterInstance.MiddleOrientation = ");
+            ReadGenerated(ScreenName).ShouldContain("HolderInstance.InnerMaximum = 70d;");
+        }
+
+        string ReadGenerated(string name) =>
+            File.ReadAllText(Directory.GetFiles(_generatedDirectory, name + ".Generated.cs", SearchOption.AllDirectories).Single());
     }
 
     private static object? InnerOf(GraphicalUiElement wrapper, string property) =>

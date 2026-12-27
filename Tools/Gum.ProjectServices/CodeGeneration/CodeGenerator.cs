@@ -1518,6 +1518,7 @@ public class CodeGenerator
                 (baseElement != null && ElementSaveExtensionMethods.FindExposedVariable(baseElement, exposedVariable.ExposedAsName!, out _) != null);
             if (!isInherited)
             {
+                using DebugOnlyElementLogic.DebugGuard debugGuard = GuardIfExposedFromDebugOnly(context.StringBuilder, container, exposedVariable.ExposedAsName!);
                 FillWithExposedFormsProperty(exposedVariable, formsProperty.Property, context);
             }
             return;
@@ -7753,6 +7754,7 @@ public class CodeGenerator
             string name = authored.GetRootName();
             if (FindExposedFormsProperty(controlElement, name, context.CodeOutputProjectSettings.OutputLibrary) is { } exposed)
             {
+                using DebugOnlyElementLogic.DebugGuard debugGuard = GuardIfExposedFromDebugOnly(stringBuilder, controlElement, name);
                 FillWithAssignment(authored, exposed.Declaration, exposed.Property, GetExposedFormsPropertyPath(controlElement, name));
             }
         }
@@ -7791,6 +7793,22 @@ public class CodeGenerator
         }
         return (FindWritableProperty(GetFormsControlType(controlElement!, AreBehaviorsDisabledByEngineProfile)!, property)!,
             FormsBehaviorChain.FindFormsPropertyDeclaration(controlElement!, property)!);
+    }
+
+    // The class has the property behind an exposed name only in a debug build when a control on the way is Debug Only.
+    private DebugOnlyElementLogic.DebugGuard GuardIfExposedFromDebugOnly(StringBuilder stringBuilder, ElementSave element, string name)
+    {
+        bool isDebugOnly = false;
+        ElementSave? current = element;
+        while (!isDebugOnly && current != null &&
+            ElementSaveExtensionMethods.FindExposedVariable(current, name, out _) is { } exposed &&
+            current.GetInstance(exposed.SourceObject) is { } instance)
+        {
+            isDebugOnly = _debugOnlyLogic.IsInstanceDebugOnly(instance);
+            current = ObjectFinder.Self.GetElementSave(instance);
+            name = exposed.GetRootName();
+        }
+        return DebugOnlyElementLogic.Begin(stringBuilder, isDebugOnly);
     }
 
     private bool HasFormsControlMember(ElementSave element, string name) =>
