@@ -93,8 +93,10 @@ public class RotatedShapeShadowTests : BaseTestClass
         shape.Rotation = rotation;
         if (kind is ShapeKind.DashedRectangle or ShapeKind.DashedArc or ShapeKind.DashedCircle or ShapeKind.DashedGradientCircle)
         {
-            shape.SetProperty("StrokeDashLength", 14f);
-            shape.SetProperty("StrokeGapLength", 10f);
+            // On the rectangle these end every dash near a pixel's edge. A dash that ends on a pixel's center
+            // can round to the other side once turned.
+            shape.SetProperty("StrokeDashLength", 13f);
+            shape.SetProperty("StrokeGapLength", 9.05f);
         }
         shape.SetProperty("HasDropshadow", true);
         shape.SetProperty("DropshadowAlpha", 255);
