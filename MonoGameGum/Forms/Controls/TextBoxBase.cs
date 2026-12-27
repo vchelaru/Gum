@@ -139,17 +139,26 @@ public abstract class TextBoxBase :
     /// <c>true</c> on Android and iOS, and <c>false</c> on every other platform, because:
     /// <list type="bullet">
     ///   <item><description>Desktop (Windows/Mac/Linux): hardware keyboard input works directly, and the native dialog is a stub — enabling it would break normal typing.</description></item>
-    ///   <item><description>Web (Blazor WebAssembly, including mobile browsers): <c>KeyboardInput.Show</c> is not implemented on the browser runtime, so the call is bypassed regardless of this flag. Note that a mobile device running the game inside a browser reports <c>IsBrowser()</c>, not <c>IsAndroid()</c>/<c>IsIOS()</c>.</description></item>
+    ///   <item><description>Web (KNI and MonoGame): a browser runs on phones and computers alike. Until this is set, tapping the control by touch opens an HTML text box over the game, and mouse and keyboard users type directly. If this is <c>true</c>, any focus opens it. If this is set to <c>false</c>, it never opens.</description></item>
     /// </list>
     /// You can override the default by setting this property explicitly after the control is created.
     /// </summary>
-    public bool ShowNativeKeyboardOnFocus { get; set; }
+    public bool ShowNativeKeyboardOnFocus
+    {
+        get => _showNativeKeyboardOnFocus ?? IsNativeKeyboardShownOnFocusByDefault;
+        set => _showNativeKeyboardOnFocus = value;
+    }
+
+    // Null until the game sets it, so that a browser can decide by how the control was tapped.
+    bool? _showNativeKeyboardOnFocus;
+
+    static readonly bool IsNativeKeyboardShownOnFocusByDefault =
 #if NET5_0_OR_GREATER
-        = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+        OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
 #else
         // netstandard2.1 (Unity) has no OperatingSystem.IsAndroid/IsIOS. A host whose runtime doesn't
         // report these platform names sets this property itself.
-        = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Create("ANDROID"))
+        System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Create("ANDROID"))
         || System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Create("IOS"));
 #endif
 
@@ -834,6 +843,9 @@ public abstract class TextBoxBase :
     private void HandleClick(object? sender, EventArgs args)
     {
         InteractiveGue.CurrentInputReceiver = this;
+#if !FRB
+        TryShowTapOpenedTextInput();
+#endif
     }
 
     SingleNextPushAction? _pushOffAction;
@@ -2071,6 +2083,9 @@ public abstract class TextBoxBase :
     /// </summary>
     protected virtual bool UseNativeKeyboardPasswordMode => false;
 
+    // The text the native keyboard dialog opens with.
+    private protected virtual string NativeKeyboardInitialText => DisplayedText ?? string.Empty;
+
     /// <summary>
     /// Brings up the platform's native text-input UI on behalf of this control, if one is
     /// available. Keyboards reporting <see cref="IInputReceiverKeyboard.SupportsInlineKeyboard"/>
@@ -2105,8 +2120,28 @@ public abstract class TextBoxBase :
         }
 
         // iOS (and any platform without an inline implementation) falls back to the
-        // runtime's INativeTextInput. Runtimes that don't register one (e.g. Raylib, FNA,
-        // browser) leave NativeTextInput null and we no-op here.
+        // runtime's INativeTextInput. Runtimes that don't register one (e.g. Raylib, FNA)
+        // leave NativeTextInput null and we no-op here.
+        ShowNativeTextInput();
+#endif
+    }
+
+#if !FRB
+    // A tap on a control that already has focus opens it too, so a player who cancelled can tap again.
+    private void TryShowTapOpenedTextInput()
+    {
+        if (_showNativeKeyboardOnFocus != false &&
+            isFocused &&
+            !IsReadOnly &&
+            global::RenderingLibrary.IGumService.Default?.NativeTextInput is ITapOpenedTextInput &&
+            MainCursor.LastInputDevice == InputDevice.TouchScreen)
+        {
+            ShowNativeTextInput();
+        }
+    }
+
+    private void ShowNativeTextInput()
+    {
         var service = global::RenderingLibrary.IGumService.Default;
         var nativeInput = service?.NativeTextInput;
         if (nativeInput == null || _isNativeKeyboardShowing)
@@ -2116,11 +2151,11 @@ public abstract class TextBoxBase :
 
         _isNativeKeyboardShowing = true;
 
-        var task = nativeInput.ShowAsync(
-            NativeKeyboardTitle,
-            NativeKeyboardDescription,
-            DisplayedText ?? string.Empty,
-            UseNativeKeyboardPasswordMode);
+        var task = nativeInput is ITapOpenedTextInput tapOpenedInput
+            ? tapOpenedInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
+                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode, isMultiLine: !EnterEndsEdit)
+            : nativeInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
+                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode);
 
         task.ContinueWith(t =>
         {
@@ -2134,11 +2169,12 @@ public abstract class TextBoxBase :
                 if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && t.Result != null)
                 {
                     SetTextFromNativeKeyboardInput(t.Result);
+                    CaretIndex = DisplayedText?.Length ?? 0;
                 }
             });
         });
-#endif
     }
+#endif
 
     /// <summary>
     /// Dismisses the inline soft keyboard when this control loses focus, so users aren't left
