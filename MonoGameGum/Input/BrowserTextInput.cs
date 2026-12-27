@@ -21,6 +21,8 @@ internal sealed class BrowserTextTap
     private readonly InlineTextInput _textInput;
     private readonly Cursor _hitTestCursor;
     private TextBoxBase? _touched;
+    private int _touchedX;
+    private int _touchedY;
 
     public BrowserTextTap(InlineTextInput textInput)
     {
@@ -29,20 +31,34 @@ internal sealed class BrowserTextTap
     }
 
     /// <summary>The first touch went down, in the units of the engine's touch panel.</summary>
-    public void HandleTouchDown(Cursor cursor, int x, int y) => _touched = FindTextControl(cursor, x, y);
+    public void HandleTouchDown(Cursor cursor, int x, int y)
+    {
+        _touched = FindTextControl(cursor, x, y);
+        _touchedX = _hitTestCursor.X;
+        _touchedY = _hitTestCursor.Y;
+    }
 
-    /// <summary>The last touch went up. Opens the field if it did so on the text control it went down on.</summary>
+    /// <summary>
+    /// The last touch went up. Opens the field if that was a tap on a text control, not a drag that scrolled its text
+    /// or a ScrollViewer around it.
+    /// </summary>
     public void HandleTouchUp(Cursor cursor, int x, int y)
     {
         TextBoxBase? touched = _touched;
         _touched = null;
-        if (touched is { CanOpenInlineTextInput: true } && FindTextControl(cursor, x, y) == touched)
+        if (touched is { CanOpenInlineTextInput: true } && FindTextControl(cursor, x, y) == touched && !IsDrag(cursor))
         {
             _textInput.Open(touched);
             // The tap does the same a frame later. If the control refuses focus, the field closes again.
             touched.IsFocused = true;
         }
     }
+
+    // The cursor sees a drag that came back to where it started; the distance, one that ended before its next frame.
+    private bool IsDrag(Cursor cursor) =>
+        cursor.IsPrimaryDragging ||
+        Math.Abs(_hitTestCursor.X - _touchedX) > cursor.TouchDragThreshold ||
+        Math.Abs(_hitTestCursor.Y - _touchedY) > cursor.TouchDragThreshold;
 
     private TextBoxBase? FindTextControl(Cursor cursor, int x, int y)
     {

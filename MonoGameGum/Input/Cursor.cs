@@ -928,6 +928,9 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
             MouseDoubleClickTolerance, MouseDragThreshold);
     }
 
+    /// <summary>Whether the primary button or touch that is down has moved farther than a click may.</summary>
+    internal bool IsPrimaryDragging => PrimaryDown && _primaryClicks.HasDraggedSincePush;
+
     // Double push/click detection for one button (#5293).
     sealed class ButtonClickTracker
     {
@@ -945,6 +948,7 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         // Set once the pointer leaves the drag dead zone around the push, and kept even if it
         // comes back, so the release that ends a drag is not a click for double-click purposes.
         bool _hasDraggedSincePush;
+        public bool HasDraggedSincePush => _hasDraggedSincePush;
 
         public void Update(double time, bool push, bool click, int x, int y,
             float tolerance, float dragThreshold)
