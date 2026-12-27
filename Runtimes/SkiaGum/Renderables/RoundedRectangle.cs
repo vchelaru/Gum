@@ -29,6 +29,13 @@ public class RoundedRectangle : RenderableShapeBase, IClipPath, ICloneable
     /// </summary>
     public float FillInset { get; set; }
 
+    /// <summary>
+    /// The fill of the rectangle this one is the outline of, or null when it is not an outline slot. Its corner radii
+    /// are those of the outline's outer edge, while this instance's are those of the outline's middle, where Skia
+    /// strokes. Set by <see cref="Gum.GueDeriving.RectangleRuntime.PreRender"/>.
+    /// </summary>
+    internal RoundedRectangle? OutlinedFill { get; set; }
+
     public RoundedRectangle()
     {
         CornerRadius = 5;
@@ -71,6 +78,12 @@ public class RoundedRectangle : RenderableShapeBase, IClipPath, ICloneable
 
     private void DrawRectangle(SKCanvas canvas, SKRect rect, float radiusInset, SKPaint paint)
     {
+        if (HasCornerRoundedOnlyOutside && GetOutline(rect, paint) is { } outline)
+        {
+            DrawStrokeAsFill(canvas, outline, paint);
+            return;
+        }
+
         if (CustomRadiusBottomLeft == null && CustomRadiusBottomRight == null && CustomRadiusTopLeft == null && CustomRadiusTopRight == null)
         {
             float radius = System.Math.Max(0f, CornerRadius - radiusInset);
@@ -81,6 +94,51 @@ public class RoundedRectangle : RenderableShapeBase, IClipPath, ICloneable
             using SKPath path = BuildCustomCornerPath(rect, radiusInset);
             canvas.DrawPath(path, paint);
         }
+    }
+
+    /// <summary>
+    /// Issue #9966: true when the outline is at least twice as wide as the radius of one of its rounded corners. The
+    /// middle of the outline then has a sharp corner, so Skia's stroke is square on the outside too.
+    /// </summary>
+    private bool HasCornerRoundedOnlyOutside
+    {
+        get
+        {
+            if (IsFilled || OutlinedFill is not { } fill)
+            {
+                return false;
+            }
+            return IsRoundedOnlyOutside(fill.CustomRadiusTopLeft ?? fill.CornerRadius)
+                || IsRoundedOnlyOutside(fill.CustomRadiusTopRight ?? fill.CornerRadius)
+                || IsRoundedOnlyOutside(fill.CustomRadiusBottomRight ?? fill.CornerRadius)
+                || IsRoundedOnlyOutside(fill.CustomRadiusBottomLeft ?? fill.CornerRadius);
+        }
+    }
+
+    private bool IsRoundedOnlyOutside(float outerRadius) => outerRadius > 0f && outerRadius <= StrokeWidth / 2f;
+
+    (SKRect, float, float, float, float, float?, float?, float?, float?) _cachedOutlineKey;
+
+    // The part of the stroke (dashed like the paint) that lies inside the outer rounded edge. Null if Skia cannot
+    // intersect the two, in which case the plain stroke draws.
+    private SKPath? GetOutline(SKRect strokeRect, SKPaint paint)
+    {
+        RoundedRectangle fill = OutlinedFill!;
+        (SKRect, float, float, float, float, float?, float?, float?, float?) key = (strokeRect, StrokeWidth, StrokeDashLength,
+            StrokeGapLength, fill.CornerRadius, fill.CustomRadiusTopLeft, fill.CustomRadiusTopRight,
+            fill.CustomRadiusBottomRight, fill.CustomRadiusBottomLeft);
+        if (CachedOutline == null || _cachedOutlineKey != key)
+        {
+            CachedOutline?.Dispose();
+            SKRect outerRect = strokeRect;
+            outerRect.Inflate(StrokeWidth / 2f, StrokeWidth / 2f);
+            using SKPath outerEdge = fill.BuildCustomCornerPath(outerRect);
+            using SKPath middle = BuildCustomCornerPath(strokeRect);
+            using SKPath stroke = paint.GetFillPath(middle);
+            CachedOutline = stroke.Op(outerEdge, SKPathOp.Intersect);
+            _cachedOutlineKey = key;
+        }
+        return CachedOutline;
     }
 
     /// <summary>

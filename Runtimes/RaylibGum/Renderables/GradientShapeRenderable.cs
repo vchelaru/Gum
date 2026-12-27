@@ -35,6 +35,21 @@ public abstract class GradientShapeRenderable : InvisibleRenderable
     }
 
     /// <summary>
+    /// A drop shadow's offset on screen: it turns with the shape, as on Skia and as Text's does (#9953).
+    /// </summary>
+    protected static (float X, float Y) GetRotatedDropshadowOffset(float offsetX, float offsetY, float rotationDegrees)
+    {
+        if (rotationDegrees == 0f)
+        {
+            return (offsetX, offsetY);
+        }
+        float radians = rotationDegrees * System.MathF.PI / 180f;
+        float cos = System.MathF.Cos(radians);
+        float sin = System.MathF.Sin(radians);
+        return ((offsetX * cos) + (offsetY * sin), (offsetY * cos) - (offsetX * sin));
+    }
+
+    /// <summary>
     /// X coordinate of the gradient axis start (linear) or radial gradient center, relative to the
     /// shape's top-left, in <see cref="GradientX1Units"/>. Default 0.
     /// </summary>

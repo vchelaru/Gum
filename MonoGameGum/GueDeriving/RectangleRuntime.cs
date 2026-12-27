@@ -1991,6 +1991,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
             // StrokeWidth (including ScreenPixel/zoom), so StrokeRenderable.StrokeWidth here is
             // the final on-screen value.
             float strokeInset = strokeRounded.StrokeWidth / 2f;
+            strokeRounded.OutlinedFill = fill;
             strokeRounded.CornerRadius = System.Math.Max(0f, cornerRadius - strokeInset);
             strokeRounded.CustomRadiusTopLeft = topLeft.HasValue ? System.Math.Max(0f, topLeft.Value - strokeInset) : (float?)null;
             strokeRounded.CustomRadiusTopRight = topRight.HasValue ? System.Math.Max(0f, topRight.Value - strokeInset) : (float?)null;

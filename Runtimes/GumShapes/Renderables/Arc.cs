@@ -155,19 +155,18 @@ internal class Arc : RenderableShapeBase
 
         if(HasDropshadow)
         {
-            var shadowLeft = absoluteLeft + DropshadowOffsetX + DropshadowBlurX / 2f;
-            var shadowTop = absoluteTop + DropshadowOffsetY + DropshadowBlurX / 2f;
+            Vector2 shadowOffset = GetRotatedDropshadowOffset(rotationRadians);
+            var shadowLeft = absoluteLeft + shadowOffset.X + DropshadowBlurX / 2f;
+            var shadowTop = absoluteTop + shadowOffset.Y + DropshadowBlurX / 2f;
 
-            var dropshadowCenter = center;
-            dropshadowCenter.X += DropshadowOffsetX;
-            dropshadowCenter.Y += DropshadowOffsetY;
+            Vector2 dropshadowCenter = center + shadowOffset;
 
             // Issue #2950 — stroke-only fade + world-anchored aaSize scaling (mirrors Circle).
             (float shadowLineThickness, Color shadowColor) =
                 ComputeStrokeShadowDrawParameters(EffectiveDropshadowColor);
             int shadowAaSize = GetShadowAntiAliasSize(cameraZoom);
 
-            // The shadow offset is a world-space shift, so the stretch is centered on the shadow.
+            // The stretch is centered on the shadow.
             Matrix? shadowStretch = stretchesToBox
                 ? CreateStretchToBoxMatrix(Width, Height, dropshadowCenter, rotationRadians,
                     GetAntiAliasWorldOffset(shadowAaSize, cameraZoom))

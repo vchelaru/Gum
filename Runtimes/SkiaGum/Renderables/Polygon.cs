@@ -246,13 +246,7 @@ public class Polygon : RenderableShapeBase
             return;
         }
 
-        // The inside stroke is already the outline's shape, so it is filled; a dash is already cut into it.
-        SKPathEffect? pathEffect = paint.PathEffect;
-        paint.Style = SKPaintStyle.Fill;
-        paint.PathEffect = null;
-        canvas.DrawPath(insideStroke, paint);
-        paint.Style = SKPaintStyle.Stroke;
-        paint.PathEffect = pathEffect;
+        DrawStrokeAsFill(canvas, insideStroke, paint);
     }
 
     SKPath? _cachedInsideStroke;

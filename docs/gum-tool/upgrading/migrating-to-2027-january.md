@@ -317,6 +317,10 @@ This lets a Container fade a whole group without the cost of a render target. Se
 
 On SkiaSharp, a `RectangleRuntime` or `CircleRuntime` with a fill and an outline now casts a shadow as large as the shape, as on the other runtimes. Before, the shadow was smaller by the outline's width on each side. Shapes without an outline look the same.
 
+### Thick Outlines on SkiaSharp Have Rounded Corners
+
+On SkiaSharp, a `RectangleRuntime` with a `StrokeWidth` of at least twice its `CornerRadius` now has round outer corners, as on the other runtimes. Before, they were square. To keep square corners, set `CornerRadius` to 0.
+
 ### LottieAnimation on SkiaSharp Advances With Update
 
 On SkiaSharp, a LottieAnimation now advances when Gum updates. Before, it followed the clock, so it also played while hidden and in projects that only draw Gum.
@@ -339,6 +343,12 @@ GumUI.Draw();
 ```
 
 LottieAnimations now play the same way on every platform.
+
+### A Rotated Shape's Drop Shadow Turns With It
+
+On MonoGame, KNI, FNA and raylib, the `DropshadowOffsetX` and `DropshadowOffsetY` of a rotated rectangle or circle now turn with the shape, as they do on Skia and for text. The same goes for an arc on MonoGame, KNI and FNA. Before, the shadow stayed on the same side of the screen.
+
+To keep the old look, change the offsets of each rotated shape. Shapes without rotation look the same.
 
 ## Text
 
@@ -414,6 +424,10 @@ The outline of a `RectangleRuntime` with a `CornerRadius` is now drawn inside th
 To keep the old look, make the rectangle larger by `StrokeWidth` on each side and add `StrokeWidth` to `CornerRadius`.
 
 This matches the other platforms, and raylib rectangles without a `CornerRadius`.
+
+### Gradient Fills and Dashed Outlines Follow the Corner Radius
+
+A `RectangleRuntime` with a `CornerRadius` now has round corners when its fill is a gradient or its outline is dashed. Before, those corners were square. Set `CornerRadius` to `0` to keep them square.
 
 ## States
 
