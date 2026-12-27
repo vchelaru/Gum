@@ -23,8 +23,6 @@ namespace Gum.Themes.DarkPro;
 /// Deliberately deferred for v1 (flagged by user during design):
 /// - The "broken line" effect (a 2px background-colored ring around the thumb
 ///   that visually breaks the track at the thumb position). Tracked as follow-up.
-/// - The accent-colored fill bar covering the track from 0 to the thumb position.
-///   Tracked as follow-up - needs dynamic width binding tied to slider Value.
 /// </summary>
 public class SliderVisual : BaseSliderVisual
 {
@@ -59,7 +57,7 @@ public class SliderVisual : BaseSliderVisual
         TrackInstance.AddChild(_trackBorder);
 
         // Accent fill sits on top of the track, from the left edge to the
-        // thumb's center. Width is updated dynamically via Slider.ValueChanged.
+        // thumb's center. Width follows the thumb (HandleThumbMoved).
         _fill = CreateFill();
         TrackInstance.AddChild(_fill);
 
@@ -72,6 +70,9 @@ public class SliderVisual : BaseSliderVisual
         _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
         _thumb.XOrigin = HorizontalAlignment.Center;
         _thumb.YOrigin = VerticalAlignment.Center;
+        // PositionChanged compares pixels, so a resize that leaves the thumb on the same pixel needs SizeChanged.
+        _thumb.PositionChanged += HandleThumbMoved;
+        TrackInstance.SizeChanged += HandleThumbMoved;
         TrackInstance.AddChild(_thumb);
 
         WireStates();
@@ -82,57 +83,8 @@ public class SliderVisual : BaseSliderVisual
         }
     }
 
-    /// <summary>
-    /// Overridden so the ValueChanged hook is attached regardless of whether
-    /// the Forms Slider is created internally (tryCreateFormsObject=true path,
-    /// from the ctor) or externally (FrameworkElement ctor assigns it after
-    /// constructing the visual with tryCreateFormsObject=false - the path
-    /// taken by <c>new Slider()</c>). Without the override, the external path
-    /// never wires up the fill-bar update and the fill stays at width 0.
-    ///
-    /// RangeBase.Value raises ValueChanged but not OnPropertyChanged, so
-    /// INotifyPropertyChanged isn't a viable hook. Minimum/Maximum changes
-    /// don't fire any subscribable event externally; consumers typically set
-    /// them once before assigning Value, so the initial <see cref="UpdateFillWidth"/>
-    /// call here plus subsequent ValueChanged events cover the practical cases.
-    /// </summary>
-    public override object FormsControlAsObject
-    {
-        get => base.FormsControlAsObject;
-        set
-        {
-            if (base.FormsControlAsObject is Gum.Forms.Controls.Slider previous)
-            {
-                previous.ValueChanged -= HandleValueChanged;
-            }
-            base.FormsControlAsObject = value;
-            if (value is Gum.Forms.Controls.Slider current)
-            {
-                current.ValueChanged += HandleValueChanged;
-                UpdateFillWidth();
-            }
-        }
-    }
-
-    private void HandleValueChanged(object? sender, System.EventArgs e) => UpdateFillWidth();
-
-    private void UpdateFillWidth()
-    {
-        if (FormsControlAsObject is not Gum.Forms.Controls.Slider slider)
-        {
-            return;
-        }
-        double range = slider.Maximum - slider.Minimum;
-        if (range <= 0)
-        {
-            _fill.Width = 0;
-            return;
-        }
-        double pct = (slider.Value - slider.Minimum) / range;
-        if (pct < 0) pct = 0;
-        if (pct > 1) pct = 1;
-        _fill.Width = (float)(pct * 100.0);
-    }
+    // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
+    private void HandleThumbMoved(object? sender, System.EventArgs e) => _fill.Width = _thumb.X;
 
     private static RectangleRuntime CreateTrack()
     {
@@ -165,7 +117,7 @@ public class SliderVisual : BaseSliderVisual
         fill.YUnits = GeneralUnitType.PixelsFromMiddle;
         fill.XOrigin = HorizontalAlignment.Left;
         fill.YOrigin = VerticalAlignment.Center;
-        // Width is set in percent and updated dynamically by UpdateFillWidth.
+        // A percentage of the track, set by HandleThumbMoved.
         fill.Width = 0;
         fill.Height = TrackHeight;
         fill.WidthUnits = DimensionUnitType.PercentageOfParent;
