@@ -51,6 +51,30 @@ public class FormsTemplateInstanceVariablesScenarioTests
     }
 
     [AvaloniaFact]
+    public void HorizontalScrollBarInstance_SizeRowsAreEditable_AndTheSavedOrderPutsHeightBeforeOrientation()
+    {
+        using EnumFixups fixups = new EnumFixups();
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave scrollBar = AddStandardInstance(grid, "Bar", "Controls/ScrollBar");
+        ElementSave owner = grid.SelectedState.SelectedElement!;
+        grid.Select(scrollBar);
+        grid.PickComboItem("Orientation", "Horizontal");
+
+        foreach (string row in new[] { "Height", "HeightUnits", "Width", "WidthUnits" })
+        {
+            grid.Member(row).IsReadOnly.ShouldBeFalse(row);
+        }
+        grid.TypeAndEnter("Height", "40");
+        grid.TypeAndEnter("Width", "200");
+        VariableGridHarness.StoredValue(owner, "Bar.Height").ShouldBe(40f);
+
+        grid.Project.SaveAndReload();
+        ElementSave screen = grid.Project.Project.Screens.Single(item => item.Name == "TemplateScreen");
+        string.Join(", ", screen.DefaultState!.Variables.Select(item => item.Name))
+            .ShouldBe("Bar.Height, Bar.Orientation, Bar.OrientationCategoryState, Bar.Width");
+    }
+
+    [AvaloniaFact]
     public void ScrollViewerInstance_UncheckingIsEnabled_StoresNoStateItsCategoryLacks()
     {
         using VariableGridHarness grid = new VariableGridHarness();

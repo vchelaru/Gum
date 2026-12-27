@@ -6,6 +6,7 @@ using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.StateAnimation.SaveClasses;
+using GumRuntime;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Math;
 using System;
@@ -5996,21 +5997,35 @@ public class CodeGenerator
                     .ToList();
 
 
-                ProcessVariableGroups(variablesForThisInstance, stateSave, visualApi, stringBuilder, context);
-
-                // Now that they've been processed, we can process the remainder regularly
-                foreach (var variable in variablesForThisInstance)
+                List<VariableSave> variablesBeforeSetters = TakeVariablesBeforeSetters(variablesForThisInstance, stateSave, context.Element);
+                if (variablesBeforeSetters.Count > 0)
                 {
-                    var codeLine = GetCodeLine(variable, context.Element, visualApi, stateSave, context);
-                    stringBuilder.AppendLine(ToTabs(tabCount) + codeLine);
+                    FillWithVariables(variablesBeforeSetters);
+                }
+                int previousTabCount = context.TabCount;
+                context.TabCount = tabCount;
+                if (instance != null)
+                {
+                    FillWithFormsPropertyAssignments(context, stringBuilder, instance, stateSave, appliesState: true);
+                }
+                FillWithVariables(variablesForThisInstance);
+
+                void FillWithVariables(List<VariableSave> variables)
+                {
+                    ProcessVariableGroups(variables, stateSave, visualApi, stringBuilder, context);
+
+                    // Now that they've been processed, we can process the remainder regularly
+                    foreach (VariableSave variable in variables)
+                    {
+                        string? codeLine = GetCodeLine(variable, context.Element, visualApi, stateSave, context);
+                        stringBuilder.AppendLine(ToTabs(tabCount) + codeLine);
+                    }
                 }
 
                 // The runtime applies a Forms property authored in a state to the control (ApplyState hands a
                 // name the visual lacks to the Forms control), so it follows the instance's visual variables
                 // the way the default state's does.
-                int previousTabCount = context.TabCount;
-                context.TabCount = tabCount;
-                FillWithFormsPropertyAssignments(context, stringBuilder, instance, stateSave);
+                FillWithFormsPropertyAssignments(context, stringBuilder, instance, stateSave, appliesState: instance == null ? null : false);
                 context.TabCount = previousTabCount;
             }
 
@@ -6171,6 +6186,27 @@ public class CodeGenerator
 
     }
 
+    /// <summary>
+    /// Removes and returns the ones of <paramref name="variables"/> that the runtime's StateApplyOrder applies up to the last
+    /// Forms property whose setter applies a category state (Orientation). What is left is assigned after that property, so
+    /// it shows over the state. Empty when <paramref name="state"/> sets no such property.
+    /// </summary>
+    private static List<VariableSave> TakeVariablesBeforeSetters(List<VariableSave> variables, StateSave state, ElementSave element)
+    {
+        StateApplyOrder order = StateApplyOrder.Rent();
+        try
+        {
+            order.Fill(state, element);
+            List<VariableSave> before = order.Ordered.Take(order.SetterEnd).Where(variables.Contains).ToList();
+            variables.RemoveAll(before.Contains);
+            return before;
+        }
+        finally
+        {
+            StateApplyOrder.Return(order);
+        }
+    }
+
     private void FillWithNonParentVariableAssignments(CodeGenerationContext context)
     {
         if(context.Instance == null)
@@ -6188,9 +6224,17 @@ public class CodeGenerator
 
         #endregion
 
+        StateSave defaultState = context.Element.DefaultState!;
+        List<VariableSave> variablesBeforeSetters = TakeVariablesBeforeSetters(variablesToAssignValues, defaultState, context.Element);
+        if (variablesBeforeSetters.Count > 0)
+        {
+            FillWithVariableAssignments(context, context.StringBuilder, variablesBeforeSetters);
+        }
+        FillWithFormsPropertyAssignments(context, context.StringBuilder, context.Instance, defaultState, appliesState: true);
+
         FillWithVariableAssignments(context, context.StringBuilder, variablesToAssignValues);
 
-        FillWithFormsPropertyAssignments(context, context.StringBuilder, context.Instance, context.Element.DefaultState!);
+        FillWithFormsPropertyAssignments(context, context.StringBuilder, context.Instance, defaultState, appliesState: false);
 
         var variableListsToAssign = context.Element.DefaultState!.VariableLists.Where(item => item.SourceObject == context.Instance.Name)
             .ToArray();
@@ -7634,7 +7678,10 @@ public class CodeGenerator
     /// <see cref="GetIfFormsPropertyIsAssignedOnControl"/>, which that pass consults too), and a value that does
     /// not convert is skipped.
     /// </summary>
-    private void FillWithFormsPropertyAssignments(CodeGenerationContext context, StringBuilder stringBuilder, InstanceSave? instance, StateSave state)
+    /// <param name="appliesState">Writes only the properties whose setter applies a category state (true), which go ahead of the
+    /// instance's other values, or only the rest (false). Null writes all.</param>
+    private void FillWithFormsPropertyAssignments(CodeGenerationContext context, StringBuilder stringBuilder, InstanceSave? instance, StateSave state,
+        bool? appliesState = null)
     {
         if (context.CodeOutputProjectSettings.OutputLibrary != OutputLibrary.GumForms ||
             context.BehaviorsDisabled ||
@@ -7672,7 +7719,8 @@ public class CodeGenerator
                     ? string.IsNullOrEmpty(item.SourceObject)
                     : item.SourceObject == instance.Name));
 
-            if (authored == null || GetIfNameIsVisualOrExposedVariable(controlElement, declaration.Name))
+            if (authored == null || GetIfNameIsVisualOrExposedVariable(controlElement, declaration.Name) ||
+                (appliesState != null && appliesState != (FormsSetterProperties.FindStateVariable(controlElement, declaration.Name) != null)))
             {
                 continue;
             }

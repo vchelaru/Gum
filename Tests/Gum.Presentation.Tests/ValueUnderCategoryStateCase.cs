@@ -90,7 +90,7 @@ public sealed record ValueUnderCategoryStateCase(string Control, string Category
 
     /// <summary>
     /// Adds a screen that makes its Panel's ScrollBar horizontal through an exposed variable, before or after it sets the
-    /// exposed Width. The later one of the two shows.
+    /// exposed Width. The Width shows either way.
     /// </summary>
     public static ScreenSave AddExposedOrientationTo(GumProjectSave project, bool isWidthLast)
     {
