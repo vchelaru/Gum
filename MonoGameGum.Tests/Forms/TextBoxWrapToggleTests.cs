@@ -40,7 +40,7 @@ public class TextBoxWrapToggleTests : BaseTestClass
     };
 
     public static IEnumerable<object[]> Themes() =>
-        new[] { "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95", "FormsTemplate" }
+        new[] { "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95", "FormsTemplate" }
             .Select(item => new object[] { item });
 
     private static string LocateTemplates()

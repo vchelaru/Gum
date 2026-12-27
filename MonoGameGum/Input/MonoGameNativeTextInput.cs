@@ -1,6 +1,5 @@
 #if MONOGAME || KNI
 using Gum.Forms.Controls;
-using System;
 using System.Threading.Tasks;
 
 namespace Gum.Input;
@@ -16,20 +15,12 @@ namespace Gum.Input;
 /// <remarks>
 /// FNA does not ship <c>Microsoft.Xna.Framework.Input.KeyboardInput</c>, so this
 /// type is excluded from the FNA build via the surrounding preprocessor gate.
-/// Browser (Blazor) hosts skip the call at runtime — <c>KeyboardInput.Show</c>
-/// is not implemented there and would hang or throw — and return a completed
-/// null task so callers see a no-op rather than an exception.
+/// Web builds use <see cref="BrowserTextInput"/> instead, because <c>KeyboardInput.Show</c>
+/// is not implemented there.
 /// </remarks>
 internal sealed class MonoGameNativeTextInput : INativeTextInput
 {
-    public Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword)
-    {
-        if (OperatingSystem.IsBrowser())
-        {
-            return Task.FromResult<string?>(null);
-        }
-
-        return Microsoft.Xna.Framework.Input.KeyboardInput.Show(title, description, initialText, isPassword)!;
-    }
+    public Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword) =>
+        Microsoft.Xna.Framework.Input.KeyboardInput.Show(title, description, initialText, isPassword)!;
 }
 #endif

@@ -21,7 +21,7 @@ public class TruncateLineTextHeightTemplateTests
     public static IEnumerable<object[]> TemplateFolders => new[]
     {
         "FormsTemplate",
-        "FormsThemes/Bubblegum", "FormsThemes/DarkPro", "FormsThemes/Editor", "FormsThemes/ForestGlade",
+        "FormsThemes/Base", "FormsThemes/Bubblegum", "FormsThemes/DarkPro", "FormsThemes/Editor", "FormsThemes/ForestGlade",
         "FormsThemes/Hazard", "FormsThemes/Meadow", "FormsThemes/Neon", "FormsThemes/Retro95"
     }.Select(name => new object[] { name });
 
