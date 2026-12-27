@@ -15,7 +15,7 @@ namespace Gum.Input;
 /// <remarks>
 /// FNA does not ship <c>Microsoft.Xna.Framework.Input.KeyboardInput</c>, so this
 /// type is excluded from the FNA build via the surrounding preprocessor gate.
-/// Web builds use <see cref="BrowserTextInput"/> instead, because <c>KeyboardInput.Show</c>
+/// Web builds use <see cref="InlineTextInput"/> instead, because <c>KeyboardInput.Show</c>
 /// is not implemented there.
 /// </remarks>
 internal sealed class MonoGameNativeTextInput : INativeTextInput

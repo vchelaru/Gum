@@ -139,7 +139,7 @@ public abstract class TextBoxBase :
     /// <c>true</c> on Android and iOS, and <c>false</c> on every other platform, because:
     /// <list type="bullet">
     ///   <item><description>Desktop (Windows/Mac/Linux): hardware keyboard input works directly, and the native dialog is a stub — enabling it would break normal typing.</description></item>
-    ///   <item><description>Web (KNI and MonoGame): a browser runs on phones and computers alike. Until this is set, tapping the control by touch opens an HTML text box over the game, and mouse and keyboard users type directly. If this is <c>true</c>, any focus opens it. If this is set to <c>false</c>, it never opens.</description></item>
+    ///   <item><description>Web (KNI and MonoGame): a browser runs on phones and computers alike. Until this is set, tapping the control by touch opens the on-screen keyboard, and mouse and keyboard users type directly. If this is <c>true</c>, any focus asks for the keyboard. If this is set to <c>false</c>, it never opens.</description></item>
     /// </list>
     /// You can override the default by setting this property explicitly after the control is created.
     /// </summary>
@@ -843,9 +843,6 @@ public abstract class TextBoxBase :
     private void HandleClick(object? sender, EventArgs args)
     {
         InteractiveGue.CurrentInputReceiver = this;
-#if !FRB
-        TryShowTapOpenedTextInput();
-#endif
     }
 
     SingleNextPushAction? _pushOffAction;
@@ -1449,6 +1446,10 @@ public abstract class TextBoxBase :
 #endif
 
         FocusUpdate?.Invoke(this);
+
+#if !FRB
+        InlineTextInput?.CopyToField(this);
+#endif
     }
 
     public void OnGainFocus()
@@ -1472,6 +1473,8 @@ public abstract class TextBoxBase :
     {
 #if !FRB
         ReceiveInput();
+
+        InlineTextInput?.CopyToControl(this);
 
         // A disabled control can hold focus (AllowFocusWhenDisabled) but does not take typing.
         if (!IsEnabled)
@@ -2127,21 +2130,83 @@ public abstract class TextBoxBase :
     }
 
 #if !FRB
-    // A tap on a control that already has focus opens it too, so a player who cancelled can tap again.
-    private void TryShowTapOpenedTextInput()
+    /// <summary>Whether a tap may open an <see cref="InlineTextInput"/> field for this control.</summary>
+    internal bool CanOpenInlineTextInput => _showNativeKeyboardOnFocus != false && !IsReadOnly && IsEnabled;
+
+    internal bool IsInlineTextMultiLine => !EnterEndsEdit;
+
+    internal bool IsInlineTextPassword => UseNativeKeyboardPasswordMode;
+
+    private static InlineTextInput? InlineTextInput =>
+        global::RenderingLibrary.IGumService.Default?.NativeTextInput as InlineTextInput;
+
+    /// <summary>This control's real text (not a password's mask), selection and caret.</summary>
+    internal InlineTextState InlineText => selectionLength > 0
+        ? new InlineTextState(NativeKeyboardInitialText, selectionStart, selectionStart + selectionLength,
+            IsBackward: caretIndex == selectionStart)
+        : new InlineTextState(NativeKeyboardInitialText, caretIndex, caretIndex, IsBackward: false);
+
+    /// <summary>Takes over what the player typed or selected in the platform's field.</summary>
+    internal void ApplyInlineText(InlineTextState state)
     {
-        if (_showNativeKeyboardOnFocus != false &&
-            isFocused &&
-            !IsReadOnly &&
-            global::RenderingLibrary.IGumService.Default?.NativeTextInput is ITapOpenedTextInput &&
-            MainCursor.LastInputDevice == InputDevice.TouchScreen)
+        int caret = state.IsBackward ? state.Start : state.End;
+        string oldText = NativeKeyboardInitialText;
+        if (state.Text != oldText)
         {
-            ShowNativeTextInput();
+            string inserted = GetInsertedText(oldText, state.Text);
+            if (inserted.Length > 0 && !AcceptsInlineInsertion(inserted))
+            {
+                return;
+            }
+
+            int caretBefore = caretIndex;
+            // Set before the text, as typing does, so the text events are raised with the new caret.
+            caretIndex = caret;
+            SetTextFromNativeKeyboardInput(state.Text);
+            RefreshCaretAfterEdit();
+            if (caretIndex != caretBefore)
+            {
+                RaiseCaretIndexChanged();
+            }
+            if (NativeKeyboardInitialText != state.Text)
+            {
+                // MaxLength or the game changed the text, so the field's positions are not this text's.
+                return;
+            }
         }
+
+        CaretIndex = caret;
+        SetSelectionRange(state.Start, state.End - state.Start);
+    }
+
+    // Whether PreviewTextInput lets this text in.
+    private protected virtual bool AcceptsInlineInsertion(string inserted) => true;
+
+    // What replaced the changed middle of the old text.
+    private static string GetInsertedText(string oldText, string newText)
+    {
+        int shorter = System.Math.Min(oldText.Length, newText.Length);
+        int start = 0;
+        while (start < shorter && oldText[start] == newText[start])
+        {
+            start++;
+        }
+        int end = 0;
+        while (end < shorter - start && oldText[oldText.Length - 1 - end] == newText[newText.Length - 1 - end])
+        {
+            end++;
+        }
+        return newText.Substring(start, newText.Length - end - start);
     }
 
     private void ShowNativeTextInput()
     {
+        if (InlineTextInput is { } inlineTextInput)
+        {
+            inlineTextInput.HandleGotFocus(this);
+            return;
+        }
+
         var service = global::RenderingLibrary.IGumService.Default;
         var nativeInput = service?.NativeTextInput;
         if (nativeInput == null || _isNativeKeyboardShowing)
@@ -2151,11 +2216,11 @@ public abstract class TextBoxBase :
 
         _isNativeKeyboardShowing = true;
 
-        var task = nativeInput is ITapOpenedTextInput tapOpenedInput
-            ? tapOpenedInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
-                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode, isMultiLine: !EnterEndsEdit)
-            : nativeInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
-                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode);
+        var task = nativeInput.ShowAsync(
+            NativeKeyboardTitle,
+            NativeKeyboardDescription,
+            NativeKeyboardInitialText,
+            UseNativeKeyboardPasswordMode);
 
         task.ContinueWith(t =>
         {
@@ -2186,6 +2251,7 @@ public abstract class TextBoxBase :
     {
 #if !FRB
         global::Gum.Forms.Controls.FrameworkElement.MainKeyboard?.HideKeyboard();
+        InlineTextInput?.HandleLostFocus(this);
 #endif
     }
 

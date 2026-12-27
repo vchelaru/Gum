@@ -41,6 +41,8 @@ public class TextBox : TextBoxBase
         SetTextFromUi(value);
     }
 
+    private protected override bool AcceptsInlineInsertion(string inserted) => !RaisePreviewTextInput(inserted).Handled;
+
     /// <summary>
     /// Gets and sets the displayed Text. If the text exceeds MaxLength, it will be truncated.
     /// Setting this property applies localization if a <see cref="Gum.Localization.LocalizationService"/> is registered.
