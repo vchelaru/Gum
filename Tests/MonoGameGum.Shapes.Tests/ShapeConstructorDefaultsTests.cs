@@ -79,7 +79,7 @@ public class ShapeConstructorDefaultsTests : RegistrationIsolatedTest
             sut.IsAntialiased = false;
             sut = (CircleRuntime)sut.Clone();
         }
-        Circle fill = (Circle)sut.RenderableComponent;
+        Circle fill = (Circle)sut.RenderableComponent!;
         Circle stroke = (Circle)fill.Children[0];
         string before = Describe(fill) + fill.FillRadiusInset + Describe(stroke);
 
@@ -104,7 +104,7 @@ public class ShapeConstructorDefaultsTests : RegistrationIsolatedTest
             sut.CustomRadiusTopLeft = 9;
             sut = (RectangleRuntime)sut.Clone();
         }
-        RoundedRectangle fill = (RoundedRectangle)sut.RenderableComponent;
+        RoundedRectangle fill = (RoundedRectangle)sut.RenderableComponent!;
         RoundedRectangle stroke = (RoundedRectangle)fill.Children[0];
         string before = Describe(fill) + DescribeCorners(fill) + Describe(stroke) + DescribeCorners(stroke);
 
