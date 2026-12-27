@@ -279,7 +279,7 @@ public abstract class AposShapeRuntime : CoreShapeRuntime
 
     /// <summary>
     /// Wires <paramref name="shape"/> into this runtime as the contained renderable AND hooks its
-    /// PreRender so that <see cref="PreRender()"/> on this runtime is actually invoked each frame.
+    /// PreRender so that <see cref="CoreShapeRuntime.PreRender"/> on this runtime is actually invoked each frame.
     ///
     /// IMPORTANT: derived ctors must call this instead of <c>SetContainedObject</c> directly. The
     /// renderer adds the renderable (the shape) to the layer, not this runtime, so the renderer's
