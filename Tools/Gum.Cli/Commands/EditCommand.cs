@@ -252,6 +252,7 @@ public static class EditCommand
             var document = new
             {
                 version = ProjectEditService.SupportedVersion,
+                optional = new[] { new { name = ProjectEditService.ColorSetsField, type = "object" } },
                 operations = schemas.Select(schema => new
                 {
                     op = schema.Op,
@@ -272,6 +273,7 @@ public static class EditCommand
         }
 
         Console.WriteLine($"Operations file version {ProjectEditService.SupportedVersion}. Fields in [brackets] are optional.");
+        Console.WriteLine($"Fields of the file: version: int, operations: object[], [{ProjectEditService.ColorSetsField}: object]");
         Console.WriteLine("Operations marked * also accept a standard element such as Text as their element.");
         int width = schemas.Max(schema => schema.Op.Length) + 1;
         foreach (EditOperationSchema schema in schemas)

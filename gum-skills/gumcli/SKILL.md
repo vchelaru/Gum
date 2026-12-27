@@ -74,6 +74,16 @@ of deleted or renamed elements.
 
   A Text uses `Color` on the left. `lines` replaces all the lines the instance has
   in that state. Give each state of the category its own line.
+- **For several color schemes, use `colorSets`** next to `operations`. It adds the
+  colors to `Styles` and links them for you:
+
+  ```json
+  "colorSets": { "Dark":  { "accent": "#3FA7D6", "text": "#FFFFFF" },
+                 "White": { "accent": "#C2410C", "text": "#222222" } }
+  ```
+
+  Write `"FillColor": "@accent"` in a component's default state. Each instance of the
+  component picks a set with `"ColorSetState": "White"`, or shows the first one.
 - **For your own control, `addBehavior` creates the states.** `ButtonBehavior` adds
   `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
   `gumcli describe MyProject.gumj SliderBehavior` lists the instances and states a
@@ -83,7 +93,7 @@ of deleted or renamed elements.
 - **Change numbers from their current value.** In `setVariables`, `add` makes something
   20 wider, for example, and `multiply` scales it, such as `1.2` for 20% wider.
 - **Nest instances with `children`** in `addInstance`, which is shorter than one operation
-  for each. A child takes the same fields, without `element` and `parent`:
+  for each. A child takes the same fields, without `op`, `element` and `parent`:
 
   ```json
   { "op": "addInstance", "element": "Menu", "name": "Panel", "type": "Container", "children": [

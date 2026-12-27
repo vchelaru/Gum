@@ -14,7 +14,7 @@ Applies a list of changes from a JSON file to a project and saves it in the same
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
 - `<operations.json>`: Path to the operations file
 - `--json`: Report new errors as a JSON array, in the same format as [check](check.md)
-- `--schema`: Print every operation with its required and optional fields and the JSON type each field takes (such as `string` or `bool`, or `any` for a field such as `value` that takes any JSON value) instead of editing. It takes no project or operations file. The text output marks operations that accept a standard element with `*`. It also lists the names `setProjectProperty` sets, with their value type and allowed values. With `--json` it prints `{ "version": 1, "projectProperties": [ { "name": "FontGenerator", "type": "string", "allowed": ["BmFont", "KernSmith"], "description": "..." } ], "operations": [ { "op": "setVariable", "standardElements": true, "required": [ { "name": "element", "type": "string" }, ... ], "optional": [ ... ] } ] }`.
+- `--schema`: Print every operation with its required and optional fields and the JSON type each field takes (such as `string` or `bool`, or `any` for a field such as `value` that takes any JSON value) instead of editing. It takes no project or operations file. The text output marks operations that accept a standard element with `*`. It also lists the names `setProjectProperty` sets, with their value type and allowed values. With `--json` it prints `{ "version": 1, "optional": [ { "name": "colorSets", "type": "object" } ], "projectProperties": [ { "name": "FontGenerator", "type": "string", "allowed": ["BmFont", "KernSmith"], "description": "..." } ], "operations": [ { "op": "setVariable", "standardElements": true, "required": [ { "name": "element", "type": "string" }, ... ], "optional": [ ... ] } ] }`.
 
 ## The Operations File
 
@@ -31,6 +31,42 @@ Applies a list of changes from a JSON file to a project and saves it in the same
 `version` is the file format version, which is `1`. Each entry in `operations` names its operation in `op` and runs in order. An unknown `version`, `op` or field is an error.
 
 `element` names a Screen, Component or standard element, including its folder, such as `Controls/Counter` or `Text`.
+
+## Color Sets
+
+{% hint style="info" %}
+`colorSets` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+To make components that come in several color schemes, name the colors once in `colorSets` and use them as `@name`:
+
+```json
+{
+  "version": 1,
+  "colorSets": {
+    "Dark":  { "accent": "#3FA7D6", "text": "#FFFFFF" },
+    "White": { "accent": "#C2410C", "text": "#222222" }
+  },
+  "operations": [
+    { "op": "addComponent", "name": "Card" },
+    { "op": "addInstance", "element": "Card", "name": "Bar", "type": "Rectangle", "values": { "IsFilled": true, "FillColor": "@accent" } },
+    { "op": "addInstance", "element": "Card", "name": "Title", "type": "Text", "values": { "Color": "@text" } },
+    { "op": "addScreen", "name": "Hud" },
+    { "op": "addInstance", "element": "Hud", "name": "First", "type": "Card" },
+    { "op": "addInstance", "element": "Hud", "name": "Second", "type": "Card", "values": { "X": 200, "ColorSetState": "White" } }
+  ]
+}
+```
+
+`ColorSetState` picks the set of an instance. Without it, the instance shows the first set in the file.
+
+`edit` saves the colors as instances in the `Styles` component, such as `DarkAccent` and `WhiteAccent`. `Card` gets a category named `ColorSet` with a state for each set, and variable references to `Styles`. To change a color later, change it in `Styles`.
+
+- Every set needs the same color names. A color is `#RRGGBB`, without alpha.
+- Only color variables read `@name`. A Text can still show `@home`.
+- `@name` works in the default state of a Screen or Component, not in a named state or a standard element.
+- The project needs a component named `Styles`, which comes with the Forms controls.
+- To use the same sets in a later edit, repeat them unchanged and in the same order. A color that `Styles` already has with another value fails the edit.
 
 ## Standard Elements
 

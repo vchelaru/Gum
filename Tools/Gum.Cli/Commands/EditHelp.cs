@@ -69,7 +69,7 @@ public static class EditHelp
         text.AppendLine($"  dock          Sets the position and the size that fills the parent: {string.Join(", ", Enum.GetNames<Dock>())}.");
         text.AppendLine("  margin        Pixels to keep free at the edges that anchor or dock uses.");
         text.AppendLine("  addInstance takes values, anchor, dock and margin too.");
-        text.AppendLine("  Its children is a list of instances to put in the new one, with the same fields except element and parent:");
+        text.AppendLine("  Its children is a list of instances to put in the new one, with the same fields except op, element and parent:");
         text.AppendLine("  { \"op\": \"addInstance\", \"element\": \"Hud\", \"name\": \"Panel\", \"type\": \"Container\", \"children\": [ { \"name\": \"Label\", \"type\": \"Text\" } ] }");
         text.AppendLine("  An instance can't have the name of a standard variable, such as Red, Width or Text.");
         text.AppendLine();
@@ -82,6 +82,12 @@ public static class EditHelp
         text.AppendLine("  Both take values, add, anchor, dock and margin too.");
         text.AppendLine("  category, state  Make those changes in this state, when the copy is in the same element.");
         text.AppendLine("  A copy in the same element keeps its values in every state. Another element only gets the Default state's.");
+        text.AppendLine();
+        text.AppendLine("Color sets, for components that come in several color schemes:");
+        text.AppendLine("  { \"version\": 1, \"colorSets\": { \"Dark\": { \"accent\": \"#3FA7D6\" }, \"White\": { \"accent\": \"#C2410C\" } }, \"operations\": [ ... ] }");
+        text.AppendLine("  A color variable takes a color's name: \"FillColor\": \"@accent\". Every set needs the same names.");
+        text.AppendLine("  An instance of the component picks a set with \"ColorSetState\": \"White\". Without it, it shows the first set.");
+        text.AppendLine("  The colors are saved in the component Styles, as DarkAccent and WhiteAccent.");
         text.AppendLine();
         text.AppendLine("Category states:");
         text.AppendLine("  An instance picks a state through the variable <Category>State, so the category Level gives \"LevelState\": \"Low\".");

@@ -187,6 +187,7 @@ public class DescribeCommandTests : BaseTestClass
         result.ExitCode.ShouldBe(0, result.StandardError);
         using JsonDocument document = JsonDocument.Parse(result.StandardOutput);
         document.RootElement.GetProperty("version").GetInt32().ShouldBe(1);
+        ReadFields(document.RootElement, "optional").ShouldBe(new[] { ("colorSets", "object") });
         JsonElement setVariable = document.RootElement.GetProperty("operations").EnumerateArray()
             .Single(item => item.GetProperty("op").GetString() == "setVariable");
         ReadFields(setVariable, "required").ShouldBe(new[] { ("element", "string"), ("name", "string"), ("value", "any") });
@@ -252,6 +253,7 @@ public class DescribeCommandTests : BaseTestClass
         result.StandardOutput.ShouldContain("value: any");
         result.StandardOutput.ShouldContain("[state: string]");
         result.StandardOutput.ShouldContain("replace: bool");
+        result.StandardOutput.ShouldContain("[colorSets: object]");
     }
 
     [Fact]

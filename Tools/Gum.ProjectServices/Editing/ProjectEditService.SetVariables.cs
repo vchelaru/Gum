@@ -80,7 +80,7 @@ public partial class ProjectEditService
         }
     }
 
-    // A color row, such as FillColor, takes one hex value for its channels.
+    // A color row, such as FillColor, takes one hex value for its channels, or the name of a color of the file's sets.
     private void SetValue(GumProjectSave project, ElementSave element, StateSave state, StateSaveCategory? category, string name,
         JsonElement value, bool allowHidden)
     {
@@ -91,6 +91,10 @@ public partial class ProjectEditService
             return;
         }
 
+        if (NameInErrors(name, () => TryUseColorSet(element, state, name, colorRow.Channels, value, allowHidden)))
+        {
+            return;
+        }
         HexColorParseResult color = NameInErrors(name, () => VariableValueConverter.ParseColor(value, colorRow.Alpha, name));
         List<(string Name, byte Value)> channels = colorRow.Channels.Zip(new[] { color.Red, color.Green, color.Blue }).ToList();
         if (color.Alpha is byte alpha)

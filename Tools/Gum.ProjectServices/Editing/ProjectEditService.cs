@@ -342,6 +342,8 @@ public partial class ProjectEditService : IProjectEditService
         _valueNotes.Clear();
         _setsOversampling = false;
         _namedElements.Clear();
+        _colorSets.Clear();
+        _colorUses.Clear();
         List<(string Path, string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
@@ -355,7 +357,7 @@ public partial class ProjectEditService : IProjectEditService
 
         using (document)
         {
-            if (ReadOperations(document.RootElement, out operations) is { } fileError)
+            if ((ReadOperations(document.RootElement, out operations) ?? ReadColorSets(document.RootElement)) is { } fileError)
             {
                 return Fail(ProjectEditFailure.InvalidFile, fileError);
             }
@@ -366,6 +368,15 @@ public partial class ProjectEditService : IProjectEditService
                 return Fail(ProjectEditFailure.OperationFailed, whyNot);
             }
 
+            try
+            {
+                AddColorsToStyles(project);
+            }
+            catch (EditException ex)
+            {
+                return Fail(ProjectEditFailure.OperationFailed, $"{ColorSetsField}: {ex.Message}");
+            }
+
             for (int i = 0; i < operations.Count; i++)
             {
                 try
@@ -373,6 +384,7 @@ public partial class ProjectEditService : IProjectEditService
                     OperationSpec spec = _operations[operations[i].Op];
                     RefuseStandardElement(project, operations[i].Op, spec, operations[i].Operation);
                     ApplyAndCompleteCategories(project, spec, operations[i].Operation);
+                    LinkUsedColors(project);
                     AddNamedElements(project, operations[i].Op, operations[i].Operation);
                 }
                 catch (EditException ex)
@@ -438,7 +450,7 @@ public partial class ProjectEditService : IProjectEditService
 
         foreach (JsonProperty property in root.EnumerateObject())
         {
-            if (property.Name != "version" && property.Name != "operations")
+            if (property.Name is not ("version" or "operations" or ColorSetsField))
             {
                 return $"The operations file has an unknown field \"{property.Name}\".";
             }
@@ -788,9 +800,12 @@ public partial class ProjectEditService : IProjectEditService
         VariableLocks locks = new VariableLocks(element, editedInstance, state);
         if ((isClear ? locks.FindForClear(editedName) : locks.Find(editedName)) is { } locked)
         {
-            throw new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
+            throw LockedVariable(requestedName, locked, isClear);
         }
     }
+
+    private static EditException LockedVariable(string requestedName, VariableLock locked, bool isClear = false) =>
+        new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
 
     // The Variables tab shows every row but Locked read-only on such an instance.
     private static void RefuseLockedInstance(InstanceSave instance, string whatFails)

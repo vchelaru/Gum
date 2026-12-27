@@ -86,8 +86,17 @@ public class VariableLocks
     /// <param name="variableName">The name, as for <see cref="Find"/>.</param>
     public VariableLock? FindForClear(string variableName) => FindInRow(variableName).FirstOrDefault(item => !item.AllowsClear);
 
-    private IEnumerable<VariableLock> FindInRow(string variableName) =>
-        new[] { variableName }.Concat(GetOthersInRow(variableName)).Select(FindOwn).OfType<VariableLock>();
+    /// <summary>
+    /// The always applied category that sets <paramref name="variableName"/> or another value of its row, or null. A
+    /// reference line in the edited state never shows under one either.
+    /// </summary>
+    /// <param name="variableName">The name, as for <see cref="Find"/>.</param>
+    public VariableLock? FindForcedCategory(string variableName) =>
+        GetRow(variableName).Select(FindOwnForcedCategory).FirstOrDefault(item => item != null);
+
+    private IEnumerable<VariableLock> FindInRow(string variableName) => GetRow(variableName).Select(FindOwn).OfType<VariableLock>();
+
+    private IEnumerable<string> GetRow(string variableName) => new[] { variableName }.Concat(GetOthersInRow(variableName));
 
     private VariableLock? FindOwn(string variableName)
     {
@@ -108,7 +117,11 @@ public class VariableLocks
         {
             return new VariableLock(Setter: setter);
         }
+        return FindOwnForcedCategory(variableName);
+    }
 
+    private VariableLock? FindOwnForcedCategory(string variableName)
+    {
         _forced ??= BehaviorToolOnlyReferencesApplier.GetVariablesSetByForcedCategories(_element, _state, _instance);
         string qualifiedName = _instance == null ? variableName : _instance.Name + "." + variableName;
         return _forced.TryGetValue(qualifiedName, out StateSaveCategory? category)
