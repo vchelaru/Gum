@@ -720,6 +720,27 @@ public class ScrollViewer :
         }
     }
 
+#if !FRB
+    // Whether element is, or is inside, a ScrollViewer whose content is larger than its view in either direction.
+    internal static bool IsInsideOneThatCanScroll(GraphicalUiElement element)
+    {
+        for (GraphicalUiElement? current = element; current != null; current = current.Parent as GraphicalUiElement)
+        {
+            if (current is InteractiveGue { FormsControlAsObject: ScrollViewer viewer } &&
+                (viewer.VerticalScrollBarMaximum > 0 || viewer.HorizontalScrollBarMaximum > 0))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether the push raised with args may be a finger starting to scroll (#10001). A control that acts on
+    // the push waits for the click then. A push raised from code names no cursor, and no click follows it.
+    internal static bool IsPossibleScrollStart(GraphicalUiElement element, EventArgs args) =>
+        args is InputEventArgs { InputDevice: ICursor { LastInputDevice: InputDevice.TouchScreen } } &&
+        IsInsideOneThatCanScroll(element);
+#endif
 
     #endregion
 

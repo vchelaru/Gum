@@ -362,6 +362,7 @@ public partial class InteractiveGue : GraphicalUiElement
     /// <summary>
     /// Event raised when this is clicked by a cursor. A click occurs
     /// when the cursor is over this and is first pushed, then released.
+    /// Dragging a finger inside a ScrollViewer that can scroll is not a click.
     /// </summary>
     public event EventHandler? Click;
 
@@ -932,7 +933,13 @@ public partial class InteractiveGue : GraphicalUiElement
 
                         if (cursor.PrimaryClick && asInteractive.IsEnabledRecursively) // both pushing and clicking can occur in one frame because of buffered input
                         {
-                            if (cursor.WindowPushed == asInteractive)
+                            if (cursor.WindowPushed == asInteractive && handledActions.HandledClickPreview == false &&
+                                IsEndOfFingerScroll(cursor, asInteractive))
+                            {
+                                // LosePush is otherwise raised by the click.
+                                RaiseInput(asInteractive._losePush, asInteractive, cursor);
+                            }
+                            else if (cursor.WindowPushed == asInteractive)
                             {
                                 if (handledActions.HandledClickPreview == false)
                                 {
@@ -1003,6 +1010,12 @@ public partial class InteractiveGue : GraphicalUiElement
 
         return handledByThis || handledByChild;
     }
+
+    // Whether this release ends a finger drag that scrolls, which clicks nothing (#10001).
+    private static bool IsEndOfFingerScroll(ICursor cursor, InteractiveGue pushed) =>
+        cursor.LastInputDevice == InputDevice.TouchScreen &&
+        !cursor.PrimaryClickNoSlide &&
+        Gum.Forms.Controls.ScrollViewer.IsInsideOneThatCanScroll(pushed);
 
     protected override bool IsOutsideOfBoundsHitTestingEnabled =>
         RaiseChildrenEventsOutsideOfBounds == true || this.Tag is ScreenSave;

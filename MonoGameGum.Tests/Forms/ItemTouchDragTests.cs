@@ -1,10 +1,16 @@
+using Gum.DataTypes.Variables;
 using Gum.Forms.Controls;
+using Gum.Forms.Controls.Games;
 using Gum.GueDeriving;
+using Gum.Input;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Input.Touch;
+using Moq;
 using Shouldly;
+using System;
+using System.Collections.Generic;
 using Xunit;
 using Cursor = Gum.Input.Cursor;
 
@@ -12,7 +18,7 @@ namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// A finger that drags and lifts over a control that acts on the release does nothing, while a tap does
-/// (#9980, #9995). The mouse picks list and menu items on the press, so moving before the release changes nothing.
+/// (#9980, #9995), and scrolling a ScrollViewer clicks nothing under the finger (#10001). The mouse picks list and menu items on the press, so moving before the release changes nothing.
 /// </summary>
 public class ItemTouchDragTests : BaseTestClass
 {
@@ -160,43 +166,341 @@ public class ItemTouchDragTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(0, true)]
-    [InlineData(DragDistance, false)]
-    public void ExpanderHeader_Touch_ShouldToggleOnlyWhenNotDragged(int distance, bool expected)
+    [InlineData(nameof(Button))]
+    [InlineData(nameof(CheckBox))]
+    [InlineData(nameof(RadioButton))]
+    [InlineData(nameof(ToggleButton))]
+    [InlineData(nameof(DialogBox))]
+    [InlineData(nameof(Expander))]
+    public void ControlInScrollViewer_ShouldActOnATap_ButNotOnAScroll(string kind)
     {
-        Expander expander = CreateExpander();
+        int actions = 0;
+        FrameworkElement control = CreateReleaseControl(kind, () => actions++);
+        ScrollViewer viewer = CreateScrollViewer(control, canScroll: true);
 
-        (int x, int y) = GetStart(expander);
-        Frame(expander.Visual, x, y, isTouch: true, isDown: true);
-        Frame(expander.Visual, x + distance, y, isTouch: true, isDown: true);
-        Frame(expander.Visual, x + distance, y, isTouch: true, isDown: false);
+        TouchAndMoveVertically(viewer.Visual, control, -DragDistance);
 
-        _cursor.PrimaryClick.ShouldBeTrue();
-        expander.IsExpanded.ShouldBe(expected);
+        viewer.VerticalScrollBarValue.ShouldBeGreaterThan(0);
+        actions.ShouldBe(0);
+
+        TouchAndMoveVertically(viewer.Visual, control, 0);
+
+        actions.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(nameof(Button))]
+    [InlineData(nameof(CheckBox))]
+    [InlineData(nameof(RadioButton))]
+    [InlineData(nameof(ToggleButton))]
+    [InlineData(nameof(DialogBox))]
+    [InlineData(nameof(Expander))]
+    public void ControlWhoseScrollViewerFits_ShouldActWhenTheFingerSlidesWithinIt(string kind)
+    {
+        int actions = 0;
+        FrameworkElement control = CreateReleaseControl(kind, () => actions++);
+        ScrollViewer viewer = CreateScrollViewer(control, canScroll: false);
+
+        TouchAndMove(viewer.Visual, control, DragDistance);
+
+        actions.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(nameof(Button))]
+    [InlineData(nameof(CheckBox))]
+    [InlineData(nameof(RadioButton))]
+    [InlineData(nameof(ToggleButton))]
+    [InlineData(nameof(DialogBox))]
+    [InlineData(nameof(Expander))]
+    public void ControlInScrollViewer_MousePressThatMoves_ShouldActOnTheRelease(string kind)
+    {
+        int actions = 0;
+        FrameworkElement control = CreateReleaseControl(kind, () => actions++);
+        ScrollViewer viewer = CreateScrollViewer(control, canScroll: true);
+
+        MousePress(viewer.Visual, control);
+        actions.ShouldBe(0);
+        MouseMoveAndRelease(viewer.Visual, control);
+
+        actions.ShouldBe(1);
     }
 
     [Fact]
-    public void ExpanderHeader_MousePressThatMoves_ShouldToggleOnTheRelease()
+    public void ButtonInScrollViewer_ShouldNotClick_WhenOnlySidewaysScrollingIsPossible()
     {
-        Expander expander = CreateExpander();
+        int clicks = 0;
+        Button button = new Button();
+        button.Click += (_, _) => clicks++;
+        ScrollViewer viewer = CreateScrollViewer(button, canScroll: false);
+        viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
+        viewer.HorizontalSizeMode = SizeMode.Fixed;
+        viewer.InnerPanel.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        viewer.InnerPanel.Width = 0;
+        viewer.AddChild(new ContainerRuntime { Width = 1000, Height = 10 });
+        viewer.Visual.UpdateLayout();
+        viewer.VerticalScrollBarMaximum.ShouldBe(0);
+        viewer.HorizontalScrollBarMaximum.ShouldBeGreaterThan(0);
 
-        (int x, int y) = GetStart(expander);
-        Frame(expander.Visual, x, y, isTouch: false, isDown: false);
-        Frame(expander.Visual, x, y, isTouch: false, isDown: true);
-        Frame(expander.Visual, x + DragDistance, y, isTouch: false, isDown: true);
-        expander.IsExpanded.ShouldBeFalse();
-        Frame(expander.Visual, x + DragDistance, y, isTouch: false, isDown: false);
+        TouchAndMoveSideways(viewer.Visual, button, -DragDistance);
 
-        expander.IsExpanded.ShouldBeTrue();
+        clicks.ShouldBe(0);
     }
 
-    private static Expander CreateExpander()
+    [Fact]
+    public void ScrollOverAButton_ShouldRaiseLosePush_AndNoClickEvents()
     {
-        ContainerRuntime visual = new ContainerRuntime { Width = 200, Height = 40 };
-        visual.AddChild(new ContainerRuntime { Name = "HeaderContainer", Width = 200, Height = 40 });
-        Expander expander = new Expander(visual);
-        expander.AddToRoot();
-        return expander;
+        Button button = new Button();
+        ScrollViewer viewer = CreateScrollViewer(button, canScroll: true);
+        List<string> events = new List<string>();
+        button.Visual.Click += (_, _) => events.Add("Click");
+        button.Visual.DoubleClick += (_, _) => events.Add("DoubleClick");
+        button.Visual.LosePush += (_, _) => events.Add("LosePush");
+        viewer.Visual.ClickBubbling += (_, _) => events.Add("ClickBubbling");
+
+        // Sideways, so the finger never leaves the button, which would raise LosePush too.
+        TouchAndMove(viewer.Visual, button, DragDistance);
+
+        events.ShouldBe(new[] { "LosePush" });
+    }
+
+    [Theory]
+    [InlineData(nameof(Button), "ButtonCategory")]
+    [InlineData(nameof(ComboBox), "ComboBoxCategory")]
+    public void PushedControl_ShouldLookNormalAgain_WhenAScrollEnds(string kind, string category)
+    {
+        FrameworkElement control = kind == nameof(Button) ? new Button() : CreateComboBox();
+        ScrollViewer viewer = CreateScrollViewer(control, canScroll: true);
+        string? shown = null;
+        foreach (StateSave state in control.Visual.Categories[category].States)
+        {
+            Action? apply = state.Apply;
+            state.Apply = () =>
+            {
+                apply?.Invoke();
+                shown = state.Name;
+            };
+        }
+
+        (int x, int y) = GetStart(control);
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: true);
+        shown.ShouldBe("Pushed");
+        Frame(viewer.Visual, x, y - DragDistance, isTouch: true, isDown: true);
+        Frame(viewer.Visual, x, y - DragDistance, isTouch: true, isDown: false);
+
+        shown.ShouldBe("Enabled");
+    }
+
+    [Fact]
+    public void ListBox_ItemClicked_ShouldBeRaisedByATap_ButNotByAScroll()
+    {
+        ListBox listBox = CreateListBox();
+        for (int i = 0; i < 40; i++)
+        {
+            listBox.Items!.Add("Item " + i);
+        }
+        int clicks = 0;
+        listBox.ItemClicked += (_, _) => clicks++;
+
+        TouchAndMoveVertically(listBox.Visual, listBox.ListBoxItems[2], -DragDistance);
+        listBox.VerticalScrollBarValue.ShouldBeGreaterThan(0);
+        clicks.ShouldBe(0);
+        TouchAndMoveVertically(listBox.Visual, listBox.ListBoxItems[4], 0);
+
+        clicks.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ClosedComboBoxInScrollViewer_ShouldOpenWhenATapEnds_ButNotFromAScroll()
+    {
+        ComboBox comboBox = CreateComboBox();
+        ScrollViewer viewer = CreateScrollViewer(comboBox, canScroll: true);
+
+        TouchAndMoveVertically(viewer.Visual, comboBox, -DragDistance);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+
+        (int x, int y) = GetStart(comboBox);
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: true);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: false);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+
+        // The tap that closes it must not open it again on its release.
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: true);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: false);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TabInScrollViewer_ShouldBeSelectedWhenATapEnds_ButNotFromAScroll()
+    {
+        TabControl tabs = CreateTabControl();
+        ScrollViewer viewer = CreateScrollViewer(tabs, canScroll: true);
+        TabItem second = tabs.TabItems[1];
+        (int x, int y) = GetStart(second);
+
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: true);
+        Frame(viewer.Visual, x + DragDistance / 2 + 1, y, isTouch: true, isDown: true);
+        Frame(viewer.Visual, x + DragDistance / 2 + 1, y, isTouch: true, isDown: false);
+        _cursor.PrimaryClickNoSlide.ShouldBeFalse();
+        _cursor.VisualOver.ShouldBe(second.Visual);
+        tabs.SelectedIndex.ShouldBe(0);
+
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: true);
+        tabs.SelectedIndex.ShouldBe(0);
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: false);
+        tabs.SelectedIndex.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void ClosedComboBoxAndTab_ShouldActOnThePress_ForAMouseOrWhenNothingScrolls(bool canScroll, bool isTouch)
+    {
+        ComboBox comboBox = CreateComboBox();
+        ScrollViewer comboBoxViewer = CreateScrollViewer(comboBox, canScroll);
+        (int x, int y) = GetStart(comboBox);
+        Frame(comboBoxViewer.Visual, x, y, isTouch, isDown: false);
+        Frame(comboBoxViewer.Visual, x, y, isTouch, isDown: true);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        Frame(comboBoxViewer.Visual, x, y, isTouch, isDown: false);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        comboBoxViewer.RemoveFromRoot();
+
+        TabControl tabs = CreateTabControl();
+        tabs.SelectedTabTogglesOff = true;
+        ScrollViewer tabsViewer = CreateScrollViewer(tabs, canScroll);
+        (x, y) = GetStart(tabs.TabItems[1]);
+        Frame(tabsViewer.Visual, x, y, isTouch, isDown: false);
+        Frame(tabsViewer.Visual, x, y, isTouch, isDown: true);
+        tabs.SelectedIndex.ShouldBe(1);
+        // Acting again on the release would turn the tab off.
+        Frame(tabsViewer.Visual, x, y, isTouch, isDown: false);
+        tabs.SelectedIndex.ShouldBe(1);
+    }
+
+    [Fact]
+    public void EventsRaisedFromCode_ShouldActOnThePushOnly_AfterAScrollOverAComboBoxAndATab()
+    {
+        ComboBox comboBox = CreateComboBox();
+        ScrollViewer viewer = CreateScrollViewer(comboBox, canScroll: true);
+        TabControl tabs = CreateTabControl();
+        viewer.AddChild(tabs);
+        (int x, int y) = GetStart(tabs.TabItems[1]);
+        Frame(viewer.Visual, x, y, isTouch: true, isDown: true);
+        Frame(viewer.Visual, x + DragDistance / 2 + 1, y, isTouch: true, isDown: true);
+        Frame(viewer.Visual, x + DragDistance / 2 + 1, y, isTouch: true, isDown: false);
+        TouchAndMoveVertically(viewer.Visual, comboBox, -DragDistance);
+
+        comboBox.Visual.CallClick();
+        tabs.TabItems[1].Visual.CallClick();
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+        tabs.SelectedIndex.ShouldBe(0);
+
+        // No click follows a push raised from code, so there is nothing to wait for.
+        comboBox.Visual.TryCallPush();
+        tabs.TabItems[1].Visual.TryCallPush();
+
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        tabs.SelectedIndex.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KeyboardAndGamepad_ShouldActAtOnce_AfterAScroll(bool isGamepad)
+    {
+        int clicks = 0;
+        Button button = new Button();
+        button.Click += (_, _) => clicks++;
+        ScrollViewer viewer = CreateScrollViewer(button, canScroll: true);
+        ComboBox comboBox = CreateComboBox();
+        viewer.AddChild(comboBox);
+        TouchAndMoveVertically(viewer.Visual, button, -DragDistance);
+        clicks = 0;
+        if (isGamepad)
+        {
+            Gum.Input.GamePad gamepad = new Gum.Input.GamePad();
+            gamepad.SetButtonState(Gum.Input.GamepadButton.A, true);
+            gamepad.Activity(1);
+            FrameworkElement.GamePadsForUiControl.Add(gamepad);
+        }
+        else
+        {
+            Mock<IInputReceiverKeyboardMonoGame> keyboard = new Mock<IInputReceiverKeyboardMonoGame>();
+            keyboard.As<IInputReceiverKeyboard>().Setup(k => k.KeyPushed(Gum.Forms.Input.Keys.Enter)).Returns(true);
+            keyboard.As<IInputReceiverKeyboard>().Setup(k => k.KeysTyped).Returns(new List<Gum.Forms.Input.Keys>());
+            FrameworkElement.KeyboardsForUiControl.Add(keyboard.Object);
+        }
+
+        button.IsFocused = true;
+        button.OnFocusUpdate();
+        comboBox.IsFocused = true;
+        comboBox.OnFocusUpdate();
+
+        clicks.ShouldBe(1);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+    }
+
+    private static FrameworkElement CreateReleaseControl(string kind, Action onAction)
+    {
+        switch (kind)
+        {
+            case nameof(Button):
+                Button button = new Button();
+                button.Click += (_, _) => onAction();
+                return button;
+            case nameof(DialogBox):
+                DialogBox dialogBox = new DialogBox { LettersPerSecond = null };
+                dialogBox.Show(new[] { "one", "two", "three" });
+                dialogBox.PageAdvanced += (_, _) => onAction();
+                return dialogBox;
+            case nameof(Expander):
+                ContainerRuntime visual = new ContainerRuntime { Width = 200, Height = 40 };
+                visual.AddChild(new ContainerRuntime { Name = "HeaderContainer", Width = 200, Height = 40 });
+                Expander expander = new Expander(visual);
+                expander.Expanded += (_, _) => onAction();
+                return expander;
+            default:
+                ToggleButton toggle = kind == nameof(CheckBox) ? new CheckBox()
+                    : kind == nameof(RadioButton) ? new RadioButton()
+                    : new ToggleButton();
+                toggle.Checked += (_, _) => onAction();
+                return toggle;
+        }
+    }
+
+    private static ComboBox CreateComboBox()
+    {
+        ComboBox comboBox = new ComboBox();
+        comboBox.Width = 200;
+        comboBox.Items.Add("One");
+        return comboBox;
+    }
+
+    private static TabControl CreateTabControl()
+    {
+        TabControl tabs = new TabControl { Width = 250, Height = 100 };
+        tabs.AddTab("First tab", new Label());
+        tabs.AddTab("Second tab", new Label());
+        tabs.SelectedIndex = 0;
+        return tabs;
+    }
+
+    // The control sits 60 pixels down, so it stays in view when the content moves up by DragDistance.
+    private static ScrollViewer CreateScrollViewer(FrameworkElement control, bool canScroll)
+    {
+        ScrollViewer viewer = new ScrollViewer { Width = 300, Height = 300 };
+        viewer.AddToRoot();
+        viewer.AddChild(new ContainerRuntime { Width = 10, Height = 60 });
+        viewer.AddChild(control);
+        if (canScroll)
+        {
+            viewer.AddChild(new ContainerRuntime { Width = 10, Height = 1000 });
+        }
+        (viewer.VerticalScrollBarMaximum > 0).ShouldBe(canScroll);
+        return viewer;
     }
 
     private static InteractiveGue PopupRoot => Gum.GumService.Default.PopupRoot;
@@ -239,7 +543,7 @@ public class ItemTouchDragTests : BaseTestClass
         Frame(root, x, y, isTouch: true, isDown: true);
         Frame(root, x + distance, y, isTouch: true, isDown: true);
         // The finger lifts over the same item.
-        _cursor.VisualOver.ShouldBe(item.Visual);
+        ShouldBeOver(item);
         Frame(root, x + distance, y, isTouch: true, isDown: false);
         _cursor.PrimaryClick.ShouldBeTrue();
     }
@@ -251,8 +555,19 @@ public class ItemTouchDragTests : BaseTestClass
         Frame(root, x, y + distance, isTouch: true, isDown: true);
         Frame(root, x, y + distance, isTouch: true, isDown: false);
         _cursor.PrimaryClick.ShouldBeTrue();
-        // The list moved with the finger, so it lifts over the same item.
-        _cursor.VisualOver.ShouldBe(item.Visual);
+        // The content moved with the finger, so it lifts over the same item.
+        ShouldBeOver(item);
+    }
+
+    private void TouchAndMoveSideways(InteractiveGue root, FrameworkElement item, int distance)
+    {
+        (int x, int y) = GetStart(item);
+        x += DragDistance;
+        Frame(root, x, y, isTouch: true, isDown: true);
+        Frame(root, x + distance, y, isTouch: true, isDown: true);
+        Frame(root, x + distance, y, isTouch: true, isDown: false);
+        _cursor.PrimaryClick.ShouldBeTrue();
+        ShouldBeOver(item);
     }
 
     private void MousePress(InteractiveGue root, FrameworkElement item)
@@ -268,8 +583,12 @@ public class ItemTouchDragTests : BaseTestClass
         Frame(root, x + DragDistance, y, isTouch: false, isDown: true);
         Frame(root, x + DragDistance, y, isTouch: false, isDown: false);
         _cursor.PrimaryClick.ShouldBeTrue();
-        _cursor.VisualOver.ShouldBe(item.Visual);
+        ShouldBeOver(item);
     }
+
+    // An Expander's header is a child of its Visual.
+    private void ShouldBeOver(FrameworkElement item) =>
+        (_cursor.VisualOver == item.Visual || _cursor.VisualOver?.IsInParentChain(item.Visual) == true).ShouldBeTrue();
 
     private static (int X, int Y) GetStart(FrameworkElement item) =>
         ((int)item.Visual.AbsoluteLeft + 20, (int)(item.Visual.AbsoluteTop + item.Visual.AbsoluteHeight / 2));
