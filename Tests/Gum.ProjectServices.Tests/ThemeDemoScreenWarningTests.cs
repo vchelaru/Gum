@@ -18,7 +18,7 @@ public class ThemeDemoScreenWarningTests
 {
     private static readonly string[] ThemeNames =
     {
-        "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95"
+        "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95"
     };
 
     public static IEnumerable<object[]> Themes() => ThemeNames.Select(t => new object[] { t });
