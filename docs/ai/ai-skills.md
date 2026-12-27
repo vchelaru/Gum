@@ -13,13 +13,3 @@ A good starting set is the overview skill plus whichever topical skills match yo
 {% hint style="info" %}
 The `gum-skills/` folder is being populated incrementally. If a skill you expect is not there yet, check the folder for the current set. These consumer skills are distinct from the engine-internal skills under Gum's own `.claude/skills/`, which describe how to work _on_ Gum rather than _with_ it.
 {% endhint %}
-
-## Skills, the MCP server, and GumCli
-
-The three AI pieces reinforce each other:
-
-* **Skills** give your assistant durable context that loads automatically and shapes _what_ it writes.
-* The [MCP Documentation Server](mcp-server.md) lets it look up authoritative, current details on demand.
-* [GumCli](gumcli-for-agents.md) lets it edit the project, generate code, validate the project, and verify the result.
-
-Using all three together gives an assistant the best chance of producing correct Gum UI on the first try.

@@ -11,11 +11,11 @@
 
 ### 1. Look
 
-Run [`describe`](../cli/describe.md) with no element to list the project's elements. With an element, it prints the exact variable names, types and allowed values to use in an edit.
+Run [`describe`](../cli/describe.md) with no element to list the project's elements. With an element, it reads the element back.
 
 ### 2. Edit
 
-Use [`edit`](../cli/edit.md) instead of writing element files by hand. It goes through the same code as the **Gum** tool, fails on a variable name the element does not have, and saves nothing when an operation fails or adds an error. `gumcli edit --schema` lists every operation.
+Use [`edit`](../cli/edit.md) instead of writing element files by hand. It goes through the same code as the **Gum** tool, fails on a variable name the element does not have, and saves nothing when an operation fails or adds an error.
 
 * A Forms control's own properties, such as a Slider's `Minimum` or a CheckBox's `IsChecked`, are set with `setVariable` too.
 * Rename with the `rename` operations instead of removing and adding again, so every reference follows the new name.
