@@ -49,6 +49,8 @@ public class ThemeTabVisualTests : IDisposable
             (Func<Color>)(() => ForestGlade.ForestGladeStyling.ActiveStyle.Colors.ButtonRestFillTop) };
         yield return new object[] { "Hazard", (Action)Hazard.HazardTheme.ConfigureStyling, (Action)Hazard.HazardTheme.RegisterVisuals,
             (Func<Color>)(() => Hazard.HazardStyling.ActiveStyle.Colors.Accent) };
+        yield return new object[] { "Mainframe", (Action)Mainframe.MainframeTheme.ConfigureStyling, (Action)Mainframe.MainframeTheme.RegisterVisuals,
+            (Func<Color>)(() => Mainframe.MainframeStyling.ActiveStyle.Colors.Accent) };
         yield return new object[] { "Meadow", (Action)Meadow.MeadowTheme.ConfigureStyling, (Action)Meadow.MeadowTheme.RegisterVisuals,
             (Func<Color>)(() => Meadow.MeadowStyling.ActiveStyle.Colors.Blue) };
         yield return new object[] { "Neon", (Action)Neon.NeonTheme.ConfigureStyling, (Action)Neon.NeonTheme.RegisterVisuals,

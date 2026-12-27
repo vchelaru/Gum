@@ -8,6 +8,7 @@ using DarkPro = Gum.Themes.DarkPro;
 using Editor = Gum.Themes.Editor;
 using ForestGlade = Gum.Themes.ForestGlade;
 using Hazard = Gum.Themes.Hazard;
+using Mainframe = Gum.Themes.Mainframe;
 using Meadow = Gum.Themes.Meadow;
 using Neon = Gum.Themes.Neon;
 using Retro95 = Gum.Themes.Retro95;
@@ -29,6 +30,7 @@ public class ThemedScrollThumbTravelTests
         yield return new object[] { "Editor", (Action)Editor.EditorTheme.ConfigureStyling, (Action)Editor.EditorTheme.RegisterVisuals };
         yield return new object[] { "ForestGlade", (Action)ForestGlade.ForestGladeTheme.ConfigureStyling, (Action)ForestGlade.ForestGladeTheme.RegisterVisuals };
         yield return new object[] { "Hazard", (Action)Hazard.HazardTheme.ConfigureStyling, (Action)Hazard.HazardTheme.RegisterVisuals };
+        yield return new object[] { "Mainframe", (Action)Mainframe.MainframeTheme.ConfigureStyling, (Action)Mainframe.MainframeTheme.RegisterVisuals };
         yield return new object[] { "Meadow", (Action)Meadow.MeadowTheme.ConfigureStyling, (Action)Meadow.MeadowTheme.RegisterVisuals };
         yield return new object[] { "Neon", (Action)Neon.NeonTheme.ConfigureStyling, (Action)Neon.NeonTheme.RegisterVisuals };
         yield return new object[] { "Retro95", (Action)Retro95.Retro95Theme.ConfigureStyling, (Action)Retro95.Retro95Theme.RegisterVisuals };

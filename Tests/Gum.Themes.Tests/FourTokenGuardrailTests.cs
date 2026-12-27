@@ -4,6 +4,7 @@ using Gum.Themes.DarkPro;
 using Gum.Themes.Editor;
 using Gum.Themes.ForestGlade;
 using Gum.Themes.Hazard;
+using Gum.Themes.Mainframe;
 using Gum.Themes.Meadow;
 using Gum.Themes.Neon;
 using Gum.Themes.Retro95;
@@ -60,6 +61,7 @@ public class FourTokenGuardrailTests : IDisposable
         yield return MeadowStyling.ActiveStyle.Colors;
         yield return NeonStyling.ActiveStyle.Colors;
         yield return HazardStyling.ActiveStyle.Colors;
+        yield return MainframeStyling.ActiveStyle.Colors;
         yield return TemplateStyling.ActiveStyle.Colors;
         yield return V3Styling.ActiveStyle.Colors;
     }
@@ -71,7 +73,7 @@ public class FourTokenGuardrailTests : IDisposable
         MethodInfo[] syncTests = typeof(FourTokenGuardrailTests).GetMethods()
             .Where(m => m.Name.EndsWith("_SyncsFourGuardrailTokensIntoV3Styling", StringComparison.Ordinal))
             .ToArray();
-        syncTests.Length.ShouldBe(9);
+        syncTests.Length.ShouldBe(10);
 
         foreach (MethodInfo syncTest in syncTests)
         {
@@ -101,6 +103,7 @@ public class FourTokenGuardrailTests : IDisposable
         yield return new object[] { typeof(MeadowColors), "MeadowColors" };
         yield return new object[] { typeof(NeonColors), "NeonColors" };
         yield return new object[] { typeof(HazardColors), "HazardColors" };
+        yield return new object[] { typeof(MainframeColors), "MainframeColors" };
         yield return new object[] { typeof(TemplateColors), "TemplateColors" };
     }
 
@@ -260,6 +263,27 @@ public class FourTokenGuardrailTests : IDisposable
         NeonStyling.ActiveStyle.Colors.Accent = accent;
 
         NeonTheme.ConfigureStyling();
+
+        V3Styling.ActiveStyle.Colors.TextPrimary.ShouldBe(textPrimary);
+        V3Styling.ActiveStyle.Colors.TextMuted.ShouldBe(textMuted);
+        V3Styling.ActiveStyle.Colors.Primary.ShouldBe(primary);
+        V3Styling.ActiveStyle.Colors.Accent.ShouldBe(accent);
+    }
+
+    [Fact]
+    public void MainframeTheme_ConfigureStyling_SyncsFourGuardrailTokensIntoV3Styling()
+    {
+        Color textPrimary = new Color(17, 28, 39);
+        Color textMuted = new Color(50, 61, 72);
+        Color primary = new Color(83, 94, 105);
+        Color accent = new Color(106, 116, 126);
+
+        MainframeStyling.ActiveStyle.Colors.Text = textPrimary;
+        MainframeStyling.ActiveStyle.Colors.Muted = textMuted;
+        MainframeStyling.ActiveStyle.Colors.Surface1 = primary;
+        MainframeStyling.ActiveStyle.Colors.Accent = accent;
+
+        MainframeTheme.ConfigureStyling();
 
         V3Styling.ActiveStyle.Colors.TextPrimary.ShouldBe(textPrimary);
         V3Styling.ActiveStyle.Colors.TextMuted.ShouldBe(textMuted);

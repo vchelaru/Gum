@@ -20,6 +20,7 @@ public class VisualStateOrderTests
         yield return new object[] { "Editor", typeof(Editor.ButtonVisual) };
         yield return new object[] { "ForestGlade", typeof(ForestGlade.ButtonVisual) };
         yield return new object[] { "Hazard", typeof(Hazard.ButtonVisual) };
+        yield return new object[] { "Mainframe", typeof(Mainframe.ButtonVisual) };
         yield return new object[] { "Meadow", typeof(Meadow.ButtonVisual) };
         yield return new object[] { "Neon", typeof(Neon.ButtonVisual) };
         yield return new object[] { "Retro95", typeof(Retro95.ButtonVisual) };

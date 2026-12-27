@@ -6,6 +6,7 @@ using Gum.Themes.DarkPro;
 using Gum.Themes.Editor;
 using Gum.Themes.ForestGlade;
 using Gum.Themes.Hazard;
+using Gum.Themes.Mainframe;
 using Gum.Themes.Meadow;
 using Gum.Themes.Neon;
 using Gum.Themes.Retro95;
@@ -33,6 +34,12 @@ public class Game1 : Game
 
     // Sentinel for _currentThemeIndex meaning "no theme applied" — stock, unstyled V3 defaults.
     const int UnthemedIndex = -1;
+
+    // The key that selects each entry of _themes. 0 removes the theme, so the tenth uses the key after it.
+    static readonly Keys[] ThemeKeys =
+    {
+        Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5, Keys.D6, Keys.D7, Keys.D8, Keys.D9, Keys.OemMinus,
+    };
 
     // Authoring-only toggle (not part of the ShowcaseScreen root bookkeeping) that lets a
     // maintainer preview a hardcoded per-theme customization before manually capturing
@@ -96,7 +103,7 @@ public class Game1 : Game
 
         GumUI.UseGamepadDefaults();
 
-        // Press 1-7 to swap themes, or 0 to revert to stock/un-themed V3 defaults; the active
+        // Press 1-9 or - to swap themes, or 0 to revert to stock/un-themed V3 defaults; the active
         // screen is rebuilt so its controls pick up the newly-installed default templates.
         // Editor has no named Background color, so a sensible dark surround is used; the
         // Retro95 chrome is its Surface (battleship gray).
@@ -111,6 +118,7 @@ public class Game1 : Game
             new ThemeOption("Hazard", HazardTheme.Apply, () => HazardStyling.ActiveStyle.Colors.Background, SetHazardCustomized),
             new ThemeOption("Meadow", MeadowTheme.Apply, () => MeadowStyling.ActiveStyle.Colors.Cream, SetMeadowCustomized),
             new ThemeOption("Template Theme", TemplateTheme.Apply, () => TemplateStyling.ActiveStyle.Colors.Background, SetTemplateCustomized),
+            new ThemeOption("Mainframe", MainframeTheme.Apply, () => MainframeStyling.ActiveStyle.Colors.Background, SetMainframeCustomized),
         };
 
         // Authoring-only "Show Customized" checkbox — survives F1/F2 screen swaps via its own
@@ -176,7 +184,7 @@ public class Game1 : Game
         ThemeOption theme = _themes[index];
         theme.Apply(GraphicsDevice);
         _clearColor = theme.GetClearColor();
-        Window.Title = $"Gum Theme Showcase — {index + 1}. {theme.Name}  (0: un-theme, 1-{_themes.Length} swap theme, F1/F2 swap screen)";
+        Window.Title = $"Gum Theme Showcase — {index + 1}. {theme.Name}  (0: un-theme, 1-9 and - swap theme, F1/F2 swap screen)";
     }
 
     // Reverts to stock, unstyled V3 defaults — as if no theme had ever been applied.
@@ -198,7 +206,7 @@ public class Game1 : Game
         // "Show Customized" previews a hardcoded per-theme customization; there's no theme to
         // customize while un-themed.
         _customizeCheckBox.IsEnabled = false;
-        Window.Title = $"Gum Theme Showcase — Un-themed (stock V3 defaults)  (0: un-theme, 1-{_themes.Length} swap theme, F1/F2 swap screen)";
+        Window.Title = $"Gum Theme Showcase — Un-themed (stock V3 defaults)  (0: un-theme, 1-9 and - swap theme, F1/F2 swap screen)";
     }
 
     void RebuildScreen()
@@ -245,10 +253,10 @@ public class Game1 : Game
             }
         }
 
-        // Number keys 1-7 swap the active theme and rebuild the current screen.
+        // The theme keys swap the active theme and rebuild the current screen.
         for (int i = 0; i < _themes.Length; i++)
         {
-            Keys themeKey = Keys.D1 + i;
+            Keys themeKey = ThemeKeys[i];
             if (keyboard.IsKeyDown(themeKey) && _previousKeyboard.IsKeyUp(themeKey))
             {
                 if (i != _currentThemeIndex)
@@ -406,6 +414,40 @@ public class Game1 : Game
             colors.DarkShadow = new Color(0, 60, 30, 200);
             colors.GlowStrong = new Color(71, 246, 65, 170);
             colors.GlowMedium = new Color(71, 246, 65, 110);
+        }
+    }
+
+    static void SetMainframeCustomized(bool customized)
+    {
+        var colors = MainframeStyling.ActiveStyle.Colors;
+        if (customized)
+        {
+            // Green phosphor. Every token is a shade of one hue, so all of them move together.
+            colors.Background = new Color(0, 14, 4);
+            colors.Surface1 = new Color(0, 20, 6);
+            colors.Surface2 = new Color(0, 36, 12);
+            colors.Border = new Color(18, 104, 42);
+            colors.BorderHover = new Color(36, 158, 70);
+            colors.Accent = new Color(74, 246, 120);
+            colors.AccentHover = new Color(180, 255, 200);
+            colors.AccentPressed = new Color(36, 158, 70);
+            colors.Text = new Color(74, 246, 120);
+            colors.InverseText = new Color(0, 20, 6);
+            colors.Muted = new Color(36, 158, 70);
+        }
+        else
+        {
+            colors.Background = new Color(18, 9, 0);
+            colors.Surface1 = new Color(26, 13, 0);
+            colors.Surface2 = new Color(42, 23, 0);
+            colors.Border = new Color(122, 77, 16);
+            colors.BorderHover = new Color(184, 122, 32);
+            colors.Accent = new Color(255, 178, 62);
+            colors.AccentHover = new Color(255, 224, 160);
+            colors.AccentPressed = new Color(184, 122, 32);
+            colors.Text = new Color(255, 178, 62);
+            colors.InverseText = new Color(26, 13, 0);
+            colors.Muted = new Color(184, 122, 32);
         }
     }
 

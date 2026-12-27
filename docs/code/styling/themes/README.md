@@ -483,6 +483,94 @@ HazardTheme.Apply();
 
 <figure><img src="../../../.gitbook/assets/03_11 05 17.png" alt=""><figcaption></figcaption></figure>
 
+### Mainframe
+
+Amber terminal look on near-black: square corners, 1px outlines, solid amber buttons, and inverse-video selected rows. Progress bars fill one cell at a time. Bundled font: Share Tech Mono.
+
+{% tabs %}
+{% tab title="MonoGame" %}
+```bash
+dotnet add package Gum.Themes.Mainframe.MonoGame
+```
+
+```csharp
+// Initialize
+using Gum.Themes.Mainframe;
+
+MainframeTheme.Apply();
+```
+{% endtab %}
+
+{% tab title="KNI" %}
+```bash
+dotnet add package Gum.Themes.Mainframe.Kni
+```
+
+```csharp
+// Initialize
+using Gum.Themes.Mainframe;
+
+MainframeTheme.Apply();
+```
+{% endtab %}
+
+{% tab title="Raylib" %}
+```bash
+dotnet add package Gum.Themes.Mainframe.Raylib
+```
+
+```csharp
+// Initialize
+using Gum.Themes.Mainframe;
+
+MainframeTheme.Apply();
+```
+{% endtab %}
+
+{% tab title="Skia" %}
+```bash
+dotnet add package Gum.Themes.Mainframe.Skia
+```
+
+```csharp
+// Initialize
+using Gum.Themes.Mainframe;
+
+MainframeTheme.Apply();
+```
+{% endtab %}
+{% endtabs %}
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+{% hint style="info" %}
+For the intended look, clear the back buffer to `MainframeStyling.ActiveStyle.Colors.Background` (`#120900`).
+{% endhint %}
+
+#### How to customize
+
+```csharp
+// Initialize
+using Gum.Themes.Mainframe;
+
+// Every token is its own shade of one color, so they all move together.
+MainframeStyling.ActiveStyle.Colors.Background = new Color(0, 14, 4);
+MainframeStyling.ActiveStyle.Colors.Surface1 = new Color(0, 20, 6);
+MainframeStyling.ActiveStyle.Colors.Surface2 = new Color(0, 36, 12);
+MainframeStyling.ActiveStyle.Colors.Border = new Color(18, 104, 42);
+MainframeStyling.ActiveStyle.Colors.BorderHover = new Color(36, 158, 70);
+MainframeStyling.ActiveStyle.Colors.Accent = new Color(74, 246, 120);
+MainframeStyling.ActiveStyle.Colors.AccentHover = new Color(180, 255, 200);
+MainframeStyling.ActiveStyle.Colors.AccentPressed = new Color(36, 158, 70);
+MainframeStyling.ActiveStyle.Colors.Text = new Color(74, 246, 120);
+MainframeStyling.ActiveStyle.Colors.InverseText = new Color(0, 20, 6);
+MainframeStyling.ActiveStyle.Colors.Muted = new Color(36, 158, 70);
+
+MainframeTheme.Apply();
+```
+
 ### Meadow
 
 <figure><img src="../../../.gitbook/assets/31_19 14 05.png" alt=""><figcaption><p>The Meadow theme applied to a sample settings panel.</p></figcaption></figure>

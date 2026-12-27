@@ -26,7 +26,9 @@ public class ButtonTextWidthTests
         yield return new object[] { typeof(ForestGlade.ButtonVisual) };
         yield return new object[] { typeof(ForestGlade.ToggleButtonVisual) };
         yield return new object[] { typeof(Hazard.ButtonVisual) };
+        yield return new object[] { typeof(Mainframe.ButtonVisual) };
         yield return new object[] { typeof(Hazard.ToggleButtonVisual) };
+        yield return new object[] { typeof(Mainframe.ToggleButtonVisual) };
         yield return new object[] { typeof(Meadow.ButtonVisual) };
         yield return new object[] { typeof(Meadow.ToggleButtonVisual) };
         yield return new object[] { typeof(Neon.ButtonVisual) };

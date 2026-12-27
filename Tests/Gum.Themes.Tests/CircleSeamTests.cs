@@ -23,6 +23,7 @@ public class CircleSeamTests
         yield return new object[] { typeof(Neon.RadioButtonVisual), "Neon.RadioButtonVisual" };
         yield return new object[] { typeof(Meadow.RadioButtonVisual), "Meadow.RadioButtonVisual" };
         yield return new object[] { typeof(Hazard.RadioButtonVisual), "Hazard.RadioButtonVisual" };
+        yield return new object[] { typeof(Mainframe.RadioButtonVisual), "Mainframe.RadioButtonVisual" };
         yield return new object[] { typeof(Bubblegum.RadioButtonVisual), "Bubblegum.RadioButtonVisual" };
         yield return new object[] { typeof(ForestGlade.RadioButtonVisual), "ForestGlade.RadioButtonVisual" };
         yield return new object[] { typeof(DarkPro.RadioButtonVisual), "DarkPro.RadioButtonVisual" };

@@ -13,6 +13,7 @@ using Gum.Themes.DarkPro;
 using Gum.Themes.Editor;
 using Gum.Themes.ForestGlade;
 using Gum.Themes.Hazard;
+using Gum.Themes.Mainframe;
 using Gum.Themes.Meadow;
 using Gum.Themes.Neon;
 using Gum.Themes.Retro95;
@@ -77,6 +78,7 @@ unsafe class Program
             new ThemeOption("Meadow", MeadowTheme.Apply, MeadowStyling.ActiveStyle.Colors.Cream),
             new ThemeOption("Neon", NeonTheme.Apply, NeonStyling.ActiveStyle.Colors.Background),
             new ThemeOption("Retro 95", Retro95Theme.Apply, Retro95Styling.ActiveStyle.Colors.Surface),
+            new ThemeOption("Mainframe", MainframeTheme.Apply, MainframeStyling.ActiveStyle.Colors.Background),
         };
 
         ApplyTheme(0);
@@ -116,7 +118,7 @@ unsafe class Program
 
     private static readonly Keys[] NumberKeys =
     {
-        Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5, Keys.D6, Keys.D7, Keys.D8,
+        Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5, Keys.D6, Keys.D7, Keys.D8, Keys.D9,
     };
 
     private static void ApplyTheme(int index)

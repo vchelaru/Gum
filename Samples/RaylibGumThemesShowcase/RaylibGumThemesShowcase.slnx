@@ -12,6 +12,7 @@
     <Project Path="../../Themes/Gum.Themes.Editor.Raylib/Gum.Themes.Editor.Raylib.csproj" />
     <Project Path="../../Themes/Gum.Themes.ForestGlade.Raylib/Gum.Themes.ForestGlade.Raylib.csproj" />
     <Project Path="../../Themes/Gum.Themes.Hazard.Raylib/Gum.Themes.Hazard.Raylib.csproj" />
+    <Project Path="../../Themes/Gum.Themes.Mainframe.Raylib/Gum.Themes.Mainframe.Raylib.csproj" />
     <Project Path="../../Themes/Gum.Themes.Meadow.Raylib/Gum.Themes.Meadow.Raylib.csproj" />
     <Project Path="../../Themes/Gum.Themes.Neon.Raylib/Gum.Themes.Neon.Raylib.csproj" />
     <Project Path="../../Themes/Gum.Themes.Retro95.Raylib/Gum.Themes.Retro95.Raylib.csproj" />

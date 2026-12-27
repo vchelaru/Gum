@@ -10,6 +10,7 @@ using DarkPro = Gum.Themes.DarkPro;
 using Editor = Gum.Themes.Editor;
 using ForestGlade = Gum.Themes.ForestGlade;
 using Hazard = Gum.Themes.Hazard;
+using Mainframe = Gum.Themes.Mainframe;
 using Meadow = Gum.Themes.Meadow;
 using Neon = Gum.Themes.Neon;
 using Retro95 = Gum.Themes.Retro95;
@@ -46,6 +47,7 @@ public class TextBoxWrapToggleTests
             ("Editor", Editor.EditorTheme.ConfigureStyling, Editor.EditorTheme.RegisterVisuals),
             ("ForestGlade", ForestGlade.ForestGladeTheme.ConfigureStyling, ForestGlade.ForestGladeTheme.RegisterVisuals),
             ("Hazard", Hazard.HazardTheme.ConfigureStyling, Hazard.HazardTheme.RegisterVisuals),
+            ("Mainframe", Mainframe.MainframeTheme.ConfigureStyling, Mainframe.MainframeTheme.RegisterVisuals),
             ("Meadow", Meadow.MeadowTheme.ConfigureStyling, Meadow.MeadowTheme.RegisterVisuals),
             ("Neon", Neon.NeonTheme.ConfigureStyling, Neon.NeonTheme.RegisterVisuals),
             ("Retro95", Retro95.Retro95Theme.ConfigureStyling, Retro95.Retro95Theme.RegisterVisuals),

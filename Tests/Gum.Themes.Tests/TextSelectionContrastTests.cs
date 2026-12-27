@@ -1,6 +1,8 @@
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
+using Gum.GueDeriving;
+using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Shouldly;
 using Bubblegum = Gum.Themes.Bubblegum;
@@ -8,6 +10,7 @@ using DarkPro = Gum.Themes.DarkPro;
 using Editor = Gum.Themes.Editor;
 using ForestGlade = Gum.Themes.ForestGlade;
 using Hazard = Gum.Themes.Hazard;
+using Mainframe = Gum.Themes.Mainframe;
 using Meadow = Gum.Themes.Meadow;
 using Neon = Gum.Themes.Neon;
 using Retro95 = Gum.Themes.Retro95;
@@ -32,6 +35,7 @@ public class TextSelectionContrastTests
             ("Editor", Editor.EditorTheme.ConfigureStyling, Editor.EditorTheme.RegisterVisuals),
             ("ForestGlade", ForestGlade.ForestGladeTheme.ConfigureStyling, ForestGlade.ForestGladeTheme.RegisterVisuals),
             ("Hazard", Hazard.HazardTheme.ConfigureStyling, Hazard.HazardTheme.RegisterVisuals),
+            ("Mainframe", Mainframe.MainframeTheme.ConfigureStyling, Mainframe.MainframeTheme.RegisterVisuals),
             ("Meadow", Meadow.MeadowTheme.ConfigureStyling, Meadow.MeadowTheme.RegisterVisuals),
             ("Neon", Neon.NeonTheme.ConfigureStyling, Neon.NeonTheme.RegisterVisuals),
             ("Retro95", Retro95.Retro95Theme.ConfigureStyling, Retro95.Retro95Theme.RegisterVisuals),
@@ -58,7 +62,9 @@ public class TextSelectionContrastTests
             TextBoxBaseVisual visual = (TextBoxBaseVisual)element.Visual;
             visual.States.Focused.Apply!();
 
-            Color selection = visual.SelectionInstance.Color;
+            // By name, because a theme can replace the stock NineSlice with a shape.
+            GraphicalUiElement highlight = visual.GetGraphicalUiElementByName("SelectionInstance")!;
+            Color selection = highlight is RectangleRuntime shape ? shape.FillColor : ((NineSliceRuntime)highlight).Color;
             Color text = visual.TextInstance.Color;
             double ratio = ContrastRatio(selection, text);
 

@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\Themes\Gum.Themes.Bubblegum.Raylib\Gum.Themes.Bubblegum.Raylib.csproj" />
     <ProjectReference Include="..\..\Themes\Gum.Themes.ForestGlade.Raylib\Gum.Themes.ForestGlade.Raylib.csproj" />
     <ProjectReference Include="..\..\Themes\Gum.Themes.Hazard.Raylib\Gum.Themes.Hazard.Raylib.csproj" />
+    <ProjectReference Include="..\..\Themes\Gum.Themes.Mainframe.Raylib\Gum.Themes.Mainframe.Raylib.csproj" />
     <ProjectReference Include="..\..\Themes\Gum.Themes.Meadow.Raylib\Gum.Themes.Meadow.Raylib.csproj" />
     <ProjectReference Include="..\..\Themes\Gum.Themes.Neon.Raylib\Gum.Themes.Neon.Raylib.csproj" />
     <ProjectReference Include="..\..\Themes\Gum.Themes.Retro95.Raylib\Gum.Themes.Retro95.Raylib.csproj" />

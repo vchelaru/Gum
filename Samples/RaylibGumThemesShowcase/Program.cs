@@ -7,6 +7,7 @@ using Gum.Themes.DarkPro;
 using Gum.Themes.Editor;
 using Gum.Themes.ForestGlade;
 using Gum.Themes.Hazard;
+using Gum.Themes.Mainframe;
 using Gum.Themes.Meadow;
 using Gum.Themes.Neon;
 using Gum.Themes.Retro95;
@@ -60,6 +61,13 @@ public static class Program
     // screenshots. See the SetXyzCustomized methods below for the per-theme values.
     private static CheckBox _customizeCheckBox;
 
+    // The key that selects each entry of _themes. The tenth matches the MonoGame showcase, where 0 is taken.
+    private static readonly KeyboardKey[] ThemeKeys =
+    {
+        KeyboardKey.One, KeyboardKey.Two, KeyboardKey.Three, KeyboardKey.Four, KeyboardKey.Five,
+        KeyboardKey.Six, KeyboardKey.Seven, KeyboardKey.Eight, KeyboardKey.Nine, KeyboardKey.Minus,
+    };
+
     public static void Main()
     {
         const int screenWidth = 1400;
@@ -88,6 +96,7 @@ public static class Program
             new ThemeOption("Neon", NeonTheme.Apply, () => NeonStyling.ActiveStyle.Colors.Background, SetNeonCustomized),
             new ThemeOption("Retro 95", Retro95Theme.Apply, () => Retro95Styling.ActiveStyle.Colors.Surface, SetRetro95Customized),
             new ThemeOption("Template", TemplateTheme.Apply, () => TemplateStyling.ActiveStyle.Colors.Background, SetTemplateCustomized),
+            new ThemeOption("Mainframe", MainframeTheme.Apply, () => MainframeStyling.ActiveStyle.Colors.Background, SetMainframeCustomized),
         };
 
         _currentScreenFactory = () => new AllControlsScreen();
@@ -144,11 +153,11 @@ public static class Program
             SwitchScreen(() => new ScreenshotScreen());
         }
 
-        // Number keys 1..N swap the active theme and rebuild the current screen so its controls
+        // The theme keys swap the active theme and rebuild the current screen so its controls
         // re-resolve their visuals from the newly-installed default templates.
         for (int i = 0; i < _themes.Length; i++)
         {
-            if (IsKeyPressed(KeyboardKey.One + i) && i != _currentThemeIndex)
+            if (IsKeyPressed(ThemeKeys[i]) && i != _currentThemeIndex)
             {
                 RevertCustomizationIfChecked();
                 ApplyTheme(i);
@@ -190,7 +199,7 @@ public static class Program
         ThemeOption theme = _themes[index];
         theme.Apply();
         _clearColor = theme.GetClearColor();
-        SetWindowTitle($"Gum raylib - Themes Showcase  -  {index + 1}. {theme.Name}  (1-{_themes.Length} theme, F1/F2 screen)");
+        SetWindowTitle($"Gum raylib - Themes Showcase  -  {index + 1}. {theme.Name}  (1-9 and - theme, F1/F2 screen)");
     }
 
     private static void RebuildScreen()
@@ -345,6 +354,40 @@ public static class Program
             colors.DarkShadow = new Color(0, 60, 30, 200);
             colors.GlowStrong = new Color(71, 246, 65, 170);
             colors.GlowMedium = new Color(71, 246, 65, 110);
+        }
+    }
+
+    private static void SetMainframeCustomized(bool customized)
+    {
+        var colors = MainframeStyling.ActiveStyle.Colors;
+        if (customized)
+        {
+            // Green phosphor. Every token is a shade of one hue, so all of them move together.
+            colors.Background = new Color(0, 14, 4);
+            colors.Surface1 = new Color(0, 20, 6);
+            colors.Surface2 = new Color(0, 36, 12);
+            colors.Border = new Color(18, 104, 42);
+            colors.BorderHover = new Color(36, 158, 70);
+            colors.Accent = new Color(74, 246, 120);
+            colors.AccentHover = new Color(180, 255, 200);
+            colors.AccentPressed = new Color(36, 158, 70);
+            colors.Text = new Color(74, 246, 120);
+            colors.InverseText = new Color(0, 20, 6);
+            colors.Muted = new Color(36, 158, 70);
+        }
+        else
+        {
+            colors.Background = new Color(18, 9, 0);
+            colors.Surface1 = new Color(26, 13, 0);
+            colors.Surface2 = new Color(42, 23, 0);
+            colors.Border = new Color(122, 77, 16);
+            colors.BorderHover = new Color(184, 122, 32);
+            colors.Accent = new Color(255, 178, 62);
+            colors.AccentHover = new Color(255, 224, 160);
+            colors.AccentPressed = new Color(184, 122, 32);
+            colors.Text = new Color(255, 178, 62);
+            colors.InverseText = new Color(26, 13, 0);
+            colors.Muted = new Color(184, 122, 32);
         }
     }
 

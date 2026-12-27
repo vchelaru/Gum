@@ -36,6 +36,7 @@
 		<ProjectReference Include="..\..\Themes\Gum.Themes.ForestGlade.Skia\Gum.Themes.ForestGlade.Skia.csproj" />
 		<ProjectReference Include="..\..\Themes\Gum.Themes.Bubblegum.Skia\Gum.Themes.Bubblegum.Skia.csproj" />
 		<ProjectReference Include="..\..\Themes\Gum.Themes.Hazard.Skia\Gum.Themes.Hazard.Skia.csproj" />
+		<ProjectReference Include="..\..\Themes\Gum.Themes.Mainframe.Skia\Gum.Themes.Mainframe.Skia.csproj" />
 		<ProjectReference Include="..\..\Themes\Gum.Themes.Meadow.Skia\Gum.Themes.Meadow.Skia.csproj" />
 		<ProjectReference Include="..\..\Themes\Gum.Themes.Neon.Skia\Gum.Themes.Neon.Skia.csproj" />
 		<ProjectReference Include="..\..\Themes\Gum.Themes.Retro95.Skia\Gum.Themes.Retro95.Skia.csproj" />

@@ -9,6 +9,7 @@ using DarkPro = Gum.Themes.DarkPro;
 using Editor = Gum.Themes.Editor;
 using ForestGlade = Gum.Themes.ForestGlade;
 using Hazard = Gum.Themes.Hazard;
+using Mainframe = Gum.Themes.Mainframe;
 using Meadow = Gum.Themes.Meadow;
 using Neon = Gum.Themes.Neon;
 using Retro95 = Gum.Themes.Retro95;
@@ -29,6 +30,7 @@ public class ProgressBarVisualTests
         yield return new object[] { "Editor", (Action)Editor.EditorTheme.ConfigureStyling, (Action)Editor.EditorTheme.RegisterVisuals, typeof(Editor.ProgressBarVisual) };
         yield return new object[] { "ForestGlade", (Action)ForestGlade.ForestGladeTheme.ConfigureStyling, (Action)ForestGlade.ForestGladeTheme.RegisterVisuals, typeof(ForestGlade.ProgressBarVisual) };
         yield return new object[] { "Hazard", (Action)Hazard.HazardTheme.ConfigureStyling, (Action)Hazard.HazardTheme.RegisterVisuals, typeof(Hazard.ProgressBarVisual) };
+        yield return new object[] { "Mainframe", (Action)Mainframe.MainframeTheme.ConfigureStyling, (Action)Mainframe.MainframeTheme.RegisterVisuals, typeof(Mainframe.ProgressBarVisual) };
         yield return new object[] { "Meadow", (Action)Meadow.MeadowTheme.ConfigureStyling, (Action)Meadow.MeadowTheme.RegisterVisuals, typeof(Meadow.ProgressBarVisual) };
         yield return new object[] { "Neon", (Action)Neon.NeonTheme.ConfigureStyling, (Action)Neon.NeonTheme.RegisterVisuals, typeof(Neon.ProgressBarVisual) };
         yield return new object[] { "Retro95", (Action)Retro95.Retro95Theme.ConfigureStyling, (Action)Retro95.Retro95Theme.RegisterVisuals, typeof(Retro95.ProgressBarVisual) };
@@ -42,6 +44,7 @@ public class ProgressBarVisualTests
         yield return new object[] { "Editor", (Action)Editor.EditorTheme.ConfigureStyling, (Action)Editor.EditorTheme.RegisterVisuals, "TrackBackground" };
         yield return new object[] { "ForestGlade", (Action)ForestGlade.ForestGladeTheme.ConfigureStyling, (Action)ForestGlade.ForestGladeTheme.RegisterVisuals, "ProgressBarTrack" };
         yield return new object[] { "Hazard", (Action)Hazard.HazardTheme.ConfigureStyling, (Action)Hazard.HazardTheme.RegisterVisuals, "ProgressBarTrack" };
+        yield return new object[] { "Mainframe", (Action)Mainframe.MainframeTheme.ConfigureStyling, (Action)Mainframe.MainframeTheme.RegisterVisuals, "ProgressBarTrack" };
         yield return new object[] { "Meadow", (Action)Meadow.MeadowTheme.ConfigureStyling, (Action)Meadow.MeadowTheme.RegisterVisuals, "ProgressBarTrack" };
         yield return new object[] { "Neon", (Action)Neon.NeonTheme.ConfigureStyling, (Action)Neon.NeonTheme.RegisterVisuals, "ProgressBarTrack" };
         yield return new object[] { "Retro95", (Action)Retro95.Retro95Theme.ConfigureStyling, (Action)Retro95.Retro95Theme.RegisterVisuals, "Retro95BevelFill" };

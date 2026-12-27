@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+
+    <PackageId>Gum.Themes.Mainframe.MonoGame</PackageId>
+    <Version>2026.5.11.1</Version>
+    <Authors>Gum Contributors</Authors>
+    <RepositoryUrl>https://github.com/vchelaru/Gum</RepositoryUrl>
+    <Description>An amber terminal theme for Gum UI. Provides styled visuals for Gum Forms controls in amber on near-black, with square corners, inverse-video selection and the Share Tech Mono typeface, drawn entirely with vector shapes, for MonoGame and Gum.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <NoWarn>1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="Content\Fonts\*-LICENSE.txt" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared platform shims: isolate the per-backend font-creator + shape-renderer wiring so
+         MainframeTheme stays platform-agnostic and source-shares cleanly into .Kni and .Raylib. -->
+    <Compile Include="..\Shared\ThemePlatform.cs" Link="ThemePlatform.cs" />
+    <Compile Include="..\Shared\ThemeTextStyles.cs" Link="ThemeTextStyles.cs" />
+    <Compile Include="..\Shared\ThemeShapePlatform.cs" Link="ThemeShapePlatform.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Every TTF in Content\Fonts is embedded; MainframeTheme names the one the theme uses. -->
+    <EmbeddedResource Include="Content\Fonts\*.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- KernSmith is a runtime dependency (MainframeTheme.Apply constructs
+         KernSmithFontCreator and calls RegisterFont). Flows transitively. -->
+    <ProjectReference Include="..\..\Integrations\KernSmith\KernSmith.MonoGameGum\KernSmith.MonoGameGum.csproj" PrivateAssets="contentfiles;analyzers;build;buildtransitive" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+    <ProjectReference Include="..\..\MonoGameGum\MonoGameGum.csproj" />
+    <ProjectReference Include="..\..\Runtimes\GumShapes\MonoGameGumShapes.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Lets Tests/Gum.Themes.Tests call the internal ConfigureStyling() directly to exercise
+         the 4-token guardrail sync without going through Apply(), which needs a real
+         GraphicsDevice for font wiring and can't run headlessly in a unit test. -->
+    <InternalsVisibleTo Include="Gum.Themes.Tests" />
+  </ItemGroup>
+</Project>
