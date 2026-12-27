@@ -127,7 +127,7 @@ public class TextBoxTapOpenedTextInputTests : BaseTestClass
     public async Task Removing_ShouldCloseTheTextBox_AndApplyNothing()
     {
         TextBox textBox = new TextBox { Text = "old" };
-        GumService.Default.Root.AddChild(textBox.Visual);
+        Gum.GumService.Default.Root.AddChild(textBox.Visual);
         Click(textBox, InputDevice.TouchScreen);
         _closeToken.IsCancellationRequested.ShouldBeFalse();
 
