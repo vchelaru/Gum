@@ -9,7 +9,7 @@ GumUI supports rendering vector shapes as visuals. The two primary shape runtime
 
 Each shape has a **fill** and an **outline (stroke)**. The fill is controlled by `FillColor` (and `IsFilled`); the outline is controlled by `StrokeColor`, `StrokeWidth`, and `StrokeWidthUnits`. On top of fill and outline, shapes can render a gradient, a drop shadow, and a dashed outline.
 
-A third shape, `ArcRuntime`, draws a stroked circular arc. It has no direct `CircleRuntime` / `RectangleRuntime` equivalent and remains a current, supported shape.
+A third shape, [`ArcRuntime`](arcruntime.md), draws a stroked circular arc. It has no direct `CircleRuntime` / `RectangleRuntime` equivalent and remains a current, supported shape.
 
 {% hint style="info" %}
 The fill + outline `CircleRuntime` / `RectangleRuntime` surface described on this page ships in the May 2026 release. Earlier releases used separate `ColoredCircleRuntime` and `RoundedRectangleRuntime` types (documented further down), which are now obsolete shims.
@@ -296,11 +296,11 @@ container.Children.Add(rectangle);
 **`ColoredCircleRuntime`, `RoundedRectangleRuntime`, `ColoredRectangleRuntime`, and `SolidRectangleRuntime` are obsolete shims being phased out.** Use `CircleRuntime` (for `ColoredCircleRuntime`) and `RectangleRuntime` (for the rectangle variants, with `CornerRadius` covering `RoundedRectangleRuntime`) instead. For the property mapping and the automated code fix, see [Migrating to 2026 May](../../gum-tool/upgrading/migrating-to-2026-may.md). `ArcRuntime` is **not** obsolete; it has no `CircleRuntime` / `RectangleRuntime` equivalent and remains the way to draw a circular arc.
 {% endhint %}
 
-The property tables below document the shared surface of the obsolete shims and `ArcRuntime`, which derive from `AposShapeRuntime`. They use older names that differ from the current shapes, for example `Color` (the solid fill) instead of `FillColor`, and per-axis `DropshadowBlurX` / `DropshadowBlurY` instead of the scalar `DropshadowBlur`. For the current `CircleRuntime` / `RectangleRuntime` surface, use the [CircleRuntime and RectangleRuntime](#circleruntime-and-rectangleruntime) tables above.
+The property tables below document the shared surface of the obsolete shims and `ArcRuntime`. They use older names that differ from the current shapes, for example `Color` (the solid fill) instead of `FillColor`, and per-axis `DropshadowBlurX` / `DropshadowBlurY` instead of the scalar `DropshadowBlur`. For the current `CircleRuntime` / `RectangleRuntime` surface, use the [CircleRuntime and RectangleRuntime](#circleruntime-and-rectangleruntime) tables above.
 
 ### Common Properties
 
-These properties are available on every shape that derives from `AposShapeRuntime` (the obsolete shims and `ArcRuntime`).
+These properties are available on the obsolete shims and `ArcRuntime`.
 
 #### Solid Color
 
@@ -361,7 +361,7 @@ By default shapes are filled. Setting `IsFilled` to `false` produces an outline 
 
 `ArcRuntime` draws a circular arc inscribed in the shape's `Width` × `Height` bounds. The arc starts at `StartAngle` and sweeps counter-clockwise by `SweepAngle` degrees. Unlike a filled circle, an arc is always stroked: `Thickness` controls how thick the arc is, and `IsEndRounded` controls whether its ends are rounded or flat.
 
-Defaults: `Width` = `Height` = 100, `StartAngle` = 0, `SweepAngle` = 90, `IsEndRounded` = `true`, `Color` = `White`.
+Defaults: `Width` = `Height` = 100, `StartAngle` = 0, `SweepAngle` = 90, `Thickness` = 10, `IsEndRounded` = `false`, `Color` = `White`.
 
 A `SweepAngle` of `360` draws the same pixels as a stroked `CircleRuntime` with the same bounds and a `StrokeWidth` equal to the arc's `Thickness`.
 

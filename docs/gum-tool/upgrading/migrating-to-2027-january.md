@@ -481,6 +481,32 @@ Visible = !(IsBusy && IsReady)
 
 This makes a row give the value C# gives. See [Variable References](../gum-elements/general-properties/variable-references.md).
 
+## Shapes
+
+### ArcRuntime No Longer Derives From AposShapeRuntime
+
+`ArcRuntime` moved from the `Gum.Shapes` package to the core Gum package on MonoGame and KNI, and it no longer derives from `AposShapeRuntime`, so a cast from one to the other no longer compiles.
+
+Update the core Gum package and `Gum.Shapes` to the same version together, and use `ArcRuntime` where the code used `AposShapeRuntime` for an arc.
+
+❌ Old:
+
+```csharp
+// Initialize
+var arc = (AposShapeRuntime)screen.GetGraphicalUiElementByName("ArcInstance");
+arc.Color = Color.Red;
+```
+
+✅ New:
+
+```csharp
+// Initialize
+var arc = (ArcRuntime)screen.GetGraphicalUiElementByName("ArcInstance");
+arc.Color = Color.Red;
+```
+
+This lets a game draw an [ArcRuntime](../../code/standard-visuals/arcruntime.md) without `Gum.Shapes`.
+
 ## Bundles
 
 ### Old .gumpkg Files No Longer Load

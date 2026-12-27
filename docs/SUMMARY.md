@@ -340,6 +340,7 @@
   * [Themes](code/styling/themes/README.md)
     * [Editor Theme](code/styling/themes/editor-theme.md)
 * [Standard Visuals](code/standard-visuals/README.md)
+  * [ArcRuntime](code/standard-visuals/arcruntime.md)
   * [CircleRuntime](code/standard-visuals/circleruntime.md)
   * [ColoredRectangleRuntime](code/standard-visuals/coloredrectangleruntime.md)
   * [ContainerRuntime](code/standard-visuals/containerruntime.md)

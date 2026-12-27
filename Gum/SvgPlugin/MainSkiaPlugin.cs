@@ -147,8 +147,8 @@ namespace SkiaPlugin
             switch (type)
             {
                 // Arc is intentionally NOT handled here: issue #2925 hands the Arc standard
-                // type to the Apos.Shapes-backed ArcRuntime registered by AposShapeRuntime
-                // (Runtimes/GumShapes/GueDeriving/AposShapeRuntime.cs) so the tool and MonoGame
+                // type to the core ArcRuntime registered by WireframeCanvasCore
+                // (InitializeDefaultTypeInstantiation) so the tool and MonoGame
                 // runtime stay on a single rendering path. The Skia Arc renderable class remains
                 // compiled but unwired by design (option A).
                 case "Canvas": return new SkiaTexturedRenderable(new RenderableCanvas());
