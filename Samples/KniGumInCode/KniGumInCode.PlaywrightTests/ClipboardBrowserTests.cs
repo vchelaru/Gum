@@ -140,6 +140,8 @@ public class ClipboardBrowserTests : IClassFixture<GumBrowserFixture>
         await page.Mouse.ClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
         await page.WaitForFunctionAsync("n => window.gumAutomation.focused() === n", name,
             new PageWaitForFunctionOptions { Timeout = 5000 });
+        // The press and release play out one per frame; text typed while the button is held gets selected.
+        await Task.Delay(500);
     }
 
     Task WaitForTextAsync(IPage page, string textBox, string expected) =>
