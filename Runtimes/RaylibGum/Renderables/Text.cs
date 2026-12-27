@@ -587,6 +587,29 @@ public class Text : IVisible, IRenderableIpso,
     private static Vector2 MeasureBlankedText(Font font, string text, float fontSize, float spacing) =>
         MeasureTextEx(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font), mapLineBreaks: true), fontSize, spacing);
 
+    /// <summary>
+    /// How much of a line's width its last character adds when that character is whitespace, 0 otherwise. A line is
+    /// centered or right-aligned without it, as MonoGame's <c>BitmapFont.MeasureString</c> does with
+    /// <see cref="HorizontalMeasurementStyle.TrimRight"/>: only one character is dropped, the letter spacing
+    /// before it stays, and a mandatory line break after it is skipped (#9970).
+    /// </summary>
+    private static float MeasureTrailingWhitespace(Font font, ReadOnlySpan<char> line, float fontSize)
+    {
+        int last = line.Length - 1;
+        if (last > 0 && MandatoryLineBreak.IsBreak(line[last]))
+        {
+            last--;
+        }
+        if (last < 0 || !char.IsWhiteSpace(line[last]) || MandatoryLineBreak.IsBreak(line[last]))
+        {
+            return 0;
+        }
+
+        // The constant keeps drawing an unchanged line free of allocations.
+        string whitespace = line[last] == ' ' ? " " : line[last].ToString();
+        return MeasureBlankedText(font, whitespace, fontSize, 0).X;
+    }
+
     private static void DrawBlankedText(Font font, string text, Vector2 position, Vector2 origin, float rotation,
         float fontSize, float spacing, Color tint) =>
         DrawTextPro(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font), mapLineBreaks: true), position, origin, rotation, fontSize, spacing, tint.WithContainerAlpha());
@@ -1304,14 +1327,22 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     // Plain lines are drawn from the display font at EffectiveFontScale (DrawPlainLine), so a position
-    // within a line is measured the same way, never with the pinned measurement font (#7675). The style
-    // is ignored, as in MeasureString: DrawPlainLine aligns a line on the same untrimmed measurement.
+    // within a line is measured the same way, never with the pinned measurement font (#7675). DrawPlainLine
+    // aligns a line on the TrimRight width.
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// <see cref="HorizontalMeasurementStyle.TrimRight"/> leaves out a last whitespace character. Any other last letter
+    /// counts its full advance in both styles.
+    /// </remarks>
     public float MeasureDrawnString(string value, HorizontalMeasurementStyle style)
     {
         Font drawnFont = Font;
-        return MeasureBlankedText(drawnFont, value, drawnFont.BaseSize * EffectiveFontScale, DrawnLetterSpacing).X;
+        float drawSize = drawnFont.BaseSize * EffectiveFontScale;
+        float width = MeasureBlankedText(drawnFont, value, drawSize, DrawnLetterSpacing).X;
+        return style == HorizontalMeasurementStyle.TrimRight
+            ? width - MeasureTrailingWhitespace(drawnFont, value.AsSpan(), drawSize)
+            : width;
     }
 
     /// <inheritdoc/>
@@ -1530,7 +1561,7 @@ public class Text : IVisible, IRenderableIpso,
 
             if (substrings == null || substrings.Count == 0)
             {
-                DrawPlainLine(fontValue, GetFirstLetters(line, lettersToDraw), linePosition, absoluteLeft, origin.Y);
+                DrawPlainLine(fontValue, line, lettersToDraw, linePosition, absoluteLeft, origin.Y);
             }
             else
             {
@@ -1732,9 +1763,10 @@ public class Text : IVisible, IRenderableIpso,
     }
 
     /// <summary>
-    /// Draws a single line with no inline styling, honoring horizontal alignment and pixel snapping.
+    /// Draws the first <paramref name="lettersToDraw"/> letters of a line with no inline styling, honoring horizontal
+    /// alignment and pixel snapping. The whole line is aligned, so its letters do not move during a reveal (#9973).
     /// </summary>
-    private void DrawPlainLine(Font fontValue, string line, Vector2 linePosition, float absoluteLeft, float originY)
+    private void DrawPlainLine(Font fontValue, string line, int lettersToDraw, Vector2 linePosition, float absoluteLeft, float originY)
     {
         var origin = new Vector2(0, originY);
         linePosition.X = absoluteLeft;
@@ -1742,13 +1774,14 @@ public class Text : IVisible, IRenderableIpso,
         if (HorizontalAlignment == HorizontalAlignment.Center)
         {
             linePosition.X += (this.Width ?? 32) / 2;
-            origin.X = MeasureBlankedText(fontValue, line, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing).X / 2;
+            origin.X = MeasureDrawnString(line, HorizontalMeasurementStyle.TrimRight) / 2;
         }
         else if (HorizontalAlignment == HorizontalAlignment.Right)
         {
             linePosition.X += this.Width ?? 32;
-            origin.X = MeasureBlankedText(fontValue, line, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing).X;
+            origin.X = MeasureDrawnString(line, HorizontalMeasurementStyle.TrimRight);
         }
+        line = GetFirstLetters(line, lettersToDraw);
 
         linePosition = SnapToPixelIfNeeded(linePosition);
         origin = SnapOriginIfNeeded(origin);
@@ -1927,23 +1960,26 @@ public class Text : IVisible, IRenderableIpso,
         }
         StyledRunDraw[] runs = _styledRunScratch;
         float totalWidth = 0;
+        float trailingWhitespace = 0;
         // The same metrics and scale as ResolveRunFont's LayoutScale, or oversampling would skew the baselines (#4365).
         float maxBaseline = PlacedBaseline * MeasurementFontScale;
 
         // Only the runs holding the first lettersToDraw letters of the line are drawn (the MaxLettersToShow
-        // reveal), the last of them cut short.
+        // reveal), the last of them cut short. The hidden ones still count toward the line's width and baseline,
+        // so the drawn letters are where the whole line has them (#9973).
         int runCount = 0;
         int lettersLeft = lettersToDraw;
         bool lineHasLetter = false;
 
-        for (int s = 0; s < substrings.Count && lettersLeft > 0; s++)
+        for (int s = 0; s < substrings.Count; s++)
         {
             var run = substrings[s];
             var runColor = Color;
             var resolvedFont = ResolveRunFont(run.Variables, _font, _oversampleCompensationScale);
-            var runText = GetFirstLetters(run.Substring, lettersLeft);
+            bool isHidden = lettersLeft <= 0;
+            bool isCutShort = !isHidden && lettersLeft < run.Substring.Length;
+            var runText = isHidden ? run.Substring : GetFirstLetters(run.Substring, lettersLeft);
             lettersLeft -= run.Substring.Length;
-            runCount++;
             // LetterSpacing at the run's own scale, inside the run (raylib's spacing argument) and before its
             // first letter when an earlier run on the line has one, as SumStyledRunWidths measures it.
             float runSpacing = LetterSpacing * resolvedFont.SpacingScale;
@@ -1951,6 +1987,24 @@ public class Text : IVisible, IRenderableIpso,
             float gapBefore = runHasLetter && lineHasLetter ? runSpacing : 0;
             lineHasLetter |= runHasLetter;
             totalWidth += gapBefore;
+            ref StyledRunDraw drawRun = ref runs[s];
+            drawRun.Font = resolvedFont.Font;
+            // A [Custom] scale or rotation changes only how the letter is drawn, so it sizes nothing here.
+            drawRun.DrawSize = resolvedFont.DrawSize;
+            drawRun.Scale = resolvedFont.LayoutScale;
+            SetRunLineMetrics(ref drawRun);
+            maxBaseline = System.Math.Max(maxBaseline, drawRun.BaselineFromTop);
+            if (isHidden)
+            {
+                // Not drawn, so its [Custom] functions are not called.
+                totalWidth += MeasureBlankedText(resolvedFont.Font, runText, drawRun.DrawSize, runSpacing).X;
+                if (!IsOnlyLineBreak(runText.AsSpan()))
+                {
+                    trailingWhitespace = MeasureTrailingWhitespace(resolvedFont.Font, runText.AsSpan(), drawRun.DrawSize);
+                }
+                continue;
+            }
+            runCount++;
             float xOffset = 0;
             float yOffset = 0;
             float rotationDegrees = 0;
@@ -2059,14 +2113,8 @@ public class Text : IVisible, IRenderableIpso,
             }
             BuiltInEffectRunObserver?.Invoke(runText, xOffset, yOffset, runColor);
 
-            ref StyledRunDraw drawRun = ref runs[s];
             drawRun.Color = runColor;
-            drawRun.Font = resolvedFont.Font;
-            // A [Custom] scale or rotation changes only how the letter is drawn, so it sizes nothing here.
-            drawRun.DrawSize = resolvedFont.DrawSize;
-            drawRun.Scale = resolvedFont.LayoutScale;
             drawRun.OutlineScale = resolvedFont.OutlineScale;
-            SetRunLineMetrics(ref drawRun);
             drawRun.Text = runText;
             drawRun.XOffset = xOffset;
             drawRun.YOffset = yOffset;
@@ -2078,10 +2126,18 @@ public class Text : IVisible, IRenderableIpso,
             drawRun.Spacing = runSpacing;
             drawRun.GapBefore = gapBefore;
             drawRun.Width = MeasureBlankedText(resolvedFont.Font, runText, drawRun.DrawSize, runSpacing).X;
-            totalWidth += drawRun.Width;
-            maxBaseline = System.Math.Max(maxBaseline, drawRun.BaselineFromTop);
+            string wholeRunText = isCutShort ? run.Substring : runText;
+            totalWidth += isCutShort
+                ? MeasureBlankedText(resolvedFont.Font, wholeRunText, drawRun.DrawSize, runSpacing).X
+                : drawRun.Width;
+            if (!IsOnlyLineBreak(wholeRunText.AsSpan()))
+            {
+                trailingWhitespace = MeasureTrailingWhitespace(resolvedFont.Font, wholeRunText.AsSpan(), drawRun.DrawSize);
+            }
         }
 
+        // The line is aligned on the same width SumStyledRunWidths gives hit testing for TrimRight.
+        totalWidth -= trailingWhitespace;
         float lineStartX = absoluteLeft;
         if (HorizontalAlignment == HorizontalAlignment.Center)
         {
@@ -2271,7 +2327,8 @@ public class Text : IVisible, IRenderableIpso,
 
         // The measurement font with no compensation (issue #4365), as the plain path measures: the live oversampled
         // font's hinting differs, so measuring with it would move line breaks with the zoom.
-        float lineWidthAtScale = SumStyledRunWidths(line, startOfLineIndex, isDrawnLine, EffectiveMeasurementFont, oversampleCompensationScale: 1f, out float maxRunScale);
+        float lineWidthAtScale = SumStyledRunWidths(line, startOfLineIndex, isDrawnLine, EffectiveMeasurementFont, oversampleCompensationScale: 1f,
+            HorizontalMeasurementStyle.Full, out float maxRunScale);
         if (baseScale <= 0)
         {
             return 0;
@@ -2300,9 +2357,11 @@ public class Text : IVisible, IRenderableIpso,
     /// layout scale. Layout passes the measurement font; hit testing passes the drawn font, so both follow
     /// the runs the way <see cref="DrawStyledLine"/> does (#8321).
     /// </summary>
-    private float SumStyledRunWidths(ReadOnlySpan<char> line, int startOfLineIndex, bool isDrawnLine, Font baseFont, float oversampleCompensationScale, out float maxRunScale)
+    private float SumStyledRunWidths(ReadOnlySpan<char> line, int startOfLineIndex, bool isDrawnLine, Font baseFont, float oversampleCompensationScale,
+        HorizontalMeasurementStyle style, out float maxRunScale)
     {
         maxRunScale = 0;
+        float trailingWhitespace = 0;
         float lineWidthAtScale = 0;
         bool lineHasLetter = false;
         StyledRunReader reader = _styledSubstringSplitter.ReadRuns(startOfLineIndex, line, InlineVariables, isDrawnLine);
@@ -2316,13 +2375,21 @@ public class Text : IVisible, IRenderableIpso,
             }
             lineHasLetter = true;
             lineWidthAtScale += MeasureBlankedText(resolvedFont.Font, reader.Run.ToString(), resolvedFont.DrawSize, runSpacing).X;
+            if (style == HorizontalMeasurementStyle.TrimRight && !IsOnlyLineBreak(reader.Run))
+            {
+                trailingWhitespace = MeasureTrailingWhitespace(resolvedFont.Font, reader.Run, resolvedFont.DrawSize);
+            }
             if (IsSizeRun(reader.Variables))
             {
                 maxRunScale = System.Math.Max(maxRunScale, resolvedFont.LayoutScale);
             }
         }
-        return lineWidthAtScale;
+        return lineWidthAtScale - trailingWhitespace;
     }
+
+    // A tag that closes right before a line break leaves the break in a run of its own, and the line still ends in
+    // the letter before it.
+    private static bool IsOnlyLineBreak(ReadOnlySpan<char> run) => run.Length == 1 && MandatoryLineBreak.IsBreak(run[0]);
 
     /// <summary>
     /// The width of <paramref name="value"/> as it is drawn, honoring the inline runs active over it from
@@ -2338,7 +2405,7 @@ public class Text : IVisible, IRenderableIpso,
             return MeasureDrawnString(value, style);
         }
 
-        return SumStyledRunWidths(value.AsSpan(), absoluteStartIndexInStrippedText, isDrawnLine: false, Font, _oversampleCompensationScale, out _);
+        return SumStyledRunWidths(value.AsSpan(), absoluteStartIndexInStrippedText, isDrawnLine: false, Font, _oversampleCompensationScale, style, out _);
     }
 
     /// <summary>

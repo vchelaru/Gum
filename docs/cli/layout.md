@@ -45,6 +45,7 @@ Texts that don't fit:
   Hint: 24 past the bottom of its box, over "OkButton", needs a height of 42
   Note: 21 past the bottom of its box, into free room, needs a height of 63
   Sign.Label: 40 past the right of "Sign", which needs a width of 200
+(A spill no larger than the empty space of a text's line is not listed.)
 ```
 
 Positions are in pixels from the canvas's top left corner. A rotated instance shows the box around it, and a `Polygon` the box around its points. Being outside is not an error, because it can be intended, so the exit code stays `0`.
@@ -58,7 +59,7 @@ A text is listed when:
 
 Texts inside component instances are included, such as `HealthBar.NameText`.
 
-These are not listed:
+These are not listed, with `--json` either:
 
 - A text that only wraps between words.
 - A line that passes its box by no more than the empty space at its bottom, which is common for a label in a low box.

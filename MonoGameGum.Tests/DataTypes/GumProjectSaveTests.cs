@@ -641,6 +641,7 @@ public class GumProjectSaveTests : BaseTestClass
     public void MigrateCircleRadiusToWidthHeight_ConvertsQualifiedRadius_ToWidthAndHeight()
     {
         var component = new ComponentSave { Name = "MyComponent" };
+        component.Instances.Add(new InstanceSave { Name = "CircleInstance", BaseType = "Circle" });
         var state = new Gum.DataTypes.Variables.StateSave { Name = "Default" };
         state.Variables.Add(new VariableSave { Name = "CircleInstance.Radius", Type = "float", Value = 20.0f, SetsValue = true });
         component.States.Add(state);
@@ -661,7 +662,7 @@ public class GumProjectSaveTests : BaseTestClass
     {
         // A component deriving from Circle can override Radius in its own default state with
         // an unqualified "Radius" variable.
-        var component = new ComponentSave { Name = "MyCircle" };
+        var component = new ComponentSave { Name = "MyCircle", BaseType = "Circle" };
         var state = new Gum.DataTypes.Variables.StateSave { Name = "Default" };
         state.Variables.Add(new VariableSave { Name = "Radius", Type = "float", Value = 8.0f, SetsValue = true });
         component.States.Add(state);
@@ -696,6 +697,124 @@ public class GumProjectSaveTests : BaseTestClass
         state.Variables.ShouldContain(v => v.Name == "CircleInstance.GradientOuterRadius");
         state.Variables.ShouldContain(v => v.Name == "RoundedInstance.CornerRadius");
         state.Variables.ShouldNotContain(v => v.Name.EndsWith(".Width"));
+    }
+
+    // Components: Dot is based on Circle and BigDot on Dot. Holder exposes its Circle's Radius and OuterHolder its
+    // Holder's, both as Radius. Card exposes a Rectangle's CornerRadius as Radius and BigCard is based on Card. Badge
+    // is based on Circle and has a custom variable Radius. Ring is based on Circle and exposes a CornerRadius as Radius.
+    // Loop contains itself and exposes that instance's Radius. Main has one instance of each, named like its type.
+    private static (GumProjectSave Project, ComponentSave Main) MakeProjectWithRadiusVariables()
+    {
+        GumProjectSave project = MakeProjectWithShapeStandards();
+
+        ComponentSave Add(string name, string baseType, string? instanceType = null, string? exposedVariable = null)
+        {
+            ComponentSave component = new ComponentSave { Name = name, BaseType = baseType };
+            Gum.DataTypes.Variables.StateSave state = new Gum.DataTypes.Variables.StateSave { Name = "Default" };
+            component.States.Add(state);
+            if (instanceType != null)
+            {
+                component.Instances.Add(new InstanceSave { Name = "Inner", BaseType = instanceType });
+                state.Variables.Add(new VariableSave { Name = "Inner." + exposedVariable, Type = "float", ExposedAsName = "Radius" });
+            }
+            project.Components.Add(component);
+            return component;
+        }
+
+        Add("Dot", "Circle");
+        Add("BigDot", "Dot");
+        Add("Holder", "Container", "Circle", "Radius");
+        Add("OuterHolder", "Container", "Holder", "Radius");
+        Add("Card", "Container", "Rectangle", "CornerRadius");
+        Add("BigCard", "Card");
+        Add("Badge", "Circle").DefaultState!.Variables.Add(
+            new VariableSave { Name = "Radius", Type = "float", Value = 3f, SetsValue = true, IsCustomVariable = true });
+        Add("Ring", "Circle", "Rectangle", "CornerRadius");
+        Add("Loop", "Container", "Loop", "Radius");
+        ComponentSave main = Add("Main", "Container");
+        foreach (string type in new[] { "Circle", "Rectangle", "Dot", "BigDot", "Holder", "OuterHolder", "Card", "BigCard", "Badge", "Ring", "Loop", "Deleted" })
+        {
+            main.Instances.Add(new InstanceSave { Name = type, BaseType = type });
+        }
+        return (project, main);
+    }
+
+    [Theory]
+    [InlineData("Circle.Radius", true)]
+    [InlineData("Dot.Radius", true)]
+    [InlineData("BigDot.Radius", true)]
+    [InlineData("Holder.Radius", true)]
+    [InlineData("OuterHolder.Radius", true)]
+    [InlineData("Holder.Inner.Radius", true)]
+    [InlineData("Rectangle.Radius", false)]
+    [InlineData("Card.Radius", false)]
+    [InlineData("BigCard.Radius", false)]
+    [InlineData("Badge.Radius", false)]
+    [InlineData("Ring.Radius", false)]
+    [InlineData("Loop.Radius", false)]
+    [InlineData("Deleted.Radius", false)]
+    [InlineData("Radius", false)]
+    public void MigrateCircleRadiusToWidthHeight_ConvertsOnlyACirclesRadius(string variableName, bool isConverted)
+    {
+        foreach (bool isInCategory in new[] { false, true })
+        {
+            (GumProjectSave project, ComponentSave main) = MakeProjectWithRadiusVariables();
+            Gum.DataTypes.Variables.StateSave state = main.DefaultState!;
+            if (isInCategory)
+            {
+                state = new Gum.DataTypes.Variables.StateSave { Name = "Big" };
+                StateSaveCategory category = new StateSaveCategory { Name = "Sizes" };
+                category.States.Add(state);
+                main.Categories.Add(category);
+            }
+            string prefix = variableName.Substring(0, variableName.Length - "Radius".Length);
+            state.Variables.Add(new VariableSave { Name = prefix + "Width", Type = "float", Value = 80f, SetsValue = true });
+            state.Variables.Add(new VariableSave { Name = variableName, Type = "float", Value = 7f, SetsValue = true });
+
+            project.MigrateCircleRadiusToWidthHeight().ShouldBe(isConverted);
+
+            string[] expected = isConverted
+                ? new[] { $"{prefix}Height=14", $"{prefix}Width=14" }
+                : new[] { $"{variableName}=7", $"{prefix}Width=80" };
+            state.Variables.Select(item => $"{item.Name}={item.Value}").ShouldBe(expected, ignoreOrder: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("Dot", true)]
+    [InlineData("BigDot", true)]
+    [InlineData("Card", false)]
+    [InlineData("Badge", false)]
+    [InlineData("Ring", false)]
+    public void MigrateCircleRadiusToWidthHeight_ConvertsAComponentsOwnRadius_OnlyWhenItIsTheCirclesOwn(string componentName, bool isConverted)
+    {
+        (GumProjectSave project, _) = MakeProjectWithRadiusVariables();
+        ComponentSave component = project.Components.Single(item => item.Name == componentName);
+        Gum.DataTypes.Variables.StateSave state = new Gum.DataTypes.Variables.StateSave { Name = "Big" };
+        StateSaveCategory category = new StateSaveCategory { Name = "Sizes" };
+        category.States.Add(state);
+        component.Categories.Add(category);
+        state.Variables.Add(new VariableSave { Name = "Radius", Type = "float", Value = 7f, SetsValue = true });
+
+        project.MigrateCircleRadiusToWidthHeight().ShouldBe(isConverted);
+
+        state.Variables.Select(item => $"{item.Name}={item.Value}").ShouldBe(
+            isConverted ? new[] { "Width=14", "Height=14" } : new[] { "Radius=7" }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void MigrateCircleRadiusToWidthHeight_ConvertsAnInstancesExposedRadius_WhenTheComponentHasAValueToo()
+    {
+        (GumProjectSave project, ComponentSave main) = MakeProjectWithRadiusVariables();
+        VariableSave exposed = project.Components.Single(item => item.Name == "Holder").DefaultState!.Variables.Single();
+        exposed.Value = 10f;
+        main.DefaultState!.Variables.Add(new VariableSave { Name = "Holder.Radius", Type = "float", Value = 7f, SetsValue = true });
+
+        // The order the elements are converted in must not matter, so Main comes last here.
+        project.Components.IndexOf(main).ShouldBe(project.Components.Count - 1);
+        project.MigrateCircleRadiusToWidthHeight();
+
+        main.DefaultState!.Variables.Select(item => $"{item.Name}={item.Value}").ShouldBe(new[] { "Holder.Width=14", "Holder.Height=14" });
     }
 
     [Fact]
@@ -807,6 +926,34 @@ public class GumProjectSaveTests : BaseTestClass
 
         changed.ShouldBeFalse();
         state.Variables.ShouldContain(v => v.Name == "ArcInstance.Red1");
+    }
+
+    // Frame is based on Rectangle, so only its own Red1 is the old gradient start.
+    [Fact]
+    public void StripCircleRectangleGradientColor1_LeavesCustomAndExposedVariables_Untouched()
+    {
+        GumProjectSave project = MakeProjectWithShapeStandards();
+        ComponentSave frame = new ComponentSave { Name = "Frame", BaseType = "Rectangle" };
+        frame.Instances.Add(new InstanceSave { Name = "ArcInstance", BaseType = "Arc" });
+        Gum.DataTypes.Variables.StateSave frameState = new Gum.DataTypes.Variables.StateSave { Name = "Default" };
+        frameState.Variables.Add(new VariableSave { Name = "ArcInstance.Red1", Type = "int", Value = 10, ExposedAsName = "Red1", SetsValue = true });
+        frameState.Variables.Add(new VariableSave { Name = "Blue1", Type = "int", Value = 20, IsCustomVariable = true, SetsValue = true });
+        frame.States.Add(frameState);
+        project.Components.Add(frame);
+        ScreenSave screen = new ScreenSave { Name = "Main" };
+        screen.Instances.Add(new InstanceSave { Name = "FrameInstance", BaseType = "Frame" });
+        Gum.DataTypes.Variables.StateSave state = new Gum.DataTypes.Variables.StateSave { Name = "Default" };
+        state.Variables.Add(new VariableSave { Name = "FrameInstance.Red1", Type = "int", Value = 30, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "FrameInstance.Blue1", Type = "int", Value = 40, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "FrameInstance.Green1", Type = "int", Value = 50, SetsValue = true });
+        screen.States.Add(state);
+        project.Screens.Add(screen);
+        Gum.Managers.ObjectFinder.Self.GumProjectSave = project;
+
+        project.StripCircleRectangleGradientColor1();
+
+        frameState.Variables.Select(item => item.Name).ShouldBe(new[] { "ArcInstance.Red1", "Blue1" });
+        state.Variables.Select(item => item.Name).ShouldBe(new[] { "FrameInstance.Red1", "FrameInstance.Blue1" });
     }
 
     [Fact]

@@ -8,7 +8,7 @@ Loads a Gum project and reports all errors, including malformed XML in element f
 
 ## Options
 
-- `<project.gumj>` — Path to the `.gumj` or `.gumx` project file. An element file (such as `.gucj` or `.gusx`) is rejected with exit code 2 and a message naming the project file.
+- `<project.gumj>` — Path to the `.gumj` or `.gumx` project file. An element file (such as `.gucj` or `.gusx`) is rejected with exit code 2.
 - `--json` — Output errors as a JSON array instead of human-readable text
 - `--warn-missing-textures` — Also warn about visible Sprites and NineSlices with no `Source File` ([GUM0050](../gum-tool/project-files/README.md#visible-sprite-or-nineslice-with-no-texture-gum0050)). Off by default, since textures are often assigned in code.
 
