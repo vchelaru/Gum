@@ -252,6 +252,12 @@ A `TextBox` with `TextWrapping` or `AcceptsReturn` set changes the same way if i
 
 To get the old size back, right-click the variable on the scroll bar and select **Make Default**.
 
+### Exposed Forms Properties Are in Generated Code
+
+A component that exposes a property of a Forms control inside it, such as the `Orientation` of a `ScrollBar`, now gets that property in its generated class. Before, generated code left it out, and with **Fully In Code** the values set for it were lost.
+
+If you wrote a property with the same name in the component's custom code file, delete it after generating code again, or rename the exposed variable if your property does more than pass the value on.
+
 ### Typed Characters on FNA Need a Focused Text Control
 
 On FNA, Gum now turns on text input when a `TextBox` or `PasswordBox` gets focus and turns it off when it loses focus, so an on-screen keyboard no longer opens with nothing to type into. Before, it was on from startup.
