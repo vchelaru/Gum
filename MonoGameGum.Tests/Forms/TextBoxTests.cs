@@ -1037,6 +1037,20 @@ public class TextBoxTests : BaseTestClass
     }
 
     [Fact]
+    public void HandleCharEntered_ShouldKeepTheCaretInFrontOfTheSameText_WhenTextChangedFiltersTheCharacterOut()
+    {
+        TextBox textBox = new() { Text = "ABCD" };
+        textBox.TextChanged += (_, _) => textBox.Text = textBox.Text?.Replace("9", "");
+        textBox.CaretIndex = 2;
+
+        textBox.HandleCharEntered('9');
+        textBox.HandleCharEntered('x');
+
+        textBox.Text.ShouldBe("ABxCD");
+        textBox.CaretIndex.ShouldBe(3);
+    }
+
+    [Fact]
     public void TextChangedByUi_ShouldNotRaise_WhenPreviewTextInputHandled()
     {
         TextBox textBox = new();

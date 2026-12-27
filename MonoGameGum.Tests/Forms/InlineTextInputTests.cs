@@ -1,10 +1,13 @@
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Input;
 using Gum.Wireframe;
 using Moq;
 using RenderingLibrary;
 using Shouldly;
 using System.Collections.Generic;
+using System.Numerics;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -64,6 +67,23 @@ public class InlineTextInputTests : BaseTestClass
     }
 
     [Fact]
+    public void GetPointerBounds_ShouldUndoTheCursorTransforms()
+    {
+        ContainerRuntime visual = new ContainerRuntime { X = 30, Y = 40, Width = 100, Height = 20 };
+        visual.HitTestTransformMatrix = Matrix3x2.CreateScale(0.5f);
+        // The UI is drawn at twice its size, 10 pixels from the left.
+        Matrix3x2 cursorTransform = Matrix3x2.CreateTranslation(-10, 0);
+
+        (float left, float top, float width, float height) =
+            InlineTextInput.GetPointerBounds(visual, new Camera(), cursorTransform);
+
+        left.ShouldBe(70);
+        top.ShouldBe(80);
+        width.ShouldBe(200);
+        height.ShouldBe(40);
+    }
+
+    [Fact]
     public void HandleLostFocus_ShouldOpenAFieldForTheNextTextBox_AndCloseForAnythingElse()
     {
         TextBox first = Open(new TextBox());
@@ -77,6 +97,26 @@ public class InlineTextInputTests : BaseTestClass
         second.IsFocused = false;
         _fields[1].IsRemoved.ShouldBeTrue();
         first.IsFocused.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void LineBreaks_ShouldStayAsTheGameSetThem_WhenTheFieldEditsAroundThem()
+    {
+        TextBox textBox = Open(new TextBox { AcceptsReturn = true, Text = "one\r\ntwo\r\nsix" });
+        FakeField field = _fields[0];
+        field.State.Text.ShouldBe("one\ntwo\nsix");
+
+        // The caret goes after "tw", then "X" is typed there.
+        field.State = new InlineTextState("one\ntwo\nsix", 6, 6, IsBackward: false);
+        Sync(field, textBox);
+        textBox.Text.ShouldBe("one\r\ntwo\r\nsix");
+        textBox.CaretIndex.ShouldBe(7);
+        field.State = new InlineTextState("one\ntwXo\nsix", 7, 7, IsBackward: false);
+        Sync(field, textBox);
+
+        textBox.Text.ShouldBe("one\r\ntwXo\r\nsix");
+        textBox.CaretIndex.ShouldBe(8);
+        field.State.ShouldBe(new InlineTextState("one\ntwXo\nsix", 7, 7, IsBackward: false));
     }
 
     [Fact]
@@ -109,6 +149,67 @@ public class InlineTextInputTests : BaseTestClass
         _fields[0].State.Text.ShouldBe("ab");
     }
 
+    [Fact]
+    public void Typing_ShouldKeepTheCaretInFrontOfTheSameText_WhenTheGameFiltersDigitsOut()
+    {
+        TextBox textBox = Open(new TextBox { Text = "ABCD" });
+        textBox.TextChanged += (_, _) => textBox.Text = Regex.Replace(textBox.Text ?? "", "[0-9]", "");
+
+        _fields[0].State = new InlineTextState("ABx9yCD", 5, 5, IsBackward: false);
+        Sync(_fields[0], textBox);
+
+        textBox.Text.ShouldBe("ABxyCD");
+        textBox.CaretIndex.ShouldBe(4);
+        _fields[0].State.ShouldBe(new InlineTextState("ABxyCD", 4, 4, IsBackward: false));
+    }
+
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(60, 0, false)]
+    [InlineData(0, 60, false)]
+    public void TouchTap_ShouldOpenAField_AndADragShouldNot(int moveX, int moveY, bool shouldOpen)
+    {
+        TextBox textBox = new TextBox { X = 20, Y = 20, Width = 200, Height = 200 };
+        ShowOnScreen(textBox);
+        Cursor cursor = new Cursor(null);
+        BrowserTextTap tap = new BrowserTextTap(_input);
+
+        tap.HandleTouchDown(cursor, 50, 50);
+        tap.HandleTouchUp(cursor, 50 + moveX, 50 + moveY);
+
+        _fields.Count.ShouldBe(shouldOpen ? 1 : 0);
+        textBox.IsFocused.ShouldBe(shouldOpen);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TouchTap_ShouldNotOpenAField_WhenReadOnlyOrTurnedOff(bool isReadOnly)
+    {
+        TextBox textBox = new TextBox { X = 20, Y = 20, Width = 200, Height = 200 };
+        textBox.IsReadOnly = isReadOnly;
+        if (!isReadOnly)
+        {
+            textBox.ShowNativeKeyboardOnFocus = false;
+        }
+        ShowOnScreen(textBox);
+        Cursor cursor = new Cursor(null);
+        BrowserTextTap tap = new BrowserTextTap(_input);
+
+        tap.HandleTouchDown(cursor, 50, 50);
+        tap.HandleTouchUp(cursor, 50, 50);
+
+        _fields.ShouldBeEmpty();
+    }
+
+    // The tap looks for the control in what the last update showed.
+    private static void ShowOnScreen(TextBox textBox)
+    {
+        GraphicalUiElement root = Gum.GumService.Default.Root;
+        root.AddChild(textBox.Visual);
+        Gum.Forms.FormsUtilities.Update(null, new Microsoft.Xna.Framework.GameTime(), root);
+    }
+
     private TextBox Open(TextBox textBox)
     {
         _input.Open(textBox);
@@ -119,6 +220,12 @@ public class InlineTextInputTests : BaseTestClass
     private void Type(FakeField field, TextBox textBox, string text)
     {
         field.State = new InlineTextState(text, text.Length, text.Length, IsBackward: false);
+        Sync(field, textBox);
+    }
+
+    // One frame after the player changed the field.
+    private void Sync(FakeField field, TextBox textBox)
+    {
         field.IsChanged = true;
         _input.CopyToControl(textBox);
         _input.CopyToField(textBox);

@@ -89,6 +89,7 @@ internal sealed partial class BrowserTextField : IInlineTextField
     readonly InlineTextInput _owner;
     readonly JSObject _field;
     readonly JSObject _style;
+    readonly TextBoxBase _control;
     readonly bool _isMultiLine;
     bool _isChanged;
     bool _isRemoved;
@@ -107,6 +108,7 @@ internal sealed partial class BrowserTextField : IInlineTextField
     BrowserTextField(InlineTextInput owner, TextBoxBase control, InlineTextState state)
     {
         _owner = owner;
+        _control = control;
         _isMultiLine = control.IsInlineTextMultiLine;
         // An input element drops line breaks, which a single-line control can still hold.
         bool isTextArea = !control.IsInlineTextPassword && (_isMultiLine || state.Text.Contains('\n'));
@@ -177,7 +179,7 @@ internal sealed partial class BrowserTextField : IInlineTextField
     {
         // Not disposed: see SharedProxyNote in BrowserInputEvents.
         JSObject? canvas = BrowserInputEvents.FindGameCanvas();
-        if (canvas == null || visual.EffectiveManagers is not SystemManagers { Renderer.GraphicsDevice: { } device } managers)
+        if (canvas == null || visual.EffectiveManagers is not { } managers || FrameworkElement.MainCursor is not { } cursor)
         {
             return;
         }
@@ -186,13 +188,13 @@ internal sealed partial class BrowserTextField : IInlineTextField
         // Canvas pixels to CSS pixels.
         double scaleX = rect.GetPropertyAsDouble("width") / Math.Max(1, canvas.GetPropertyAsInt32("width"));
         double scaleY = rect.GetPropertyAsDouble("height") / Math.Max(1, canvas.GetPropertyAsInt32("height"));
-        var camera = managers.Renderer.Camera;
-        var viewport = device.Viewport;
+        (float Left, float Top, float Width, float Height) bounds =
+            InlineTextInput.GetPointerBounds(visual, managers.Renderer.Camera, cursor.TransformMatrix);
         (double Left, double Top, double Width, double Height) place = (
-            rect.GetPropertyAsDouble("left") + ((visual.AbsoluteLeft - camera.X) * camera.Zoom + viewport.X) * scaleX,
-            rect.GetPropertyAsDouble("top") + ((visual.AbsoluteTop - camera.Y) * camera.Zoom + viewport.Y) * scaleY,
-            visual.AbsoluteWidth * camera.Zoom * scaleX,
-            visual.AbsoluteHeight * camera.Zoom * scaleY);
+            rect.GetPropertyAsDouble("left") + bounds.Left * scaleX,
+            rect.GetPropertyAsDouble("top") + bounds.Top * scaleY,
+            bounds.Width * scaleX,
+            bounds.Height * scaleY);
         if (place != _place)
         {
             _place = place;
@@ -239,19 +241,32 @@ internal sealed partial class BrowserTextField : IInlineTextField
     {
         StopPropagation(keyEvent);
         int keyCode = keyEvent.GetPropertyAsInt32("keyCode");
-        bool isForGame = keyCode is TabKeyCode or EscapeKeyCode or UpKeyCode or DownKeyCode or ShiftKeyCode ||
+        bool isForGame = keyCode is TabKeyCode or EscapeKeyCode or UpKeyCode or DownKeyCode ||
             (keyCode == EnterKeyCode && !_isMultiLine);
         if (!isForGame || keyEvent.GetPropertyAsBoolean("isComposing"))
         {
             return;
         }
 
-        if (keyCode != ShiftKeyCode)
+        PreventDefault(keyEvent);
+        if (keyCode == TabKeyCode && _control.AcceptsTab)
         {
-            PreventDefault(keyEvent);
+            Insert("\t");
+            return;
         }
-        BrowserInputEvents.Default.RaiseKeyDown(keyCode, keyEvent.GetPropertyAsInt32("location"), "CANVAS",
-            keyEvent.GetPropertyAsBoolean("repeat"));
+
+        bool isShiftDown = keyEvent.GetPropertyAsBoolean("shiftKey");
+        if (isShiftDown)
+        {
+            RaiseKey(ShiftKeyCode, isDown: true);
+        }
+        // The engine does not see the key held while the field has focus, so every keydown, a repeat too, is a whole press.
+        RaiseKey(keyCode, isDown: true);
+        RaiseKey(keyCode, isDown: false);
+        if (isShiftDown)
+        {
+            RaiseKey(ShiftKeyCode, isDown: false);
+        }
     }
 
     Action<JSObject> Listener(Action<JSObject> handle) => browserEvent =>
@@ -305,6 +320,30 @@ internal sealed partial class BrowserTextField : IInlineTextField
 
     static void SetSelectionRange(JSObject field, int start, int end, string direction) =>
         ReflectApply(field.GetPropertyAsJSObject("setSelectionRange")!, field, new object[] { start, end, direction });
+
+    static void RaiseKey(int keyCode, bool isDown)
+    {
+        const int standardLocation = 0;
+        const string gameElement = "CANVAS";
+        if (isDown)
+        {
+            BrowserInputEvents.Default.RaiseKeyDown(keyCode, standardLocation, gameElement);
+        }
+        else
+        {
+            BrowserInputEvents.Default.RaiseKeyUp(keyCode, standardLocation, gameElement);
+        }
+    }
+
+    // Replaces the selection, with the caret after the text.
+    void Insert(string text)
+    {
+        ReflectApply(_field.GetPropertyAsJSObject("setRangeText")!, _field, new object[]
+        {
+            text, _field.GetPropertyAsInt32("selectionStart"), _field.GetPropertyAsInt32("selectionEnd"), "end"
+        });
+        _isChanged = true;
+    }
 
     [JSImport("globalThis.Object.is")]
     private static partial bool IsSameObject(JSObject first, JSObject second);

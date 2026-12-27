@@ -1,6 +1,8 @@
 using Gum.Forms.Controls;
 using Gum.Wireframe;
+using RenderingLibrary;
 using System;
+using System.Numerics;
 using System.Threading.Tasks;
 
 namespace Gum.Input;
@@ -152,6 +154,31 @@ internal sealed class InlineTextInput : INativeTextInput
         _field = null;
         _control = null;
         field?.Remove();
+    }
+
+    /// <summary>
+    /// Where a visual is in the units of the mouse and touch position the cursor was given: the inverse of what
+    /// hit-testing does, except for a <c>Cursor.PositionMapper</c>, which has no inverse.
+    /// </summary>
+    internal static (float Left, float Top, float Width, float Height) GetPointerBounds(GraphicalUiElement visual,
+        Camera camera, Matrix3x2 cursorTransform)
+    {
+        Matrix3x2 pointerToScreen = cursorTransform * (visual.EffectiveHitTestTransformMatrix ?? Matrix3x2.Identity);
+        if (!Matrix3x2.Invert(pointerToScreen, out Matrix3x2 screenToPointer))
+        {
+            screenToPointer = Matrix3x2.Identity;
+        }
+
+        WorldToScreenTransform worldToScreen =
+            camera.GetWorldToScreenTransform(((GraphicalUiElement)visual.GetTopParent()).Layer);
+        worldToScreen.Transform(visual.AbsoluteLeft, visual.AbsoluteTop, out float left, out float top);
+        worldToScreen.Transform(visual.AbsoluteLeft + visual.AbsoluteWidth, visual.AbsoluteTop + visual.AbsoluteHeight,
+            out float right, out float bottom);
+        Vector2 first = Vector2.Transform(new Vector2(left, top), screenToPointer);
+        Vector2 second = Vector2.Transform(new Vector2(right, bottom), screenToPointer);
+        Vector2 topLeft = Vector2.Min(first, second);
+        Vector2 size = Vector2.Max(first, second) - topLeft;
+        return (topLeft.X, topLeft.Y, size.X, size.Y);
     }
 
     // Text controls type through the field instead of a dialog.

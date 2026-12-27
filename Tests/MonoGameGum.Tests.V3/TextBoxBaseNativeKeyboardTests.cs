@@ -192,6 +192,28 @@ public class TextBoxBaseNativeKeyboardTests
     }
 
     [Fact]
+    public void TryShowNativeKeyboard_WhenTheDialogFailsToOpen_DoesNotThrow_AndTriesAgainNextTime()
+    {
+        StubNativeTextInput stubInput = new StubNativeTextInput { Failure = new System.InvalidOperationException() };
+        IGumService? prior = IGumService.Default;
+        IGumService.Default = new StubGumService { NativeTextInput = stubInput };
+        try
+        {
+            TextBox textBox = new TextBox();
+            textBox.ShowNativeKeyboardOnFocus = true;
+
+            Should.NotThrow(() => textBox.TryShowNativeKeyboard());
+            Should.NotThrow(() => textBox.TryShowNativeKeyboard());
+
+            stubInput.CallCount.ShouldBe(2);
+        }
+        finally
+        {
+            IGumService.Default = prior;
+        }
+    }
+
+    [Fact]
     public void TryShowNativeKeyboard_WhenNativeTextInputNotRegistered_IsNoOp()
     {
         StubGumService stubService = new StubGumService { NativeTextInput = null };
@@ -235,6 +257,7 @@ public class TextBoxBaseNativeKeyboardTests
     private class StubNativeTextInput : INativeTextInput
     {
         public int CallCount { get; private set; }
+        public System.Exception? Failure { get; set; }
         public string? LastTitle { get; private set; }
         public string? LastDescription { get; private set; }
         public string? LastInitialText { get; private set; }
@@ -243,6 +266,10 @@ public class TextBoxBaseNativeKeyboardTests
         public Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword)
         {
             CallCount++;
+            if (Failure != null)
+            {
+                throw Failure;
+            }
             LastTitle = title;
             LastDescription = description;
             LastInitialText = initialText;

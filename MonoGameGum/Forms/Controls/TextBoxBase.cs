@@ -2131,6 +2131,20 @@ public abstract class TextBoxBase :
 #endif
     }
 
+    // When a TextChanged handler took characters out of what was just typed, the caret stays in front of the same text.
+    private protected void KeepCaretAfterFilteredEdit(string editedText, int editedCaret)
+    {
+        string text = NativeKeyboardInitialText;
+        int removed = editedText.Length - text.Length;
+        // Another caret position means the handler placed the caret itself.
+        if (removed > 0 && removed <= editedCaret &&
+            caretIndex == System.Math.Min(editedCaret, text.Length) &&
+            text.EndsWith(editedText.Substring(editedCaret), StringComparison.Ordinal))
+        {
+            caretIndex = editedCaret - removed;
+        }
+    }
+
 #if !FRB
     /// <summary>Whether a tap may open an <see cref="InlineTextInput"/> field for this control.</summary>
     internal bool CanOpenInlineTextInput => _showNativeKeyboardOnFocus != false && !IsReadOnly && IsEnabled;
@@ -2142,50 +2156,75 @@ public abstract class TextBoxBase :
     private static InlineTextInput? InlineTextInput =>
         global::RenderingLibrary.IGumService.Default?.NativeTextInput as InlineTextInput;
 
-    /// <summary>This control's real text (not a password's mask), selection and caret.</summary>
-    internal InlineTextState InlineText => selectionLength > 0
-        ? new InlineTextState(NativeKeyboardInitialText, selectionStart, selectionStart + selectionLength,
-            IsBackward: caretIndex == selectionStart)
-        : new InlineTextState(NativeKeyboardInitialText, caretIndex, caretIndex, IsBackward: false);
+    /// <summary>
+    /// This control's real text (not a password's mask), selection and caret. Every line break is a "\n", as in the
+    /// platform's field.
+    /// </summary>
+    internal InlineTextState InlineText
+    {
+        get
+        {
+            string text = NativeKeyboardInitialText;
+            string fieldText = ToInlineLineBreaks(text);
+            int caret = TextToWrappedIndex(text, caretIndex);
+            return selectionLength > 0
+                ? new InlineTextState(fieldText, TextToWrappedIndex(text, selectionStart),
+                    TextToWrappedIndex(text, selectionStart + selectionLength), IsBackward: caretIndex == selectionStart)
+                : new InlineTextState(fieldText, caret, caret, IsBackward: false);
+        }
+    }
+
+    private static string ToInlineLineBreaks(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
     /// <summary>Takes over what the player typed or selected in the platform's field.</summary>
     internal void ApplyInlineText(InlineTextState state)
     {
-        int caret = state.IsBackward ? state.Start : state.End;
-        string oldText = NativeKeyboardInitialText;
-        if (state.Text != oldText)
+        string text = NativeKeyboardInitialText;
+        string oldFieldText = ToInlineLineBreaks(text);
+        if (state.Text != oldFieldText)
         {
-            string inserted = GetInsertedText(oldText, state.Text);
+            (int start, int oldEnd, string inserted) = GetChange(oldFieldText, state.Text);
             if (inserted.Length > 0 && !AcceptsInlineInsertion(inserted))
             {
                 return;
             }
 
+            // Only the changed part is replaced, so the "\r\n" line breaks around it stay.
+            text = text.Substring(0, WrappedToTextIndex(text, start)) + inserted +
+                text.Substring(WrappedToTextIndex(text, oldEnd));
+            if (MaxLength is int maxLength && text.Length > maxLength)
+            {
+                text = text.Substring(0, GetTruncatedLength(text, maxLength));
+            }
             int caretBefore = caretIndex;
             // Set before the text, as typing does, so the text events are raised with the new caret.
+            int caret = System.Math.Min(WrappedToTextIndex(text, state.IsBackward ? state.Start : state.End), text.Length);
             caretIndex = caret;
-            SetTextFromNativeKeyboardInput(state.Text);
+            SetTextFromNativeKeyboardInput(text);
+            KeepCaretAfterFilteredEdit(text, caret);
             RefreshCaretAfterEdit();
             if (caretIndex != caretBefore)
             {
                 RaiseCaretIndexChanged();
             }
-            if (NativeKeyboardInitialText != state.Text)
+            if (ToInlineLineBreaks(NativeKeyboardInitialText) != state.Text)
             {
                 // MaxLength or the game changed the text, so the field's positions are not this text's.
                 return;
             }
         }
 
-        CaretIndex = caret;
-        SetSelectionRange(state.Start, state.End - state.Start);
+        int selectionStartInText = WrappedToTextIndex(text, state.Start);
+        int selectionEndInText = WrappedToTextIndex(text, state.End);
+        CaretIndex = state.IsBackward ? selectionStartInText : selectionEndInText;
+        SetSelectionRange(selectionStartInText, selectionEndInText - selectionStartInText);
     }
 
     // Whether PreviewTextInput lets this text in.
     private protected virtual bool AcceptsInlineInsertion(string inserted) => true;
 
-    // What replaced the changed middle of the old text.
-    private static string GetInsertedText(string oldText, string newText)
+    // The part of the old text that was replaced, and what replaced it.
+    private static (int Start, int OldEnd, string Inserted) GetChange(string oldText, string newText)
     {
         int shorter = System.Math.Min(oldText.Length, newText.Length);
         int start = 0;
@@ -2198,7 +2237,7 @@ public abstract class TextBoxBase :
         {
             end++;
         }
-        return newText.Substring(start, newText.Length - end - start);
+        return (start, oldText.Length - end, newText.Substring(start, newText.Length - end - start));
     }
 
     private void ShowNativeTextInput()

@@ -214,6 +214,16 @@ public class KniGumInCodeGame : Game
             comboBox.Items.Add("Option " + (i + 1));
         }
 
+        PasswordBox passwordBox = new PasswordBox { Name = "PasswordBox", X = 410, Y = 240, Width = 200, MaxLength = 6 };
+        passwordBox.AddToRoot();
+
+        // In the lower half, which a phone's keyboard covers.
+        TextBox multiLineTextBox = new TextBox
+        {
+            Name = "MultiLineTextBox", X = 410, Y = 380, Width = 200, Height = 80,
+            AcceptsReturn = true, AcceptsTab = true, TextWrapping = Gum.Forms.TextWrapping.Wrap,
+        };
+        multiLineTextBox.AddToRoot();
     }
 
     private void CreateVisualsStack()
