@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Gum.Avalonia.Diagnostics;
 using Shouldly;
 
@@ -9,11 +10,16 @@ namespace Gum.Avalonia.Tests;
 /// </summary>
 public class UnattendedRunTests
 {
+    // Only stops a hang; no test depends on how long anything takes.
+    private static readonly TimeSpan _hangTimeout = TimeSpan.FromSeconds(10);
+
+    // The run continues on pool threads. A test awaits each step's handoff and never polls the
+    // probe's state: List.Add raises Count before it stores the item.
     private sealed class Probe
     {
         public TaskCompletionSource<UnattendedStartupOutcome> Startup { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Deadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public List<TaskCompletionSource> FrameRequests { get; } = new();
+        private readonly Channel<TaskCompletionSource> _frameRequests = Channel.CreateUnbounded<TaskCompletionSource>();
         public List<string> Events { get; } = new();
         public StringWriter Output { get; } = new();
         public StringWriter Error { get; } = new();
@@ -28,7 +34,7 @@ public class UnattendedRunTests
                 {
                     Events.Add("frame requested");
                     TaskCompletionSource frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    FrameRequests.Add(frame);
+                    _frameRequests.Writer.TryWrite(frame).ShouldBeTrue();
                     return frame.Task;
                 },
                 zoomToFit: zoomToFit ? () => { Events.Add("zoom"); return "zoomed"; } : null,
@@ -40,7 +46,9 @@ public class UnattendedRunTests
                 hasShownNotice,
                 captureDelay);
 
-        public void PresentFrame() => FrameRequests[^1].SetResult();
+        /// <summary>Waits for the run's next frame request; completing the result presents that frame.</summary>
+        public Task<TaskCompletionSource> NextFrameRequest() =>
+            _frameRequests.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(_hangTimeout);
     }
 
     [Fact]
@@ -53,12 +61,12 @@ public class UnattendedRunTests
         probe.Events.ShouldBeEmpty("nothing happens before the project has loaded");
 
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
+        TaskCompletionSource frame = await probe.NextFrameRequest();
         probe.Events.ShouldNotContain("capture");
 
-        probe.PresentFrame();
+        frame.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(0);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(0);
         probe.Events.ShouldBe(new[] { "frame requested", "capture" });
     }
 
@@ -66,17 +74,18 @@ public class UnattendedRunTests
     public async Task Capture_WaitsForTheUiToSettle_AfterTheLastFrame()
     {
         Probe probe = new Probe();
+        TaskCompletionSource settling = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task<int?> run = probe.Run(settle: () => { probe.Events.Add("settle"); return settled.Task; });
+        Task<int?> run = probe.Run(settle: () => { probe.Events.Add("settle"); settling.SetResult(); return settled.Task; });
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
-        probe.PresentFrame();
-        await WaitUntil(() => probe.Events.Contains("settle"));
+        TaskCompletionSource frame = await probe.NextFrameRequest();
+        frame.SetResult();
+        await settling.Task.WaitAsync(_hangTimeout);
         probe.Events.ShouldNotContain("capture", "icons are still being filled in");
         settled.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(0);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(0);
         probe.Events.ShouldBe(new[] { "frame requested", "settle", "capture" });
     }
 
@@ -85,21 +94,22 @@ public class UnattendedRunTests
     public async Task CaptureDelay_WaitsAfterSettling_ThenDrawsAFreshFrame_BeforeCapturing()
     {
         Probe probe = new Probe();
+        TaskCompletionSource delaying = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource delay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         Task<int?> run = probe.Run(settle: () => { probe.Events.Add("settle"); return Task.CompletedTask; },
-            captureDelay: () => { probe.Events.Add("delay"); return delay.Task; });
+            captureDelay: () => { probe.Events.Add("delay"); delaying.SetResult(); return delay.Task; });
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
-        probe.PresentFrame();
-        await WaitUntil(() => probe.Events.Contains("delay"));
+        TaskCompletionSource frame = await probe.NextFrameRequest();
+        frame.SetResult();
+        await delaying.Task.WaitAsync(_hangTimeout);
         probe.Events.ShouldNotContain("capture", "the delay has not run out");
         delay.SetResult();
-        await WaitUntil(() => probe.FrameRequests.Count == 2);
+        frame = await probe.NextFrameRequest();
         probe.Events.ShouldNotContain("capture", "the frame after the delay has not been drawn");
-        probe.PresentFrame();
+        frame.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(0);
+        (await run.WaitAsync(_hangTimeout, TestContext.Current.CancellationToken)).ShouldBe(0);
         probe.Events.ShouldBe(new[] { "frame requested", "settle", "delay", "frame requested", "capture" });
     }
 
@@ -107,15 +117,16 @@ public class UnattendedRunTests
     public async Task DeadlineDuringTheCaptureDelay_FailsWithoutCapturing()
     {
         Probe probe = new Probe();
+        TaskCompletionSource delaying = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task<int?> run = probe.Run(captureDelay: () => { probe.Events.Add("delay"); return new TaskCompletionSource().Task; });
+        Task<int?> run = probe.Run(captureDelay: () => { probe.Events.Add("delay"); delaying.SetResult(); return new TaskCompletionSource().Task; });
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
-        probe.PresentFrame();
-        await WaitUntil(() => probe.Events.Contains("delay"));
+        TaskCompletionSource frame = await probe.NextFrameRequest();
+        frame.SetResult();
+        await delaying.Task.WaitAsync(_hangTimeout);
         probe.Deadline.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(1);
+        (await run.WaitAsync(_hangTimeout, TestContext.Current.CancellationToken)).ShouldBe(1);
         probe.Error.ToString().ShouldContain("--capture-delay");
         probe.Events.ShouldNotContain("capture");
     }
@@ -128,10 +139,10 @@ public class UnattendedRunTests
 
         Task<int?> run = probe.Run(hasShownNotice: () => true);
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
-        probe.PresentFrame();
+        TaskCompletionSource frame = await probe.NextFrameRequest();
+        frame.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(1);
+        (await run.WaitAsync(_hangTimeout, TestContext.Current.CancellationToken)).ShouldBe(1);
         probe.Events.ShouldBe(new[] { "frame requested", "capture" });
         probe.Error.ToString().ShouldContain("showed a message");
     }
@@ -143,13 +154,13 @@ public class UnattendedRunTests
 
         Task<int?> run = probe.Run(zoomToFit: true);
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
-        probe.PresentFrame();
-        await WaitUntil(() => probe.FrameRequests.Count == 2);
+        TaskCompletionSource frame = await probe.NextFrameRequest();
+        frame.SetResult();
+        frame = await probe.NextFrameRequest();
         probe.Events.ShouldNotContain("capture", "the fitted camera has not been drawn yet");
-        probe.PresentFrame();
+        frame.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(0);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(0);
         // The first frame makes the camera's view size current before the fit reads it.
         probe.Events.ShouldBe(new[] { "frame requested", "zoom", "frame requested", "capture" });
         probe.Output.ToString().ShouldContain("zoomed");
@@ -163,7 +174,7 @@ public class UnattendedRunTests
         Task<int?> run = probe.Run();
         probe.Deadline.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(1);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(1);
         probe.Error.ToString().ShouldContain("--exit-after");
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
         await Task.Delay(50);
@@ -177,10 +188,10 @@ public class UnattendedRunTests
 
         Task<int?> run = probe.Run();
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
+        await probe.NextFrameRequest();
         probe.Deadline.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(1);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(1);
         probe.Error.ToString().ShouldContain("frame");
         probe.Events.ShouldNotContain("capture");
     }
@@ -192,10 +203,10 @@ public class UnattendedRunTests
 
         Task<int?> run = probe.Run(describeCanvas: () => "ticks=7");
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
-        await WaitUntil(() => probe.FrameRequests.Count == 1);
+        await probe.NextFrameRequest();
         probe.Deadline.SetResult();
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(1);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(1);
         probe.Error.ToString().ShouldContain("Canvas state: ticks=7");
     }
 
@@ -207,7 +218,7 @@ public class UnattendedRunTests
         Task<int?> run = probe.Run();
         probe.Startup.SetResult(UnattendedStartupOutcome.Failed);
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(1);
+        (await run.WaitAsync(_hangTimeout)).ShouldBe(1);
         probe.Events.ShouldBeEmpty();
     }
 
@@ -219,16 +230,7 @@ public class UnattendedRunTests
         Task<int?> run = probe.Run();
         probe.Startup.SetResult(UnattendedStartupOutcome.ExitRequested);
 
-        (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBeNull();
+        (await run.WaitAsync(_hangTimeout)).ShouldBeNull();
         probe.Events.ShouldBeEmpty();
-    }
-
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!condition())
-        {
-            await Task.Delay(5, timeout.Token);
-        }
     }
 }
