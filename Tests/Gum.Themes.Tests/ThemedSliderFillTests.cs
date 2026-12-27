@@ -6,6 +6,7 @@ using Shouldly;
 using Bubblegum = Gum.Themes.Bubblegum;
 using DarkPro = Gum.Themes.DarkPro;
 using ForestGlade = Gum.Themes.ForestGlade;
+using Mainframe = Gum.Themes.Mainframe;
 using Meadow = Gum.Themes.Meadow;
 using Neon = Gum.Themes.Neon;
 using Template = Gum.Themes.Template;
@@ -23,6 +24,7 @@ public class ThemedSliderFillTests
         yield return new object[] { "Bubblegum", (Func<bool, InteractiveGue>)(c => new Bubblegum.SliderVisual(tryCreateFormsObject: c)), "BubblegumSliderFill" };
         yield return new object[] { "DarkPro", (Func<bool, InteractiveGue>)(c => new DarkPro.SliderVisual(tryCreateFormsObject: c)), "DarkProSliderFill" };
         yield return new object[] { "ForestGlade", (Func<bool, InteractiveGue>)(c => new ForestGlade.SliderVisual(tryCreateFormsObject: c)), "ForestGladeSliderFill" };
+        yield return new object[] { "Mainframe", (Func<bool, InteractiveGue>)(c => new Mainframe.SliderVisual(tryCreateFormsObject: c)), "SliderFill" };
         yield return new object[] { "Meadow", (Func<bool, InteractiveGue>)(c => new Meadow.SliderVisual(tryCreateFormsObject: c)), "MeadowSliderFill" };
         yield return new object[] { "Neon", (Func<bool, InteractiveGue>)(c => new Neon.SliderVisual(tryCreateFormsObject: c)), "NeonSliderFill" };
         yield return new object[] { "Template", (Func<bool, InteractiveGue>)(c => new Template.SliderVisual(tryCreateFormsObject: c)), "SliderFill" };

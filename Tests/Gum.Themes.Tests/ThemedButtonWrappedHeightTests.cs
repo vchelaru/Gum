@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Wireframe;
+using KernSmith.Gum;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
@@ -10,6 +11,7 @@ using Bubblegum = Gum.Themes.Bubblegum;
 using DarkPro = Gum.Themes.DarkPro;
 using ForestGlade = Gum.Themes.ForestGlade;
 using Hazard = Gum.Themes.Hazard;
+using Mainframe = Gum.Themes.Mainframe;
 using Meadow = Gum.Themes.Meadow;
 using Neon = Gum.Themes.Neon;
 using Retro95 = Gum.Themes.Retro95;
@@ -36,6 +38,7 @@ public class ThemedButtonWrappedHeightTests
             ("DarkPro", DarkPro.DarkProTheme.ConfigureStyling, DarkPro.DarkProTheme.RegisterVisuals, 32, 32),
             ("ForestGlade", ForestGlade.ForestGladeTheme.ConfigureStyling, ForestGlade.ForestGladeTheme.RegisterVisuals, 32, 32),
             ("Hazard", Hazard.HazardTheme.ConfigureStyling, Hazard.HazardTheme.RegisterVisuals, 34, 34),
+            ("Mainframe", Mainframe.MainframeTheme.ConfigureStyling, Mainframe.MainframeTheme.RegisterVisuals, 33, 33),
             ("Meadow", Meadow.MeadowTheme.ConfigureStyling, Meadow.MeadowTheme.RegisterVisuals, 36, 32),
             ("Neon", Neon.NeonTheme.ConfigureStyling, Neon.NeonTheme.RegisterVisuals, 32, 32),
             ("Retro95", Retro95.Retro95Theme.ConfigureStyling, Retro95.Retro95Theme.RegisterVisuals, 24, 24),
@@ -60,6 +63,7 @@ public class ThemedButtonWrappedHeightTests
         ["DarkPro"] = 19, // DM Mono 14
         ["ForestGlade"] = 20, // Nunito 14 Bold
         ["Hazard"] = 24, // Saira Condensed 15
+        ["Mainframe"] = 19, // Share Tech Mono 16
         ["Meadow"] = 24, // Baloo 2 15 SemiBold
         ["Neon"] = 15, // Share Tech Mono 13
         ["Retro95"] = 18, // Nunito 13
@@ -97,7 +101,7 @@ public class ThemedButtonWrappedHeightTests
     }
 
     // The theme's real default font, parsed from the .fnt the theme templates ship (no texture needed
-    // to measure a line), assigned to the label so the button measures like it does in a game.
+    // to measure a line) or generated from the theme's TTF when there is no template, assigned to the label so the button measures like it does in a game.
     private static readonly Dictionary<string, (string Folder, string File)> RealFonts = new()
     {
         ["Bubblegum"] = ("Bubblegum", "Font14Nunito-Regular_ttf_309444ee.fnt"),
@@ -112,20 +116,33 @@ public class ThemedButtonWrappedHeightTests
 
     private static void UseRealFont(GraphicalUiElement text, string theme)
     {
-        (string folder, string file) = RealFonts[theme];
         string? dir = AppContext.BaseDirectory;
         while (dir != null && !Directory.Exists(Path.Combine(dir, "Tools", "Gum.ProjectServices")))
         {
             dir = Path.GetDirectoryName(dir);
         }
-        string path = Path.Combine(dir!, "Tools", "Gum.ProjectServices", "Templates", "FormsThemes", folder, "FontCache", file);
-        BitmapFont font = new BitmapFont((Texture2D?)null, File.ReadAllText(path));
+        BitmapFont font = new BitmapFont((Texture2D?)null, ReadRealFont(dir!, theme));
         for (int i = 0; i < font.Characters.Length; i++)
         {
             font.Characters[i] ??= new BitmapCharacterInfo { XAdvance = 8 };
         }
         ((Text)text.RenderableComponent!).BitmapFont = font;
         text.UpdateLayout();
+    }
+
+    private static string ReadRealFont(string repo, string theme)
+    {
+        if (RealFonts.TryGetValue(theme, out (string Folder, string File) font))
+        {
+            return File.ReadAllText(Path.Combine(repo, "Tools", "Gum.ProjectServices", "Templates", "FormsThemes", font.Folder, "FontCache", font.File));
+        }
+
+        BmfcSave mainframeFont = new BmfcSave
+        {
+            FontFile = Path.Combine(repo, "Themes", "Gum.Themes.Mainframe.MonoGame", "Content", "Fonts", "ShareTechMono-Regular.ttf"),
+            FontSize = 16,
+        };
+        return GumFontGenerator.Generate(mainframeFont).FntText;
     }
 
     [Theory]

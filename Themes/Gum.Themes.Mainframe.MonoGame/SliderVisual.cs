@@ -25,6 +25,7 @@ public class SliderVisual : BaseSliderVisual
     private readonly RectangleRuntime _trackBorder;
     private readonly RectangleRuntime _valueFill;
     private readonly RectangleRuntime _focusRing;
+    private readonly SliderThumbVisual _thumb;
 
     public SliderVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
         // The Slider looks up its thumb when it is created, so it is created below, after the thumb is replaced.
@@ -50,19 +51,20 @@ public class SliderVisual : BaseSliderVisual
         _trackBorder = MainframeShapes.Border(colors.Border, "SliderTrackBorder");
         AddToTrack(_trackBorder);
 
-        SliderThumbVisual thumb = new SliderThumbVisual();
-        thumb.Name = "ThumbInstance";
-        thumb.XUnits = GeneralUnitType.Percentage;
-        thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
-        thumb.XOrigin = HorizontalAlignment.Center;
-        thumb.YOrigin = VerticalAlignment.Center;
-        // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
-        thumb.PositionChanged += (_, _) => _valueFill.Width = thumb.X;
-        TrackInstance.AddChild(thumb);
+        _thumb = new SliderThumbVisual();
+        _thumb.Name = "ThumbInstance";
+        _thumb.XUnits = GeneralUnitType.Percentage;
+        _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
+        _thumb.XOrigin = HorizontalAlignment.Center;
+        _thumb.YOrigin = VerticalAlignment.Center;
+        // PositionChanged compares pixels, so a resize that leaves the thumb on the same pixel needs SizeChanged.
+        _thumb.PositionChanged += HandleThumbMoved;
+        TrackInstance.SizeChanged += HandleThumbMoved;
+        TrackInstance.AddChild(_thumb);
 
         // Keyboard focus belongs to the Slider, so the Slider's states show the ring around the thumb.
         _focusRing = MainframeShapes.FocusRing(colors.Accent, name: "SliderFocusRing");
-        thumb.AddChild(_focusRing);
+        _thumb.AddChild(_focusRing);
 
         WireStates();
 
@@ -71,6 +73,9 @@ public class SliderVisual : BaseSliderVisual
             FormsControlAsObject = new Slider(this);
         }
     }
+
+    // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
+    private void HandleThumbMoved(object? sender, System.EventArgs e) => _valueFill.Width = _thumb.X;
 
     private void AddToTrack(RectangleRuntime shape)
     {

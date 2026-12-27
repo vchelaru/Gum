@@ -32,13 +32,26 @@ Clear the screen to the theme's background color:
 GraphicsDevice.Clear(MainframeStyling.ActiveStyle.Colors.Background);
 ```
 
-To change colors or the font, set them before calling `Apply`:
+To change colors or the font, set them before calling `Apply`. This example turns the whole theme green:
 
 ```csharp
-MainframeStyling.ActiveStyle.Colors.Accent = Color.LimeGreen;
+MainframeColors colors = MainframeStyling.ActiveStyle.Colors;
+colors.Background = new Color(0, 14, 4);
+colors.Surface1 = new Color(0, 20, 6);
+colors.Surface2 = new Color(0, 36, 12);
+colors.Border = new Color(18, 104, 42);
+colors.BorderHover = new Color(36, 158, 70);
+colors.Accent = new Color(74, 246, 120);
+colors.AccentHover = new Color(180, 255, 200);
+colors.AccentPressed = new Color(36, 158, 70);
+colors.Text = new Color(74, 246, 120);
+colors.InverseText = new Color(0, 20, 6);
+colors.Muted = new Color(36, 158, 70);
 MainframeStyling.ActiveStyle.Text.FontFamily = "My Font";
 MainframeTheme.Apply();
 ```
+
+The disabled, placeholder and text selection colors are derived from these.
 
 ## Licensing
 
