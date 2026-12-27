@@ -381,8 +381,8 @@ public partial class Renderer
 }
 
 /// <summary>
-/// Implemented by a renderable from another assembly (Apos shapes) to fold the values it draws with into the redraw
-/// fingerprint (#9119). Renderables in this assembly are read by <see cref="Renderer"/> directly.
+/// Implemented by a renderable declared outside RenderingLibrary (Apos shapes, the default arc) to fold the values it draws with into the redraw
+/// fingerprint (#9119). RenderingLibrary's own renderables are read by <see cref="Renderer"/> directly.
 /// </summary>
 internal interface IRedrawFingerprintRenderable
 {
