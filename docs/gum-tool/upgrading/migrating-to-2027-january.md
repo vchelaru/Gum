@@ -397,6 +397,14 @@ GumUI.UseSingleThreadedAsync();
 
 See [Loading on Another Thread With raylib](../../code/async-programming.md#loading-on-another-thread-with-raylib).
 
+### Rounded Outlines Draw Inside the Rectangle
+
+The outline of a `RectangleRuntime` with a `CornerRadius` is now drawn inside the rectangle, so the shape is smaller by `StrokeWidth` on each side. Before, the outline was drawn around the rectangle.
+
+To keep the old look, make the rectangle larger by `StrokeWidth` on each side and add `StrokeWidth` to `CornerRadius`.
+
+This matches the other platforms, and raylib rectangles without a `CornerRadius`.
+
 ## States
 
 ### Empty Nullable Variables Set Null
