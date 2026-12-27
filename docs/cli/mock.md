@@ -39,7 +39,7 @@ gumcli mock ops.json --output shop.png --keep MyProject
 
 - `<operations.json>`: Path to the operations file. See [edit](edit.md#the-operations-file).
 - `<element>`: Name of the Screen or Component to draw. You can leave it out if the file adds exactly one Screen.
-- `--keep`: Folder to save the project in. A folder that already has a project is refused.
+- `--keep`: Folder to save the project in. It must be empty or not exist yet.
 - `--output`, `--width`, `--height`, `--size`, `--background`: Same as in [screenshot](screenshot.md#options).
 
 Write the path of an image or font file in full, such as `C:/Art/Coin.png`. A relative path starts at the new project's folder.
@@ -50,4 +50,4 @@ Write the path of an image or font file in full, such as `C:/Art/Coin.png`. A re
 |------|---------|
 | 0 | Picture written |
 | 1 | An operation could not apply or added an error, or fonts or the picture could not be made |
-| 2 | Invalid operations file or options, no single Screen to draw, or the `--keep` folder already has a project |
+| 2 | Invalid operations file or options, no single Screen to draw, or the `--keep` folder is not empty |

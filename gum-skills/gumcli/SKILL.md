@@ -39,7 +39,7 @@ missing, use the ones the schema lists. The online reference is
    texts with `--set Item.Title=...`. It takes `--size` and `--zoom` too.
 
 For a quick picture of an idea, `gumcli mock ops.json --output out.png` does steps 1, 3 and 4 at
-once, without a project. `--keep MyProject` saves the project.
+once, without a project. `--keep MyProject` saves the project in a new or empty folder.
 
 `edit` saves nothing when an operation fails or the edit adds an error, so fix
 the file and run it again. Don't edit element files by hand. If you must, run

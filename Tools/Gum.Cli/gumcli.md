@@ -220,7 +220,7 @@ Applies a JSON file of operations (add screens, components, instances and states
 
 ### `gumcli mock <operations.json> [<element>] [--output <path>] [--keep <folder>] [--size <WxH>]... [--background <hex>]`
 
-Turns an operations file into a picture without a project. `--keep` saves the project it made. See [mock](https://docs.flatredball.com/gum/cli/mock).
+Turns an operations file into a picture without a project. `--keep` saves the project it made in a new or empty folder. See [mock](https://docs.flatredball.com/gum/cli/mock).
 
 ### `gumcli describe <project.gumj> [<element>] [--instance <name>] [--state <category/state>] [--short] [--json]`
 

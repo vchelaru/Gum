@@ -189,8 +189,9 @@ internal static class RenderOptions
     /// <summary>
     /// Runs <paramref name="requests"/> in order up to the first one that fails, passing each result to
     /// <paramref name="onResult"/>, and ends with one hint when fonts were missing and one for a picture's note. Returns the exit code.
+    /// <paramref name="projectWithoutFonts"/> is the project to run <c>gumcli fonts</c> on, or null when its fonts were just generated.
     /// </summary>
-    public static int Run(IScreenshotService service, IEnumerable<ScreenshotRequest> requests, string projectPath, bool hasOverrides,
+    public static int Run(IScreenshotService service, IEnumerable<ScreenshotRequest> requests, string? projectWithoutFonts, bool hasOverrides,
         Action<ScreenshotResult> onResult)
     {
         // MonoGame/KNI/FNA and raylib each compile their own copy of the runtime's property-assignment
@@ -223,7 +224,7 @@ internal static class RenderOptions
 
         if (missingFonts.Files.Count > 0)
         {
-            Console.Error.WriteLine(MissingFontHint.BuildHint(missingFonts.Files, projectPath, hasOverrides));
+            Console.Error.WriteLine(MissingFontHint.BuildHint(missingFonts.Files, projectWithoutFonts, hasOverrides));
         }
         if (note != null)
         {
