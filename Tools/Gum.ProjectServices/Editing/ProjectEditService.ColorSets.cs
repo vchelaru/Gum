@@ -145,7 +145,7 @@ public partial class ProjectEditService
     }
 
     // Whether the value of a color variable is the name of a color of the sets, which is then linked after the operation.
-    private bool TryUseColorSet(ElementSave element, StateSave state, string name, JsonElement value, bool allowHidden)
+    private bool TryUseColorSet(ElementSave element, StateSave state, string name, IReadOnlyList<string> channels, JsonElement value, bool allowHidden)
     {
         if (_colorSets.Count == 0 || value.ValueKind != JsonValueKind.String || value.GetString() is not { } text || !text.StartsWith('@'))
         {
@@ -189,9 +189,88 @@ public partial class ProjectEditService
         }
 
         string? instanceName = VariableSave.GetSourceObject(name);
+        InstanceSave? instance = string.IsNullOrEmpty(instanceName) ? null : element.GetInstance(instanceName);
+        RefuseColorLineThatNeverShows(element, instance, state, name, channels);
+        if (element.Categories.FirstOrDefault(item => item.Name == ColorSetCategory) is { } colorSetCategory)
+        {
+            foreach (StateSave setState in colorSetCategory.States)
+            {
+                RefuseLineOnOneChannel(element, instance, setState, name, channels);
+            }
+            if (!IsLinkedToOneColor(element, instance, colorSetCategory, name, channels))
+            {
+                throw new EditException($"\"{element.Name}\"'s category \"{ColorSetCategory}\" already has its own values for \"{name}\", "
+                    + $"which \"{text}\" would replace. Clear them first, or rename the category.");
+            }
+        }
         _colorUses.Add(new ColorUse(element, string.IsNullOrEmpty(instanceName) ? null : instanceName, VariableSave.GetRootName(name), colorName, allowHidden));
         return true;
     }
+
+    // A color line replaces the instance's own line for the color, and wins over the lines of its type and its base.
+    private void RefuseColorLineThatNeverShows(ElementSave element, InstanceSave? instance, StateSave state, string name,
+        IReadOnlyList<string> channels)
+    {
+        // The category sets the variable behind an exposed name.
+        (string storedName, InstanceSave? storedInstance) = _values.ResolveVariable(element, channels[0], "set");
+        if (new VariableLocks(element, storedInstance, state).FindForcedCategory(VariableSave.GetRootName(storedName)) is { } locked)
+        {
+            throw LockedVariable(name, locked);
+        }
+        RefuseLineOnOneChannel(element, instance, state, name, channels);
+    }
+
+    // A line for one channel wins over a line for the whole color.
+    private static void RefuseLineOnOneChannel(ElementSave element, InstanceSave? instance, StateSave state, string name, IReadOnlyList<string> channels)
+    {
+        if (state.GetVariableListSave(OwnReferenceLines.GetListName(instance)) is not { } list)
+        {
+            return;
+        }
+        foreach (string channel in channels.Select(VariableSave.GetRootName))
+        {
+            if (OwnReferenceLines.Get(state, instance).FirstOrDefault(line => GetLeftSide(line) == channel) is { } channelLine)
+            {
+                ReferenceListDeclaration declaration = new ReferenceListDeclaration(element, state, list, IsInstanceType: false);
+                throw LockedVariable(name, new VariableLock(Setter: new ReferenceSetter(declaration, channelLine, channelLine)));
+            }
+        }
+    }
+
+    // Whether the states of the category have no value for the color, or each has the line a file with color sets writes:
+    // the same color of the state's own set.
+    private bool IsLinkedToOneColor(ElementSave element, InstanceSave? instance, StateSaveCategory category, string name, IReadOnlyList<string> channels)
+    {
+        HashSet<string> storedNames = channels.Select(channel => _values.ResolveVariable(element, channel, "set").VariableName).ToHashSet();
+        string colorVariable = VariableSave.GetRootName(name);
+        List<string?> colors = new List<string?>();
+        foreach (StateSave state in category.States)
+        {
+            string? line = OwnReferenceLines.Get(state, instance).FirstOrDefault(item => GetLeftSide(item) == colorVariable);
+            if (line == null)
+            {
+                if (state.Variables.Any(variable => variable.SetsValue && storedNames.Contains(variable.Name)))
+                {
+                    return false;
+                }
+                colors.Add(null);
+                continue;
+            }
+            string start = GetStylesPath(state.Name);
+            string end = "." + StylesColorVariable;
+            string source = line.Split('=', 2)[1].Trim();
+            if (!source.StartsWith(start, StringComparison.Ordinal) || !source.EndsWith(end, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            colors.Add(source.Substring(start.Length, source.Length - start.Length - end.Length));
+        }
+        return colors.Distinct().Count() <= 1;
+    }
+
+    private static string GetStylesPath(string stylesName) => $"Components/{StylesComponent}.{stylesName}";
+
+    private static string GetLeftSide(string line) => line.Split('=', 2)[0].Trim();
 
     // The default state shows the first set.
     private void LinkUsedColors(GumProjectSave project)
@@ -231,8 +310,8 @@ public partial class ProjectEditService
         List<string> lines = OwnReferenceLines.Get(state, instance);
         foreach (ColorUse use in uses)
         {
-            string line = $"{use.RootName} = Components/{StylesComponent}.{GetStylesName(set.Name, use.ColorName)}.{StylesColorVariable}";
-            int index = lines.FindIndex(item => item.Split('=', 2)[0].Trim() == use.RootName);
+            string line = $"{use.RootName} = {GetStylesPath(GetStylesName(set.Name, use.ColorName))}.{StylesColorVariable}";
+            int index = lines.FindIndex(item => GetLeftSide(item) == use.RootName);
             if (index < 0)
             {
                 lines.Add(line);

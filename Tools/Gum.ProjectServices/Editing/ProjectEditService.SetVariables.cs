@@ -91,7 +91,7 @@ public partial class ProjectEditService
             return;
         }
 
-        if (NameInErrors(name, () => TryUseColorSet(element, state, name, value, allowHidden)))
+        if (NameInErrors(name, () => TryUseColorSet(element, state, name, colorRow.Channels, value, allowHidden)))
         {
             return;
         }

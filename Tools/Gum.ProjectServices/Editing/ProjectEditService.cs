@@ -800,9 +800,12 @@ public partial class ProjectEditService : IProjectEditService
         VariableLocks locks = new VariableLocks(element, editedInstance, state);
         if ((isClear ? locks.FindForClear(editedName) : locks.Find(editedName)) is { } locked)
         {
-            throw new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
+            throw LockedVariable(requestedName, locked, isClear);
         }
     }
+
+    private static EditException LockedVariable(string requestedName, VariableLock locked, bool isClear = false) =>
+        new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
 
     // The Variables tab shows every row but Locked read-only on such an instance.
     private static void RefuseLockedInstance(InstanceSave instance, string whatFails)

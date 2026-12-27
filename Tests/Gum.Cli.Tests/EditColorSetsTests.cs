@@ -1,3 +1,7 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Shouldly;
 
 namespace Gum.Cli.Tests;
@@ -152,6 +156,154 @@ public class EditColorSetsTests : BaseTestClass, IClassFixture<PreparedProjectFi
     public void AColorNameThatCannotBeUsed_IsRefused(string operations, string expectedMessage) =>
         ShouldFail(CreateProject("Project"), Sets, operations, exitCode: 1, expectedMessage);
 
+    // Each state of ButtonCategory sets Background's color, and one of them is always applied (#9534).
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "Background.Color", "value": "COLOR" }""", "Background.Color")]
+    [InlineData("""{ "op": "setVariables", "element": "BUTTON", "instance": "Background", "values": { "Color": "COLOR" } }""", "Background.Color")]
+    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "BackColor", "value": "COLOR" }""", "BackColor", false)]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "Play.BackColor", "value": "COLOR" }""", "Play.BackColor")]
+    [InlineData("""{ "op": "addInstance", "element": "Menu", "name": "Quit", "type": "BUTTON", "values": { "BackColor": "COLOR" } }""", "Quit.BackColor")]
+    [InlineData("""{ "op": "addInstance", "element": "Menu", "name": "Row", "type": "Container", "children": [ { "name": "Quit", "type": "BUTTON", "values": { "BackColor": "COLOR" } } ] }""", "Quit.BackColor")]
+    [InlineData("""{ "op": "copyInstance", "element": "Menu", "instance": "Play", "newName": "Quit", "values": { "BackColor": "COLOR" } }""", "Quit.BackColor")]
+    [InlineData("""{ "op": "addScreen", "name": "Other" }, { "op": "moveInstanceToElement", "element": "Menu", "instance": "Play", "toElement": "Other", "values": { "BackColor": "COLOR" } }""", "Play.BackColor")]
+    public void AColorAnAlwaysAppliedCategorySets_IsRefused(string operations, string name, bool isHexRefused = true)
+    {
+        const string button = "Controls/ButtonStandard";
+        const string reason = "a \"ButtonCategory\" state is always applied on top of this state and sets it.";
+        string projectPath = _projects.Copy("Button", Path.Combine(TempDirectory, "Button"), "MyProject.gumx", path =>
+        {
+            CliTestHelper.Run("new", path).ExitCode.ShouldBe(0);
+            PreparedProjectFixture.KeepOnly(path, "Styles", button);
+            Edit(path, null, $$"""
+                { "op": "exposeVariable", "element": "{{button}}", "instance": "Background", "variable": "Red", "name": "BackRed" },
+                { "op": "exposeVariable", "element": "{{button}}", "instance": "Background", "variable": "Green", "name": "BackGreen" },
+                { "op": "exposeVariable", "element": "{{button}}", "instance": "Background", "variable": "Blue", "name": "BackBlue" },
+                { "op": "addScreen", "name": "Menu" },
+                { "op": "addInstance", "element": "Menu", "name": "Play", "type": "{{button}}" }
+                """);
+        });
+        string withName = operations.Replace("BUTTON", button).Replace("COLOR", "@accent");
+
+        // edit accepts a hex value for the button's own exposed name.
+        if (isHexRefused)
+        {
+            ShouldFail(projectPath, null, operations.Replace("BUTTON", button).Replace("COLOR", "#3FA7D6"), exitCode: 1, reason);
+        }
+        ShouldFail(projectPath, Sets, withName, exitCode: 1, $"\"{name}\" can't be set: {reason}");
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "addComponent", "name": "Chip", "baseType": "Rectangle" }, { "op": "setVariable", "element": "Chip", "name": "FillColor", "value": "@accent" }""",
+        "Chip", null, "FillColor")]
+    [InlineData("""
+        { "op": "addComponent", "name": "Tag" },
+        { "op": "addInstance", "element": "Tag", "name": "Back", "type": "Rectangle" },
+        { "op": "exposeVariable", "element": "Tag", "instance": "Back", "variable": "FillRed", "name": "BackRed" },
+        { "op": "exposeVariable", "element": "Tag", "instance": "Back", "variable": "FillGreen", "name": "BackGreen" },
+        { "op": "exposeVariable", "element": "Tag", "instance": "Back", "variable": "FillBlue", "name": "BackBlue" },
+        { "op": "setVariables", "element": "Tag", "values": { "BackColor": "@accent" } }
+        """, "Tag", null, "BackColor")]
+    [InlineData("""{ "op": "addScreen", "name": "Hud" }, { "op": "addInstance", "element": "Hud", "name": "Back", "type": "Rectangle", "values": { "FillColor": "@accent" } }""",
+        "Hud", "Back", "FillColor")]
+    public void AColorName_LinksTheDefaultStateAndEveryColorSetState(string operations, string elementName, string? instance, string variable)
+    {
+        string projectPath = CreateProject("Project");
+
+        Edit(projectPath, Sets, operations);
+
+        ElementSave element = Load(projectPath).AllElements.Single(item => item.Name == elementName);
+        StateSaveCategory category = element.Categories.Single(item => item.Name == "ColorSet");
+        category.States.Select(state => state.Name).ShouldBe(new[] { "Dark", "White" });
+        InstanceSave? owner = instance == null ? null : element.GetInstance(instance);
+        OwnReferenceLines.Get(element.DefaultState, owner).ShouldBe(new[] { $"{variable} = Components/Styles.DarkAccent.FillColor" });
+        OwnReferenceLines.Get(category.States[0], owner).ShouldBe(new[] { $"{variable} = Components/Styles.DarkAccent.FillColor" });
+        OwnReferenceLines.Get(category.States[1], owner).ShouldBe(new[] { $"{variable} = Components/Styles.WhiteAccent.FillColor" });
+    }
+
+    [Theory]
+    // Values, a reference to another color, and the colors of the two sets the other way around.
+    [InlineData("""{ "op": "setVariables", "element": "Card", "category": "ColorSet", "state": "White", "instance": "Panel", "values": { "FillColor": "#00FF00" } }""")]
+    [InlineData("""{ "op": "setVariable", "element": "Card", "category": "ColorSet", "state": "White", "name": "Panel.FillGreen", "value": 5 }""")]
+    [InlineData("""{ "op": "setVariableReferences", "element": "Card", "category": "ColorSet", "state": "White", "instance": "Panel", "lines": [ "FillColor = Title.Color" ] }""")]
+    [InlineData("""
+        { "op": "setVariableReferences", "element": "Card", "category": "ColorSet", "state": "Dark", "instance": "Panel", "lines": [ "FillColor = Components/Styles.WhiteText.FillColor" ] },
+        { "op": "setVariableReferences", "element": "Card", "category": "ColorSet", "state": "White", "instance": "Panel", "lines": [ "FillColor = Components/Styles.DarkText.FillColor" ] }
+        """)]
+    public void AColorSetCategoryWithOtherValuesForTheColor_IsRefused(string handMade)
+    {
+        string projectPath = CreateProject("Project");
+        Edit(projectPath, null, $"{AddColorsAndStates} {AddColorSetStates}, {handMade}");
+
+        ShouldFail(projectPath, Sets, """{ "op": "setVariable", "element": "Card", "name": "Panel.FillColor", "value": "@accent" }""", exitCode: 1,
+            "\"Card\"'s category \"ColorSet\" already has its own values for \"Panel.FillColor\", which \"@accent\" would replace.");
+    }
+
+    [Fact]
+    public void AColorSetCategoryWithValuesOfOtherVariables_KeepsThem()
+    {
+        string projectPath = CreateProject("Project");
+        Edit(projectPath, null, $$"""
+            {{AddColorSetStates}},
+            { "op": "setVariable", "element": "Card", "category": "ColorSet", "state": "White", "name": "Panel.Width", "value": 77 }
+            """);
+
+        Edit(projectPath, Sets, """{ "op": "setVariable", "element": "Card", "name": "Panel.FillColor", "value": "@accent" }""");
+
+        ElementSave card = Load(projectPath).AllElements.Single(item => item.Name == "Card");
+        StateSave white = card.Categories.Single(item => item.Name == "ColorSet").States[1];
+        white.GetValue("Panel.Width").ShouldBe(77f);
+        OwnReferenceLines.Get(white, card.GetInstance("Panel")).ShouldBe(new[] { "FillColor = Components/Styles.WhiteAccent.FillColor" });
+    }
+
+    [Theory]
+    [InlineData("Panel", "FillColor", "FillRed")]
+    [InlineData("Panel", "FillColor", "FillGreen")]
+    [InlineData("Panel", "FillColor", "FillBlue")]
+    [InlineData("Panel", "StrokeColor", "StrokeGreen")]
+    [InlineData("Title", "Color", "Blue")]
+    public void AColorWithAReferenceOnOneChannel_IsRefusedLikeAHexValue(string instance, string color, string channel)
+    {
+        string projectPath = CreateProject("Project");
+        Edit(projectPath, null, $$"""
+            { "op": "setVariableReferences", "element": "Card", "instance": "{{instance}}", "lines": [ "{{channel}} = 5" ] }
+            """);
+        string operation = $$"""{ "op": "setVariable", "element": "Card", "name": "{{instance}}.{{color}}", "value": "COLOR" }""";
+        string reason = $"the variable reference \"{channel} = 5\" on \"{instance}\" in \"Card\" (Default state) sets it.";
+
+        ShouldFail(projectPath, null, operation.Replace("COLOR", "#3FA7D6"), exitCode: 1, reason);
+        ShouldFail(projectPath, Sets, operation.Replace("COLOR", "@accent"), exitCode: 1, $"\"{instance}.{color}\" can't be set: {reason}");
+    }
+
+    [Fact]
+    public void AColorWithAReferenceOnOneChannelInAColorSetState_IsRefused()
+    {
+        const string operation = """{ "op": "setVariable", "element": "Card", "name": "Panel.FillColor", "value": "@accent" }""";
+        string projectPath = CreateProject("Project");
+        Edit(projectPath, Sets, operation + """
+            , { "op": "setVariableReferences", "element": "Card", "category": "ColorSet", "state": "White", "instance": "Panel",
+              "lines": [ "FillColor = Components/Styles.WhiteAccent.FillColor", "FillRed = 5" ] }
+            """);
+
+        ShouldFail(projectPath, Sets, operation, exitCode: 1,
+            "\"Panel.FillColor\" can't be set: the variable reference \"FillRed = 5\" on \"Panel\" in \"Card\" (White state) sets it.");
+    }
+
+    // A color without alpha leaves the alpha alone, as a hex value does.
+    [Fact]
+    public void AReferenceOnTheAlpha_StaysBesideAColorName()
+    {
+        string projectPath = CreateProject("Project");
+        Edit(projectPath, null, """{ "op": "setVariableReferences", "element": "Card", "instance": "Panel", "lines": [ "FillAlpha = 100" ] }""");
+
+        Edit(projectPath, Sets, """{ "op": "setVariable", "element": "Card", "name": "Panel.FillColor", "value": "@accent" }""");
+
+        ElementSave card = Load(projectPath).AllElements.Single(item => item.Name == "Card");
+        OwnReferenceLines.Get(card.DefaultState, card.GetInstance("Panel"))
+            .ShouldBe(new[] { "FillAlpha = 100", "FillColor = Components/Styles.DarkAccent.FillColor" });
+        card.DefaultState!.GetValue("Panel.FillAlpha").ShouldBe(100);
+        card.DefaultState.GetValue("Panel.FillRed").ShouldBe(0x3F);
+    }
+
     // An instance of Fancy that picks White would show the White of Fancy's own category only, not that of Card's parts.
     [Theory]
     [InlineData(false)]
@@ -283,6 +435,8 @@ public class EditColorSetsTests : BaseTestClass, IClassFixture<PreparedProjectFi
         result.ExitCode.ShouldBe(expectedExitCode, result.StandardOutput + result.StandardError);
         return result;
     }
+
+    private static GumProjectSave Load(string projectPath) => new ProjectLoader().Load(projectPath).Project!;
 
     private static string ReadCard(string projectPath) =>
         File.ReadAllText(Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Card.gucx"));
