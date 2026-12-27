@@ -279,6 +279,7 @@ public partial class CustomSetPropertyOnRenderable
 #pragma warning disable CS0618 // obsolete runtimes are still the stock runtimes of their standards
             switch (runtime)
             {
+#if SKIA
                 case ArcRuntime arc:
                     switch (propertyName)
                     {
@@ -294,7 +295,6 @@ public partial class CustomSetPropertyOnRenderable
                         case nameof(ArcRuntime.Alpha1): arc.Alpha1 = System.Convert.ToInt32(value); return true;
                     }
                     break;
-#if SKIA
                 // RectangleRuntime and CircleRuntime hide the color channels with obsolete members that write the
                 // stroke; reflection found those, not the base's fill members. Their Red1..Alpha1 are obsolete as errors and
                 // not in any default state, so they still take the reflection below. On Apos.Shapes they are core
@@ -545,6 +545,7 @@ public partial class CustomSetPropertyOnRenderable
         return false;
     }
 
+#if SKIA
     private static bool TrySetPropertyOnArc(Arc asArc, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
         switch(propertyName)
@@ -562,6 +563,7 @@ public partial class CustomSetPropertyOnRenderable
         }
         return false;
     }
+#endif
 
     private static bool TrySetPropertyOnLine(Line asLine, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
@@ -704,6 +706,8 @@ public partial class CustomSetPropertyOnRenderable
         }
 
         bool handled = false;
+#if SKIA
+        // On Gum.Shapes the core dispatch sets every ArcRuntime property.
         if(containedObjectAsIpso is Arc asArc)
         {
             // Mirror RoundedRectangle/Line/ColoredCircle: stroke values must land on the runtime so
@@ -804,7 +808,9 @@ public partial class CustomSetPropertyOnRenderable
                 handled = TrySetPropertyOnArc(asArc, graphicalUiElement, propertyName, value);
             }
         }
-        else if(containedObjectAsIpso is RoundedRectangle asRoundedRectangle)
+        else
+#endif
+        if(containedObjectAsIpso is RoundedRectangle asRoundedRectangle)
         {
             // RoundedRectangleRuntime is obsolete; its dispatch is isolated in a dedicated method,
             // checked first, so its eventual removal is a clean delete of that method + this call.

@@ -17,7 +17,7 @@ namespace Gum.Renderables;
 /// thicker along the long axis (Skia's pen is uniform). Strokes under 2 world units draw as 2 in that case.
 /// Dash and gap lengths, round caps and a radial gradient stretch with the arc.
 /// </summary>
-internal class Arc : RenderableShapeBase
+internal class Arc : RenderableShapeBase, Gum.GueDeriving.IArcRenderable
 {
     public Arc()
     {

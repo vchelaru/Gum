@@ -1,5 +1,6 @@
 #if XNALIKE
 using Gum.Wireframe;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
 
 namespace Gum.GueDeriving;
@@ -9,8 +10,8 @@ namespace Gum.GueDeriving;
 /// renderer's PreRender walk reaches it. The renderer adds the renderable to the layer, not the runtime,
 /// so without an owner the runtime never resolves its stroke width and units onto its slots. Shape
 /// runtimes set the owner whenever a renderable becomes their contained object, which covers
-/// construction and <see cref="GraphicalUiElement.Clone"/> alike. Implemented by the optional
-/// shapes package (Apos.Shapes); internal so it stays off the public API.
+/// construction and <see cref="GraphicalUiElement.Clone"/> alike. Internal so it stays
+/// off the public API.
 /// </summary>
 internal interface IPreRenderOwnedRenderable
 {
@@ -27,6 +28,19 @@ internal static class PreRenderOwnership
         if (containedObject is IPreRenderOwnedRenderable owned)
         {
             owned.PreRenderOwner = owner;
+        }
+    }
+
+    /// <summary>
+    /// Runs the owner's PreRender from its slot's own. A replaced slot keeps its owner, so this checks that
+    /// <paramref name="renderable"/> is still the contained one.
+    /// </summary>
+    public static void PreRenderOwnerOf(IPreRenderOwnedRenderable renderable, ISystemManagers? drawingManagers)
+    {
+        GraphicalUiElement? owner = renderable.PreRenderOwner;
+        if (owner != null && ReferenceEquals(owner.RenderableComponent, renderable))
+        {
+            owner.PreRender(drawingManagers);
         }
     }
 }

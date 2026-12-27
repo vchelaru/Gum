@@ -1,5 +1,6 @@
 #if XNALIKE
 using Gum.GueDeriving;
+using Gum.Wireframe;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using System;
@@ -23,7 +24,8 @@ namespace Gum.Renderables;
 /// covered once. Only the visible rows are calculated, and only when something that moves them changes.
 /// <see cref="IsEndRounded"/> is stored but has no effect; the ends are always cut straight.
 /// </remarks>
-public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedrawFingerprintRenderable
+public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedrawFingerprintRenderable,
+    IPreRenderOwnedRenderable
 {
     /// <summary>How far, in screen pixels, a straight segment may stray from the true curve.</summary>
     private const float FlatnessInPixels = 0.1f;
@@ -86,6 +88,20 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
 
     /// <inheritdoc/>
     public bool IsEndRounded { get; set; }
+
+    private GraphicalUiElement? _preRenderOwner;
+
+    GraphicalUiElement? IPreRenderOwnedRenderable.PreRenderOwner
+    {
+        get => _preRenderOwner;
+        set => _preRenderOwner = value;
+    }
+
+    /// <inheritdoc/>
+    public override void PreRender() => PreRenderOwnership.PreRenderOwnerOf(this, drawingManagers: null);
+
+    /// <inheritdoc/>
+    public override void PreRender(ISystemManagers managers) => PreRenderOwnership.PreRenderOwnerOf(this, managers);
 
     /// <inheritdoc/>
     public override string BatchKey => SpriteBatchRenderableBase.SpriteBatchKey;
@@ -300,6 +316,7 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
         clone._outerPoints = Array.Empty<Vector2>();
         clone._innerPoints = Array.Empty<Vector2>();
         clone._spansGeometry = null;
+        clone._preRenderOwner = null;
         return clone;
     }
 
@@ -307,6 +324,11 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
     {
         hash = RedrawFingerprint.Mix(hash, (int)Color.PackedValue);
         hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, StartAngle), SweepAngle);
+        // The runtime's PreRender sets StrokeWidth during Draw, after the fingerprint is read.
+        if (_preRenderOwner is CoreShapeRuntime owner && ReferenceEquals(owner.RenderableComponent, this))
+        {
+            return RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeWidth), (int)owner.StrokeWidthUnits);
+        }
         return RedrawFingerprint.Mix(hash, StrokeWidth);
     }
 }
