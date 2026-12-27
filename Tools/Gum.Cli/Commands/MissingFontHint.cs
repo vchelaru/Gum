@@ -51,9 +51,10 @@ public sealed class MissingFontHint
     }
 
     /// <summary>
-    /// Builds the one-line hint telling the user to run <c>gumcli fonts</c> on <paramref name="projectPath"/>.
+    /// Builds the one-line hint telling the user to run <c>gumcli fonts</c> on <paramref name="projectPath"/>, or to use
+    /// another font when it is null, because the project's fonts were just generated.
     /// </summary>
-    public static string BuildHint(IReadOnlyList<string> missingFonts, string projectPath, bool hasSetOverrides = false)
+    public static string BuildHint(IReadOnlyList<string> missingFonts, string? projectPath, bool hasSetOverrides = false)
     {
         string named = string.Join(", ", missingFonts.Take(MaxFilesNamed));
         if (missingFonts.Count > MaxFilesNamed)
@@ -62,8 +63,12 @@ public sealed class MissingFontHint
         }
 
         string noun = missingFonts.Count == 1 ? "font file is" : "font files are";
-        string hint = $"hint: {missingFonts.Count} {noun} missing from FontCache ({named}), so text drew in the default font. "
-            + $"Run `gumcli fonts \"{projectPath}\"` to generate them, then screenshot again.";
+        string hint = $"hint: {missingFonts.Count} {noun} missing from FontCache ({named}), so text drew in the default font. ";
+        if (projectPath == null)
+        {
+            return hint + "Use another font.";
+        }
+        hint += $"Run `gumcli fonts \"{projectPath}\"` to generate them, then screenshot again.";
 
         // `gumcli fonts` bakes what the saved project uses; a --set override is not saved, so its size is not covered.
         if (hasSetOverrides)
