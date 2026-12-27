@@ -459,6 +459,8 @@ public class GumServiceRedrawTests : BaseTestClass
             Width = 80, Height = 80, IsFilled = isFilled, StrokeWidth = 4, StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
             StrokeDashLength = 5, StrokeGapLength = 5,
         },
+            (nameof(CircleRuntime.Width), circle => circle.Width = 120),
+            (nameof(CircleRuntime.Height), circle => circle.Height = 120),
             (nameof(CircleRuntime.StrokeWidth), circle => circle.StrokeWidth = 7),
             ("stroke hidden", circle => circle.StrokeWidth = 0),
             ("stroke shown", circle => circle.StrokeWidth = 4),
@@ -484,6 +486,8 @@ public class GumServiceRedrawTests : BaseTestClass
             StrokeDashLength = 5, StrokeGapLength = 5, CornerRadius = 12, CornerRadiusUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
             CustomRadiusTopLeft = 20, CustomRadiusTopRight = 20, CustomRadiusBottomLeft = 20, CustomRadiusBottomRight = 20,
         },
+            (nameof(RectangleRuntime.Width), rectangle => rectangle.Width = 120),
+            (nameof(RectangleRuntime.Height), rectangle => rectangle.Height = 120),
             (nameof(RectangleRuntime.StrokeWidth), rectangle => rectangle.StrokeWidth = 7),
             ("stroke hidden", rectangle => rectangle.StrokeWidth = 0),
             ("stroke shown", rectangle => rectangle.StrokeWidth = 4),
@@ -530,23 +534,110 @@ public class GumServiceRedrawTests : BaseTestClass
             (nameof(RectangleRuntime.StrokeWidth), rectangle => rectangle.StrokeWidth = 7)).ShouldBeEmpty();
     }
 
-    // Nothing calls PreRender for a core renderable placed straight on a layer, so only the setter can apply the width.
+    // The parent draws nothing itself, so only the outline can report the new size.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterAParentResizesAnOutlinedShape(bool isClone)
+    {
+        Func<GraphicalUiElement>[] createShapes = { () => new CircleRuntime(), () => new RectangleRuntime() };
+        foreach (Func<GraphicalUiElement> createShape in createShapes)
+        {
+            FindMissedRedraws("in the root", () =>
+            {
+                GraphicalUiElement child = isClone ? createShape().Clone() : createShape();
+                child.WidthUnits = Gum.DataTypes.DimensionUnitType.PercentageOfParent;
+                child.Width = 100;
+                ContainerRuntime parent = new ContainerRuntime { Width = 80, Height = 80 };
+                parent.Children.Add(child);
+                return parent;
+            },
+                (nameof(ContainerRuntime.Width), parent => parent.Width = 120)).ShouldBeEmpty();
+        }
+    }
+
+    // ScreenPixel at 200% zoom: the renderables hold half of what was set.
     [Fact]
-    public void Draw_ShouldUseStrokeWidth_OnShapesWithoutGumShapesPlacedOnALayer()
+    public void IsRedrawNeeded_ShouldBeFalse_AfterSettingTheValueAShapeAlreadyHas()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        CircleRuntime circle = new CircleRuntime();
+        RectangleRuntime rectangle = new RectangleRuntime();
+        PolygonRuntime polygon = new PolygonRuntime();
+        polygon.SetPoints(new System.Numerics.Vector2[] { new(0, 0), new(60, 0), new(30, 50), new(0, 0) });
+        game.A.Root.Children.Add(circle);
+        game.A.Root.Children.Add(rectangle);
+        game.A.Root.Children.Add(polygon);
+        game.A.SystemManagers.Renderer.Camera.Zoom = 2;
+        Action[] setters =
+        {
+            () => circle.Width = 80,
+            () => circle.Height = 80,
+            () => circle.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            () => circle.StrokeWidth = 4,
+            () => circle.StrokeDashLength = 5,
+            () => circle.StrokeGapLength = 5,
+            () => circle.IsAntialiased = true,
+            () => rectangle.Width = 80,
+            () => rectangle.Height = 80,
+            () => rectangle.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            () => rectangle.StrokeWidth = 4,
+            () => rectangle.StrokeDashLength = 5,
+            () => rectangle.StrokeGapLength = 5,
+            () => rectangle.IsAntialiased = true,
+            () => rectangle.CornerRadiusUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            () => rectangle.CornerRadius = 12,
+            () => rectangle.CustomRadiusTopLeft = 20,
+            () => rectangle.CustomRadiusTopRight = 20,
+            () => rectangle.CustomRadiusBottomLeft = 20,
+            () => rectangle.CustomRadiusBottomRight = 20,
+            () => polygon.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.ScreenPixel,
+            () => polygon.StrokeWidth = 4,
+        };
+        foreach (Action set in setters)
+        {
+            set();
+        }
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        List<int> redrew = new List<int>();
+        for (int i = 0; i < setters.Length; i++)
+        {
+            game.Tick(game.A);
+            game.A.IsRedrawNeeded.ShouldBeFalse();
+            setters[i]();
+            if (game.A.IsRedrawNeeded)
+            {
+                redrew.Add(i);
+            }
+            game.Settle(game.A);
+        }
+
+        redrew.ShouldBeEmpty("indexes into setters");
+    }
+
+    // Nothing calls PreRender for a core renderable placed straight on a layer, so only the setters can
+    // apply the stroke width and the size.
+    [Fact]
+    public void Draw_ShouldUseStrokeWidthAndSize_OnShapesWithoutGumShapesPlacedOnALayer()
     {
         using RedrawGame game = new RedrawGame(serviceCount: 1);
         game.RunOneFrame();
         RenderingLibrary.IGumService.Default = game.A;
         RenderableRegistry.Reset();
-        RectangleRuntime rectangle = new RectangleRuntime { StrokeWidth = 4 };
+        RectangleRuntime rectangle = new RectangleRuntime { StrokeWidth = 4, Width = 80, Height = 90 };
         PolygonRuntime polygon = new PolygonRuntime { StrokeWidth = 4 };
         rectangle.AddToManagers(game.A.SystemManagers, null);
         polygon.AddToManagers(game.A.SystemManagers, null);
 
         game.Settle(game.A);
 
-        ((IRenderableIpso)rectangle.RenderableComponent!).Children[0]
-            .ShouldBeOfType<Gum.Renderables.DefaultStrokedRectangleRenderable>().LinePixelWidth.ShouldBe(4);
+        Gum.Renderables.DefaultStrokedRectangleRenderable stroke = ((IRenderableIpso)rectangle.RenderableComponent!).Children[0]
+            .ShouldBeOfType<Gum.Renderables.DefaultStrokedRectangleRenderable>();
+        (stroke.LinePixelWidth, stroke.Width, stroke.Height).ShouldBe((4f, 80f, 90f));
         polygon.OutlinePolygon.LinePixelWidth.ShouldBe(4);
     }
 

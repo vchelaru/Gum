@@ -315,9 +315,9 @@ This lets a Container fade a whole group without the cost of a render target. Se
 
 ### StrokeWidth Applies to Shapes Added With AddToManagers
 
-On MonoGame, KNI and FNA without Gum.Shapes, a `RectangleRuntime` or `PolygonRuntime` added straight to a layer with the obsolete `AddToManagers` now draws its outline as thick as its `StrokeWidth`. Before, the outline was always 1 pixel thick.
+On MonoGame, KNI and FNA without Gum.Shapes, a `RectangleRuntime` or `PolygonRuntime` added straight to a layer with the obsolete `AddToManagers` now draws its outline as thick as its `StrokeWidth`. Before, the outline was always 1 pixel thick. The outline of the `RectangleRuntime` also follows its `Width` and `Height` now. Before, it stayed 50 by 50.
 
-To keep the thin outline, set `StrokeWidth` to `1`. Shapes added with `AddToRoot` or as a child look the same.
+To keep the thin outline, set `StrokeWidth` to `1` with `StrokeWidthUnits` at `Absolute`, the default. Shapes added with `AddToRoot` or as a child look the same.
 
 ### Shadows of Outlined Shapes on SkiaSharp Are Full Size
 

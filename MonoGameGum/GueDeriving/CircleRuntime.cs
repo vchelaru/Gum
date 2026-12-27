@@ -1306,6 +1306,19 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// </summary>
     public override void PreRender() => PushPreRenderValues();
 
+    // Layout sizes only the fill, and IsRedrawNeeded reads the stroke before PreRender runs. One shared delegate, so a
+    // shape allocates nothing for it.
+    static readonly EventHandler PushSizeToStrokeHandler = (sender, _) => ((CircleRuntime)sender!).PushSizeToStroke();
+
+    void PushSizeToStroke()
+    {
+        if (_fill is IPositionedSizedObject fillSized && _stroke is IPositionedSizedObject strokeSized)
+        {
+            strokeSized.Width = fillSized.Width;
+            strokeSized.Height = fillSized.Height;
+        }
+    }
+
     // The setters of the values read here call this too: IsRedrawNeeded compares what the renderables hold before
     // PreRender runs. Not virtual, so a PreRender override still runs once per frame.
     void PushPreRenderValues()
@@ -1356,11 +1369,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         // size onto fill but not stroke (stroke is a plain renderable, not a layout-aware
         // GraphicalUiElement). Mirror the runtime's current dimensions onto stroke each frame
         // so its render bounds match fill's. When fill is null this is redundant but cheap.
-        if (_fill is IPositionedSizedObject fillSized && _stroke is IPositionedSizedObject strokeSized)
-        {
-            strokeSized.Width = fillSized.Width;
-            strokeSized.Height = fillSized.Height;
-        }
+        PushSizeToStroke();
 
         // Issue #2834 — when both slots are visible, push a radius inset to the fill so its
         // rendered outer AA halo sits inside the stroke's opaque band (see
@@ -1444,6 +1453,8 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         {
             toReturn._stroke.Radius = toReturn._fill.Radius;
         }
+        // base.Clone cleared the clone's handlers.
+        toReturn.SizeChanged += PushSizeToStrokeHandler;
 
         return toReturn;
     }
@@ -1939,11 +1950,8 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             // Mirror initial size to the stroke renderable when it's a child of fill — see
             // SyncStrokeSize comment in PreRender. Layout pushed Width/Height to fill but not
             // through to stroke (it's not a GraphicalUiElement, doesn't auto-track its parent).
-            if (_fill is IPositionedSizedObject ctorFill && _stroke is IPositionedSizedObject ctorStroke)
-            {
-                ctorStroke.Width = ctorFill.Width;
-                ctorStroke.Height = ctorFill.Height;
-            }
+            PushSizeToStroke();
+            SizeChanged += PushSizeToStrokeHandler;
 #else
             var circle = new ContainedCircleType();
             SetContainedObject(circle);
