@@ -108,6 +108,8 @@ FrameworkElement
 
 **`IsVisible` vs `Visibility`**: There is no `Visibility` enum. `IsVisible` maps directly to `Visual.Visible` (bool).
 
+**Touch typing in web builds goes through an invisible HTML field, not `Keyboard`.** `BrowserTextTap` (`MonoGameGum/Input/BrowserTextInput.cs`) opens it and `InlineTextInput` (`GumCommon/Input/InlineTextInput.cs`) copies text and selection both ways each frame. The field must get focus inside the browser's own `touchend` event, because iPhones ignore a focus set later, in Gum's update.
+
 **No color shortcut on the control.** To change a button's color, either modify the state's variables on the Visual, or access the child runtime directly (`(listBox.Visual as ButtonVisual)?.Background.Color = ...`). There is no `Background` property on `Button`.
 
 **A control's constructor body runs after `ReactToVisualChanged`, so it must not overwrite a value a subclass set there.** The `Visual` is assigned in `FrameworkElement`'s constructor, and generated `partial class X : Slider` code runs `CustomInitialize` from `ReactToVisualChanged`. A derived constructor that assigns a default (`Slider.Initialize`, `ScrollBar`'s orientation, `RadioButton.GroupName`) guards it with a "was it set" flag (`IsMaximumSet`, `IsLargeChangeSet`, `hasAssignedOrientation`) or relies on the field's own default. Do not re-assign a property to the value its field already holds.

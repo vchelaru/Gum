@@ -360,6 +360,12 @@ If every `TextBox` in a project should use `LostFocus` by default, it can be reg
 
 Both events are raised only for key presses on the focused `TextBox`. Setting `Text` in code, or text arriving from an on-screen keyboard, does not raise them. The `TextBox` keeps focus and keeps its text after either event, so the handler decides what happens next, such as restoring the previous text on cancel or moving focus on commit.
 
+In a web build, tapping a `TextBox` on a phone opens the phone's keyboard, and its Enter key raises `EditCommitted`.
+
+{% hint style="info" %}
+Typing with a phone's keyboard in a web build is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ```csharp
 // Initialize
 string originalText = "Player";

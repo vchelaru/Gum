@@ -932,6 +932,9 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
             MouseDoubleClickTolerance, MouseDragThreshold);
     }
 
+    /// <summary>Whether the primary button or touch that is down has moved farther than a click may.</summary>
+    internal bool IsPrimaryDragging => PrimaryDown && _primaryClicks.HasDraggedSincePush;
+
     // Double push/click detection for one button (#5293).
     sealed class ButtonClickTracker
     {

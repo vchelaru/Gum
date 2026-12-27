@@ -41,6 +41,10 @@ public class TextBox : TextBoxBase
         SetTextFromUi(value);
     }
 
+#if !FRB
+    private protected override bool AcceptsInlineInsertion(string inserted) => !RaisePreviewTextInput(inserted).Handled;
+#endif
+
     /// <summary>
     /// Gets and sets the displayed Text. If the text exceeds MaxLength, it will be truncated.
     /// Setting this property applies localization if a <see cref="Gum.Localization.LocalizationService"/> is registered.
@@ -306,9 +310,11 @@ public class TextBox : TextBoxBase
                 {
                     // set caretIndex before assigning Text so that the events are
                     // raised with the new caretIndex value
-                    caretIndex = System.Math.Min(caretIndex + newlyAddedText.Length, textAfterAdd.Length);
+                    int newCaretIndex = System.Math.Min(caretIndex + newlyAddedText.Length, textAfterAdd.Length);
+                    caretIndex = newCaretIndex;
                     // Use SetTextFromUi because this is user-typed input
                     SetTextFromUi(textAfterAdd);
+                    KeepCaretAfterFilteredEdit(textAfterAdd, newCaretIndex);
                 }
             }
 
@@ -500,9 +506,11 @@ public class TextBox : TextBoxBase
             // legitimately be null (e.g. explicitly cleared), so guard it the same way HandleCharEntered does (#4099).
             string textAfterPaste = TruncateTextToMaxLength((Text ?? "").Insert(caretIndex, whatToPaste)) ?? "";
             // Set caretIndex before assigning Text so that the events are raised with the new caretIndex value.
-            caretIndex = System.Math.Min(caretIndex + whatToPaste.Length, textAfterPaste.Length);
+            int newCaretIndex = System.Math.Min(caretIndex + whatToPaste.Length, textAfterPaste.Length);
+            caretIndex = newCaretIndex;
             // Use SetTextFromUi because this is user-pasted input.
             SetTextFromUi(textAfterPaste);
+            KeepCaretAfterFilteredEdit(textAfterPaste, newCaretIndex);
             RefreshCaretAfterEdit();
         }
     }

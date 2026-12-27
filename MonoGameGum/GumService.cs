@@ -154,7 +154,7 @@ public partial class GumService : IGumService
     Gum.Input.InputBlocker? IGumService.InputBlocker => _inputBlocker;
 
     /// <inheritdoc/>
-    public INativeTextInput? NativeTextInput { get; private set; }
+    public INativeTextInput? NativeTextInput { get; internal set; }
 
     /// <inheritdoc/>
     public IGumClipboard? Clipboard { get; private set; }
