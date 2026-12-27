@@ -8,7 +8,7 @@ For using a Slider in code, see [Slider](../../code/controls/slider.md).
 
 ## Value Fill
 
-The Slider has no part that fills the track up to the thumb. A [variable reference](../gum-elements/general-properties/variable-references.md) adds one to the Slider component that the Add Forms dialog creates. The thumb's `X` is the value's percentage of the track, so a fill whose `Width` copies it ends at the thumb's center.
+The `Base` theme's Slider fills the track up to the thumb. In the other themes it has no part that does. A [variable reference](../gum-elements/general-properties/variable-references.md) adds one to the Slider component that the Add Forms dialog creates. The thumb's `X` is the value's percentage of the track, so a fill whose `Width` copies it ends at the thumb's center.
 
 1. Add a NineSlice named `FillInstance` to the Slider component, and set its `Parent` to `TrackInstance`.
 2. Set its `Width Units` to `Percentage of Parent`.
