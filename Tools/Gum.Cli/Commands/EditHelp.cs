@@ -69,7 +69,7 @@ public static class EditHelp
         text.AppendLine($"  dock          Sets the position and the size that fills the parent: {string.Join(", ", Enum.GetNames<Dock>())}.");
         text.AppendLine("  margin        Pixels to keep free at the edges that anchor or dock uses.");
         text.AppendLine("  addInstance takes values, anchor, dock and margin too.");
-        text.AppendLine("  Its children is a list of instances to put in the new one, with the same fields except element and parent:");
+        text.AppendLine("  Its children is a list of instances to put in the new one, with the same fields except op, element and parent:");
         text.AppendLine("  { \"op\": \"addInstance\", \"element\": \"Hud\", \"name\": \"Panel\", \"type\": \"Container\", \"children\": [ { \"name\": \"Label\", \"type\": \"Text\" } ] }");
         text.AppendLine("  An instance can't have the name of a standard variable, such as Red, Width or Text.");
         text.AppendLine();

@@ -83,7 +83,7 @@ of deleted or renamed elements.
 - **Change numbers from their current value.** In `setVariables`, `add` makes something
   20 wider, for example, and `multiply` scales it, such as `1.2` for 20% wider.
 - **Nest instances with `children`** in `addInstance`, which is shorter than one operation
-  for each. A child takes the same fields, without `element` and `parent`:
+  for each. A child takes the same fields, without `op`, `element` and `parent`:
 
   ```json
   { "op": "addInstance", "element": "Menu", "name": "Panel", "type": "Container", "children": [

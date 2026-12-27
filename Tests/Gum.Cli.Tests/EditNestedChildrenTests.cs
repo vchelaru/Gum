@@ -94,6 +94,20 @@ public class EditNestedChildrenTests : BaseTestClass, IClassFixture<PreparedProj
         after.ShouldAllBe(file => file.Value.SequenceEqual(before[file.Key]));
     }
 
+    [Fact]
+    public void AnOperationAfterOneWithChildren_KeepsItsPlaceInTheMessage()
+    {
+        string projectPath = CreateProject("Project");
+
+        CliTestHelper result = Edit(projectPath, """
+            { "op": "addInstance", "element": "Card", "name": "Panel", "type": "Container", "children": [
+              { "name": "First", "type": "Text" }, { "name": "Second", "type": "Text" } ] },
+            { "op": "setVariable", "element": "Card", "name": "Widht", "value": 5 }
+            """, expectedExitCode: 1);
+
+        result.StandardError.ShouldContain("error: operations[1] (setVariable \"Card\" \"Widht\"): ");
+    }
+
     private string CreateProject(string folder) =>
         _projects.Copy("Card", Path.Combine(TempDirectory, folder), "MyProject.gumx", path =>
         {
