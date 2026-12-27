@@ -3,6 +3,7 @@ using Gum.Forms.Controls;
 using System;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Gum.Input;
@@ -31,9 +32,10 @@ internal sealed partial class BrowserTextInput : ITapOpenedTextInput
     };
 
     public Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword) =>
-        ShowAsync(title, description, initialText, isPassword, isMultiLine: false);
+        ShowAsync(title, description, initialText, isPassword, isMultiLine: false, CancellationToken.None);
 
-    public Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword, bool isMultiLine)
+    public Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword, bool isMultiLine,
+        CancellationToken closeToken)
     {
         JSObject dialog = CreateElement("dialog", "position:fixed; top:16px; left:0; right:0; bottom:auto; margin:0 auto; " +
             "width:calc(100% - 32px); max-width:480px; box-sizing:border-box; padding:16px; border:1px solid #888; " +
@@ -87,9 +89,11 @@ internal sealed partial class BrowserTextInput : ITapOpenedTextInput
         }
 
         TaskCompletionSource<string?> result = new TaskCompletionSource<string?>();
+        CancellationTokenRegistration closeRegistration = default;
         AddEventListener(dialog, "close", closeEvent =>
         {
             closeEvent.Dispose();
+            closeRegistration.Dispose();
             string? text = dialog.GetPropertyAsString("returnValue") == OkValue
                 ? field.GetPropertyAsString("value")
                 : null;
@@ -104,6 +108,7 @@ internal sealed partial class BrowserTextInput : ITapOpenedTextInput
         AppendChild(body, dialog);
         // Also focuses the field, the first element that can take focus.
         ShowModal(dialog);
+        closeRegistration = closeToken.Register(() => Close(dialog));
         return result.Task;
     }
 
@@ -143,6 +148,9 @@ internal sealed partial class BrowserTextInput : ITapOpenedTextInput
 
     [JSImport("globalThis.HTMLDialogElement.prototype.showModal.call")]
     private static partial void ShowModal(JSObject dialog);
+
+    [JSImport("globalThis.HTMLDialogElement.prototype.close.call")]
+    private static partial void Close(JSObject dialog);
 
     [JSImport("globalThis.Event.prototype.stopPropagation.call")]
     private static partial void StopPropagation(JSObject browserEvent);

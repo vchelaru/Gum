@@ -180,6 +180,11 @@ public abstract class TextBoxBase :
     // Guards against re-entering the native dialog if focus toggles while it is visible.
     bool _isNativeKeyboardShowing;
 
+#if !FRB
+    // Closes the open ITapOpenedTextInput when canceled.
+    System.Threading.CancellationTokenSource? _tapOpenedInputCloser;
+#endif
+
     protected int caretIndex;
 
     // Set when the caret goes after the last character of a wrapped line that does not end in whitespace (End,
@@ -2130,13 +2135,15 @@ public abstract class TextBoxBase :
 
 #if !FRB
     // A tap on a control that already has focus opens it too, so a player who cancelled can tap again.
+    // Lifting the finger after dragging the text or a ScrollViewer is a click but not a tap.
     private void TryShowTapOpenedTextInput()
     {
         if (_showNativeKeyboardOnFocus != false &&
             isFocused &&
             !IsReadOnly &&
             global::RenderingLibrary.IGumService.Default?.NativeTextInput is ITapOpenedTextInput &&
-            MainCursor.LastInputDevice == InputDevice.TouchScreen)
+            MainCursor.LastInputDevice == InputDevice.TouchScreen &&
+            MainCursor.PrimaryClickNoSlide)
         {
             ShowNativeTextInput();
         }
@@ -2153,11 +2160,30 @@ public abstract class TextBoxBase :
 
         _isNativeKeyboardShowing = true;
 
-        var task = nativeInput is ITapOpenedTextInput tapOpenedInput
-            ? tapOpenedInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
-                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode, isMultiLine: !EnterEndsEdit)
-            : nativeInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
-                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode);
+        System.Threading.Tasks.Task<string?> task;
+        try
+        {
+            if (nativeInput is ITapOpenedTextInput tapOpenedInput)
+            {
+                _tapOpenedInputCloser = new System.Threading.CancellationTokenSource();
+                task = tapOpenedInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
+                    NativeKeyboardInitialText, UseNativeKeyboardPasswordMode, IsNativeKeyboardMultiLine,
+                    _tapOpenedInputCloser.Token);
+            }
+            else
+            {
+                task = nativeInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
+                    NativeKeyboardInitialText, UseNativeKeyboardPasswordMode);
+            }
+        }
+        catch (Exception exception)
+        {
+            _isNativeKeyboardShowing = false;
+            _tapOpenedInputCloser = null;
+            global::GumRuntime.ElementSaveExtensions.ReportDiagnostic($"The native text input could not be shown: {exception}");
+            return;
+        }
+        System.Threading.CancellationTokenSource? closer = _tapOpenedInputCloser;
 
         task.ContinueWith(t =>
         {
@@ -2168,7 +2194,9 @@ public abstract class TextBoxBase :
             service!.DeferredQueue.Enqueue(() =>
             {
                 _isNativeKeyboardShowing = false;
-                if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && t.Result != null)
+                _tapOpenedInputCloser = null;
+                if (closer?.IsCancellationRequested != true &&
+                    t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && t.Result != null)
                 {
                     SetTextFromNativeKeyboardInput(t.Result);
                     CaretIndex = DisplayedText?.Length ?? 0;
@@ -2176,18 +2204,23 @@ public abstract class TextBoxBase :
             });
         });
     }
+
+    // Text set in code can have line breaks even if Enter adds none, and a single-line field would drop them.
+    private bool IsNativeKeyboardMultiLine =>
+        !UseNativeKeyboardPasswordMode && (!EnterEndsEdit || NativeKeyboardInitialText.Contains('\n'));
 #endif
 
     /// <summary>
-    /// Dismisses the inline soft keyboard when this control loses focus, so users aren't left
-    /// staring at an IME over un-focused UI. Only keyboards that supply one do anything here —
-    /// the modal <see cref="INativeTextInput"/> dialog dismisses itself.
+    /// Dismisses the inline soft keyboard or the browser's text box when this control loses focus, which
+    /// removing or hiding it also does, so users aren't left typing into un-focused UI. Any other
+    /// <see cref="INativeTextInput"/> dialog dismisses itself.
     /// Internal so tests can drive the focus-loss flow directly.
     /// </summary>
     internal void TryHideNativeKeyboard()
     {
 #if !FRB
         global::Gum.Forms.Controls.FrameworkElement.MainKeyboard?.HideKeyboard();
+        _tapOpenedInputCloser?.Cancel();
 #endif
     }
 

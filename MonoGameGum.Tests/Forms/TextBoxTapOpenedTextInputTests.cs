@@ -21,13 +21,17 @@ public class TextBoxTapOpenedTextInputTests : BaseTestClass
     private readonly Mock<ICursor> _cursor = new Mock<ICursor>();
     private readonly DeferredActionQueue _deferredQueue = new DeferredActionQueue();
     private readonly TaskCompletionSource<string?> _result = new TaskCompletionSource<string?>();
+    private CancellationToken _closeToken;
     private readonly IGumService? _originalService = IGumService.Default;
     private readonly ICursor? _originalCursor = FrameworkElement.MainCursor;
 
     public TextBoxTapOpenedTextInputTests()
     {
         _input.Setup(i => i.ShowAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<bool>(), It.IsAny<bool>())).Returns(_result.Task);
+            It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string _, string _, bool _, bool _, CancellationToken closeToken) => _closeToken = closeToken)
+            .Returns(_result.Task);
+        _cursor.Setup(c => c.PrimaryClickNoSlide).Returns(true);
         Mock<IGumService> service = new Mock<IGumService>();
         service.Setup(s => s.NativeTextInput).Returns(_input.Object);
         service.Setup(s => s.DeferredQueue).Returns(_deferredQueue);
@@ -120,6 +124,57 @@ public class TextBoxTapOpenedTextInputTests : BaseTestClass
     }
 
     [Fact]
+    public async Task Removing_ShouldCloseTheTextBox_AndApplyNothing()
+    {
+        TextBox textBox = new TextBox { Text = "old" };
+        GumService.Default.Root.AddChild(textBox.Visual);
+        Click(textBox, InputDevice.TouchScreen);
+        _closeToken.IsCancellationRequested.ShouldBeFalse();
+
+        textBox.RemoveFromRoot();
+
+        _closeToken.IsCancellationRequested.ShouldBeTrue();
+        // Text accepted just before the removal must not arrive either. It opens again once the result was handled.
+        await CloseWithAsync("late", hasArrived: () =>
+        {
+            Click(textBox, InputDevice.TouchScreen);
+            return _input.Invocations.Count == 2;
+        });
+        textBox.Text.ShouldBe("old");
+    }
+
+    [Fact]
+    public void ShowThatThrows_ShouldNotReachTheGame_AndNextTapShouldOpenAgain()
+    {
+        _input.Setup(i => i.ShowAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())).Throws<InvalidOperationException>();
+        TextBox textBox = new TextBox();
+
+        Should.NotThrow(() => Click(textBox, InputDevice.TouchScreen));
+        Should.NotThrow(() => Click(textBox, InputDevice.TouchScreen));
+
+        VerifyShown(Times.Exactly(2));
+    }
+
+    [Fact]
+    public void Tap_ShouldBeMultiLine_WhenTextSetInCodeHasALineBreak()
+    {
+        Click(new TextBox { Text = "one\ntwo" }, InputDevice.TouchScreen);
+
+        _input.Verify(i => i.ShowAsync("Enter text", "", "one\ntwo", false, true, It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public void TouchRelease_ShouldNotOpen_WhenItEndsADrag()
+    {
+        _cursor.Setup(c => c.PrimaryClickNoSlide).Returns(false);
+
+        Click(new TextBox(), InputDevice.TouchScreen);
+
+        VerifyShown(Times.Never());
+    }
+
+    [Fact]
     public void Tap_ShouldNotOpen_WhenReadOnly()
     {
         Click(new TextBox { IsReadOnly = true }, InputDevice.TouchScreen);
@@ -140,7 +195,7 @@ public class TextBoxTapOpenedTextInputTests : BaseTestClass
     {
         Click(new PasswordBox { Password = "secret" }, InputDevice.TouchScreen);
 
-        _input.Verify(i => i.ShowAsync("Enter text", "", "secret", true, false), Times.Once());
+        _input.Verify(i => i.ShowAsync("Enter text", "", "secret", true, false, It.IsAny<CancellationToken>()), Times.Once());
     }
 
     [Theory]
@@ -152,7 +207,7 @@ public class TextBoxTapOpenedTextInputTests : BaseTestClass
 
         Click(textBox, InputDevice.TouchScreen);
 
-        _input.Verify(i => i.ShowAsync("Enter text", "", "current", false, acceptsReturn), Times.Once());
+        _input.Verify(i => i.ShowAsync("Enter text", "", "current", false, acceptsReturn, It.IsAny<CancellationToken>()), Times.Once());
     }
 
     private void Click(TextBoxBase textBox, InputDevice device)
@@ -176,5 +231,5 @@ public class TextBoxTapOpenedTextInputTests : BaseTestClass
 
     private void VerifyShown(Times times, string? because = null) =>
         _input.Verify(i => i.ShowAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<bool>(), It.IsAny<bool>()), times, because ?? "");
+            It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), times, because ?? "");
 }

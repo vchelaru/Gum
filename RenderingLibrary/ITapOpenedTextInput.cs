@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Gum.Forms.Controls
@@ -10,9 +11,10 @@ namespace Gum.Forms.Controls
     internal interface ITapOpenedTextInput : INativeTextInput
     {
         /// <summary>
-        /// <see cref="INativeTextInput.ShowAsync"/>, with <paramref name="isMultiLine"/> for whether Enter adds a
-        /// line instead of accepting the text.
+        /// <see cref="INativeTextInput.ShowAsync"/>, with <paramref name="isMultiLine"/> for whether the text can
+        /// have line breaks. Canceling <paramref name="closeToken"/> closes it as if the user had canceled.
         /// </summary>
-        Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword, bool isMultiLine);
+        Task<string?> ShowAsync(string title, string description, string initialText, bool isPassword, bool isMultiLine,
+            CancellationToken closeToken);
     }
 }
