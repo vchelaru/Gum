@@ -283,8 +283,8 @@ public class LineCircle : GradientShapeRenderable
         // produces a point that orbits the geometric center as rotation grows, which is what
         // produced the visible position drift in the rotation gallery cells. LineRectangle
         // gets this right implicitly via its R(w/2, h/2) corner derivation; LineCircle needs
-        // the same rotation explicitly. The disc itself is rotation-symmetric so once the
-        // center is correct, the visible shape is too.
+        // the same rotation explicitly. The disc itself is rotation-symmetric, so past the center
+        // only the gradient and the dashes turn.
         float cx;
         float cy;
         float rotDegForCenter = this.GetAbsoluteRotation();
@@ -366,18 +366,20 @@ public class LineCircle : GradientShapeRenderable
                     {
                         if (hollow)
                         {
-                            DrawStroke(new Vector2(px + r, py + r), silhouetteColor);
+                            DrawStroke(new Vector2(px + r, py + r), rotDegForCenter, silhouetteColor);
                         }
                         else
                         {
                             DrawCircleV(new Vector2(px + r, py + r), r, silhouetteColor);
                         }
                     },
-                    new ShadowMaskKey(3, hollow, r, StrokeWidth, StrokeDashLength, StrokeGapLength));
+                    // Only dashes look different when turned, so a spinning solid circle keeps its cached blur.
+                    new ShadowMaskKey(3, hollow, r, StrokeWidth, StrokeDashLength, StrokeGapLength,
+                        hollow && IsDashed ? rotDegForCenter : 0f));
             }
             else if (hollow)
             {
-                DrawStroke(new Vector2(shadowCx, shadowCy), effectiveDropshadowColor);
+                DrawStroke(new Vector2(shadowCx, shadowCy), rotDegForCenter, effectiveDropshadowColor);
             }
             else
             {
@@ -448,14 +450,16 @@ public class LineCircle : GradientShapeRenderable
         if (runStroke)
         {
             Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
-            DrawStroke(new Vector2(cx, cy), strokeColor);
+            DrawStroke(new Vector2(cx, cy), rotDegForCenter, strokeColor);
         }
 
         EndBlend();
     }
 
-    // Shared by the body and by the shadow of a shape without a fill.
-    private void DrawStroke(Vector2 center, Color color)
+    private bool IsDashed => StrokeDashLength > 0f && StrokeGapLength > 0f && Radius > 0f;
+
+    // Shared by the body and by the shadow of a shape without a fill. The dashes turn by rotationDegrees.
+    private void DrawStroke(Vector2 center, float rotationDegrees, Color color)
     {
         // Segment count scales with radius to keep the ring smooth at larger sizes; 36
         // is the floor for small circles to avoid visible faceting. DrawRing is used for
@@ -463,8 +467,7 @@ public class LineCircle : GradientShapeRenderable
         // legacy DrawCircleLines path centered the line on Radius, which bled outward.
         int segments = System.Math.Max(36, (int)(Radius * 2));
         float innerRadius = System.Math.Max(0f, Radius - StrokeWidth);
-        bool dashed = StrokeDashLength > 0f && StrokeGapLength > 0f && Radius > 0f;
-        if (dashed)
+        if (IsDashed)
         {
             // Translate user-space dash/gap pixel lengths into arc angles around the
             // ring's circumference. raylib has no built-in dash path effect (Skia's
@@ -483,7 +486,7 @@ public class LineCircle : GradientShapeRenderable
             {
                 float dashEnd = System.MathF.Min(currentAngle + dashAngleDeg, 360f);
                 DrawRing(center, innerRadius, Radius,
-                    currentAngle, dashEnd, segmentsPerDash, color);
+                    currentAngle - rotationDegrees, dashEnd - rotationDegrees, segmentsPerDash, color);
                 currentAngle += patternAngleDeg;
             }
         }

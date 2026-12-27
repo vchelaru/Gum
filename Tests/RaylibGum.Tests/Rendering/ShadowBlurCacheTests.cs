@@ -229,6 +229,28 @@ public class ShadowBlurCacheTests : BaseTestClass
         PassesDuring(() => DrawFrame()).ShouldBe(2);
     }
 
+    // Only dashes look different when turned (#9990).
+    [Theory]
+    [InlineData(0f, 0)]
+    [InlineData(20f, 2)]
+    public void Draw_CircleOutlineTurned_RunsBlurPassesAgainOnlyWhenDashed(float dashLength, int expectedPasses)
+    {
+        CircleRuntime circle = new();
+        circle.X = 60; circle.Y = 120; circle.Width = 80; circle.Height = 80;
+        circle.IsFilled = false; circle.StrokeColor = Color.White; circle.StrokeWidth = 8;
+        circle.StrokeDashLength = dashLength; circle.StrokeGapLength = 11;
+        circle.HasDropshadow = true; circle.DropshadowBlur = 6; circle.DropshadowColor = Color.Red;
+        GumService.Default.Root.Children.Add(circle);
+        DrawFrame();
+        DrawFrame();
+
+        circle.Rotation = 30;
+        Color[] cached = default!;
+        PassesDuring(() => cached = DrawFrame()).ShouldBe(expectedPasses);
+
+        ShouldBeIdentical(cached, DrawUncachedFrame());
+    }
+
     [Fact]
     public void Draw_CachedFramesOneAndTwo_MatchUncachedOutput()
     {
