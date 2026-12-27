@@ -340,6 +340,9 @@ public class LineCircle : GradientShapeRenderable
                 DropshadowColor.B,
                 (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(DropshadowColor.A * bodyAlpha / 255));
 
+            // Issues #7297, #9959: a hollow shape's shadow is the shadow of its stroke only, dashes included,
+            // as MonoGame and Skia draw it, not the whole silhouette.
+            bool hollow = !(FillColor.HasValue || IsFilled);
             if (blur > 0f)
             {
                 // Issue #2865: render-to-texture + separable Gaussian replaces the band stack.
@@ -349,7 +352,6 @@ public class LineCircle : GradientShapeRenderable
                 float r = Radius;
                 float diameter = r * 2f;
                 Color silhouetteColor = new Color((byte)255, (byte)255, (byte)255, (byte)255);
-                bool hollow = !(FillColor.HasValue || IsFilled);
                 global::RenderingLibrary.Graphics.Renderer.Self.ShadowBlur.Draw(
                     this,
                     shadowCx - r,
@@ -364,17 +366,18 @@ public class LineCircle : GradientShapeRenderable
                     {
                         if (hollow)
                         {
-                            // Issue #7297: a hollow shape's shadow is the blurred stroke ring only,
-                            // as MonoGame and Skia draw it, not the whole silhouette.
-                            DrawRing(new Vector2(px + r, py + r), System.Math.Max(0f, r - StrokeWidth), r,
-                                0f, 360f, System.Math.Max(36, (int)(r * 2)), silhouetteColor);
+                            DrawStroke(new Vector2(px + r, py + r), silhouetteColor);
                         }
                         else
                         {
                             DrawCircleV(new Vector2(px + r, py + r), r, silhouetteColor);
                         }
                     },
-                    new ShadowMaskKey(3, hollow, r, StrokeWidth));
+                    new ShadowMaskKey(3, hollow, r, StrokeWidth, StrokeDashLength, StrokeGapLength));
+            }
+            else if (hollow)
+            {
+                DrawStroke(new Vector2(shadowCx, shadowCy), effectiveDropshadowColor);
             }
             else
             {
@@ -445,45 +448,50 @@ public class LineCircle : GradientShapeRenderable
         if (runStroke)
         {
             Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
-            // Segment count scales with radius to keep the ring smooth at larger sizes; 36
-            // is the floor for small circles to avoid visible faceting. DrawRing is used for
-            // every stroke width (including 1 px) so the inset behavior stays uniform — the
-            // legacy DrawCircleLines path centered the line on Radius, which bled outward.
-            int segments = System.Math.Max(36, (int)(Radius * 2));
-            float innerRadius = System.Math.Max(0f, Radius - StrokeWidth);
-            Vector2 center = new Vector2(cx, cy);
-            bool dashed = StrokeDashLength > 0f && StrokeGapLength > 0f && Radius > 0f;
-            if (dashed)
-            {
-                // Translate user-space dash/gap pixel lengths into arc angles around the
-                // ring's circumference. raylib has no built-in dash path effect (Skia's
-                // SKPathEffect.CreateDash, MG/Apos's RenderDashed); we emit each dash as a
-                // separate DrawRing arc instead.
-                float circumference = 2f * System.MathF.PI * Radius;
-                float dashAngleDeg = (StrokeDashLength / circumference) * 360f;
-                float gapAngleDeg = (StrokeGapLength / circumference) * 360f;
-                float patternAngleDeg = dashAngleDeg + gapAngleDeg;
-                // Per-dash segment count proportional to the dash arc — ~4° per segment is
-                // smooth at typical radii. Floor at 1 so tiny dashes (e.g. 2 px dotted) still
-                // render as at least one triangle pair.
-                int segmentsPerDash = System.Math.Max(1, (int)(dashAngleDeg / 4f));
-                float currentAngle = 0f;
-                while (currentAngle < 360f)
-                {
-                    float dashEnd = System.MathF.Min(currentAngle + dashAngleDeg, 360f);
-                    DrawRing(center, innerRadius, Radius,
-                        currentAngle, dashEnd, segmentsPerDash, strokeColor);
-                    currentAngle += patternAngleDeg;
-                }
-            }
-            else
-            {
-                DrawRing(center, innerRadius, Radius,
-                    startAngle: 0f, endAngle: 360f, segments, strokeColor);
-            }
+            DrawStroke(new Vector2(cx, cy), strokeColor);
         }
 
         EndBlend();
+    }
+
+    // Shared by the body and by the shadow of a shape without a fill.
+    private void DrawStroke(Vector2 center, Color color)
+    {
+        // Segment count scales with radius to keep the ring smooth at larger sizes; 36
+        // is the floor for small circles to avoid visible faceting. DrawRing is used for
+        // every stroke width (including 1 px) so the inset behavior stays uniform — the
+        // legacy DrawCircleLines path centered the line on Radius, which bled outward.
+        int segments = System.Math.Max(36, (int)(Radius * 2));
+        float innerRadius = System.Math.Max(0f, Radius - StrokeWidth);
+        bool dashed = StrokeDashLength > 0f && StrokeGapLength > 0f && Radius > 0f;
+        if (dashed)
+        {
+            // Translate user-space dash/gap pixel lengths into arc angles around the
+            // ring's circumference. raylib has no built-in dash path effect (Skia's
+            // SKPathEffect.CreateDash, MG/Apos's RenderDashed); we emit each dash as a
+            // separate DrawRing arc instead.
+            float circumference = 2f * System.MathF.PI * Radius;
+            float dashAngleDeg = (StrokeDashLength / circumference) * 360f;
+            float gapAngleDeg = (StrokeGapLength / circumference) * 360f;
+            float patternAngleDeg = dashAngleDeg + gapAngleDeg;
+            // Per-dash segment count proportional to the dash arc — ~4° per segment is
+            // smooth at typical radii. Floor at 1 so tiny dashes (e.g. 2 px dotted) still
+            // render as at least one triangle pair.
+            int segmentsPerDash = System.Math.Max(1, (int)(dashAngleDeg / 4f));
+            float currentAngle = 0f;
+            while (currentAngle < 360f)
+            {
+                float dashEnd = System.MathF.Min(currentAngle + dashAngleDeg, 360f);
+                DrawRing(center, innerRadius, Radius,
+                    currentAngle, dashEnd, segmentsPerDash, color);
+                currentAngle += patternAngleDeg;
+            }
+        }
+        else
+        {
+            DrawRing(center, innerRadius, Radius,
+                startAngle: 0f, endAngle: 360f, segments, color);
+        }
     }
 
     /// <summary>

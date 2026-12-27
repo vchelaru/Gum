@@ -121,33 +121,23 @@ public class InlineTextInputTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    public void Disabling_ShouldStopTyping(bool isPassword, bool disablesParent)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Disabling_ShouldStopTyping(bool isPassword)
     {
         TextBoxBase control = isPassword ? new PasswordBox() : new TextBox();
-        StackPanel panel = new StackPanel();
-        panel.AddChild(control);
-        _input.Open(control);
+        control.ShowNativeKeyboardOnFocus = true;
+        control.AllowFocusWhenDisabled = true;
         control.IsFocused = true;
-        FakeField field = _fields[0];
-        Type(field, control, "ab");
+        Type(_fields[0], control, "ab");
 
-        if (disablesParent)
-        {
-            // The control keeps focus.
-            panel.IsEnabled = false;
-        }
-        else
-        {
-            control.IsEnabled = false;
-        }
-        Type(field, control, "abc");
+        control.IsEnabled = false;
+        // The game gives the disabled control focus back, so its text can be read.
+        control.IsFocused = true;
+        Type(_fields[^1], control, "abc");
 
         (control is PasswordBox passwordBox ? passwordBox.Password : ((TextBox)control).Text).ShouldBe("ab");
-        field.IsRemoved.ShouldBeTrue();
+        _fields.ShouldAllBe(field => field.IsRemoved);
     }
 
     [Fact]

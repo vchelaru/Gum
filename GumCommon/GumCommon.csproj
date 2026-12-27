@@ -185,6 +185,7 @@
 		<Compile Include="..\RenderingLibrary\IGumClipboard.cs" Link="RenderingLibrary\IGumClipboard.cs" />
 		<Compile Include="..\RenderingLibrary\IGumService.cs" Link="RenderingLibrary\IGumService.cs" />
 		<Compile Include="..\RenderingLibrary\INativeTextInput.cs" Link="RenderingLibrary\INativeTextInput.cs" />
+		<Compile Include="..\RenderingLibrary\IReportingClipboard.cs" Link="RenderingLibrary\IReportingClipboard.cs" />
 		<Compile Include="..\RenderingLibrary\ISystemManagers.cs" Link="RenderingLibrary\ISystemManagers.cs" />
 		<Compile Include="..\ToolsUtilities\**\*.cs" Link="Utilities\%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
