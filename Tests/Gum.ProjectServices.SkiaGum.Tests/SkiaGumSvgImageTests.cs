@@ -209,6 +209,26 @@ public class SkiaGumSvgImageTests : IDisposable
         ShouldMatchScreenshot("rotation " + rotation);
     }
 
+    // The outline is more than twice as wide as the corner radius (#9966). The dashes cover the top right corner.
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(12f)]
+    public void ExportSvg_ThickOutlineWithRoundedCorners_ShouldMatchTheScreenshot(float dashLength)
+    {
+        AddInstance("Box", "Rectangle", ("X", "float", 20f), ("Y", "float", 20f), ("Width", "float", 60f), ("Height", "float", 50f),
+            ("CornerRadius", "float", 6f), ("IsFilled", "bool", false), ("StrokeWidth", "float", 16f),
+            ("StrokeDashLength", "float", dashLength), ("StrokeGapLength", "float", dashLength / 2));
+
+        Export();
+
+        ShouldMatchScreenshot("dash " + dashLength);
+        using SKSvg svg = new SKSvg();
+        svg.Load(SvgPath).ShouldNotBeNull();
+        using SKBitmap drawn = OnGray(canvas => canvas.DrawPicture(svg.Picture));
+        drawn.GetPixel(79, 20).ShouldBe(Background);
+        drawn.GetPixel(75, 24).ShouldNotBe(Background);
+    }
+
     // A clip-path makes a browser blend the clipped group on its own, so an additive draw in it would add to nothing.
     [Fact]
     public void ExportSvg_AdditiveBlendInClips_ShouldBeOutsideTheClipGroupsAndKeepOrderAndClips()
