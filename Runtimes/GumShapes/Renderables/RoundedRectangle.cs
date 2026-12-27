@@ -287,7 +287,7 @@ public class RoundedRectangle : RenderableShapeBase,
         if (!IsFilled && StrokeDashLength > 0 && StrokeGapLength > 0 && strokeWidth > 0
             && size.X > 0 && size.Y > 0)
         {
-            dash = new DashStyle(StrokeDashLength, StrokeGapLength, cap: DashCap.Butt, snap: DashSnap.Off);
+            dash = GetDashStyle(antiAliasSize, cameraZoom, ref forcedColor);
         }
 
         var position = AdjustPositionForCenterRotation(
@@ -300,7 +300,11 @@ public class RoundedRectangle : RenderableShapeBase,
             thickness = 0;
         }
 
-        bool hasCustomCorners = HasCustomCorners(out var corners);
+        // A stroke's shadow is drawn on a smaller box (ComputeShadowDrawParameters). Corners smaller by as much
+        // keep the contour's length, so the shadow's dashes stay under the stroke's.
+        float cornerInset = forcedColor != null && !dash.Equals(default(DashStyle)) ? (StrokeWidth - strokeWidth) / 2f : 0f;
+        float cornerRadius = System.Math.Max(0f, CornerRadius - cornerInset);
+        bool hasCustomCorners = HasCustomCorners(cornerInset, out var corners);
 
         // We do this so that shapes draw starting at the center of the pixel. This is most important
         // when shapes have a stroke thickness of 1 at the Gum level with anti aliasing. This renders wiht
@@ -357,19 +361,19 @@ public class RoundedRectangle : RenderableShapeBase,
                 if (hasCustomCorners)
                     sb.DrawRectangle(position, size, paint.InteriorGradient, paint.BorderGradient, strokeWidth, corners, rotationRadians, antiAliasSize, dash);
                 else
-                    sb.DrawRectangle(position, size, paint.InteriorGradient, paint.BorderGradient, strokeWidth, CornerRadius, rotationRadians, antiAliasSize, dash);
+                    sb.DrawRectangle(position, size, paint.InteriorGradient, paint.BorderGradient, strokeWidth, cornerRadius, rotationRadians, antiAliasSize, dash);
             }
             else
             {
                 if (hasCustomCorners)
                     sb.DrawRectangle(position, size, paint.InteriorColor, paint.BorderColor, strokeWidth, corners, rotationRadians, antiAliasSize, dash);
                 else
-                    sb.DrawRectangle(position, size, paint.InteriorColor, paint.BorderColor, strokeWidth, CornerRadius, rotationRadians, antiAliasSize, dash);
+                    sb.DrawRectangle(position, size, paint.InteriorColor, paint.BorderColor, strokeWidth, cornerRadius, rotationRadians, antiAliasSize, dash);
             }
         }
     }
 
-    private bool HasCustomCorners(out Apos.Shapes.CornerRadii corners)
+    private bool HasCustomCorners(float inset, out Apos.Shapes.CornerRadii corners)
     {
         if (CustomRadiusTopLeft is null && CustomRadiusTopRight is null
             && CustomRadiusBottomLeft is null && CustomRadiusBottomRight is null)
@@ -378,10 +382,10 @@ public class RoundedRectangle : RenderableShapeBase,
             return false;
         }
         corners = new Apos.Shapes.CornerRadii(
-            CustomRadiusTopLeft ?? CornerRadius,
-            CustomRadiusTopRight ?? CornerRadius,
-            CustomRadiusBottomRight ?? CornerRadius,
-            CustomRadiusBottomLeft ?? CornerRadius);
+            System.Math.Max(0f, (CustomRadiusTopLeft ?? CornerRadius) - inset),
+            System.Math.Max(0f, (CustomRadiusTopRight ?? CornerRadius) - inset),
+            System.Math.Max(0f, (CustomRadiusBottomRight ?? CornerRadius) - inset),
+            System.Math.Max(0f, (CustomRadiusBottomLeft ?? CornerRadius) - inset));
         return true;
     }
 

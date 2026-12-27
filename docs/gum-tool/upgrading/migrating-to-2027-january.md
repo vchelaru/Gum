@@ -284,6 +284,12 @@ GumUI.Renderer.OffscreenCullMarginInPixels = 15;
 
 At 0, a clip container whose children all fit inside it draws without a scissor, which saves draw calls. See [Drawn Bounds and the Cull Margin](../../code/performance-and-optimization/culling-offscreen-renderables.md#drawn-bounds-and-the-cull-margin).
 
+### Dashed Shapes Cast Dashed Shadows
+
+On MonoGame, KNI and FNA, the shadow of an `ArcRuntime` with `StrokeDashLength` and `StrokeGapLength` set is now dashed, as on the other runtimes. Before, it was solid.
+
+A blurred shadow of a dashed `ArcRuntime`, `CircleRuntime` or `RectangleRuntime` now keeps the gaps between the dashes. Before, the blur filled them.
+
 ### A Container's Alpha Now Fades Its Children
 
 A Container's `Alpha` now fades all of its children, also when `Is Render Target` is false. Before, it changed nothing unless `Is Render Target` was true.

@@ -230,7 +230,7 @@ public class Circle : RenderableShapeBase,
         DashStyle dash = default;
         if (!IsFilled && StrokeDashLength > 0 && StrokeGapLength > 0 && strokeWidth > 0 && radius > 0)
         {
-            dash = new DashStyle(StrokeDashLength, StrokeGapLength, cap: DashCap.Butt, snap: DashSnap.Off);
+            dash = GetDashStyle(antiAliasSize, cameraZoom, ref forcedColor);
         }
 
         // See RoundedRectangle for more info. The offset is half a SCREEN pixel, so it is divided
