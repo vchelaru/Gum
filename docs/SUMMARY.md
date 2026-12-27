@@ -493,6 +493,7 @@
   * [import-screen](cli/import-screen.md)
   * [resave](cli/resave.md)
   * [edit](cli/edit.md)
+  * [mock](cli/mock.md)
   * [describe](cli/describe.md)
   * [stage-forms-behaviors](cli/stage-forms-behaviors.md)
   * [codegen-init](cli/codegen-init.md)

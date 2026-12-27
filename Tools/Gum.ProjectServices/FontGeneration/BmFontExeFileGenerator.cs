@@ -50,7 +50,6 @@ public class BmFontExeFileGenerator : IFontFileGenerator
         EnsureToolsExtracted();
 
         string bmfcFileToSave = Path.ChangeExtension(outputFntPath, ".bmfc");
-        System.Console.WriteLine("Saving: " + bmfcFileToSave);
 
         WriteBmfc(bmfcSave, bmfcFileToSave, BmfcTemplateLocation);
 
