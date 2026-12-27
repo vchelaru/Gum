@@ -16,7 +16,6 @@ namespace Gum.ProjectServices.Editing;
 /// </summary>
 internal sealed class ValueReaders
 {
-    private readonly Dictionary<string, ElementSave?> _elementsByTypeName = new Dictionary<string, ElementSave?>();
     private readonly Dictionary<ElementSave, Dictionary<string, string>> _exposedVariables =
         new Dictionary<ElementSave, Dictionary<string, string>>();
     private readonly InheritedReferenceRows _inheritedRows = new InheritedReferenceRows();
@@ -26,7 +25,7 @@ internal sealed class ValueReaders
     private HashSet<string>? _pickedStates;
     private readonly Dictionary<ElementSave, List<(StateSave State, ReferenceRow Row)>> _rows =
         new Dictionary<ElementSave, List<(StateSave State, ReferenceRow Row)>>();
-    private readonly Dictionary<ElementSave, HashSet<ElementSave>> _sources = new Dictionary<ElementSave, HashSet<ElementSave>>();
+    private readonly ReaderTable _table;
 
     /// <summary>
     /// Every element that can see a value of the changed one, each after the elements it takes values from. The changed
@@ -40,45 +39,10 @@ internal sealed class ValueReaders
     /// </summary>
     public bool HasElementLoop { get; }
 
-    public ValueReaders(IReadOnlyList<ElementSave> allElements, ElementSave changed)
+    public ValueReaders(ReaderTable table, ElementSave changed)
     {
         _changed = changed;
-        Dictionary<string, ElementSave> elementsByQualifiedName = new Dictionary<string, ElementSave>();
-        foreach (ElementSave element in allElements)
-        {
-            elementsByQualifiedName[ObjectFinder.Self.GetQualifiedElementName(element)] = element;
-        }
-
-        Dictionary<ElementSave, List<ElementSave>> readers = new Dictionary<ElementSave, List<ElementSave>>();
-        foreach (ElementSave element in allElements)
-        {
-            HashSet<ElementSave> sources = new HashSet<ElementSave>();
-            foreach (string? typeName in element.Instances.Select(instance => instance.BaseType).Append(element.BaseType))
-            {
-                if (FindType(typeName) is { } type)
-                {
-                    sources.Add(type);
-                }
-            }
-            foreach (string name in ReferenceDependencies.GetElementsRead(element))
-            {
-                if (elementsByQualifiedName.TryGetValue(name, out ElementSave? read))
-                {
-                    sources.Add(read);
-                }
-            }
-
-            _sources[element] = sources;
-            foreach (ElementSave source in sources)
-            {
-                if (!readers.TryGetValue(source, out List<ElementSave>? list))
-                {
-                    list = new List<ElementSave>();
-                    readers.Add(source, list);
-                }
-                list.Add(element);
-            }
-        }
+        _table = table;
 
         Queue<ElementSave> toVisit = new Queue<ElementSave>();
         toVisit.Enqueue(changed);
@@ -87,7 +51,7 @@ internal sealed class ValueReaders
         {
             ElementSave element = toVisit.Dequeue();
             _reachedNames.Add(ObjectFinder.Self.GetQualifiedElementName(element));
-            foreach (ElementSave reader in readers.TryGetValue(element, out List<ElementSave>? list) ? list : Enumerable.Empty<ElementSave>())
+            foreach (ElementSave reader in table.Readers.TryGetValue(element, out List<ElementSave>? list) ? list : Enumerable.Empty<ElementSave>())
             {
                 if (_reached.Add(reader))
                 {
@@ -98,7 +62,7 @@ internal sealed class ValueReaders
 
         List<ElementSave> ordered = new List<ElementSave>();
         HashSet<ElementSave> visited = new HashSet<ElementSave> { changed };
-        foreach (ElementSave element in allElements)
+        foreach (ElementSave element in table.Elements)
         {
             AddAfterSources(element, visited, ordered);
         }
@@ -107,7 +71,7 @@ internal sealed class ValueReaders
         HashSet<ElementSave> earlier = new HashSet<ElementSave>();
         foreach (ElementSave element in ordered.Prepend(changed))
         {
-            HasElementLoop |= _sources.TryGetValue(element, out HashSet<ElementSave>? sources) &&
+            HasElementLoop |= _table.Sources.TryGetValue(element, out HashSet<ElementSave>? sources) &&
                 sources.Any(source => source != element && _reached.Contains(source) && !earlier.Contains(source));
             earlier.Add(element);
         }
@@ -119,7 +83,7 @@ internal sealed class ValueReaders
         {
             return;
         }
-        foreach (ElementSave source in _sources[element])
+        foreach (ElementSave source in _table.Sources[element])
         {
             AddAfterSources(source, visited, ordered);
         }
@@ -192,7 +156,7 @@ internal sealed class ValueReaders
         List<ElementSave> holders = new List<ElementSave>();
         foreach (ElementSave element in InOrder)
         {
-            bool isHolder = element.Instances.Any(instance => FindType(instance.BaseType) is { } type && types.Contains(type));
+            bool isHolder = element.Instances.Any(instance => _table.FindType(instance.BaseType) is { } type && types.Contains(type));
             if (isHolder)
             {
                 holders.Add(element);
@@ -206,7 +170,7 @@ internal sealed class ValueReaders
     }
 
     /// <summary>The element <paramref name="owner"/> inherits from, or null.</summary>
-    public ElementSave? GetBase(ElementSave owner) => FindType(owner.BaseType);
+    public ElementSave? GetBase(ElementSave owner) => _table.FindType(owner.BaseType);
 
     /// <summary>
     /// The rows of <paramref name="state"/> to apply, out of <paramref name="rows"/>: all but those whose value comes back
@@ -251,11 +215,11 @@ internal sealed class ValueReaders
                 continue;
             }
             int dot = name.IndexOf('.');
-            if (dot > 0 && FindType(element.GetInstance(name.Substring(0, dot))?.BaseType) is { } type)
+            if (dot > 0 && _table.FindType(element.GetInstance(name.Substring(0, dot))?.BaseType) is { } type)
             {
                 toVisit.Push((type, name.Substring(dot + 1)));
             }
-            if (FindType(element.BaseType) is { } baseElement)
+            if (_table.FindType(element.BaseType) is { } baseElement)
             {
                 toVisit.Push((baseElement, name));
             }
@@ -264,7 +228,7 @@ internal sealed class ValueReaders
     }
 
     // The names of the states some element or instance picks. No other element sees a value of a state nothing picks.
-    private HashSet<string> PickedStates => _pickedStates ??= _sources.Keys
+    private HashSet<string> PickedStates => _pickedStates ??= _table.Elements
         .SelectMany(element => element.AllStates)
         .SelectMany(state => state.Variables)
         .Where(variable => variable.Name.EndsWith("State", StringComparison.Ordinal))
@@ -312,20 +276,5 @@ internal sealed class ValueReaders
         return dot > 0 ? owner.GetInstance(variableName.Substring(0, dot)) : null;
     }
 
-    private bool IsReachedType(string? typeName) => FindType(typeName) is { } type && _reached.Contains(type);
-
-    // ObjectFinder can scan the whole project for one name.
-    private ElementSave? FindType(string? typeName)
-    {
-        if (string.IsNullOrEmpty(typeName))
-        {
-            return null;
-        }
-        if (!_elementsByTypeName.TryGetValue(typeName!, out ElementSave? type))
-        {
-            type = ObjectFinder.Self.GetElementSave(typeName!);
-            _elementsByTypeName.Add(typeName!, type);
-        }
-        return type;
-    }
+    private bool IsReachedType(string? typeName) => _table.FindType(typeName) is { } type && _reached.Contains(type);
 }
