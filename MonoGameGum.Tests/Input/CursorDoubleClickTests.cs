@@ -35,6 +35,21 @@ public class CursorDoubleClickTests
         cursor.PrimaryDoubleClick.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(105, true)]
+    [InlineData(140, false)]
+    public void PrimaryClickNoSlide_IsFalse_WhenTheTouchWasDragged(int draggedToY, bool expected)
+    {
+        Cursor cursor = new Cursor(null);
+
+        TouchDown(cursor, time: 0, x: 100, y: 100);
+        TouchDown(cursor, time: 0.02, x: 100, y: draggedToY);
+        TouchRelease(cursor, time: 0.04);
+
+        cursor.PrimaryClick.ShouldBeTrue();
+        cursor.PrimaryClickNoSlide.ShouldBe(expected);
+    }
+
     [Fact]
     public void PrimaryDoubleClick_IsFalse_WhenFirstReleaseEndedADrag()
     {
