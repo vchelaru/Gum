@@ -191,6 +191,8 @@ public class ListBoxSurfaceSnapshotTests
         method protected override System.Void ReactToVisualRemoved()
         method protected override System.Void RefreshInternalVisualReferences()
         method public override System.String ToString()
+        method public override System.Void ApplyRuntimeProperties()
+        method public override System.Void SaveRuntimeProperties()
         method public override System.Void UpdateState()
         method public virtual System.Void UpdateToObject(System.Object)
         property System.Boolean IsHighlighted[] get:public set:public

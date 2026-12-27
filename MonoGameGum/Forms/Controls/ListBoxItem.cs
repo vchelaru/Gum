@@ -154,15 +154,9 @@ public class ListBoxItem :
     internal override void RefreshNamedChildren()
     {
         // optional
-        GraphicalUiElement? previous = text;
         text = Visual.GetGraphicalUiElementByName("TextInstance");
         coreText = text?.RenderableComponent as
             global::RenderingLibrary.Graphics.IText;
-
-        if (IsRefreshingAfterReload && text != previous && _hasShownObject)
-        {
-            UpdateToObject(_shownObject);
-        }
     }
 
 
@@ -336,17 +330,29 @@ public class ListBoxItem :
         {
             return;
         }
-        _shownObject = o;
-        _hasShownObject = true;
+        string? shown = o?.ToString();
+        _shownText.Record(shown);
         if (coreText != null)
         {
-            coreText.RawText = o?.ToString();
+            coreText.RawText = shown;
         }
     }
 
-    // What the row shows, for a text component a hot reload adds or replaces.
-    object? _shownObject;
-    bool _hasShownObject;
+    private ShownItemText _shownText;
+
+    /// <inheritdoc/>
+    public override void SaveRuntimeProperties()
+    {
+        _shownText.Keep(coreText);
+        base.SaveRuntimeProperties();
+    }
+
+    /// <inheritdoc/>
+    public override void ApplyRuntimeProperties()
+    {
+        _shownText.PutBack(coreText, IsTextDataBound(text));
+        base.ApplyRuntimeProperties();
+    }
 
     public override void UpdateState()
     {

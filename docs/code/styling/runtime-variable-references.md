@@ -224,6 +224,7 @@ Controls restore text after `RefreshStyles` only when code supplied it. This cov
 * `Text` on `Button`, `Label`, `ToggleButton` (and so `CheckBox` and `RadioButton`), `TextBox`, and `PasswordBox`
 * `Header` on `Expander` and `MenuItem`
 * `Placeholder` on `TextBox` and `PasswordBox`
+* The text a `ListBoxItem` or `MenuItem` shows for its item in `Items`
 
 Text counts as supplied by code when you set it through the property or its `NoTranslate` method (such as `SetTextNoTranslate`), when a binding sets it, or when the user types it into a `TextBox`.
 

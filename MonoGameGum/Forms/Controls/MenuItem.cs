@@ -442,7 +442,6 @@ public class MenuItem : ItemsControl
     internal override void RefreshNamedChildren()
     {
         // optional
-        GraphicalUiElement? previousText = text;
         _codeText.MoveTo(ref text, FindNamedChild("TextInstance", text));
         coreText = text?.RenderableComponent as global::RenderingLibrary.Graphics.IText;
         SubmenuIndicatorInstance = Visual.GetGraphicalUiElementByName("SubmenuIndicatorInstance");
@@ -455,13 +454,6 @@ public class MenuItem : ItemsControl
         UpdateMenuItems();
         RefreshSubmenuIndicatorVisibility();
         RefreshScrollBars();
-
-        if (IsRefreshingAfterReload && text != previousText && _hasShownObject)
-        {
-            UpdateToObject(_shownObject);
-            // A header set in code wins over the item's text.
-            _codeText.Restore(text);
-        }
     }
 
     // Sub-items are out of the tree or in a popup, so their order comes from the project and not from a panel.
@@ -1857,17 +1849,15 @@ public class MenuItem : ItemsControl
         {
             return;
         }
-        _shownObject = o;
-        _hasShownObject = true;
+        string shown = o?.ToString() ?? string.Empty;
+        _shownText.Record(shown);
         if (coreText != null)
         {
-            coreText.RawText = o?.ToString() ?? string.Empty;
+            coreText.RawText = shown;
         }
     }
 
-    // What the item shows, for a text component a hot reload adds or replaces.
-    object? _shownObject;
-    bool _hasShownObject;
+    private ShownItemText _shownText;
 
     // Manual restore rather than RegisterRuntimeProperty because
     // ReactToVisualChanged can fire multiple times (visual reassignment),
@@ -1920,8 +1910,17 @@ public class MenuItem : ItemsControl
 #endif
 
     /// <inheritdoc/>
+    public override void SaveRuntimeProperties()
+    {
+        _shownText.Keep(coreText);
+        base.SaveRuntimeProperties();
+    }
+
+    /// <inheritdoc/>
     public override void ApplyRuntimeProperties()
     {
+        _shownText.PutBack(coreText, IsDataBound(nameof(Header)) || IsTextDataBound(text));
+        // A header set in code wins over the item's text.
         _codeText.Restore(text);
         RefreshSubmenuIndicatorVisibility();
 #if !FRB

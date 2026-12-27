@@ -3154,6 +3154,45 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     }
 
     /// <summary>
+    /// The text an item in a list or menu shows for its object. A refresh or a hot reload writes the authored text over
+    /// it, or replaces the text component; the text shown before is then written back.
+    /// </summary>
+    internal struct ShownItemText
+    {
+        private string? _text;
+        private bool _isSet;
+        private bool _isKept;
+
+        public void Record(string? text)
+        {
+            _text = text;
+            _isSet = true;
+        }
+
+        /// <summary>
+        /// Remembers what is shown now, which code can have changed since <see cref="Record"/>. A refresh that starts
+        /// inside another one keeps what the outer one remembered.
+        /// </summary>
+        public void Keep(global::RenderingLibrary.Graphics.IText? text)
+        {
+            if (_isSet && !_isKept && text != null)
+            {
+                _text = text.RawText;
+            }
+            _isKept = true;
+        }
+
+        public void PutBack(global::RenderingLibrary.Graphics.IText? text, bool isBound)
+        {
+            _isKept = false;
+            if (_isSet && !isBound && text != null && text.RawText != _text)
+            {
+                text.RawText = _text;
+            }
+        }
+    }
+
+    /// <summary>
     /// A property whose setter translates: its recorded text, the text component it sets, and its
     /// no-translate method, so bindings capture and restore what was set rather than the translation.
     /// </summary>
