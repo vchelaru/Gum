@@ -37,11 +37,17 @@ public class RefreshStylesItemTextAndStateTests : FileThemeInputTestBase
     private static TextRuntime TextOf(FrameworkElement control) =>
         (TextRuntime)control.Visual.GetGraphicalUiElementByName("TextInstance")!;
 
-    private static CheckBox CheckBoxAroundVisual(GumProjectSave project)
+    // The project's component without the Forms control a build gives it.
+    private static InteractiveGue VisualOnly(GumProjectSave project, string name)
     {
         InteractiveGue visual = new InteractiveGue();
-        Component(project, "CheckBox").SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
-        CheckBox checkBox = new CheckBox(visual);
+        Component(project, name).SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+        return visual;
+    }
+
+    private static CheckBox CheckBoxAroundVisual(GumProjectSave project)
+    {
+        CheckBox checkBox = new CheckBox(VisualOnly(project, "CheckBox"));
         checkBox.AddToRoot();
         return checkBox;
     }
@@ -231,4 +237,128 @@ public class RefreshStylesItemTextAndStateTests : FileThemeInputTestBase
 
         (bar.Visual.Width, bar.Visual.Height).ShouldBe(before);
     });
+
+    private record Weapon(string Name, int Damage);
+
+    // As in the ListBox Items tutorial: the base gets a text, not the item.
+    private class WeaponRow : ListBoxItem
+    {
+        public WeaponRow() { }
+        public WeaponRow(InteractiveGue visual) : base(visual) { }
+
+        public override void UpdateToObject(object? o)
+        {
+            Weapon weapon = (Weapon)o!;
+            base.UpdateToObject($"{weapon.Name} {weapon.Damage}dmg");
+        }
+    }
+
+    private class WeaponMenuItem : MenuItem
+    {
+        public WeaponMenuItem() { }
+        public WeaponMenuItem(InteractiveGue visual) : base(visual) { }
+
+        public override void UpdateToObject(object? o)
+        {
+            Weapon weapon = (Weapon)o!;
+            base.UpdateToObject($"{weapon.Name} {weapon.Damage}dmg");
+        }
+    }
+
+    // A row in a ListBox or a MenuItem, code-only or with the project's component as its visual.
+    private static FrameworkElement ShowItem(bool isMenuItem, bool isFromProject, object item, bool isCustom = false)
+    {
+        GumProjectSave project = LoadTheme("");
+        InteractiveGue? visual = isFromProject
+            ? VisualOnly(project, isMenuItem ? "MenuItem" : "ListBoxItem")
+            : null;
+        FrameworkElement control;
+        if (isMenuItem)
+        {
+            MenuItem menuItem = (visual, isCustom) switch
+            {
+                (null, true) => new WeaponMenuItem(),
+                (null, false) => new MenuItem(),
+                (_, true) => new WeaponMenuItem(visual),
+                (_, false) => new MenuItem(visual),
+            };
+            menuItem.UpdateToObject(item);
+            menuItem.AddToRoot();
+            control = menuItem;
+        }
+        else
+        {
+            ListBox list = new ListBox
+            {
+                FrameworkElementTemplate = new FrameworkElementTemplate(() => (visual, isCustom) switch
+                {
+                    (null, true) => new WeaponRow(),
+                    (null, false) => new ListBoxItem(),
+                    (_, true) => new WeaponRow(visual),
+                    (_, false) => new ListBoxItem(visual),
+                })
+            };
+            list.AddToRoot();
+            list.Items.Add(item);
+            control = list.ListBoxItems[0];
+        }
+        (control.Visual.ElementSave != null).ShouldBe(isFromProject);
+        return control;
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RefreshStyles_ItemWithItsOwnUpdateToObject_KeepsItsText(bool isMenuItem, bool isFromProject)
+    {
+        FrameworkElement control = ShowItem(isMenuItem, isFromProject, new Weapon("Sword", 10), isCustom: true);
+
+        Refresh();
+        Refresh();
+
+        TextOf(control).Text.ShouldBe("Sword 10dmg");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void HotReload_ItemWithItsOwnUpdateToObject_KeepsItsText(bool isMenuItem, bool isFromProject)
+    {
+        FrameworkElement control = ShowItem(isMenuItem, isFromProject, new Weapon("Sword", 10), isCustom: true);
+
+        Gum.GumHotReloadManager.ApplyDiff(
+            new[] { control.Visual }, LoadTheme(""), RenderingLibrary.SystemManagers.Default);
+
+        TextOf(control).Text.ShouldBe("Sword 10dmg");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshStyles_TextTheGameSetOnACodeOnlyItem_Stays(bool isMenuItem)
+    {
+        FrameworkElement control = ShowItem(isMenuItem, isFromProject: false, "a");
+        TextOf(control).Text = "b";
+
+        Refresh();
+
+        TextOf(control).Text.ShouldBe("b");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshStyles_MenuItemWithAnItemAndAHeader_KeepsTheHeader(bool isFromProject)
+    {
+        MenuItem menuItem = (MenuItem)ShowItem(isMenuItem: true, isFromProject, "item");
+        menuItem.Header = "header";
+
+        Refresh();
+
+        menuItem.Header.ShouldBe("header");
+    }
 }

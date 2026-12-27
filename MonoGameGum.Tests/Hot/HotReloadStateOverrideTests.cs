@@ -1,5 +1,9 @@
 #pragma warning disable CS0618
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
+using Gum.Forms;
+using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -180,5 +184,44 @@ public class HotReloadStateOverrideTests : BaseTestClass
             AddHolder(p);
             Set(MainScreen(p), "Holder1.W.LookState", "Look", "Highlighted");
         }));
+    }
+
+    // ---- A state the control sets itself, under a state of another category that the screen picks ----
+
+    private static GumProjectSave ScrollBarProject(float verticalWidth)
+    {
+        GumProjectSave project = HotReloadFormsProjects.Build(HotReloadFormsProjects.First);
+        ComponentSave bar = NewComponent("Controls/Bar");
+        bar.Behaviors.Add(new ElementBehaviorReference { BehaviorName = StandardFormsBehaviorNames.ScrollBarBehaviorName });
+        AddWidthState(bar, "OrientationCategory", "Vertical", verticalWidth);
+        AddWidthState(bar, "Sizes", "Big", 60);
+        project.Components.Add(bar);
+        ScreenSave screen = project.Screens[0];
+        AddInstance(screen, "Bar1", "Controls/Bar");
+        Set(screen, "Bar1.SizesState", "Sizes", "Big");
+        project.Initialize();
+        return project;
+    }
+
+    private static void AddWidthState(ComponentSave component, string category, string name, float width)
+    {
+        StateSave state = new StateSave { Name = name, ParentContainer = component };
+        state.SetValue("Width", width, "float");
+        StateSaveCategory added = new StateSaveCategory { Name = category };
+        added.States.Add(state);
+        component.Categories.Add(added);
+    }
+
+    [Fact]
+    public void StateOfTheControlChanged_UnderAnotherStateTheScreenPicks_ThePickedStateWins()
+    {
+        GraphicalUiElement screen = HotReloadFormsProjects.Load(ScrollBarProject(verticalWidth: 24));
+        GraphicalUiElement bar = screen.GetGraphicalUiElementByName("Bar1")!;
+        ((InteractiveGue)bar).FormsControlAsObject.ShouldBeOfType<ScrollBar>();
+        bar.Width.ShouldBe(60);
+
+        HotReloadFormsProjects.Reload(screen, ScrollBarProject(verticalWidth: 30));
+
+        bar.Width.ShouldBe(60);
     }
 }
