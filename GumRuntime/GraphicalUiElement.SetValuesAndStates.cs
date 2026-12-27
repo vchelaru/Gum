@@ -147,8 +147,12 @@ public partial class GraphicalUiElement
         object target, string propertyName, object? value)
     {
         System.Reflection.PropertyInfo? propertyInfo = targetObjectType.GetProperty(propertyName);
+        return propertyInfo != null && TrySetPropertyThroughReflection(propertyInfo, target, value);
+    }
 
-        if (propertyInfo == null || !propertyInfo.CanWrite)
+    private static bool TrySetPropertyThroughReflection(System.Reflection.PropertyInfo propertyInfo, object target, object? value)
+    {
+        if (!propertyInfo.CanWrite)
         {
             return false;
         }
@@ -213,11 +217,13 @@ public partial class GraphicalUiElement
     /// itself - GraphicalUiElement's own properties are already owned by TrySetValueOnThis, and
     /// this must never compete with it or with a renderable-dispatched name.
     /// </summary>
-    private bool TrySetCustomVariableOnThis(string propertyName, object? value)
+    private bool TrySetCustomVariableOnThis(string propertyName, object? value) =>
+        TrySetCustomVariableOnThis(propertyName, value, this.GetType().GetProperty(propertyName));
+
+    private bool TrySetCustomVariableOnThis(string propertyName, object? value, System.Reflection.PropertyInfo? propertyInfo)
     {
         ReflectionFallbackObserver?.Invoke(this, propertyName);
         FormsPropertyObserver?.HandlePropertySet(this, propertyName, value);
-        var propertyInfo = this.GetType().GetProperty(propertyName);
         if (propertyInfo == null)
         {
             if (TrySetCustomVariableOnFormsControl(propertyName, value))
@@ -246,9 +252,51 @@ public partial class GraphicalUiElement
             return true;
         }
 
-        bool wasSet = TrySetPropertyThroughReflection(this.GetType(), this, propertyName, value);
+        bool wasSet = TrySetPropertyThroughReflection(propertyInfo, this, value);
         RecordBuiltFormsValue(propertyName, value);
         return wasSet;
+    }
+
+    /// <summary>
+    /// Sets a variable the element or one of its base components declares itself, when a Gum runtime has a property of
+    /// the same name (#9955). That property, declared on <paramref name="gumRuntimeType"/>, is left alone. False when no
+    /// component declares the variable.
+    /// </summary>
+    internal bool TrySetDeclaredCustomVariable(string propertyName, object? value, Type gumRuntimeType)
+    {
+        if (!DeclaresCustomVariable(propertyName))
+        {
+            return false;
+        }
+
+        // By name alone, GetProperty is ambiguous when the generated property has another type than the runtime's.
+        System.Reflection.PropertyInfo? generatedProperty = null;
+        foreach (System.Reflection.PropertyInfo property in this.GetType().GetProperties())
+        {
+            if (property.Name == propertyName && property.DeclaringType != gumRuntimeType)
+            {
+                generatedProperty = property;
+                break;
+            }
+        }
+        TrySetCustomVariableOnThis(propertyName, value, generatedProperty);
+        return true;
+    }
+
+    private bool DeclaresCustomVariable(string name)
+    {
+        for (ElementSave? element = ElementSave; element != null; element = ObjectFinder.Self.GetBaseElement(element))
+        {
+            List<DataTypes.Variables.VariableSave>? variables = element.DefaultState?.Variables;
+            for (int i = 0; i < variables?.Count; i++)
+            {
+                if (variables[i].IsCustomVariable && variables[i].Name == name)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// <summary>

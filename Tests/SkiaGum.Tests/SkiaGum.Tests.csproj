@@ -43,6 +43,7 @@
 		<Compile Include="..\MonoGameGum.TestsCommon\BbCodeEffectParityCases.cs" Link="Shared\BbCodeEffectParityCases.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\PlainTextElementLayoutTests.cs" Link="Runtimes\Linked\PlainTextElementLayoutTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\RenderableSizeSetterLayoutTests.cs" Link="Runtimes\Linked\RenderableSizeSetterLayoutTests.cs" />
+		<Compile Include="..\..\MonoGameGum.Tests\Runtimes\CustomRadiusVariableTests.cs" Link="Runtimes\Linked\CustomRadiusVariableTests.cs" />
 		<Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
 		<Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />

@@ -34,7 +34,7 @@ A good default set is `gum-overview` + `gumcli` + whichever of `gum-layout`,
 
 These skills pair with two other AI aids Gum ships: the **MCP documentation
 server** (live, authoritative doc lookups) and **`gumcli`** (act on a project
-and verify the result). See <https://docs.flatredball.com/gum/ai> for the full
+and verify the result). See <https://docs.flatredball.com/gum/using-gum-with-ai/ai> for the full
 picture.
 
 ## Authoring a new skill
