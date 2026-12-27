@@ -15,7 +15,7 @@ Renders every Screen and Component in a project through both the `monogame` and 
 - `--json` — Output the diff as a JSON document instead of human-readable text
 
 {% hint style="info" %}
-Two different renderers never produce byte-identical antialiasing at an edge, so a strict same-coordinate pixel comparison reports mismatches even between visually identical renders. A pixel only counts as a real mismatch if no pixel within `--proximity` of it matches within `--tolerance`, absorbing a renderer's few-pixel positional jitter at edges without masking pixels that are actually wrong. Raise `--proximity` if a project's antialiasing needs more slack; raise `--tolerance` if the color drift itself (not position) is the source of noise.
+Two different renderers never produce byte-identical antialiasing at an edge, so a strict same-coordinate pixel comparison reports mismatches even between visually identical renders. A pixel only counts as a real mismatch if no pixel within `--proximity` of it matches within `--tolerance`, absorbing a renderer's few-pixel positional jitter at edges without masking pixels that are actually wrong. Raise `--proximity` if a project's antialiasing needs more slack; raise `--tolerance` if the color drift itself (not position) is the source of noise. `--tolerance 0 --proximity 0` compares exactly.
 {% endhint %}
 
 ## Examples
@@ -38,6 +38,7 @@ DIFF   Screens/MainMenu: pixel dimensions differ
 
 Rendered PNGs: C:\Users\me\AppData\Local\Temp\GumScreenshotDiff_a1b2c3
 HTML report:   C:\Users\me\AppData\Local\Temp\GumScreenshotDiff_a1b2c3\report.html
+Tolerance: 2 per color channel, proximity: 1 px
 2 of 3 element(s) mismatched.
 ```
 
@@ -48,6 +49,8 @@ Every run also writes `report.html` into the output directory: one row per eleme
 ```json
 {
   "hasMismatch": true,
+  "tolerance": 2,
+  "proximity": 1,
   "outputDirectory": "C:\\Users\\me\\AppData\\Local\\Temp\\GumScreenshotDiff_a1b2c3",
   "reportPath": "C:\\Users\\me\\AppData\\Local\\Temp\\GumScreenshotDiff_a1b2c3\\report.html",
   "elements": [

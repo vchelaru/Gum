@@ -17,6 +17,15 @@ public class ScreenshotDiffResult
     /// </summary>
     public required string OutputDirectory { get; init; }
 
+    /// <summary>The largest per-channel pixel difference (0-255) that counted as a match.</summary>
+    public byte Tolerance { get; init; }
+
+    /// <summary>How many pixels away a matching color still counted as a match.</summary>
+    public int ProximityRadius { get; init; }
+
+    /// <summary>How the images were compared, in one line for a person.</summary>
+    public string ComparisonDescription => $"Tolerance: {Tolerance} per color channel, proximity: {ProximityRadius} px";
+
     /// <summary>True when at least one element failed to render or differs beyond tolerance.</summary>
     public bool HasMismatch => ElementDiffs.Any(d => !d.Matches);
 }

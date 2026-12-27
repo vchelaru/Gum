@@ -76,6 +76,24 @@ public class ScreenshotDiffServiceTests : IDisposable
         matched.Matches.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(2, 1, false)]
+    [InlineData(0, 0, true)]
+    public void Diff_OneStepApartInOneChannel_IsAMismatchOnlyWithoutTolerance(byte tolerance, int proximity, bool isMismatch)
+    {
+        ScreenshotDiffResult result = new ScreenshotDiffService().Diff(new ScreenshotDiffRequest
+        {
+            ProjectPath = CreateProjectWithScreenAndComponent(),
+            BackendA = MockBackendWritingSolidColor(new SKColor(200, 0, 0)).Object,
+            BackendB = MockBackendWritingSolidColor(new SKColor(201, 0, 0)).Object,
+            OutputDirectory = _tempDirectory,
+            Tolerance = tolerance,
+            ProximityRadius = proximity,
+        });
+
+        result.HasMismatch.ShouldBe(isMismatch);
+    }
+
     [Fact]
     public void Diff_BackendReturnsFailure_ReportsElementAsMismatchWithErrorMessage()
     {

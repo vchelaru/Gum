@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Renderables;
 using Raylib_cs;
+using RenderingLibrary.Graphics;
 using Shouldly;
 using static Raylib_cs.Raylib;
 
@@ -71,11 +72,13 @@ public class StyledTextAllocationTests : BaseTestClass
     private const string RevealPlain = "lorem ipsum dolor sit\namet consectetur adipiscing\nelit sed do eiusmod tempor";
 
     [Theory]
-    [InlineData(RevealStyled)]
-    [InlineData(RevealPlain)]
-    public void Draw_MaxLettersToShowHeldConstantMidLine_AllocatesNothingPerFrame(string markup)
+    [InlineData(RevealStyled, HorizontalAlignment.Left)]
+    [InlineData(RevealStyled, HorizontalAlignment.Center)]
+    [InlineData(RevealPlain, HorizontalAlignment.Left)]
+    [InlineData(RevealPlain, HorizontalAlignment.Center)]
+    public void Draw_MaxLettersToShowHeldConstantMidLine_AllocatesNothingPerFrame(string markup, HorizontalAlignment alignment)
     {
-        long bytes = MeasureDraw(markup, wrapWidth: 0, out TextRuntime text, maxLettersForFrame: _ => 30);
+        long bytes = MeasureDraw(markup, wrapWidth: 0, out TextRuntime text, maxLettersForFrame: _ => 30, alignment);
 
         text.MaxLettersToShow.ShouldBe(30);
         bytes.ShouldBe(0, "measured bytes over the measured frames");
@@ -125,9 +128,11 @@ public class StyledTextAllocationTests : BaseTestClass
             measuredIterations: 20).TotalBytes;
     }
 
-    private static long MeasureDraw(string markup, float wrapWidth, out TextRuntime text, Func<int, int>? maxLettersForFrame = null)
+    private static long MeasureDraw(string markup, float wrapWidth, out TextRuntime text, Func<int, int>? maxLettersForFrame = null,
+        HorizontalAlignment alignment = HorizontalAlignment.Left)
     {
         text = new TextRuntime();
+        text.HorizontalAlignment = alignment;
         if (wrapWidth > 0)
         {
             text.WidthUnits = DimensionUnitType.Absolute;

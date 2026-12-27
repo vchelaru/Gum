@@ -21,7 +21,7 @@ public class RotatedShapeShadowTests : BaseTestClass
     private const int Pivot = CaptureSize / 2;
     private const int Tolerance = 12;
 
-    public enum ShapeKind { Rectangle, RoundedRectangle, RectangleOutline, Circle, CircleOutline, Arc, WideArc }
+    public enum ShapeKind { Rectangle, RoundedRectangle, RectangleOutline, Circle, CircleOutline, Arc, WideArc, DashedRectangle, DashedArc }
 
     [Theory]
     [InlineData(ShapeKind.Rectangle, 0f)]
@@ -36,6 +36,10 @@ public class RotatedShapeShadowTests : BaseTestClass
     [InlineData(ShapeKind.Arc, 0f)]
     [InlineData(ShapeKind.Arc, 6f)]
     [InlineData(ShapeKind.WideArc, 6f)]
+    [InlineData(ShapeKind.DashedRectangle, 0f)]
+    [InlineData(ShapeKind.DashedRectangle, 6f)]
+    [InlineData(ShapeKind.DashedArc, 0f)]
+    [InlineData(ShapeKind.DashedArc, 6f)]
     public void DropShadowOffset_OfAShapeTurned90Degrees_TurnsWithTheShape(ShapeKind kind, float blur)
     {
         ShouldDrawTheUnrotatedPixelsTurned(kind, blur, offsetX: 14);
@@ -83,6 +87,11 @@ public class RotatedShapeShadowTests : BaseTestClass
         ContainerRuntime root = new() { X = Pivot, Y = Pivot, Width = 0, Height = 0, Rotation = parentRotation };
         GraphicalUiElement shape = CreateShape(kind);
         shape.Rotation = rotation;
+        if (kind is ShapeKind.DashedRectangle or ShapeKind.DashedArc)
+        {
+            shape.SetProperty("StrokeDashLength", 14f);
+            shape.SetProperty("StrokeGapLength", 10f);
+        }
         shape.SetProperty("HasDropshadow", true);
         shape.SetProperty("DropshadowAlpha", 255);
         shape.SetProperty("DropshadowRed", 255);
@@ -111,15 +120,15 @@ public class RotatedShapeShadowTests : BaseTestClass
     private static GraphicalUiElement CreateShape(ShapeKind kind)
     {
         XnaColor green = new XnaColor((byte)0, (byte)200, (byte)0, (byte)255);
-        if (kind is ShapeKind.Arc or ShapeKind.WideArc)
+        if (kind is ShapeKind.Arc or ShapeKind.WideArc or ShapeKind.DashedArc)
         {
             return new ArcRuntime
             {
-                Width = kind == ShapeKind.Arc ? 30 : 44, Height = 30, Color = green, Thickness = 6, StartAngle = 20, SweepAngle = 200,
+                Width = kind == ShapeKind.WideArc ? 44 : 30, Height = 30, Color = green, Thickness = 6, StartAngle = 20, SweepAngle = 200,
             };
         }
 
-        bool isOutline = kind is ShapeKind.RectangleOutline or ShapeKind.CircleOutline;
+        bool isOutline = kind is ShapeKind.RectangleOutline or ShapeKind.DashedRectangle or ShapeKind.CircleOutline;
         if (kind is ShapeKind.Circle or ShapeKind.CircleOutline)
         {
             return new CircleRuntime

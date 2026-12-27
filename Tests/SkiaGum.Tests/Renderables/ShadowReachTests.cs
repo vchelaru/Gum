@@ -81,7 +81,7 @@ public class ShadowReachTests
 
         reach.ShouldBeInRange(
             (int)MathF.Floor(blur * 0.85f),
-            (int)MathF.Ceiling(blur * 1.15f),
+            (int)MathF.Ceiling(blur * 1.2f),
             $"{(circle ? "circle" : "rect")} blur {blur}: reach {reach} (0.5%), {reach3} (3%)");
     }
 

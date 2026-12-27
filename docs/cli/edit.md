@@ -168,14 +168,6 @@ A `Parent` names another instance in the same element. When a component exposes 
 `setVariable` only sets variables the element's type defines. To create a new variable, use `addVariable`.
 {% endhint %}
 
-When a size you set looks like pixels but its units are not, `edit` prints what the number means:
-
-```
-Hud: PlayButton.Height = 40 (PlayButton.HeightUnits = RelativeToChildren: pixels added to the size of its content, 0 fits the content)
-```
-
-Several such sizes of one element in the same units share a line.
-
 ### setVariables
 
 {% hint style="info" %}

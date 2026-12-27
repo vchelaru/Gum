@@ -479,26 +479,87 @@ namespace Gum.DataTypes
         /// "Radius" values are converted to Width = Height = Radius * 2 to preserve existing sizes.
         /// </summary>
         /// <remarks>
-        /// Only variables whose final name segment is exactly "Radius" are migrated, so
-        /// GradientInnerRadius, GradientOuterRadius, and CornerRadius are left untouched. Handles
-        /// both an unqualified "Radius" (a Circle-derived element overriding it in its own state)
-        /// and a qualified "Instance.Radius" (a Circle instance inside another element).
+        /// Handles both an unqualified "Radius" (a Circle-derived element overriding it in its own state)
+        /// and a qualified "Instance.Radius" (a Circle instance inside another element, or an instance of a
+        /// component that exposes a Circle's Radius under that name). Any other variable called Radius, such as
+        /// a custom one or an exposed CornerRadius, is left untouched.
         /// </remarks>
         public static bool MigrateCircleRadiusToWidthHeight(this GumProjectSave gumProjectSave)
         {
-            bool didChange = false;
-            foreach (var element in gumProjectSave.AllElements)
+            // All are found before any is converted, because converting a Circle's exposed Radius also removes the
+            // exposure that says what the Radius of the component's instances is.
+            List<(StateSave State, VariableSave Radius)> found = new List<(StateSave, VariableSave)>();
+            foreach (ElementSave element in gumProjectSave.AllElements)
             {
-                foreach (var state in element.AllStates)
+                foreach (StateSave state in element.AllStates)
                 {
-                    if (MigrateRadiusInState(state))
+                    foreach (VariableSave variable in state.Variables)
                     {
-                        didChange = true;
+                        if (variable.Value is float && variable.Name != null && GetLastNameSegment(variable.Name) == CircleRadiusName
+                            && GetStandardTypeWithVariable(gumProjectSave, element, variable.Name) == "Circle")
+                        {
+                            found.Add((state, variable));
+                        }
                     }
                 }
             }
-            return didChange;
+
+            foreach ((StateSave state, VariableSave radius) in found)
+            {
+                ConvertRadiusInState(state, radius);
+            }
+            return found.Count > 0;
         }
+
+        private const string CircleRadiusName = "Radius";
+
+        // The standard type whose own variable a value sets, followed through instances, exposed names and base types.
+        // Null when that is a custom variable, or a standard one that is exposed under another name.
+        private static string? GetStandardTypeWithVariable(GumProjectSave gumProjectSave, ElementSave element, string variableName)
+        {
+            ElementSave? current = element;
+            string? typeName = element.Name;
+            string path = variableName;
+            // A project can hold a component that contains or derives from itself.
+            HashSet<(ElementSave, string)> visited = new HashSet<(ElementSave, string)>();
+
+            while (current != null && !(current is StandardElementSave) && visited.Add((current, path)))
+            {
+                int dotIndex = path.IndexOf('.');
+                if (dotIndex >= 0)
+                {
+                    string instanceName = path.Substring(0, dotIndex);
+                    InstanceSave? instance = current.Instances.FirstOrDefault(item => item.Name == instanceName);
+                    if (instance != null)
+                    {
+                        path = path.Substring(dotIndex + 1);
+                    }
+                    typeName = instance != null ? instance.BaseType : current.BaseType;
+                }
+                else
+                {
+                    VariableSave? declared = current.DefaultState?.Variables.FirstOrDefault(
+                        item => item.ExposedAsName == path || (item.IsCustomVariable && item.Name == path));
+                    if (declared?.IsCustomVariable == true)
+                    {
+                        return null;
+                    }
+                    if (declared != null)
+                    {
+                        path = declared.Name;
+                        continue;
+                    }
+                    typeName = current.BaseType;
+                }
+                current = FindElement(gumProjectSave, typeName);
+            }
+
+            // The standard type's own file can be missing.
+            return path == GetLastNameSegment(variableName) && (current == null || current is StandardElementSave) ? typeName : null;
+        }
+
+        private static ElementSave? FindElement(GumProjectSave gumProjectSave, string? name) =>
+            string.IsNullOrEmpty(name) ? null : gumProjectSave.AllElements.FirstOrDefault(item => item.Name == name);
 
 #if !FRB
         /// <summary>
@@ -613,7 +674,7 @@ namespace Gum.DataTypes
 
                 foreach (var state in element.AllStates)
                 {
-                    if (StripGradientColor1InState(state, element, elementIsCircleOrRectangle))
+                    if (StripGradientColor1InState(gumProjectSave, state, element, elementIsCircleOrRectangle))
                     {
                         didChange = true;
                     }
@@ -630,7 +691,7 @@ namespace Gum.DataTypes
             return root != null && (root.Name == "Circle" || root.Name == "Rectangle");
         }
 
-        private static bool StripGradientColor1InState(StateSave state, ElementSave element, bool elementIsCircleOrRectangle)
+        private static bool StripGradientColor1InState(GumProjectSave gumProjectSave, StateSave state, ElementSave element, bool elementIsCircleOrRectangle)
         {
             var toRemove = state.Variables
                 .Where(v => v.Name != null && GradientColor1ChannelNames.Contains(GetLastNameSegment(v.Name)))
@@ -647,6 +708,8 @@ namespace Gum.DataTypes
                     return instance != null
                         && IsCircleOrRectangleRoot(ObjectFinder.Self.GetRootStandardElementSave(instance));
                 })
+                // A custom or exposed variable can have the same name.
+                .Where(v => GetStandardTypeWithVariable(gumProjectSave, element, v.Name) is "Circle" or "Rectangle")
                 .ToList();
 
             foreach (var variable in toRemove)
@@ -657,27 +720,15 @@ namespace Gum.DataTypes
             return toRemove.Count > 0;
         }
 
-        private static bool MigrateRadiusInState(StateSave state)
+        private static void ConvertRadiusInState(StateSave state, VariableSave radius)
         {
-            const string radiusName = "Radius";
+            string prefix = radius.Name.Substring(0, radius.Name.Length - CircleRadiusName.Length);
+            float diameter = (float)radius.Value! * 2f;
 
-            // Snapshot first because Width/Height variables are added while iterating.
-            var radiusVariables = state.Variables
-                .Where(v => v.Name != null && GetLastNameSegment(v.Name) == radiusName && v.Value is float)
-                .ToList();
+            SetOrAddFloat(state, prefix + "Width", diameter);
+            SetOrAddFloat(state, prefix + "Height", diameter);
 
-            foreach (var radiusVariable in radiusVariables)
-            {
-                var prefix = radiusVariable.Name.Substring(0, radiusVariable.Name.Length - radiusName.Length);
-                var diameter = (float)radiusVariable.Value! * 2f;
-
-                SetOrAddFloat(state, prefix + "Width", diameter);
-                SetOrAddFloat(state, prefix + "Height", diameter);
-
-                state.Variables.Remove(radiusVariable);
-            }
-
-            return radiusVariables.Count > 0;
+            state.Variables.Remove(radius);
         }
 
         private static void SetOrAddFloat(StateSave state, string variableName, float value)

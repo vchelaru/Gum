@@ -81,7 +81,7 @@ Run the game. There are no fonts or images to set up:
 
 <p align="center"><img src=".github/readme/menu.png" alt="The finished menu, with a volume slider, a checkbox and two buttons" width="480"></p>
 
-To keep going, follow the [code tutorial](https://docs.flatredball.com/gum/code/getting-started/tutorials/code-only-gum-forms-tutorial).
+To keep going, follow the [code tutorial](https://docs.flatredball.com/gum/code/getting-started/tutorials/code-only-gum-forms-tutorial). Working with an AI assistant? Give it [Using Gum with AI](https://docs.flatredball.com/gum/using-gum-with-ai/ai).
 
 ## Change the whole look with one line
 

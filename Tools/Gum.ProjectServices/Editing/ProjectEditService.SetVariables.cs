@@ -87,7 +87,7 @@ public partial class ProjectEditService
         if (_values.FindColor(element, name) is not { } colorRow)
         {
             SetVariable(project, element, state, category, name,
-                (variableName, type) => _values.ConvertVariableValue(value, element, variableName, type, name), allowHidden, EditedValueNote.Units);
+                (variableName, type) => _values.ConvertVariableValue(value, element, variableName, type, name), allowHidden, EditedValueNote.Value);
             return;
         }
 
@@ -192,10 +192,10 @@ public partial class ProjectEditService
     // What the notes say about a value.
     private enum EditedValueNote
     {
-        // Nothing: an anchor or dock names what its sizes mean.
+        // Nothing.
         None,
-        // The units, when it is a size that is not in pixels.
-        Units,
+        // What it also set, or that an outline is open.
+        Value,
         // The value before and after.
         Change
     }
