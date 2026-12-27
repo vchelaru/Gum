@@ -12,8 +12,6 @@ For MonoGame on web, create the game with the `mgweb` template from `MonoGame.Te
 
 If you plan to use a Gum project, the easiest start is a new game that Gum creates for you. In the Gum tool, select **File** > **New Project**, check **Create C# project**, and choose MonoGame or KNI in **Platform**. Or run [`gumcli new MyGame --platform monogame`](../../../../../cli/new.md) (`--platform kni` for KNI). The game already references Gum, loads the Gum project and copies it to the output folder, so you can skip the rest of this page. See [Creating a Project](../../../../../gum-tool/setup/creating-a-project.md).
 
-The rest of this page adds Gum to a game you already have.
-
 ### KNI on Web
 
 Create a KNI game that runs in the browser with [`gumcli`](../../../../../cli/new.md):
@@ -30,6 +28,8 @@ To put the game online, see [Publishing a Web Game](../../../../publishing-a-web
 {% hint style="info" %}
 `--platform kniweb` is available starting in January 2027, or now if building Gum from source.
 {% endhint %}
+
+The rest of this page adds Gum to a game you already have.
 
 ## Adding Gum NuGet Packages
 
