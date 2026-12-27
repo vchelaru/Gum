@@ -132,10 +132,9 @@ public class Circle : RenderableShapeBase,
 
         // Issue #2925 — rotation is around the GUE's top-left origin (Gum convention), so the
         // (Width/2, Height/2) offset from top-left to circle center must be rotated by the
-        // absolute rotation. DrawCircle has no rotation parameter (a true circle is rotation-
-        // symmetric, so only the center position needs rotating). Issue #2852: also center on
-        // the actual bounding box and use the smaller dimension as the radius so a non-square
-        // Circle fits within its box (matches SkiaGum).
+        // absolute rotation. RenderInternal turns the dashes; the rest of a circle looks the same
+        // at every rotation. Issue #2852: also center on the actual bounding box and use the smaller
+        // dimension as the radius so a non-square Circle fits within its box (matches SkiaGum).
         var rotationRadians = MathHelper.ToRadians(-this.GetAbsoluteRotation());
         var center = GetRotatedCenter(absoluteLeft, absoluteTop, Width, Height, rotationRadians);
 
@@ -227,9 +226,12 @@ public class Circle : RenderableShapeBase,
         // start, last dash clipped wherever it lands) rather than upstream's new seamless-tiling
         // default, so existing saved projects render unchanged.
         DashStyle dash = default;
+        // Only dashes show a circle's rotation, so a solid one is drawn unturned. The gradient is already turned.
+        float dashRotation = 0;
         if (!IsFilled && StrokeDashLength > 0 && StrokeGapLength > 0 && strokeWidth > 0 && radius > 0)
         {
             dash = GetDashStyle(antiAliasSize, cameraZoom, ref forcedColor);
+            dashRotation = rotationRadians;
         }
 
         // See RoundedRectangle for more info. The offset is half a SCREEN pixel, so it is divided
@@ -286,11 +288,11 @@ public class Circle : RenderableShapeBase,
             StrokePaint paint = GetStrokePaint(absoluteLeft, absoluteTop, rotationRadians, forcedColor, mergedFill);
             if (paint.UseGradient)
             {
-                sb.DrawCircle(center, radius, paint.InteriorGradient, paint.BorderGradient, strokeWidth, aaSize: antiAliasSize, dash: dash);
+                sb.DrawCircle(center, radius, paint.InteriorGradient, paint.BorderGradient, strokeWidth, rotation: dashRotation, aaSize: antiAliasSize, dash: dash);
             }
             else
             {
-                sb.DrawCircle(center, radius, paint.InteriorColor, paint.BorderColor, strokeWidth, aaSize: antiAliasSize, dash: dash);
+                sb.DrawCircle(center, radius, paint.InteriorColor, paint.BorderColor, strokeWidth, rotation: dashRotation, aaSize: antiAliasSize, dash: dash);
             }
         }
     }

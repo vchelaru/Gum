@@ -350,6 +350,12 @@ On MonoGame, KNI, FNA and raylib, the `DropshadowOffsetX` and `DropshadowOffsetY
 
 To keep the old look, change the offsets of each rotated shape. Shapes without rotation look the same.
 
+### A Rotated Circle's Dashes Turn With It
+
+On MonoGame, KNI, FNA and raylib, the dashes of a `CircleRuntime` outline now turn with the circle, as they do on Skia. The dashes of its shadow turn too. Before, only the circle's position changed.
+
+To keep the dashes still, set the `Rotation` of the circle and its parents to `0`. Solid circles look the same.
+
 ## Text
 
 ### Font Oversampling Ignores FontScale
