@@ -29,6 +29,7 @@ public class SkiaGumSvgExportService : ISvgExportService
         // The raw value: restoring the resolved one would leave it assigned, and a later Initialize in this
         // process would no longer apply its ThrowException default (#7963).
         MissingFileBehavior? previousMissingFileBehavior = GraphicalUiElement.AssignedMissingFileBehavior;
+        using SkiaContentLoaderScope contentLoader = new SkiaContentLoaderScope();
         try
         {
             string outputPath = request.PrepareOutputPath();

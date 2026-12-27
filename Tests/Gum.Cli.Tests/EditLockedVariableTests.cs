@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.ProjectServices;
 using Shouldly;
 
@@ -162,6 +163,99 @@ public class EditLockedVariableTests : BaseTestClass
             { "op": "setVariable", "element": "Controls/ButtonStandard", "category": "ButtonCategory", "state": "Enabled", "name": "Background.Alpha", "value": 5 }
             """);
         inCategory.ExitCode.ShouldBe(0, inCategory.StandardOutput + inCategory.StandardError);
+    }
+
+    // Panel exposes the button's exposed color again. In a state of another category the value shows once a game applies the state.
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "BackRed", "value": 5 }""", "BackRed")]
+    [InlineData("""{ "op": "setVariables", "element": "BUTTON", "values": { "BackRed": 5 } }""", "BackRed")]
+    [InlineData("""{ "op": "setVariables", "element": "BUTTON", "add": { "BackRed": 5 } }""", "BackRed")]
+    [InlineData("""{ "op": "setVariable", "element": "Fancy", "name": "BackRed", "value": 5 }""", "BackRed")]
+    [InlineData("""{ "op": "setVariable", "element": "Panel", "name": "PanelRed", "value": 5 }""", "PanelRed")]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "One.PanelRed", "value": 5 }""", "One.PanelRed")]
+    [InlineData("""{ "op": "addInstance", "element": "Menu", "name": "Two", "type": "Panel", "values": { "PanelRed": 5 } }""", "Two.PanelRed")]
+    [InlineData("""{ "op": "copyInstance", "element": "Menu", "instance": "One", "newName": "Two", "values": { "PanelRed": 5 } }""", "Two.PanelRed")]
+    public void AnExposedValueAForcedCategorySets_IsRefused(string operation, string name)
+    {
+        string project = CreateFormsProject();
+        AddExposures(project);
+
+        CliTestHelper result = Edit(project, operation.Replace("BUTTON", Button));
+
+        result.ExitCode.ShouldNotBe(0);
+        (result.StandardOutput + result.StandardError).ShouldContain($"\"{name}\" can't be set: a \"ButtonCategory\" state is always applied on top "
+            + $"of this state and sets it. Edit it in the \"ButtonCategory\" states of \"{Button}\": Enabled, Disabled");
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "name": "BackX", "value": 5 }""")]
+    [InlineData("""{ "op": "setVariable", "element": "Panel", "name": "PanelX", "value": 5 }""")]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "name": "One.PanelX", "value": 5 }""")]
+    [InlineData("""{ "op": "setVariable", "element": "BUTTON", "category": "Looks", "state": "Big", "name": "BackRed", "value": 5 }""")]
+    [InlineData("""{ "op": "setVariable", "element": "Menu", "category": "Looks", "state": "Big", "name": "One.PanelRed", "value": 5 }""")]
+    [InlineData("""{ "op": "clearVariable", "element": "Panel", "name": "PanelRed" }""")]
+    public void AnExposedValueThatShows_OrIsCleared_IsAccepted(string operation)
+    {
+        string project = CreateFormsProject();
+        AddExposures(project);
+
+        CliTestHelper result = Edit(project, operation.Replace("BUTTON", Button));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+    }
+
+    // Refusing the button's own IconColor takes nothing away: Default's value never shows, only the state the control picks does.
+    [Theory]
+    [InlineData("ButtonClose", "Icon")]
+    [InlineData("ButtonIcon", "Icon")]
+    [InlineData("ButtonStandardIcon", "Icon")]
+    [InlineData("ScrollBarButton", "Icon")]
+    [InlineData("TreeViewToggle", "IconInstance")]
+    public void AnIconColorStoredOnAStockIconButton_NeverShows(string buttonName, string iconName)
+    {
+        string path = CreateFormsProject();
+        GumProjectSave project = new ProjectLoader().Load(path).Project!;
+        ComponentSave button = project.Components.Single(item => item.Name == "Controls/" + buttonName);
+        string original = Draw(path, button.Name);
+
+        button.DefaultState!.SetValue(iconName + ".ColorCategoryState", "Danger", "ColorCategory");
+        project.Save(path, saveElements: true);
+        Draw(path, button.Name).ShouldBe(original);
+
+        foreach (StateSave state in button.Categories.Single().States)
+        {
+            state.SetValue(iconName + ".ColorCategoryState", "Danger", "ColorCategory");
+        }
+        project.Save(path, saveElements: true);
+        Draw(path, button.Name).ShouldNotBe(original);
+    }
+
+    private string Draw(string project, string element)
+    {
+        string picture = Path.Combine(TempDirectory, "Button.png");
+        CliTestHelper result = CliTestHelper.Run("screenshot", project, element, "--output", picture, "--backend", "skia");
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        return Convert.ToBase64String(File.ReadAllBytes(picture));
+    }
+
+    private void AddExposures(string project)
+    {
+        CliTestHelper setup = Edit(project, $$"""
+            { "op": "exposeVariable", "element": "{{Button}}", "instance": "Background", "variable": "Red", "name": "BackRed" },
+            { "op": "exposeVariable", "element": "{{Button}}", "instance": "Background", "variable": "X", "name": "BackX" },
+            { "op": "addCategory", "element": "{{Button}}", "name": "Looks" },
+            { "op": "addState", "element": "{{Button}}", "category": "Looks", "name": "Big" },
+            { "op": "addComponent", "name": "Fancy", "baseType": "{{Button}}" },
+            { "op": "addComponent", "name": "Panel" },
+            { "op": "addInstance", "element": "Panel", "name": "Inner", "type": "{{Button}}" },
+            { "op": "exposeVariable", "element": "Panel", "instance": "Inner", "variable": "BackRed", "name": "PanelRed" },
+            { "op": "exposeVariable", "element": "Panel", "instance": "Inner", "variable": "BackX", "name": "PanelX" },
+            { "op": "addScreen", "name": "Menu" },
+            { "op": "addCategory", "element": "Menu", "name": "Looks" },
+            { "op": "addState", "element": "Menu", "category": "Looks", "name": "Big" },
+            { "op": "addInstance", "element": "Menu", "name": "One", "type": "Panel" }
+            """);
+        setup.ExitCode.ShouldBe(0, setup.StandardOutput + setup.StandardError);
     }
 
     // A value Default stores under such a category never shows, but a new state of the category takes it (#9922).

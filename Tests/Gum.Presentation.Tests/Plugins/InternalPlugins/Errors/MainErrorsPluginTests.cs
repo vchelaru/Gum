@@ -307,9 +307,10 @@ public class MainErrorsPluginTests : BaseTestClass
         _posted.Single().Invoke();
 
         _plugin.CallProjectLoad(_project);
-        _plugin.CallElementSelected(_screen);
 
-        _viewModel.Errors.ShouldBeEmpty();
+        _viewModel.Errors.ShouldBeEmpty("right after the load");
+        _plugin.CallElementSelected(_screen);
+        _viewModel.Errors.ShouldBeEmpty("with an element selected");
     }
 
     /// <summary>
