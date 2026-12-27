@@ -34,6 +34,9 @@ public class ArcRuntimeTests : BaseTestClass
         ArcRuntime original = new ArcRuntime { Thickness = 20 };
         ArcRuntime clone = (ArcRuntime)original.Clone();
         clone.Thickness = 30;
+        // The setters push the value too, so put another one on both arcs: only PreRender can change it.
+        ((IArcRenderable)clone.RenderableComponent!).StrokeWidth = 10;
+        ((IArcRenderable)original.RenderableComponent!).StrokeWidth = 10;
 
         clone.RenderableComponent!.PreRender();
 
