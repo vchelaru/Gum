@@ -41,7 +41,9 @@ public class TextBox : TextBoxBase
         SetTextFromUi(value);
     }
 
+#if !FRB
     private protected override bool AcceptsInlineInsertion(string inserted) => !RaisePreviewTextInput(inserted).Handled;
+#endif
 
     /// <summary>
     /// Gets and sets the displayed Text. If the text exceeds MaxLength, it will be truncated.

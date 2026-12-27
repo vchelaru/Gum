@@ -83,6 +83,24 @@ public class TouchTextInputBrowserTests : IClassFixture<GumBrowserFixture>
     });
 
     [Fact]
+    public Task CutAndPaste_HappenOnce() => WithPageAsync(async page =>
+    {
+        await page.Context.GrantPermissionsAsync(new[] { "clipboard-read", "clipboard-write" });
+        await TapAsync(page, "TextBox1");
+        await page.Keyboard.TypeAsync("hi");
+        await page.Keyboard.PressAsync("Control+a");
+        await page.Keyboard.PressAsync("Control+x");
+        await WaitForTextAsync(page, "TextBox1", "");
+
+        await page.Keyboard.PressAsync("Control+v");
+        await page.Keyboard.TypeAsync("!");
+        await WaitForTextAsync(page, "TextBox1", "hi!");
+        // A paste by the game would arrive a few frames later.
+        await Task.Delay(300);
+        await WaitForTextAsync(page, "TextBox1", "hi!");
+    });
+
+    [Fact]
     public Task Selection_ShowsInTheGame_AndTypingReplacesIt() => WithPageAsync(async page =>
     {
         await TapAsync(page, "TextBox1");
