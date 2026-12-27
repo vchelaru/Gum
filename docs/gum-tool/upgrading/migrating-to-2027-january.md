@@ -284,6 +284,12 @@ GumUI.Renderer.OffscreenCullMarginInPixels = 15;
 
 At 0, a clip container whose children all fit inside it draws without a scissor, which saves draw calls. See [Drawn Bounds and the Cull Margin](../../code/performance-and-optimization/culling-offscreen-renderables.md#drawn-bounds-and-the-cull-margin).
 
+### Dashed Shapes Cast Dashed Shadows
+
+On MonoGame, KNI and FNA, the shadow of an `ArcRuntime` with `StrokeDashLength` and `StrokeGapLength` set is now dashed, as on the other runtimes. Before, it was solid.
+
+A blurred shadow of a dashed `ArcRuntime`, `CircleRuntime` or `RectangleRuntime` now keeps the gaps between the dashes. Before, the blur filled them.
+
 ### A Container's Alpha Now Fades Its Children
 
 A Container's `Alpha` now fades all of its children, also when `Is Render Target` is false. Before, it changed nothing unless `Is Render Target` was true.
@@ -306,6 +312,14 @@ container.Alpha = 255;
 ```
 
 This lets a Container fade a whole group without the cost of a render target. See [Alpha and Children](../gum-elements/general-properties/alpha.md#alpha-and-children).
+
+### Shadows of Outlined Shapes on SkiaSharp Are Full Size
+
+On SkiaSharp, a `RectangleRuntime` or `CircleRuntime` with a fill and an outline now casts a shadow as large as the shape, as on the other runtimes. Before, the shadow was smaller by the outline's width on each side. Shapes without an outline look the same.
+
+### Thick Outlines on SkiaSharp Have Rounded Corners
+
+On SkiaSharp, a `RectangleRuntime` with a `StrokeWidth` of at least twice its `CornerRadius` now has round outer corners, as on the other runtimes. Before, they were square. To keep square corners, set `CornerRadius` to 0.
 
 ### LottieAnimation on SkiaSharp Advances With Update
 

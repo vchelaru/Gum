@@ -73,6 +73,9 @@ public class SliderVisual : BaseSliderVisual
         _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
         _thumb.XOrigin = HorizontalAlignment.Center;
         _thumb.YOrigin = VerticalAlignment.Center;
+        // PositionChanged compares pixels, so a resize that leaves the thumb on the same pixel needs SizeChanged.
+        _thumb.PositionChanged += HandleThumbMoved;
+        TrackInstance.SizeChanged += HandleThumbMoved;
         TrackInstance.AddChild(_thumb);
 
         WireStates();
@@ -83,57 +86,14 @@ public class SliderVisual : BaseSliderVisual
         }
     }
 
-    /// <summary>
-    /// Overridden so the ValueChanged hook is attached whether the Forms Slider is
-    /// created here (tryCreateFormsObject=true) or externally (the FrameworkElement
-    /// ctor assigns it after constructing the visual - the <c>new Slider()</c> path).
-    /// RangeBase.Value raises ValueChanged but not OnPropertyChanged, so
-    /// INotifyPropertyChanged isn't a viable hook; this setter is the one place that
-    /// works for both construction paths.
-    /// </summary>
-    public override object FormsControlAsObject
-    {
-        get => base.FormsControlAsObject;
-        set
-        {
-            if (base.FormsControlAsObject is Gum.Forms.Controls.Slider previous)
-            {
-                previous.ValueChanged -= HandleValueChanged;
-            }
-            base.FormsControlAsObject = value;
-            if (value is Gum.Forms.Controls.Slider current)
-            {
-                current.ValueChanged += HandleValueChanged;
-                UpdateFillWidth();
-            }
-        }
-    }
-
-    private void HandleValueChanged(object? sender, System.EventArgs e) => UpdateFillWidth();
-
-    private void UpdateFillWidth()
-    {
-        if (FormsControlAsObject is not Gum.Forms.Controls.Slider slider)
-        {
-            return;
-        }
-        double range = slider.Maximum - slider.Minimum;
-        if (range <= 0)
-        {
-            _fill.Width = 0;
-            return;
-        }
-        double pct = (slider.Value - slider.Minimum) / range;
-        if (pct < 0) pct = 0;
-        if (pct > 1) pct = 1;
-        _fill.Width = (float)(pct * 100.0);
-    }
+    // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
+    private void HandleThumbMoved(object? sender, System.EventArgs e) => _fill.Width = _thumb.X;
 
     private static RectangleRuntime CreateFillBar()
     {
         // Left-anchored, fixed-height, percentage-width: doesn't fit the centered
         // full-parent shape TemplateShapes builds, so it's constructed directly. Width
-        // is driven by UpdateFillWidth from the slider value.
+        // is set by HandleThumbMoved.
         RectangleRuntime fill = new RectangleRuntime { Name = "SliderFill" };
         fill.X = 0;
         fill.Y = 0;

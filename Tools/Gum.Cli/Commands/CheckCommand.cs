@@ -134,23 +134,8 @@ public static class CheckCommand
         BehaviorReference.Extension, BehaviorReference.JsonExtension
     };
 
-    private static string FormatElementFileMessage(string elementPath)
-    {
-        string message = $"{elementPath} is an element file, not a project file. Pass the project file (.gumx or .gumj).";
-
-        for (string? directory = Path.GetDirectoryName(elementPath); directory != null; directory = Path.GetDirectoryName(directory))
-        {
-            string? projectFile = Directory.EnumerateFiles(directory)
-                .FirstOrDefault(file => file.EndsWith("." + GumProjectSave.ProjectExtension, StringComparison.OrdinalIgnoreCase)
-                    || file.EndsWith("." + GumProjectSave.ProjectJsonExtension, StringComparison.OrdinalIgnoreCase));
-            if (projectFile != null)
-            {
-                return message + $" The project file is probably \"{projectFile}\".";
-            }
-        }
-
-        return message;
-    }
+    private static string FormatElementFileMessage(string elementPath) =>
+        $"{elementPath} is an element file, not a project file. Pass the project file (.gumx or .gumj).";
 
     private static void WriteJson(IReadOnlyList<ErrorResult> errors)
     {

@@ -91,11 +91,12 @@ A control with a Pushed state (Button) shouldn't switch border color families be
 
 A `ProgressBar` needs none of this: it resizes whatever child is named `"IndicatorInstance"`. To restyle it, detach the V3 NineSlice and add your shape under that name, then override the virtual `TrackColor`/`IndicatorColor` so they color your shapes.
 
-Visuals that need to react to a continuous Forms-control value (a slider fill bar tracking `Slider.Value`, etc.):
+A `Slider` fill follows the thumb, not the value. `Slider` sets the thumb's `X` to a percentage of the track for every change of `Value`, `Minimum` or `Maximum`, so put the fill in `TrackInstance` with `PercentageOfParent` width and copy the thumb's `X` to it in both the thumb's `PositionChanged` and `TrackInstance.SizeChanged` (see the Template's `SliderVisual`). `PositionChanged` alone misses a resize that leaves the thumb on the same pixel. `ThemedSliderFillTests` covers every theme with a fill; add a new theme to it.
 
-- `RangeBase.Value` raises `ValueChanged` but does NOT call `OnPropertyChanged`, so `INotifyPropertyChanged` is not a viable hook.
-- The Forms control is assigned to the visual via `FormsControlAsObject`. **Override the setter** (`InteractiveGue.FormsControlAsObject` is `virtual`) to subscribe on assignment and unsubscribe on reassignment. This is the only hook that works for both construction paths: `tryCreateFormsObject:true` (visual creates the Forms control in its ctor) and `tryCreateFormsObject:false` (FrameworkElement creates the visual via the template and then assigns the externally-created Forms control).
-- `Minimum`/`Maximum` setters fire no external event. Consumers conventionally set them before `Value`, so an initial update at assignment plus a `ValueChanged` subscription covers practical cases.
+Any other visual that reacts to a `RangeBase` value:
+
+- `RangeBase.Value` raises `ValueChanged` but does NOT call `OnPropertyChanged`, so `INotifyPropertyChanged` is not a viable hook. `Minimum`/`Maximum` raise no public event, so a hook on `ValueChanged` goes stale when the range changes.
+- The Forms control is assigned to the visual via `FormsControlAsObject`. To subscribe to the control's own events, override the setter (`InteractiveGue.FormsControlAsObject` is `virtual`), subscribing on assignment and unsubscribing on reassignment. It runs for both construction paths: `tryCreateFormsObject:true` (visual creates the Forms control in its ctor) and `tryCreateFormsObject:false` (FrameworkElement creates the visual via the template and then assigns the control).
 
 ## Icon fonts — bundle DejaVu Sans Mono
 

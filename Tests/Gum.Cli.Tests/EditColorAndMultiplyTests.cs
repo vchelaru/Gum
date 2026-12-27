@@ -214,20 +214,6 @@ public class EditColorAndMultiplyTests : BaseTestClass
         Edit(CreateProject(), """{ "op": "setVariable", "element": "Menu", "name": "Title.X" }""", expectedExitCode: 2)
             .StandardError.ShouldContain("operations[0] (setVariable \"Menu\" \"Title.X\"): setVariable needs \"value\".");
 
-    [Fact]
-    public void ZeroThatFitsTheContentOrFillsTheParent_IsNotPrinted()
-    {
-        CliTestHelper result = Edit(CreateProject(), """
-            { "op": "setVariables", "element": "Menu", "instance": "Play", "values": { "Height": 0, "HeightUnits": "RelativeToChildren" } },
-            { "op": "setVariables", "element": "Menu", "instance": "Quit", "values": { "Height": 8, "HeightUnits": "RelativeToChildren" } },
-            { "op": "setVariables", "element": "Menu", "instance": "Title", "values": { "Width": 0, "WidthUnits": "RelativeToParent" } }
-            """);
-
-        result.StandardOutput.ShouldNotContain("Play.Height");
-        result.StandardOutput.ShouldContain("Menu: Quit.Height = 8 (Quit.HeightUnits = RelativeToChildren");
-        result.StandardOutput.ShouldNotContain("Title.Width");
-    }
-
     private string CreateProject()
     {
         string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");

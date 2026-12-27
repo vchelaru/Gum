@@ -1018,6 +1018,50 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         System.Math.Max(0.005f, (strokeWidth / 2f) - GetAntiAliasWorldOffset(antiAliasSize, cameraZoom));
 
     /// <summary>
+    /// The dashes of a stroke, for its body and its shadow. DashSnap.Off keeps a fixed period from a fixed
+    /// start, with the last dash clipped wherever it lands, so saved projects keep their look.
+    /// </summary>
+    /// <remarks>
+    /// Issue #9963: a blurred shadow's ramp grows each dash by <paramref name="antiAliasSize"/> pixels at both
+    /// ends, which filled the gaps. Each dash is shortened by one ramp and moved half a ramp along the contour,
+    /// so half the alpha lands on the dash's own ends. A short dash also gets a lower alpha in
+    /// <paramref name="shadowColor"/>.
+    /// </remarks>
+    /// <param name="blurredCap">The dash ends of a blurred shadow.</param>
+    /// <param name="startInset">How far the drawn contour starts after the stroke's own start.</param>
+    protected DashStyle GetDashStyle(int antiAliasSize, float cameraZoom, ref Color? shadowColor,
+        DashCap blurredCap = DashCap.Butt, float startInset = 0)
+    {
+        if (shadowColor == null || _dropshadowBlurX <= 0)
+        {
+            return new DashStyle(StrokeDashLength, StrokeGapLength, cap: DashCap.Butt, snap: DashSnap.Off);
+        }
+
+        // Apos needs a length above 0 for a flat dash.
+        const float MinDashLength = 0.01f;
+        float period = StrokeDashLength + StrokeGapLength;
+        float ramp = antiAliasSize / cameraZoom;
+        float length = System.Math.Max(MinDashLength, StrokeDashLength - ramp);
+
+        float alphaScale = ComputeDashShadowAlphaScale(StrokeDashLength, StrokeGapLength, _dropshadowBlurX);
+        Color color = shadowColor.Value;
+        shadowColor = new Color(color.R, color.G, color.B, (byte)(color.A * alphaScale));
+        return new DashStyle(length, period - length, (((StrokeDashLength - length) / 2f) - startInset) / period,
+            blurredCap, DashSnap.Off);
+    }
+
+    /// <summary>
+    /// The alpha at the middle of a dash after Skia's blur, the Gaussian <see cref="ComputeThinRingShadowAlphaScale"/>
+    /// also matches: 1 for a long dash, less for a short one, but never below the dashes' share of the contour,
+    /// which is what a wide blur evens them out to.
+    /// </summary>
+    internal static float ComputeDashShadowAlphaScale(float dashLength, float gapLength, float blur)
+    {
+        float singleDash = (2f * StandardNormalCdf(dashLength / 2f / Gum.Wireframe.DropshadowBlur.GetSigma(blur))) - 1f;
+        return System.Math.Max(singleDash, dashLength / (dashLength + gapLength));
+    }
+
+    /// <summary>
     /// True for the alpha-only blends whose bounds mask marks the stencil buffer (#5689), so the
     /// render target this shape bakes into must have one (#5696).
     /// </summary>

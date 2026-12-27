@@ -9,7 +9,10 @@ description: Building, changing and checking a Gum project's UI with the gumcli 
 `dotnet tool install -g GumCli`. Every command that takes a project accepts a
 `.gumj` (JSON, what `gumcli new` creates) or `.gumx` (XML) file.
 
-`gumcli <command> --help` is the reference for your version. The online one is
+This skill describes the newest `gumcli`, so an installed release may lack some of
+its commands, options and operations. `gumcli <command> --help` and
+`gumcli edit --schema` are the reference for your version. When an operation is
+missing, use the ones the schema lists. The online reference is
 <https://docs.flatredball.com/gum/cli>.
 
 ## The loop
@@ -122,8 +125,9 @@ Check these in the picture:
 ## What goes wrong
 
 - **A size is only pixels when its units are `Absolute`.** `Height` 40 on a
-  `Controls/ButtonStandard` is 40 more than its content. `edit` prints the units
-  when a number looks like pixels but isn't.
+  `Controls/ButtonStandard` is 40 more than its content, and `Width` 60 with
+  `PercentageOfParent` is 60 percent. `describe` shows a size's units, so look
+  before you set a number.
 - **The size of the content includes the children's `X` and `Y`.** For 12 free above and
   below a child at `Y` 12, the parent's `Height` is 12 with `RelativeToChildren`, not 24.
 - **`TextureAddress` `Custom` also sets the texture coordinates.** Put your own

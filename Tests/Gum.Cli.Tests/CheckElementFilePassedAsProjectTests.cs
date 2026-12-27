@@ -18,6 +18,7 @@ public class CheckElementFilePassedAsProjectTests : CheckHandWrittenJsonFileHarn
 
         run.ExitCode.ShouldBe(2);
         run.StandardError.ShouldContain("Holder.gucj");
+        run.StandardError.ShouldEndWith("Pass the project file (.gumx or .gumj).");
     }
 
     [Fact]
@@ -31,5 +32,6 @@ public class CheckElementFilePassedAsProjectTests : CheckHandWrittenJsonFileHarn
 
         run.ExitCode.ShouldBe(2);
         run.StandardError.ShouldContain("Holder.gucx");
+        run.StandardError.ShouldEndWith("Pass the project file (.gumx or .gumj).");
     }
 }

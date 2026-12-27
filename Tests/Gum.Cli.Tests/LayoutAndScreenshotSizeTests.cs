@@ -38,6 +38,7 @@ public class LayoutAndScreenshotSizeTests : BaseTestClass
               Edge: 10 past the right of the canvas
               Wide: 15 past the right of "Box"
             Texts that don't fit: none
+            (A spill no larger than the empty space of a text's line is not listed.)
             """.ReplaceLineEndings("\n"));
     }
 
@@ -91,6 +92,7 @@ public class LayoutAndScreenshotSizeTests : BaseTestClass
               Slot  0  0     90      20
             Outside the canvas or its parent: none
             Texts that don't fit: none
+            (A spill no larger than the empty space of a text's line is not listed.)
             """.ReplaceLineEndings("\n"));
     }
 
