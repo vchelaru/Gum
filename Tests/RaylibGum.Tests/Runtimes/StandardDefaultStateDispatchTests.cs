@@ -25,6 +25,7 @@ public class StandardDefaultStateDispatchTests : BaseTestClass
 #pragma warning disable CS0618 // ColoredRectangle is obsolete but still a standard element
     public static IEnumerable<object[]> StockRuntimes() => new (string, Func<GraphicalUiElement>)[]
     {
+        ("Arc", () => new ArcRuntime()),
         ("Container", () => new ContainerRuntime()),
         ("Circle", () => new CircleRuntime()),
         ("Rectangle", () => new RectangleRuntime()),
@@ -41,7 +42,10 @@ public class StandardDefaultStateDispatchTests : BaseTestClass
     public void ApplyState_StandardDefaultStateOnStockRuntime_NeverUsesReflection(string standardName, Func<GraphicalUiElement> create)
     {
         GraphicalUiElement runtime = create();
-        StateSave defaultState = StandardElementsManager.Self.GetDefaultStateFor(standardName)!;
+        // Arc is not in a new project's standards yet, so core has no default state for its name.
+        StateSave defaultState = standardName == "Arc"
+            ? StandardElementsManager.GetArcState()
+            : StandardElementsManager.Self.GetDefaultStateFor(standardName)!;
         List<string> reflected = new List<string>();
         GraphicalUiElement.ReflectionFallbackObserver = (_, name) => reflected.Add(name);
 

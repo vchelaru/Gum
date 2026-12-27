@@ -26,7 +26,6 @@ public class LoaderShimRegistrationTests : RegistrationIsolatedTest
 
 #pragma warning disable CS0618 // intentionally pinning the obsolete back-compat shim types
     [Theory]
-    [InlineData("Arc", typeof(global::MonoGameGum.GueDeriving.ArcRuntime))]
     [InlineData("ColoredCircle", typeof(global::MonoGameGum.GueDeriving.ColoredCircleRuntime))]
     [InlineData("Line", typeof(global::MonoGameGum.GueDeriving.LineRuntime))]
     [InlineData("RoundedRectangle", typeof(global::MonoGameGum.GueDeriving.RoundedRectangleRuntime))]
