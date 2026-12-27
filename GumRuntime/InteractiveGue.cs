@@ -398,6 +398,8 @@ public partial class InteractiveGue : GraphicalUiElement
     /// </summary>
     public event EventHandler? Dragging;
 
+    internal bool HasDraggingHandler => Dragging != null;
+
     /// <summary>
     /// Event raised when the Enabled property changed.
     /// </summary>

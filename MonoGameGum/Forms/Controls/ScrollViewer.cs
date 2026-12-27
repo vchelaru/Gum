@@ -700,6 +700,15 @@ public class ScrollViewer :
 
     private bool CanScroll => VerticalScrollBarMaximum > 0 || HorizontalScrollBarMaximum > 0;
 
+    // Whether the drag belongs to what was pushed, such as a Slider, so no ScrollViewer around this one gets it.
+    // A ListBoxItem always handles Dragging, but only a ListBox that reorders uses it.
+    private protected virtual bool IsDragUsedByContent =>
+#if FRB
+        false;
+#else
+        MainCursor.WindowPushed is { HasDraggingHandler: true, FormsControlAsObject: not ListBoxItem };
+#endif
+
     private void HandleRollOver(object? sender, RoutedEventArgs args)
     {
         // With nothing to scroll here, the drag is left for a ScrollViewer around this one.
@@ -708,7 +717,7 @@ public class ScrollViewer :
         // real finger movement. Applying that as a scroll delta causes a random-looking jump
         // on every tap and can shift content out from under the finger, eating the tap (#4394).
         if (MainCursor.PrimaryDown && MainCursor.LastInputDevice == InputDevice.TouchScreen &&
-            !MainCursor.PrimaryPush && CanScroll)
+            !MainCursor.PrimaryPush && (CanScroll || IsDragUsedByContent))
         {
             ScrollVerticallyContinuously(-MainCursor.YChange /
                 global::RenderingLibrary.ISystemManagers.Default.Renderer.Camera.Zoom);

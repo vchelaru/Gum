@@ -281,17 +281,43 @@ public class ItemTouchDragTests : BaseTestClass
         ScrollViewer outer = CreateScrollViewer(inner, canScroll: true);
         inner.VerticalScrollBarMaximum.ShouldBe(0);
 
-        // In steps, so the finger is still over the inner viewer when it starts to move.
-        (int x, int y) = GetStart(pressed);
-        for (int moved = 0; moved <= DragDistance; moved += 5)
-        {
-            Frame(outer.Visual, x, y - moved, isTouch: true, isDown: true);
-        }
+        (int x, int y) = TouchAndDragUp(outer.Visual, pressed);
         outer.VerticalScrollBarValue.ShouldBe(DragDistance);
         ShouldBeOver(pressed);
         Frame(outer.Visual, x, y - DragDistance, isTouch: true, isDown: false);
 
         actions.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ReorderingListBoxWhoseContentFits_ShouldSwapItems_AndNotScrollTheOuterViewer()
+    {
+        ListBox listBox = CreateListBox();
+        listBox.Items!.Add("Two");
+        listBox.DragDropReorderMode = DragDropReorderMode.Immediate;
+        ScrollViewer outer = CreateScrollViewer(listBox, canScroll: true);
+        listBox.VerticalScrollBarMaximum.ShouldBe(0);
+
+        // Far enough to be over the first item, and still inside the ListBox.
+        TouchAndDragUp(outer.Visual, listBox.ListBoxItems[1], 25);
+
+        outer.VerticalScrollBarValue.ShouldBe(0);
+        listBox.Items.ShouldBe(new object[] { "Two", "One" });
+    }
+
+    [Fact]
+    public void SliderInAViewerWhoseContentFits_ShouldKeepTheDrag_AndNotScrollTheOuterViewer()
+    {
+        Slider slider = new Slider();
+        ScrollViewer inner = new ScrollViewer { Width = 250, Height = 150 };
+        inner.AddChild(new ContainerRuntime { Width = 10, Height = 60 });
+        inner.AddChild(slider);
+        ScrollViewer outer = CreateScrollViewer(inner, canScroll: true);
+        inner.VerticalScrollBarMaximum.ShouldBe(0);
+
+        TouchAndDragUp(outer.Visual, slider);
+
+        outer.VerticalScrollBarValue.ShouldBe(0);
     }
 
     [Fact]
@@ -633,6 +659,17 @@ public class ItemTouchDragTests : BaseTestClass
         _cursor.PrimaryClick.ShouldBeTrue();
         // The content moved with the finger, so it lifts over the same item.
         ShouldBeOver(item);
+    }
+
+    // In steps, so the finger is still over what it pressed when it starts to move. It stays down.
+    private (int X, int Y) TouchAndDragUp(InteractiveGue root, FrameworkElement item, int distance = DragDistance)
+    {
+        (int x, int y) = GetStart(item);
+        for (int moved = 0; moved <= distance; moved += 5)
+        {
+            Frame(root, x, y - moved, isTouch: true, isDown: true);
+        }
+        return (x, y);
     }
 
     private void TouchAndMoveSideways(InteractiveGue root, FrameworkElement item, int distance)
