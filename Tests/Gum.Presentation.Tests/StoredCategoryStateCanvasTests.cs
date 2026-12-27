@@ -125,6 +125,28 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
         session.Root!.GetGraphicalUiElementByName("Inner")!.Width.ShouldBe(ValueUnderCategoryStateCase.Own);
     }
 
+    /// <summary>A game runs the same in <c>OwnValueBesideSetterStateTests</c>.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Canvas_HorizontalScrollBar_ShowsItsOwnHeight(bool isHeightLast)
+    {
+        ScreenSave screen = new ScreenSave { Name = "Bars" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        InstanceSave bar = new InstanceSave { Name = "Bar", BaseType = "Controls/ScrollBar", ParentContainer = screen };
+        screen.Instances.Add(bar);
+        _project.Screens.Add(screen);
+        VariableSave height = new VariableSave { Name = "Bar.Height", Type = "float", Value = 40f, SetsValue = true };
+        state.SetValue("Bar.Orientation", Gum.Forms.Controls.Orientation.Horizontal, "Orientation");
+        state.SetValue("Bar.OrientationCategoryState", "Horizontal", "string");
+        // A save sorts by name, which puts the Height first.
+        state.Variables.Insert(isHeightLast ? state.Variables.Count : 0, height);
+
+        new VariableLocks(screen, bar, state).IsLocked("Height").ShouldBeFalse();
+        StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Bar")!.Height.ShouldBe(40f);
+    }
+
     [Fact]
     public void Canvas_TreeViewItself_ShowsItsOwnWidth()
     {
