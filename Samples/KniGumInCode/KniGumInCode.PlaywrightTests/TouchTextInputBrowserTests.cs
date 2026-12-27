@@ -51,6 +51,63 @@ public class TouchTextInputBrowserTests : IClassFixture<GumBrowserFixture>
     }
 
     [Fact]
+    public async Task HidingTheTextBoxInTheGame_ClosesTheOpenTextBox()
+    {
+        IPage page = await _browser.OpenPageAsync(hasTouch: true);
+        try
+        {
+            await TapAsync(page, "TextBox1");
+            await page.Locator("dialog input").FillAsync("not accepted");
+
+            await page.GumSetAsync("TextBox1", "Visible", false);
+
+            await page.Locator("dialog").WaitForAsync(
+                new LocatorWaitForOptions { State = WaitForSelectorState.Detached, Timeout = 5000 });
+            Assert.NotEqual("not accepted", await page.GumGetTextAsync("TextBox1.TextInstance", "Text"));
+        }
+        finally
+        {
+            await page.Context.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DraggingAFingerAcrossTheTextBox_OpensNoTextBox()
+    {
+        IPage page = await _browser.OpenPageAsync(hasTouch: true);
+        try
+        {
+            GumBounds bounds = await page.GumBoundsAsync("TextBox1");
+            ICDPSession session = await page.Context.NewCDPSessionAsync(page);
+            await SendTouchAsync(session, "touchStart", bounds.CenterX - 50, bounds.CenterY);
+            for (int offset = -40; offset <= 50; offset += 10)
+            {
+                await SendTouchAsync(session, "touchMove", bounds.CenterX + offset, bounds.CenterY);
+                await Task.Delay(30);
+            }
+            await SendTouchAsync(session, "touchEnd");
+
+            await Task.Delay(500);
+            Assert.Equal(0, await page.Locator("dialog").CountAsync());
+
+            await TapAsync(page, "TextBox1");
+            await page.Locator("dialog input").WaitForAsync();
+        }
+        finally
+        {
+            await page.Context.DisposeAsync();
+        }
+    }
+
+    // Playwright's Touchscreen can only tap. No position means every finger is up.
+    static Task SendTouchAsync(ICDPSession session, string type, double? x = null, double y = 0)
+    {
+        object[] touches = x is { } touchX ? new object[] { new { x = touchX, y } } : Array.Empty<object>();
+        return session.SendAsync("Input.dispatchTouchEvent",
+            new Dictionary<string, object> { ["type"] = type, ["touchPoints"] = touches });
+    }
+
+    [Fact]
     public async Task MouseClick_OpensNoTextBox_WhenThePageHasTouch()
     {
         IPage page = await _browser.OpenPageAsync(hasTouch: true);

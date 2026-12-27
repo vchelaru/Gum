@@ -142,6 +142,7 @@ public abstract class TextBoxBase :
     ///   <item><description>Web (KNI and MonoGame): a browser runs on phones and computers alike. Until this is set, tapping the control by touch opens the on-screen keyboard, and mouse and keyboard users type directly. If this is <c>true</c>, any focus asks for the keyboard. If this is set to <c>false</c>, it never opens.</description></item>
     /// </list>
     /// You can override the default by setting this property explicitly after the control is created.
+    /// A control whose <see cref="IsReadOnly"/> is <c>true</c> never opens it.
     /// </summary>
     public bool ShowNativeKeyboardOnFocus
     {
@@ -2107,7 +2108,8 @@ public abstract class TextBoxBase :
             return;
         }
 
-        if (!ShowNativeKeyboardOnFocus)
+        // Accepting the dialog replaces the text, which a read-only control must not allow.
+        if (!ShowNativeKeyboardOnFocus || IsReadOnly)
         {
             return;
         }
@@ -2216,11 +2218,18 @@ public abstract class TextBoxBase :
 
         _isNativeKeyboardShowing = true;
 
-        var task = nativeInput.ShowAsync(
-            NativeKeyboardTitle,
-            NativeKeyboardDescription,
-            NativeKeyboardInitialText,
-            UseNativeKeyboardPasswordMode);
+        System.Threading.Tasks.Task<string?> task;
+        try
+        {
+            task = nativeInput.ShowAsync(NativeKeyboardTitle, NativeKeyboardDescription,
+                NativeKeyboardInitialText, UseNativeKeyboardPasswordMode);
+        }
+        catch (Exception exception)
+        {
+            _isNativeKeyboardShowing = false;
+            global::GumRuntime.ElementSaveExtensions.ReportDiagnostic($"The native text input could not be shown: {exception}");
+            return;
+        }
 
         task.ContinueWith(t =>
         {
@@ -2242,9 +2251,9 @@ public abstract class TextBoxBase :
 #endif
 
     /// <summary>
-    /// Dismisses the inline soft keyboard when this control loses focus, so users aren't left
-    /// staring at an IME over un-focused UI. Only keyboards that supply one do anything here —
-    /// the modal <see cref="INativeTextInput"/> dialog dismisses itself.
+    /// Dismisses the inline soft keyboard or the browser's text field when this control loses focus, which
+    /// removing or hiding it also does, so users aren't left typing into un-focused UI. Any other
+    /// <see cref="INativeTextInput"/> dialog dismisses itself.
     /// Internal so tests can drive the focus-loss flow directly.
     /// </summary>
     internal void TryHideNativeKeyboard()

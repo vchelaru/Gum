@@ -61,7 +61,7 @@ public class ThemeStyleColorCanvasTests : BaseTestClass
 
     public static IEnumerable<object[]> Templates() =>
         new[] { "FormsTemplate" }
-            .Concat(new[] { "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" }
+            .Concat(new[] { "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" }
                 .Select(theme => Path.Combine("FormsThemes", theme)))
             .Select(template => new object[] { template });
 

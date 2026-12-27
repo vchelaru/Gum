@@ -54,3 +54,21 @@ nextFrameMilliseconds += FrameMilliseconds;
 Reading `IsRedrawNeeded` costs a walk over everything Gum draws, a fraction of a full draw, so read it once per frame. While a `LineRuntime`, a filled `PolygonRuntime`, an `SvgRuntime` or text using a registered `[Custom]` function is on screen, `IsRedrawNeeded` is always true. Text with a built-in effect such as `[Wave]` needs a redraw on every frame where the game time advances.
 
 `Samples/RedrawOnDemandSample` in the Gum repository runs this recipe with a label that counts once per second.
+
+## Skipping Draw on the Web
+
+In a KNI or MonoGame web game the browser already paces the game, so leave out the sleep. Keep `IsFixedTimeStep = false`, because a fixed time step waits inside the frame.
+
+```csharp
+// In the Game constructor
+IsFixedTimeStep = false;
+
+// Update
+GumUI.Update(gameTime);
+
+bool gameChangedVisuals = UpdateMyGame(); // true when something your game draws outside Gum changed
+if (!GumUI.IsRedrawNeeded && !gameChangedVisuals)
+{
+    SuppressDraw();
+}
+```

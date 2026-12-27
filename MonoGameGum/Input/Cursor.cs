@@ -343,7 +343,11 @@ public partial class Cursor : ICursor
     /// </summary>
     public bool PrimaryDoublePush => _primaryClicks.DoublePush;
 
-    public bool PrimaryClickNoSlide => PrimaryClick;
+    /// <summary>
+    /// Whether the primary button was clicked without the pointer leaving the drag dead zone around the push
+    /// (see <see cref="MouseDragThreshold"/> and <see cref="TouchDragThreshold"/>).
+    /// </summary>
+    public bool PrimaryClickNoSlide => PrimaryClick && !_primaryClicks.HasDraggedSincePush;
 
     public bool SecondaryPush
     {
@@ -947,8 +951,7 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         bool _canClickPair;
         // Set once the pointer leaves the drag dead zone around the push, and kept even if it
         // comes back, so the release that ends a drag is not a click for double-click purposes.
-        bool _hasDraggedSincePush;
-        public bool HasDraggedSincePush => _hasDraggedSincePush;
+        public bool HasDraggedSincePush { get; private set; }
 
         public void Update(double time, bool push, bool click, int x, int y,
             float tolerance, float dragThreshold)
@@ -964,16 +967,16 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
                 LastPushTime = time;
                 _pushX = x;
                 _pushY = y;
-                _hasDraggedSincePush = false;
+                HasDraggedSincePush = false;
             }
             else if (!IsWithin(x - _pushX, y - _pushY, dragThreshold))
             {
-                _hasDraggedSincePush = true;
+                HasDraggedSincePush = true;
             }
 
             if (click)
             {
-                if (_hasDraggedSincePush)
+                if (HasDraggedSincePush)
                 {
                     _canClickPair = false;
                 }
