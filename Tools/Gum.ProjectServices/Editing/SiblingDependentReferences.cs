@@ -416,10 +416,9 @@ public static class SiblingDependentReferences
 
             Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(defaultState);
             bool isInheriting = inherited.Count > 0 || chain.Any(element => element != user && reached.Any(name => element.GetInstance(name) != null));
-            InstanceParents parents = new InstanceParents(defaultState);
             BehaviorToolOnlyReferencesApplier.ApplyToInstancesWithLineMatching(user, defaultState, PlaceInBehaviorLine,
-                instance => inherited.Contains(instance.Name) || parents.IsOrIsInside(instance.Name, reached),
-                skipsInherited: isInheriting, onApplied: parents.Clear);
+                instance => inherited.Contains(instance.Name) || BehaviorToolOnlyReferencesApplier.IsOrIsInside(instance.Name, reached, defaultState),
+                skipsInherited: isInheriting);
             HashSet<string> changedHere = ReactToWrittenValues(user, defaultState, valuesBefore, cascade, liveRootFor, changedElements);
             written.UnionWith(changedHere);
             if (changedHere.Count > 0)
