@@ -19,6 +19,8 @@ namespace Gum.Cli.Commands;
 /// </summary>
 public static class MockCommand
 {
+    private const string UseAnotherFolder = "Give --keep an empty folder or one that does not exist yet.";
+
     /// <summary>
     /// Creates the <c>mock</c> command definition.
     /// </summary>
@@ -41,7 +43,7 @@ public static class MockCommand
 
         Option<string?> keepOption = new Option<string?>(
             "--keep",
-            "Folder to save the project in. It cannot have a project already.");
+            "Folder to save the project in. It must be empty or not exist yet.");
 
         Option<int?> widthOption = RenderOptions.CreateWidthOption();
         Option<int?> heightOption = RenderOptions.CreateHeightOption();
@@ -95,15 +97,22 @@ public static class MockCommand
         });
         if (validation.Resolved is not { } newProject)
         {
-            Console.Error.WriteLine(validation.Error!.Message);
+            NewProjectError error = validation.Error!;
+            Console.Error.WriteLine(error.Kind == NewProjectErrorKind.ProjectAlreadyExists
+                ? $"error: {error.Message}. {UseAnotherFolder}"
+                : error.Message);
             return 2;
         }
-        // Validate finds only a project named after the folder.
+        // Creating the project overwrites and deletes files that have the names it uses.
         string projectFolder = newProject.RootDirectory;
-        if (Directory.Exists(projectFolder)
-            && Directory.EnumerateFiles(projectFolder).FirstOrDefault(GumProjectSave.IsProjectFile) is { } existing)
+        if (File.Exists(projectFolder))
         {
-            Console.Error.WriteLine($"Project already exists: {existing}");
+            Console.Error.WriteLine($"error: {projectFolder} is a file. {UseAnotherFolder}");
+            return 2;
+        }
+        if (Directory.Exists(projectFolder) && Directory.EnumerateFileSystemEntries(projectFolder).Any())
+        {
+            Console.Error.WriteLine($"error: {projectFolder} is not empty. {UseAnotherFolder}");
             return 2;
         }
 
@@ -149,7 +158,7 @@ public static class MockCommand
                     Height = imageHeight,
                     BackgroundColor = backgroundColor
                 });
-            exitCode = RenderOptions.Run(RenderOptions.CreateDefaultService(), requests, projectPath, hasOverrides: false,
+            exitCode = RenderOptions.Run(RenderOptions.CreateDefaultService(), requests, projectWithoutFonts: null, hasOverrides: false,
                 result => Console.WriteLine($"Screenshot written to: {result.OutputPath}"));
             if (exitCode == 0 && keepFolder != null)
             {

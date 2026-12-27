@@ -87,20 +87,46 @@ public class MockCommandTests : BaseTestClass
         Directory.GetFileSystemEntries(_systemTemp, "GumMock*").ShouldBeEmpty();
     }
 
-    [SkippableFact]
-    public void Mock_WithKeepWhenTheRenderFails_LeavesTheFolderAsItWas()
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Mock_WithKeepWhenTheRenderFails_LeavesNoProject(bool folderExists)
     {
         SkipWithoutDisplay();
         string operations = WriteOperations("""{ "op": "addScreen", "name": "Hud" }""");
         string keep = Path.Combine(TempDirectory, "Kept");
-        Directory.CreateDirectory(keep);
-        File.WriteAllText(Path.Combine(keep, "notes.txt"), "mine");
+        if (folderExists)
+        {
+            Directory.CreateDirectory(keep);
+        }
 
         GumCliProcess result = GumCliProcess.Run(TempDirectory, "mock", operations, "Missing", "--keep", keep);
 
         result.ExitCode.ShouldBe(1, result.Transcript);
         result.StandardError.ShouldContain("\"Missing\" not found");
-        Directory.GetFileSystemEntries(keep).ShouldBe(new[] { Path.Combine(keep, "notes.txt") });
+        Directory.Exists(keep).ShouldBe(folderExists);
+        if (folderExists)
+        {
+            Directory.GetFileSystemEntries(keep).ShouldBeEmpty();
+        }
+    }
+
+    [SkippableFact]
+    public void Mock_WhenAFontCannotBeGenerated_DoesNotSayToRunFonts()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Only Windows refuses this file name.");
+        string operations = WriteOperations("""
+            { "op": "addScreen", "name": "Hud" },
+            { "op": "addInstance", "element": "Hud", "name": "Label", "type": "Text", "values": { "Font": "Bad?Name", "FontSize": 33 } }
+            """);
+
+        GumCliProcess result = GumCliProcess.Run(TempDirectory, "mock", operations);
+
+        result.ExitCode.ShouldBe(0, result.Transcript);
+        result.StandardError.ShouldContain("hint: 1 font file is missing");
+        result.StandardError.ShouldContain("Use another font.");
+        result.StandardError.ShouldNotContain("gumcli fonts");
+        result.StandardError.ShouldNotContain("GumMock_");
     }
 
     [Theory]
@@ -136,24 +162,58 @@ public class MockCommandTests : BaseTestClass
         Directory.GetFileSystemEntries(_systemTemp, "GumMock*").ShouldBeEmpty();
     }
 
-    // One project is named after the folder and the other is not.
+    // The template would overwrite the picture and the conversion to JSON would delete the standard. One project is named
+    // after the folder and the other is not. The operations file applies in one case and fails in the other.
     [Theory]
-    [InlineData("Kept.gumj")]
-    [InlineData("Other.gumx")]
-    public void Mock_WithKeepOnAFolderThatHasAProject_RefusesAndChangesNothing(string projectFile)
+    [InlineData("ExampleSpriteFrame.png", "Hud")]
+    [InlineData("ExampleSpriteFrame.png", "")]
+    [InlineData("Standards/Text.gutx", "Hud")]
+    [InlineData("Standards/Text.gutx", "")]
+    [InlineData("Kept.gumj", "Hud")]
+    [InlineData("Other.gumx", "Hud")]
+    [InlineData(".hidden", "Hud")]
+    [InlineData("Empty/", "Hud")]
+    public void Mock_WithKeepOnAFolderThatIsNotEmpty_RefusesAndChangesNothing(string content, string screenName)
     {
         string keep = Path.Combine(TempDirectory, "Kept");
-        Directory.CreateDirectory(keep);
-        string existing = Path.Combine(keep, projectFile);
-        File.WriteAllText(existing, "not touched");
+        string path = Path.Combine(keep, content);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (!content.EndsWith('/'))
+        {
+            File.WriteAllText(path, "not touched");
+            if (content == ".hidden")
+            {
+                File.SetAttributes(path, FileAttributes.Hidden);
+            }
+        }
+        string[] before = Directory.GetFileSystemEntries(keep, "*", SearchOption.AllDirectories);
+
+        // Its own process, because a run that is not refused opens a window.
+        GumCliProcess result = GumCliProcess.Run(TempDirectory,
+            "mock", WriteOperations($$"""{ "op": "addScreen", "name": "{{screenName}}" }"""), "--keep", keep);
+
+        result.ExitCode.ShouldBe(2, result.Transcript);
+        result.StandardError.ShouldContain(keep);
+        result.StandardError.ShouldContain("Give --keep an empty folder or one that does not exist yet.");
+        Directory.GetFileSystemEntries(keep, "*", SearchOption.AllDirectories).ShouldBe(before);
+        if (File.Exists(path))
+        {
+            File.ReadAllText(path).ShouldBe("not touched");
+        }
+    }
+
+    [Fact]
+    public void Mock_WithKeepOnAFile_RefusesAndChangesNothing()
+    {
+        string keep = Path.Combine(TempDirectory, "Kept");
+        File.WriteAllText(keep, "not touched");
 
         CliTestHelper result = CliTestHelper.Run(
             "mock", WriteOperations("""{ "op": "addScreen", "name": "Hud" }"""), "--keep", keep);
 
         result.ExitCode.ShouldBe(2);
-        result.StandardError.ShouldContain($"Project already exists: {existing}");
-        Directory.GetFileSystemEntries(keep).ShouldBe(new[] { existing });
-        File.ReadAllText(existing).ShouldBe("not touched");
+        result.StandardError.ShouldContain($"error: {keep} is a file. Give --keep an empty folder or one that does not exist yet.");
+        File.ReadAllText(keep).ShouldBe("not touched");
     }
 
     [Theory]
