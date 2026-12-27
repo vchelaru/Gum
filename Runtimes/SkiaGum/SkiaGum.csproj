@@ -75,6 +75,7 @@
 		  on Skia when invoked through the *Runtime wrappers (GumService.Update path).
 		-->
 		<!-- <Compile Include="..\..\RenderingLibrary\Graphics\IAnimatable.cs" Link="Renderables\IAnimatable.cs" /> -->
+		<Compile Include="..\..\MonoGameGum\GueDeriving\ArcRuntime.cs" Link="GueDeriving\ArcRuntime.cs" />
 		<Compile Include="..\..\MonoGameGum\GueDeriving\CircleRuntime.cs" Link="GueDeriving\CircleRuntime.cs" />
 		<Compile Include="..\..\MonoGameGum\GueDeriving\ColoredRectangleRuntime.cs" Link="GueDeriving\ColoredRectangleRuntime.cs" />
 		<Compile Include="..\..\MonoGameGum\GueDeriving\ContainerRuntime.cs" Link="GueDeriving\ContainerRuntime.cs" />

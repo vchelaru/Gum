@@ -12,8 +12,11 @@ using ColorExtensions = RaylibGum.Helpers.ColorExtensions;
 using SkiaGum.Renderables;
 using SkiaSharp;
 using RenderingLibrary.Graphics;
+using ContainedArcType = SkiaGum.Renderables.Arc;
 #else
 using Gum.Renderables;
+using RenderingLibrary.Graphics;
+using ContainedArcType = Gum.GueDeriving.IArcRenderable;
 #endif
 
 #if FRB
@@ -41,7 +44,7 @@ namespace Gum.GueDeriving;
 /// <see cref="Color2"/> is the standalone second stop. <see cref="StrokeColor"/> remains the
 /// explicit stroke-color slot for the solid (non-gradient) path.
 /// </remarks>
-public class ArcRuntime : GraphicalUiElement
+public class ArcRuntime : GraphicalUiElement, IShapeGradientProperties
 {
     LineArc containedLineArc = null!;
     LineArc ContainedLineArc
@@ -505,7 +508,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX1"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX1"/>
     public float GradientX1
     {
         get => ContainedLineArc.GradientX1;
@@ -516,7 +519,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY1"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY1"/>
     public float GradientY1
     {
         get => ContainedLineArc.GradientY1;
@@ -527,7 +530,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX2"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX2"/>
     public float GradientX2
     {
         get => ContainedLineArc.GradientX2;
@@ -538,7 +541,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY2"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY2"/>
     public float GradientY2
     {
         get => ContainedLineArc.GradientY2;
@@ -549,7 +552,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientInnerRadius"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientInnerRadius"/>
     public float GradientInnerRadius
     {
         get => ContainedLineArc.GradientInnerRadius;
@@ -560,7 +563,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientOuterRadius"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientOuterRadius"/>
     public float GradientOuterRadius
     {
         get => ContainedLineArc.GradientOuterRadius;
@@ -571,7 +574,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX1Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX1Units"/>
     public Gum.Converters.GeneralUnitType GradientX1Units
     {
         get => ContainedLineArc.GradientX1Units;
@@ -582,7 +585,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY1Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY1Units"/>
     public Gum.Converters.GeneralUnitType GradientY1Units
     {
         get => ContainedLineArc.GradientY1Units;
@@ -593,7 +596,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientX2Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientX2Units"/>
     public Gum.Converters.GeneralUnitType GradientX2Units
     {
         get => ContainedLineArc.GradientX2Units;
@@ -604,7 +607,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientY2Units"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientY2Units"/>
     public Gum.Converters.GeneralUnitType GradientY2Units
     {
         get => ContainedLineArc.GradientY2Units;
@@ -615,7 +618,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientInnerRadiusUnits"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientInnerRadiusUnits"/>
     public DimensionUnitType GradientInnerRadiusUnits
     {
         get => ContainedLineArc.GradientInnerRadiusUnits;
@@ -626,7 +629,7 @@ public class ArcRuntime : GraphicalUiElement
         }
     }
 
-    /// <inheritdoc cref="LineArc.GradientOuterRadiusUnits"/>
+    /// <inheritdoc cref="IShapeGradientProperties.GradientOuterRadiusUnits"/>
     public DimensionUnitType GradientOuterRadiusUnits
     {
         get => ContainedLineArc.GradientOuterRadiusUnits;
@@ -726,31 +729,37 @@ public class ArcRuntime : GraphicalUiElement
 /// the bounds" (see the <see cref="Thickness"/> docs for the wedge configuration).
 /// </summary>
 /// <remarks>
-/// Source-shared between SkiaGum, MonoGameGumShapes / KniGumShapes, and the raylib runtime via a
-/// Compile/Link in the consuming csprojs - see <c>RoundedRectangleRuntime</c> for the same
-/// pattern. Platform differences are gated behind <c>#if SKIA</c> / <c>#if RAYLIB</c>; the raylib
-/// branch is a separate class definition above this one because it inherits from a different
-/// base (<c>GraphicalUiElement</c> directly, not <c>SkiaShapeRuntime</c>/<c>AposShapeRuntime</c>),
-/// so the property surface differs. Dashed strokes are only rendered on Skia and raylib;
-/// Apos.Shapes' Arc primitive lacks dashing, so on that backend <c>StrokeDashLength</c> is
-/// exposed via the base class for API parity but no-ops.
+/// On MonoGame, KNI and FNA the arc is a plain solid band without anti-aliasing. With the optional Gum.Shapes
+/// package it also draws <see cref="IsEndRounded"/>, gradients, dropshadows, dashes and blends; without the
+/// package those properties keep their values and draw nothing.
 /// </remarks>
 public class ArcRuntime
 #if SKIA
     : SkiaShapeRuntime
 #else
-    : AposShapeRuntime
+    : CoreShapeRuntime
 #endif
 {
     #region Contained Renderable
+#if SKIA
     protected override RenderableShapeBase ContainedRenderable => ContainedArc;
+#else
+    ArcValues? _values;
 
-    Arc? _containedArc;
-    Arc ContainedArc
+    internal override IShapeValues ShapeValues =>
+        ContainedArc as IShapeValues ?? (_values ??= new ArcValues(ContainedArc));
+
+    /// <inheritdoc/>
+    protected override void OnContainedObjectSet(IRenderable? containedObject) =>
+        PreRenderOwnership.Assign(containedObject, this);
+#endif
+
+    ContainedArcType? _containedArc;
+    ContainedArcType ContainedArc
     {
         get
         {
-            _containedArc ??= this.RenderableComponent as Arc
+            _containedArc ??= this.RenderableComponent as ContainedArcType
                 ?? throw new System.InvalidOperationException(
                     $"{nameof(ArcRuntime)} has no Arc renderable. Construct it with fullInstantiation: true or call SetContainedObject first.");
             return _containedArc;
@@ -794,7 +803,7 @@ public class ArcRuntime
     /// </list>
     /// <para><b>Gradient interaction</b></para>
     /// <para>
-    /// Setting <c>SkiaShapeRuntime.UseGradient</c> = true (after seeding gradient colors
+    /// Setting <c>UseGradient</c> = true (after seeding gradient colors
     /// and endpoints) applies the gradient to the stroke band at any Thickness — including at
     /// <c>Thickness = W / 2</c>, which produces a gradient-filled pie wedge.
     /// </para>
@@ -1023,15 +1032,20 @@ public class ArcRuntime
         // Issue #3009 — mirror the primary Color into the renderable's gradient-start channels each
         // frame so the gradient start follows the body color regardless of how it was set (legacy
         // Color1/Red1 shims, state changes, animation, or .gumx load via CustomSetPropertyOnRenderable).
-        ContainedArc.Red1 = ContainedArc.Red;
-        ContainedArc.Green1 = ContainedArc.Green;
-        ContainedArc.Blue1 = ContainedArc.Blue;
-        ContainedArc.Alpha1 = ContainedArc.Alpha;
+#if SKIA
+        Arc values = ContainedArc;
+#else
+        IShapeValues values = ShapeValues;
+#endif
+        values.Red1 = values.Red;
+        values.Green1 = values.Green;
+        values.Blue1 = values.Blue;
+        values.Alpha1 = values.Alpha;
     }
 
     /// <summary>
     /// Initializes a new ArcRuntime. When <paramref name="fullInstantiation"/> is true (the
-    /// default), an underlying <c>Arc</c> renderable is created and default values are applied
+    /// default), the renderable that draws the arc is created and default values are applied
     /// (Width = Height = 100, StartAngle = 0, SweepAngle = 90, IsEndRounded = false,
     /// Thickness = 10, Color = White). Pass false only when the runtime is being constructed by
     /// deserialization, which sets up the renderable separately.
@@ -1046,7 +1060,7 @@ public class ArcRuntime
             this.Color = SKColors.White;
 #pragma warning restore CS0618
 #else
-            SetContainedShape(new Arc());
+            SetContainedObject(RenderableRegistry.Create<IArcRenderable>(this) ?? new DefaultArcRenderable());
             this.Color = Microsoft.Xna.Framework.Color.White;
 #endif
 
@@ -1094,8 +1108,10 @@ public class ArcRuntime
 
         // Reset the cached renderable reference so the clone re-resolves it from its own
         // RenderableComponent rather than holding a reference to the source instance's renderable.
-        // Skia previously did this; Apos previously did not (latent bug, fixed by unification).
         toReturn._containedArc = null;
+#if !SKIA
+        toReturn._values = toReturn.RenderableComponent is IArcRenderable arc ? _values?.CloneFor(arc) : null;
+#endif
 
         return toReturn;
     }

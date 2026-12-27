@@ -16,6 +16,8 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
 	  <PackageReference Include="MonoGame.Framework.DesktopGL" VersionOverride="3.8.4.1" />
+    <!-- Same version as Gum.Expressions. Compiles the game of OldGameCompatibilityTests. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.12.0" />
 
   </ItemGroup>
 

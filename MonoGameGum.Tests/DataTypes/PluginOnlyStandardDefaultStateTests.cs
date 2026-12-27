@@ -55,6 +55,17 @@ public class PluginOnlyStandardDefaultStateTests : BaseTestClass
             component.Initialize(StandardElementsManager.Self.GetDefaultStateFor("Component")));
     }
 
+    // Arc draws without the shapes library, so the fix is in the project (#9977).
+    [Fact]
+    public void GetDefaultStateFor_ArcMissingFromProject_AsksForTheStandard()
+    {
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() =>
+            StandardElementsManager.Self.GetDefaultStateFor("Arc"));
+
+        exception.Message.ShouldContain("Does the Gum project have an Arc standard element?");
+        exception.Message.ShouldNotContain("shapes library");
+    }
+
     [Fact]
     public void ProjectInitialize_ShouldLeavePluginOnlyStandardUnchanged_WhenFilledFromItsOwnDefault()
     {
