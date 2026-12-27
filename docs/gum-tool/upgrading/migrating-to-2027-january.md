@@ -248,6 +248,8 @@ volumeSlider.Value = 50;
 
 A `ScrollBar` with `Orientation` set to `Horizontal` used to ignore a `Height` set on it in the Gum tool. It now shows that `Height` when the project loads, so a scroll bar can change size after updating. If your project generates code with **Fully In Code**, generate it again; its `Width` was ignored too.
 
+A `TextBox` with `TextWrapping` or `AcceptsReturn` set changes the same way if its `LineModeCategory` state sets a size.
+
 To get the old size back, right-click the variable on the scroll bar and select **Make Default**.
 
 ### Typed Characters on FNA Need a Focused Text Control

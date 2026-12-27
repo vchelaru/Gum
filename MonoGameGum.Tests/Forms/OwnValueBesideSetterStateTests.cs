@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
@@ -94,6 +95,45 @@ public class OwnValueBesideSetterStateTests : FileThemeInputTestBase
 
         Size(bar).ShouldBe(expected);
         bar.GetAppliedState("OrientationCategory").ShouldBe(orientation == Orientation.Horizontal ? "Horizontal" : "Vertical");
+    }
+
+    [Theory]
+    [InlineData("TextWrapping", TextWrapping.Wrap, true)]
+    [InlineData("TextWrapping", TextWrapping.Wrap, false)]
+    [InlineData("AcceptsReturn", true, true)]
+    [InlineData("AcceptsReturn", true, false)]
+    public void OwnSelectionColor_ShowsOnEverySelectedLine(string property, object value, bool isPicked)
+    {
+        ComponentSave textBox = GetControl("TextBox");
+        StateSave lit = new StateSave { Name = "Lit", ParentContainer = textBox };
+        lit.SetValue("SelectionInstance.Red", 12, "int");
+        StateSaveCategory category = new StateSaveCategory { Name = "ColorCategory" };
+        category.States.Add(lit);
+        textBox.Categories.Add(category);
+        VariableSave exposed = new VariableSave { Name = "SelectionInstance.Red", Type = "int", ExposedAsName = "SelectionRed" };
+        List<VariableSave> before = textBox.DefaultState!.Variables.ToList();
+        textBox.DefaultState.Variables.RemoveAll(item => item.Name == exposed.Name);
+        textBox.DefaultState.Variables.Add(exposed);
+        _undo.Add(() =>
+        {
+            textBox.Categories.Remove(category);
+            textBox.DefaultState.Variables = before;
+        });
+        ScreenSave screen = AddScreen(textBox.Name, isSorted: true, Set("Bar." + property, value),
+            isPicked ? Set("Bar.ColorCategoryState", "Lit") : Set("Bar.SelectionRed", 12));
+        GraphicalUiElement root = screen.ToGraphicalUiElement();
+        root.AddToRoot();
+        TextBox control = (TextBox)((InteractiveGue)root.GetGraphicalUiElementByName("Bar")!).FormsControlAsObject!;
+
+        control.Text = "one\ntwo\nthree";
+        control.SelectionStart = 0;
+        control.SelectionLength = control.Text.Length;
+
+        GraphicalUiElement first = control.Visual.GetGraphicalUiElementByName("SelectionInstance")!;
+        List<int> reds = first.Parent!.Children.Where(item => item.Name == "SelectionInstance" && item.Visible)
+            .Select(item => ((NineSliceRuntime)item).Red).ToList();
+        root.RemoveFromRoot();
+        reds.ShouldBe(new[] { 12, 12, 12 });
     }
 
     [Fact]

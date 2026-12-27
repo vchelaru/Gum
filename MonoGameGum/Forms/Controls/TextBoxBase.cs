@@ -119,8 +119,6 @@ public abstract class TextBoxBase :
     // rotation raises no event on the text, so OnFocusUpdate compares it to re-place them (#6646).
     float _placedTextAbsoluteRotation;
 
-    GraphicalUiElement? selectionTemplate;
-
     /// <summary>
     /// Raised every frame while this control has input focus. Can be used
     /// to perform custom per-frame logic while the control is focused.
@@ -283,9 +281,8 @@ public abstract class TextBoxBase :
                 textWrapping = value;
                 ReportFormsPropertyChanged();
                 UpdateStateForSingleOrMultiLine();
-                // Refresh the selection template after the state has been applied so the
-                // clone picks up the new "Multi" / "MultiNoWrap" / "Single" variable values.
-                RefreshTemplateFromSelectionInstance();
+                // The state can set values on the SelectionInstance, which the copies for more lines take when they are made.
+                RemoveSelectionCopies();
                 ResetScrollForLineModeChange();
             }
         }
@@ -738,7 +735,6 @@ public abstract class TextBoxBase :
     {
         RemoveSelectionCopies();
         _selectionInstances.Clear();
-        selectionTemplate = null;
         _isSelectionTurnedWithText = false;
 
         selectionInstance = found;
@@ -747,7 +743,6 @@ public abstract class TextBoxBase :
             _selectionInstanceYOffset = selectionInstance.Y;
             _selectionAuthoredRotation = selectionInstance.Rotation;
             _selectionInstances.Add(selectionInstance);
-            RefreshTemplateFromSelectionInstance();
         }
     }
 
@@ -781,20 +776,6 @@ public abstract class TextBoxBase :
     protected virtual void OnTextChanged(string? value)
     {
 
-    }
-
-    private void RefreshTemplateFromSelectionInstance()
-    {
-        if (selectionInstance != null)
-        {
-            // We need to do an if-check to support older FRB games that don't have this
-            if (GraphicalUiElement.CloneRenderableFunction != null || selectionInstance?.RenderableComponent is ICloneable)
-            { 
-                selectionTemplate = selectionInstance.Clone();
-            }
-
-            RemoveSelectionCopies();
-        }
     }
 
     // The first is the SelectionInstance itself; the rest were added by this control for more lines.
@@ -2350,9 +2331,8 @@ public abstract class TextBoxBase :
                 _acceptsReturn = value;
                 ReportFormsPropertyChanged();
                 UpdateStateForSingleOrMultiLine();
-                // Refresh the selection template after the state has been applied so the
-                // clone picks up the new "Multi" / "MultiNoWrap" / "Single" variable values.
-                RefreshTemplateFromSelectionInstance();
+                // The state can set values on the SelectionInstance, which the copies for more lines take when they are made.
+                RemoveSelectionCopies();
                 ResetScrollForLineModeChange();
             }
         }
@@ -2416,7 +2396,7 @@ public abstract class TextBoxBase :
     internal void ReapplyDerivedLineMode()
     {
         UpdateStateForSingleOrMultiLine();
-        RefreshTemplateFromSelectionInstance();
+        RemoveSelectionCopies();
         ResetScrollForLineModeChange();
     }
 
@@ -2476,7 +2456,7 @@ public abstract class TextBoxBase :
     /// <summary>
     /// One compact line per piece of selection geometry, for diagnostics (Preview's log): each selection
     /// instance, the wrapped text lines, the caret, the clip container and text scroll, and the cached
-    /// selection Y offset next to the template's current Y.
+    /// selection Y offset.
     /// </summary>
     public IReadOnlyList<string> DescribeSelectionGeometry()
     {
@@ -2512,7 +2492,7 @@ public abstract class TextBoxBase :
         GraphicalUiElement? clip = textComponent.Parent as GraphicalUiElement;
         lines.Add($"clip w={clip?.GetAbsoluteWidth():0.##} h={clip?.GetAbsoluteHeight():0.##} "
             + $"textScroll x={textComponent.X - _textRestingX:0.##} y={textComponent.Y - _textRestingY:0.##}");
-        lines.Add($"selectionYOffset cached={_selectionInstanceYOffset:0.##} templateY={selectionTemplate?.Y:0.##}");
+        lines.Add($"selectionYOffset cached={_selectionInstanceYOffset:0.##}");
         return lines;
     }
 
@@ -2529,17 +2509,18 @@ public abstract class TextBoxBase :
         {
             UpdateSelectionStartEnds(displayedText, selectionInstance);
 
-            // Without a template (the selection's renderable can't be cloned) only the
+            // When the selection's renderable can't be cloned (older FRB games) only the
             // original instance is available, so only the first line shows a selection.
-            while (selectionTemplate != null && selectionInstance.Parent != null &&
+            bool canCopy = GraphicalUiElement.CloneRenderableFunction != null || selectionInstance.RenderableComponent is ICloneable;
+            while (canCopy && selectionInstance.Parent != null &&
                 _selectionInstances.Count < selectionStartEnds.Count)
             {
-                var newSelection = selectionTemplate.Clone();
+                GraphicalUiElement newSelection = selectionInstance.Clone();
                 _selectionInstances.Add(newSelection);
                 var parentToAddTo = selectionInstance.Parent;
                 var indexToAddTo = parentToAddTo.Children.IndexOf(selectionInstance) + 1;
                 parentToAddTo.Children.Insert(indexToAddTo, newSelection);
-                // The template can be cloned while the original is suspended (a hot reload applies a
+                // The original can be suspended when it is cloned (a hot reload applies a
                 // state with its instances suspended), and a clone inherits that: its X/Y/Width are
                 // then stored but never laid out, so the highlight is drawn with stale geometry (#7497).
                 if (newSelection.IsLayoutSuspended)

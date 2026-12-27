@@ -1027,6 +1027,63 @@ public class CodeGeneratorFormsPropertyTests : BaseTestClass
     }
 
     [Fact]
+    public void GetGeneratedCodeForElement_ExposedOrientation_IsAssignedBeforeTheExposedHeight()
+    {
+        ComponentSave scrollBar = AddScrollBar();
+        Author(scrollBar, "Orientation", "Orientation", Gum.Forms.Controls.Orientation.Vertical);
+        Author(scrollBar, "Height", "float", 10f);
+        ComponentSave panel = AddComponent("Panel", "Container", behaviorName: null);
+        AddInstance(panel, "Inner", "ScrollBar");
+        panel.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.Height", Type = "float", ExposedAsName = "BarHeight" });
+        panel.DefaultState.Variables.Add(new VariableSave { Name = "Inner.Orientation", Type = "Orientation", ExposedAsName = "BarOrientation" });
+        ScreenSave screen = AddScreenWithBar("Panel");
+        Author(screen, "Bar.BarHeight", "float", 77f);
+        Author(screen, "Bar.BarOrientation", "Orientation", Gum.Forms.Controls.Orientation.Horizontal);
+
+        ShouldAssignInOrder(GenerateElement(screen), "Bar.BarOrientation = ", "Bar.BarHeight = 77f");
+    }
+
+    [Fact]
+    public void GetGeneratedCodeForElement_StoredOrientationState_IsAssignedBeforeOrientation()
+    {
+        ComponentSave scrollBar = AddScrollBar();
+        StateSaveCategory category = new StateSaveCategory { Name = "OrientationCategory" };
+        category.States.Add(new StateSave { Name = "Horizontal", ParentContainer = scrollBar });
+        category.States.Add(new StateSave { Name = "Vertical", ParentContainer = scrollBar });
+        scrollBar.Categories.Add(category);
+        scrollBar.DefaultState!.Variables.Add(new VariableSave { Name = "OrientationCategoryState", Type = "OrientationCategory", SetsValue = true });
+        ScreenSave screen = AddScreenWithBar("ScrollBar");
+        Author(screen, "Bar.Orientation", "Orientation", Gum.Forms.Controls.Orientation.Horizontal);
+        Author(screen, "Bar.OrientationCategoryState", "OrientationCategory", "Vertical");
+        Author(screen, "Bar.Width", "float", 77f);
+
+        ShouldAssignInOrder(GenerateElement(screen), "Bar.OrientationCategoryState = ", "Bar.Orientation = ", "Width = 77f");
+    }
+
+    private ComponentSave AddScrollBar()
+    {
+        BehaviorSave behavior = AddBehavior("ScrollBarBehavior", Declare("Orientation", "Orientation"));
+        behavior.ToolOnlyVariableReferences.Add("OrientationCategoryState = Orientation == \"Horizontal\" ? \"Horizontal\" : \"Vertical\"");
+        return AddComponent("ScrollBar", "Container", "ScrollBarBehavior");
+    }
+
+    private ScreenSave AddScreenWithBar(string baseType)
+    {
+        ScreenSave screen = new ScreenSave { Name = "MainScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        Project.Screens.Add(screen);
+        AddInstance(screen, "Bar", baseType);
+        return screen;
+    }
+
+    private static void ShouldAssignInOrder(string code, params string[] assignments)
+    {
+        int[] positions = assignments.Select(item => code.IndexOf(item, StringComparison.Ordinal)).ToArray();
+        positions.ShouldAllBe(item => item > 0, code);
+        positions.ShouldBeInOrder(SortDirection.Ascending, code);
+    }
+
+    [Fact]
     public void GetCodeForInstance_ComponentTypedTemplate_AssignsFrameworkElementTemplateOfGeneratedClass()
     {
         // #8477: a Type="Component" FormsProperty holds a component name; in code it is a template that
