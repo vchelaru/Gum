@@ -1,5 +1,8 @@
 using Gum.Forms.Controls;
+using RenderingLibrary;
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Gum.Clipboard;
 
@@ -15,9 +18,25 @@ namespace Gum.Clipboard;
 /// directions (returns empty / no-op), so iOS callers still go through this path
 /// rather than seeing a null clipboard.
 /// </remarks>
-internal sealed class MonoGameGumClipboard : IGumClipboard
+internal sealed class MonoGameGumClipboard : IReportingClipboard
 {
     public string? GetText(Action? callback) => ClipboardImplementation.GetText(callback);
 
     public void SetText(string text) => ClipboardImplementation.PushStringToClipboard(text);
+
+    public void SetText(string text, Action<bool> onCompleted)
+    {
+        Task<bool> write = ClipboardImplementation.WriteAsync(text);
+        if (write.IsCompleted)
+        {
+            onCompleted(write.Result);
+            return;
+        }
+
+        // The write may finish on another thread, so the answer waits for the next Update.
+        IGumService? service = IGumService.Default;
+        write.ContinueWith(
+            finished => service?.DeferredQueue.Enqueue(() => onCompleted(finished.Result)),
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
 }

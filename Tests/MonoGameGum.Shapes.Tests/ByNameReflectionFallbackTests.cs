@@ -25,6 +25,9 @@ public class ByNameReflectionFallbackTests : RegistrationIsolatedTest
         ElementSaveExtensions.RegisterGueInstantiation("Container", () => new ContainerRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Circle", () => new CircleRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Rectangle", () => new RectangleRuntime());
+#pragma warning disable CS0618 // core registers the obsolete type (#3380)
+        ElementSaveExtensions.RegisterGueInstantiation("Arc", () => new global::MonoGameGum.GueDeriving.ArcRuntime());
+#pragma warning restore CS0618
         StandardElementsManager.Self.PopulateProjectWithDefaultStandards(_project);
         // Arc is contributed by the shapes package, so the built-in seeding leaves it out.
         StandardElementSave arc = new StandardElementSave { Name = "Arc" };

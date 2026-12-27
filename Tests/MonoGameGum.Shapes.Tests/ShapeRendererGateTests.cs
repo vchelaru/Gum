@@ -29,6 +29,14 @@ public class ShapeRendererGateTests : RegistrationIsolatedTest
     }
 
     [Fact]
+    public void ArcRuntime_WhenShapeRendererNotInitialized_FallsBackToCoreDefault()
+    {
+        ArcRuntime sut = new ArcRuntime();
+
+        sut.RenderableComponent.ShouldBeOfType<DefaultArcRenderable>();
+    }
+
+    [Fact]
     public void CircleRuntime_WhenShapeRendererNotInitialized_FallsBackToCoreDefault()
     {
         CircleRuntime sut = new();

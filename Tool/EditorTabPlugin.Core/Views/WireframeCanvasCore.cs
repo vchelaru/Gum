@@ -376,6 +376,10 @@ public sealed class WireframeCanvasCore
     internal static void InitializeDefaultTypeInstantiation()
     {
         ElementSaveExtensions.RegisterGueInstantiation(
+            "Arc",
+            () => new ArcRuntime());
+
+        ElementSaveExtensions.RegisterGueInstantiation(
             "Circle",
             () => new CircleRuntime());
 

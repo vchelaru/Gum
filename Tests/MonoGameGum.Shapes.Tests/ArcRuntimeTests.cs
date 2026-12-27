@@ -10,8 +10,15 @@ using System.Threading.Tasks;
 
 namespace MonoGameGum.Shapes.Tests;
 
-public class ArcRuntimeTests
+public class ArcRuntimeTests : RegistrationIsolatedTest
 {
+    public ArcRuntimeTests()
+    {
+        AposShapeRuntime.RegisterRuntimeTypes();
+        // Arc takes the Apos renderable only once the shape renderer is initialized.
+        ShapeRenderer.Self.SetIsInitializedForTesting(true);
+    }
+
     [Fact]
     public void Alpha_ShouldAssign_ThroughSetProperty()
     {

@@ -17,6 +17,16 @@ namespace MonoGameGum.Shapes.Tests;
 /// </summary>
 public class ArcFromScreenTests : RegistrationIsolatedTest
 {
+    public ArcFromScreenTests()
+    {
+        AposShapeRuntime.RegisterRuntimeTypes();
+        // Arc takes the Apos renderable only once the shape renderer is initialized.
+        ShapeRenderer.Self.SetIsInitializedForTesting(true);
+#pragma warning disable CS0618 // core registers the obsolete type (#3380)
+        ElementSaveExtensions.RegisterGueInstantiation("Arc", () => new global::MonoGameGum.GueDeriving.ArcRuntime());
+#pragma warning restore CS0618
+    }
+
     // #7524 - a Blend authored on an Arc instance in a saved project reaches the Apos renderable
     // (and the runtime's own Blend) when the project loads; the screen goes through the same
     // XML a .gumx stores it in.
@@ -26,8 +36,6 @@ public class ArcFromScreenTests : RegistrationIsolatedTest
     [InlineData(Gum.RenderingLibrary.Blend.ReplaceAlpha)]
     public void ToGraphicalUiElement_ArcInstanceWithSavedBlend_AppliesBlendToRenderable(Gum.RenderingLibrary.Blend blend)
     {
-        AposShapeRuntime.RegisterRuntimeTypes();
-
         StandardElementSave arcStandard = new() { Name = "Arc" };
         arcStandard.States.Add(new StateSave { Name = "Default", ParentContainer = arcStandard });
 
@@ -67,8 +75,6 @@ public class ArcFromScreenTests : RegistrationIsolatedTest
     [Fact]
     public void ToGraphicalUiElement_ArcInstanceWithAuthoredVariables_AppliesThicknessAndAnglesToRenderable()
     {
-        AposShapeRuntime.RegisterRuntimeTypes();
-
         StandardElementSave arcStandard = new() { Name = "Arc" };
         arcStandard.States.Add(new StateSave { Name = "Default", ParentContainer = arcStandard });
 
