@@ -113,6 +113,34 @@ public class ShapeConstructorDefaultsTests : RegistrationIsolatedTest
         before.ShouldBe(Describe(fill) + DescribeCorners(fill) + Describe(stroke) + DescribeCorners(stroke));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OlderShapes_NewOrCloned_HoldWhatPreRenderPushes(bool isClone)
+    {
+#pragma warning disable CS0618 // The older shapes are obsolete, and games still use them.
+        CoreShapeRuntime[] shapes = { new RoundedRectangleRuntime(), new ColoredCircleRuntime(), new ArcRuntime() };
+#pragma warning restore CS0618
+        foreach (CoreShapeRuntime shape in shapes)
+        {
+            CoreShapeRuntime sut = shape;
+            if (isClone)
+            {
+                sut.StrokeWidth = 6;
+                sut.StrokeDashLength = 5;
+                sut.StrokeGapLength = 4;
+                sut.IsAntialiased = false;
+                sut = (CoreShapeRuntime)sut.Clone();
+            }
+            RenderableShapeBase renderable = (RenderableShapeBase)sut.RenderableComponent;
+            string before = Describe(renderable);
+
+            sut.PreRender();
+
+            before.ShouldBe(Describe(renderable), sut.GetType().Name);
+        }
+    }
+
     static string Describe(RenderableShapeBase slot) =>
         $"[{slot.Width}x{slot.Height} stroke {slot.StrokeWidth} dash {slot.StrokeDashLength}/{slot.StrokeGapLength} " +
         $"aa {slot.IsAntialiased} alpha {slot.StrokeAlphaScale}]";

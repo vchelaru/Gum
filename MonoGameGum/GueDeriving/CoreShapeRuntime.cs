@@ -738,6 +738,15 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
             return;
         }
 
+        PushPreRenderValues(ShapeValues);
+    }
+
+    /// <summary>
+    /// Gives <paramref name="values"/> what <see cref="PreRender"/> pushes. For a constructor, where a game's shape
+    /// may not return its renderable yet.
+    /// </summary>
+    internal void PushPreRenderValues(IShapeValues values)
+    {
         // With no camera (unit tests, before the runtime is added to the system) the zoom is 1.
         float cameraZoom = GetPreRenderCamera()?.Zoom ?? 1f;
 
@@ -746,7 +755,6 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
             StrokeWidthUnits, IsAntialiased, IsFringeOutsideStroke,
             cameraZoom);
 
-        IShapeValues values = ShapeValues;
         values.StrokeWidth = strokeMath.StrokeWidth;
         values.StrokeDashLength = strokeMath.DashLength;
         values.StrokeGapLength = strokeMath.GapLength;
