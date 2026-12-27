@@ -125,7 +125,7 @@ public class LineRectangle : GradientShapeRenderable
     /// <summary>Color of the dropshadow rectangle (alpha channel scales the falloff).</summary>
     public Color DropshadowColor { get; set; } = new Color((byte)0, (byte)0, (byte)0, (byte)255);
 
-    /// <summary>X offset of the dropshadow center in world-space pixels.</summary>
+    /// <summary>X offset of the dropshadow center in world-space pixels. The offset turns with the shape.</summary>
     public float DropshadowOffsetX { get; set; }
 
     /// <summary>Y offset of the dropshadow center in world-space pixels.</summary>
@@ -270,12 +270,13 @@ public class LineRectangle : GradientShapeRenderable
         // Dropshadow pre-pass — runs first so the shape draws over it. raylib has no
         // SKImageFilter.CreateDropShadow equivalent and no shader-free blur primitive, so the
         // blurred edge is approximated by N concentric rectangles of decreasing alpha around a
-        // solid core. Anisotropic blur collapses to max(BlurX, BlurY). The shadow turns with the
-        // shape about its own top-left; its offset stays in screen space, as on MonoGame.
+        // solid core. Anisotropic blur collapses to max(BlurX, BlurY). The shadow and its
+        // offset turn with the shape.
         if (HasDropshadow && w > 0f && h > 0f)
         {
-            float shadowX = ox + DropshadowOffsetX;
-            float shadowY = oy + DropshadowOffsetY;
+            (float offsetX, float offsetY) = GetRotatedDropshadowOffset(DropshadowOffsetX, DropshadowOffsetY, rotDeg);
+            float shadowX = ox + offsetX;
+            float shadowY = oy + offsetY;
             float blur = MathF.Max(DropshadowBlurX, DropshadowBlurY);
 
             // Issue #2851: scale shadow alpha by the body's effective alpha so fading the
