@@ -26,7 +26,7 @@ public class ThemedScrollBarThumbTravelTests : BaseTestClass
 
     public static IEnumerable<object[]> Themes()
     {
-        foreach (string theme in new[] { "FormsTemplate", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" })
+        foreach (string theme in new[] { "FormsTemplate", "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" })
         {
             yield return new object[] { theme };
         }

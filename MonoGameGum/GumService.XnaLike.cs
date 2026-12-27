@@ -475,7 +475,9 @@ public partial class GumService
 #if MONOGAME || KNI
     partial void AssignNativeTextInput()
     {
-        NativeTextInput = new MonoGameNativeTextInput();
+        NativeTextInput = OperatingSystem.IsBrowser()
+            ? new BrowserTextInput()
+            : new MonoGameNativeTextInput();
     }
 #endif
 
