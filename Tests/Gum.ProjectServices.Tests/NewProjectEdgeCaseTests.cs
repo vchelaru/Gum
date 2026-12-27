@@ -80,14 +80,20 @@ public class NewProjectEdgeCaseTests : BaseTestClass
             "Game", "Button", "Color", "Game1", "Gum", "Microsoft", "System", "Vector2", "Texture2D",
             "GumService", "GameTime", "GraphicsDeviceManager", "DateTime", "SkiaRenderer", "SKColors",
             "SkiaRenderTarget2D", "My.Game", "MyGame", "game", "args", "button", "Content", "Window", "GraphicsDevice",
-            "var", "global", "record", "file", "dynamic", "async", "App", "builder", "class"
+            "var", "global", "record", "file", "dynamic", "async"
         };
-        foreach (string platform in new[] { "monogame", "kni", "kniweb", "kniskia" })
+        foreach (string platform in new[] { "monogame", "kni", "kniskia" })
         {
             foreach (string name in names)
             {
                 yield return new object[] { platform, name };
             }
+        }
+
+        // The browser host shares Game1.cs, so only the names its own Program.cs and App.cs use are left.
+        foreach (string name in new[] { "App", "Game", "Game1", "Microsoft", "System", "builder", "args", "class" })
+        {
+            yield return new object[] { "kniweb", name };
         }
     }
 
