@@ -769,12 +769,15 @@ public static class BehaviorToolOnlyReferencesApplier
         return GetValue(before)?.ToString() != GetValue(after)?.ToString();
     }
 
-    /// <summary>
-    /// Whether a game's control applies <paramref name="category"/> after an instance's stored values. False for a line of
-    /// a behavior no Forms control stands behind (TreeViewBehavior): nothing applies that category.
-    /// </summary>
+    /// <summary>Whether a game's control applies <paramref name="category"/> after an instance's stored values.</summary>
     private static bool IsAppliedAfterStoredValues(ComponentSave component, string left, StateSaveCategory category) =>
-        !CategoriesAppliedOnlyBySetter.Contains(category.Name) &&
+        !CategoriesAppliedOnlyBySetter.Contains(category.Name) && IsAppliedByControl(component, left);
+
+    /// <summary>
+    /// Whether a game's control applies the category state <paramref name="left"/> names. False for a line of a behavior no
+    /// Forms control stands behind (TreeViewBehavior): nothing applies that category.
+    /// </summary>
+    private static bool IsAppliedByControl(ComponentSave component, string left) =>
         FormsBehaviorChain.GetBehaviors(component).Any(behavior => StandardFormsBehaviorNames.All.Contains(behavior.Name) &&
             GetReferenceLines(behavior).Any(line => line.Left == left));
 
@@ -907,12 +910,12 @@ public static class BehaviorToolOnlyReferencesApplier
         GetActiveCategories(element).Select(item => item.State).ToList();
 
     /// <summary>
-    /// For each variable a forced category state sets over the values shown for <paramref name="selectedState"/>,
+    /// For each variable a forced category state sets over the values of <paramref name="selectedState"/> in a game,
     /// the category that sets it, keyed by the variable's name in <paramref name="element"/> (<c>Ring.Visible</c>,
     /// or <c>ButtonInstance.FocusVisible</c> for an instance's exposed variable; <c>FocusVisible</c> for the element's own).
     /// These are the states the canvas layers on top: <see cref="GetActiveCategoryStates"/> on a Default selection, and the state
-    /// <see cref="GetFormsDefaultCategoryStates"/> picks for each Forms control instance. A value set in
-    /// <paramref name="selectedState"/> for one of these names never shows.
+    /// <see cref="GetFormsDefaultCategoryStates"/> picks for each Forms control instance, without the ones a game applies
+    /// before the values, or never. A value set in <paramref name="selectedState"/> for one of these names never shows.
     /// </summary>
     /// <param name="element">The edited element.</param>
     /// <param name="selectedState">The edited state; null for Default.</param>
@@ -931,6 +934,10 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             foreach ((StateSaveCategory category, StateSave state) in GetActiveCategories(element))
             {
+                if (!IsAppliedByControl((ComponentSave)element, category.Name + "State"))
+                {
+                    continue;
+                }
                 foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue))
                 {
                     result.TryAdd(variable.Name, category);
@@ -987,6 +994,7 @@ public static class BehaviorToolOnlyReferencesApplier
             }
             if (containers.Count != path.Length || containers.Last() is not ComponentSave component || picked.Value is not string stateName ||
                 GetCategoryWrittenBy(component, path.Last()) is not { } category ||
+                !IsAppliedAfterStoredValues(component, path.Last(), category) ||
                 category.States.FirstOrDefault(state => state.Name == stateName) is not { } pickedState)
             {
                 continue;
