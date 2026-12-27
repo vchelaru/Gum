@@ -61,7 +61,7 @@ gumcli fonts MyGame/Content/GumProject/GumProject.gumj
 gumcli screenshot MyGame/Content/GumProject/GumProject.gumj TitleScreen --output title.png --background 6495ED
 ```
 
-Open `title.png` and look at it. To change something, write another operations file with only the new changes and repeat these commands. When it looks right, generate the C# classes:
+Open `title.png` and look at it. The picture has the project's canvas size, so add `--width 800 --height 450`, for example, to see it at your game's window size. To change something, write another operations file with only the new changes and repeat these commands. When it looks right, generate the C# classes:
 
 ```
 gumcli codegen MyGame/Content/GumProject/GumProject.gumj
@@ -74,11 +74,11 @@ This creates `MyGame/Screens/TitleScreen.cs`, which is yours to edit, and `Title
 PlayButton.Click += (_, _) => Title.Text = "Playing";
 ```
 
-Show the screen in `MyGame/Game1.cs`, at the end of the Gum setup in `Initialize`:
+Show the screen after the last `GumUI` setup line, where the comment says `new MyScreen().AddToRoot()`. That is in `MyGame/Game1.cs` for MonoGame and KNI, and in `MyGame/Program.cs` for the other platforms:
 
 ```csharp
 // Initialize
-new Screens.TitleScreen().AddToRoot();
+new MyGame.Screens.TitleScreen().AddToRoot();
 ```
 
 Then build the game:
@@ -97,9 +97,9 @@ To get exact variable names, types and allowed values, run `gumcli describe <pro
 
 * Add Gum to an existing game: [setup for each engine](../code/getting-started/setup/adding-initializing-gum/README.md)
 * Create a Gum project for an existing game: `gumcli new Content/GumProject/GumProject.gumj`, then [load it](../code/getting-started/setup/loading-a-gum-project-.gumx.md)
-* Build UI in code only: [code-only tutorial](../code/getting-started/tutorials/code-only-gum-forms-tutorial/README.md)
+* Build UI in code only: [code-only tutorial](../code/getting-started/tutorials/code-only-gum-forms-tutorial/setup.md)
 * Understand the files: [project files](../gum-tool/project-files/README.md)
-* Position and size things: [introduction to layout](../code/layout/introduction-to-gum-layout.md), and [window resizing and zoom](../code/layout/resizing-the-game-window.md)
+* Position and size things: [introduction to layout](../code/layout/introduction-to-gum-layout.md), [Anchor, Dock and margins](../code/layout/anchor-and-dock.md), and [window resizing and zoom](../code/layout/resizing-the-game-window.md)
 * Use buttons, lists, text boxes and other controls: [controls](../code/controls/README.md) and [events](../code/events-and-interactivity/README.md)
 * Change the look: [themes](../code/styling/themes/README.md) and [styling](../code/styling/README.md)
 * Connect UI to data: [binding and MVVM](../code/binding-viewmodels/README.md)
