@@ -192,6 +192,23 @@ public class SkiaGumSvgImageTests : IDisposable
         ShouldMatchScreenshot("rotation " + rotation);
     }
 
+    // The fill stops at the outline, and the shadow is as large as the whole shape (#9962).
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(15f)]
+    public void ExportSvg_FillWithAnOutlineAndDropshadow_ShouldMatchTheScreenshot(float rotation)
+    {
+        AddInstance("Box", "Rectangle", ("X", "float", 20f), ("Y", "float", 40f), ("Width", "float", 60f), ("Height", "float", 40f),
+            ("Rotation", "float", rotation), ("IsFilled", "bool", true), ("FillRed", "int", 255), ("FillGreen", "int", 200), ("FillBlue", "int", 0),
+            ("StrokeWidth", "float", 10f), ("HasDropshadow", "bool", true), ("DropshadowOffsetX", "float", 14f),
+            ("DropshadowOffsetY", "float", 14f), ("DropshadowBlur", "float", 0f), ("DropshadowAlpha", "int", 255));
+
+        XElement svg = Export();
+
+        svg.Descendants(Svg + "feGaussianBlur").ShouldHaveSingleItem();
+        ShouldMatchScreenshot("rotation " + rotation);
+    }
+
     // A clip-path makes a browser blend the clipped group on its own, so an additive draw in it would add to nothing.
     [Fact]
     public void ExportSvg_AdditiveBlendInClips_ShouldBeOutsideTheClipGroupsAndKeepOrderAndClips()

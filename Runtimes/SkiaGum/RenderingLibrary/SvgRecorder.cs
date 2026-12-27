@@ -31,8 +31,12 @@ internal readonly record struct SvgTint(ColorOperation Operation, SKColor Color)
     }
 }
 
-/// <summary>A drop shadow: offset and blur (as a Gaussian sigma) in pixels.</summary>
-internal readonly record struct SvgShadow(float OffsetX, float OffsetY, float SigmaX, float SigmaY, SKColor Color);
+/// <summary>
+/// A drop shadow: offset and blur (as a Gaussian sigma) in pixels. With <paramref name="IsShadowOnly"/> what casts
+/// the shadow is not drawn.
+/// </summary>
+internal readonly record struct SvgShadow(float OffsetX, float OffsetY, float SigmaX, float SigmaY, SKColor Color,
+    bool IsShadowOnly = false);
 
 /// <summary>
 /// Draws Gum to an SVG. Shapes and text go through <see cref="Canvas"/>, Skia's own SVG canvas. That canvas embeds a
@@ -463,7 +467,7 @@ internal sealed class SvgRecorder : IDisposable
         new XElement(Svg + "feComposite", new XAttribute("operator", "in"), new XAttribute("in2", "silhouette"), new XAttribute("result", "shadow")),
         new XElement(Svg + "feMerge",
             new XElement(Svg + "feMergeNode", new XAttribute("in", "shadow")),
-            new XElement(Svg + "feMergeNode", new XAttribute("in", "SourceGraphic"))),
+            shadow.IsShadowOnly ? null : new XElement(Svg + "feMergeNode", new XAttribute("in", "SourceGraphic"))),
     ];
 
     private string DefineImage(int index, XElement definitions, HashSet<string> definedIds)

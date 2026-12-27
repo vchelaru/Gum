@@ -30,6 +30,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         clone._cachedPaint = null;
         clone._shadowPaint = null;
         clone._shadowMaskFilter = null;
+        clone._shadowOnlyFilter = null;
         clone._layerPaint = null;
         clone._paintToReuse = null;
         clone.NeedsUpdate = true;
@@ -904,7 +905,9 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         VertexBatch = systemManagers.ActiveNineSliceBatch;
         SvgRecorder = systemManagers.SvgRecorderFor(canvas);
         // The SVG canvas ignores a paint's blend and blur, and drops a shape whose paint has an image filter.
-        bool needsSvgGroup = SvgRecorder != null && (HasDropshadow || Blend == Gum.RenderingLibrary.Blend.Additive);
+        // The shadow of an inset fill gets its own group, in BeginShadow.
+        bool isShadowInGroup = HasDropshadow && !IsFillInset;
+        bool needsSvgGroup = SvgRecorder != null && (isShadowInGroup || Blend == Gum.RenderingLibrary.Blend.Additive);
         try
         {
             if (needsSvgGroup)
@@ -914,7 +917,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
                 SvgShadow shadow = new SvgShadow(offset.X, offset.Y,
                     global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurX),
                     global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurY), DropshadowColor);
-                SvgRecorder!.BeginShadowGroup(HasDropshadow ? shadow : null, Blend == Gum.RenderingLibrary.Blend.Additive);
+                SvgRecorder!.BeginShadowGroup(isShadowInGroup ? shadow : null, Blend == Gum.RenderingLibrary.Blend.Additive);
             }
             RenderToCanvas(canvas);
             if (needsSvgGroup)
@@ -1152,11 +1155,20 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     float _shadowMaskSigma;
 
     /// <summary>
-    /// True for a shape whose <see cref="DrawBound"/> draws <see cref="GetShadowPaint"/> (moved by the
-    /// dropshadow offset with <see cref="SaveAtShadowOffset"/>) before its own draw. Shapes that do not
+    /// True for a shape whose <see cref="DrawBound"/> draws its shadow with <see cref="BeginShadow"/>
+    /// before its own draw. Shapes that do not
     /// stay on the image filter.
     /// </summary>
     protected virtual bool DrawsBlurredShadow => false;
+
+    /// <summary>
+    /// True for a fill drawn smaller than the shape, up to the inner edge of its outline (#2834). Its shadow is
+    /// still the whole shape's, so <see cref="DrawBound"/> draws it on its own with <see cref="BeginShadow"/> (#9962).
+    /// </summary>
+    protected virtual bool IsFillInset => false;
+
+    // Draws only the shadow of what the paint draws. Set for an inset fill whose shadow is not a blurred draw.
+    SKImageFilter? _shadowOnlyFilter;
 
     // The mask filter takes one sigma and ignores a gradient's per-stop alpha, so a gradient whose stops differ in alpha keeps the image filter; stops that share one alpha give a uniform silhouette alpha, like a solid fill (#8192). So does a Replace (Src) blend: the image filter replaces the whole shadow-and-shape bounds, which a blurred draw does not (it replaces only where it has coverage), so that output stays as it was. A rotated shape keeps it
     // too: the image filter offsets the shadow in unrotated surface space, which the rotated canvas would not match. So does a shape
@@ -1212,8 +1224,19 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
 
     private void RefreshShadowPaint(SKPaint shapePaint)
     {
+        _shadowOnlyFilter?.Dispose();
+        _shadowOnlyFilter = null;
         if (!UsesBlurredShadowDraw)
         {
+            if (IsFillInset && HasDropshadow && !HasSvgShadow)
+            {
+                _shadowOnlyFilter = SKImageFilter.CreateDropShadowOnly(
+                    DropshadowOffsetX,
+                    DropshadowOffsetY,
+                    global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurX),
+                    global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurY),
+                    DropshadowColor);
+            }
             _shadowPaint?.Dispose();
             _shadowPaint = null;
             _shadowMaskFilter?.Dispose();
@@ -1288,13 +1311,55 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         }
     }
 
-    /// <summary>Moves the canvas by the dropshadow offset; undo with <see cref="SKCanvas.Restore"/>.</summary>
-    protected void SaveAtShadowOffset(SKCanvas canvas)
+    /// <summary>
+    /// The paint to draw the shape with, at its full size, for a shadow that is a draw of its own; null when there is
+    /// no shadow or <paramref name="shapePaint"/> already draws it. Call after <see cref="GetCachedPaint"/>, and
+    /// <see cref="EndShadow"/> after the draw unless this returned null.
+    /// </summary>
+    protected SKPaint? BeginShadow(SKCanvas canvas, SKPaint shapePaint)
     {
-        canvas.Save();
-        canvas.Translate(DropshadowOffsetX, DropshadowOffsetY);
+        if (GetShadowPaint() is { } shadowPaint)
+        {
+            canvas.Save();
+            canvas.Translate(DropshadowOffsetX, DropshadowOffsetY);
+            return shadowPaint;
+        }
+        if (_shadowOnlyFilter != null)
+        {
+            canvas.Save();
+            shapePaint.ImageFilter = _shadowOnlyFilter;
+            return shapePaint;
+        }
+#if SKIA
+        if (HasSvgShadow && IsFillInset)
+        {
+            SvgRecorder!.BeginShadowGroup(new SvgShadow(DropshadowOffsetX, DropshadowOffsetY,
+                global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurX),
+                global::Gum.Wireframe.DropshadowBlur.GetSigma(DropshadowBlurY), DropshadowColor, IsShadowOnly: true), isAdditive: false);
+            canvas.Save();
+            return shapePaint;
+        }
+#endif
+        return null;
     }
 
+    /// <summary>Ends the shadow draw that <see cref="BeginShadow"/> started.</summary>
+    protected void EndShadow(SKCanvas canvas, SKPaint shapePaint)
+    {
+        canvas.Restore();
+        if (_shadowOnlyFilter != null)
+        {
+            shapePaint.ImageFilter = null;
+        }
+#if SKIA
+        if (HasSvgShadow && IsFillInset)
+        {
+            SvgRecorder!.EndGroup();
+        }
+#endif
+    }
+
+    bool _lastIsFillInset;
     bool _lastUsedBlurredShadowDraw;
     bool _lastHadSvgShadow;
     float _lastAbsoluteRotation;
@@ -1304,8 +1369,10 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         // clips and its size, none of which touch a paint property, so a change of draw rebuilds the paint.
         bool usesBlurredShadowDraw = UsesBlurredShadowDraw;
         bool hasSvgShadow = HasSvgShadow;
-        if (usesBlurredShadowDraw != _lastUsedBlurredShadowDraw || hasSvgShadow != _lastHadSvgShadow)
+        bool isFillInset = IsFillInset;
+        if (usesBlurredShadowDraw != _lastUsedBlurredShadowDraw || hasSvgShadow != _lastHadSvgShadow || isFillInset != _lastIsFillInset)
         {
+            _lastIsFillInset = isFillInset;
             _lastHadSvgShadow = hasSvgShadow;
             _lastUsedBlurredShadowDraw = usesBlurredShadowDraw;
             ClearCachedPaint();
@@ -1409,7 +1476,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
 
         // The paint keeps its own reference to a filter, shader or path effect, so the object made here
         // is released as soon as it is assigned instead of waiting for the finalizer.
-        if (HasDropshadow && !UsesBlurredShadowDraw && !HasSvgShadow)
+        if (HasDropshadow && !UsesBlurredShadowDraw && !HasSvgShadow && !IsFillInset)
         {
             using SKImageFilter dropshadow = SKImageFilter.CreateDropShadow(
                         DropshadowOffsetX,
@@ -1664,6 +1731,8 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         _cachedPaint = null;
         _shadowMaskFilter?.Dispose();
         _shadowMaskFilter = null;
+        _shadowOnlyFilter?.Dispose();
+        _shadowOnlyFilter = null;
         _shadowPaint?.Dispose();
         _shadowPaint = null;
         _layerPaint?.Dispose();
