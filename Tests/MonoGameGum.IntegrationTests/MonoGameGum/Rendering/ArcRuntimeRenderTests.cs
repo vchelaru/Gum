@@ -57,6 +57,24 @@ public class ArcRuntimeRenderTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void Clone_WithShapes_DrawsItsOwnThickness()
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        ArcRuntime original = new ArcRuntime { Thickness = 20, Color = XnaColor.Cyan };
+        ArcRuntime clone = (ArcRuntime)original.Clone();
+        clone.Thickness = 30;
+
+        XnaColor[] clonePixels = Capture(game.GraphicsDevice, clone);
+        XnaColor[] originalPixels = Capture(game.GraphicsDevice, original);
+
+        original.RenderableComponent.ShouldNotBeOfType<DefaultArcRenderable>();
+        // Column 60 crosses the top right quarter's band about 25 units from its outside edge.
+        clonePixels[(25 * CaptureSize) + 60].ShouldBe(XnaColor.Cyan, "the clone's 30");
+        originalPixels[(25 * CaptureSize) + 60].ShouldBe(XnaColor.Black, "the original's 20");
+        originalPixels[(12 * CaptureSize) + 60].ShouldBe(XnaColor.Cyan, "the original's 20");
+    }
+
 #pragma warning disable CS0618 // projects' generated code casts to the obsolete type (#3380)
     [Fact]
     public void ProjectArc_IsTheObsoleteType()

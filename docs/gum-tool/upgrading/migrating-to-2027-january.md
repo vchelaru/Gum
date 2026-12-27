@@ -507,6 +507,57 @@ arc.Color = Color.Red;
 
 This lets a game draw an [ArcRuntime](../../code/standard-visuals/arcruntime.md) without `Gum.Shapes`.
 
+A class derived from `ArcRuntime` no longer has `ContainedRenderable` or `SetContainedShape`. Set the arc's own properties, which have the same names, and replace `SetContainedShape` with `SetContainedObject`, passing an object that implements `IArcRenderable`.
+
+❌ Old:
+
+```csharp
+public class ProgressArc : ArcRuntime
+{
+    public void ShowDone()
+    {
+        ContainedRenderable.Color = Color.Green;
+    }
+}
+```
+
+✅ New:
+
+```csharp
+public class ProgressArc : ArcRuntime
+{
+    public void ShowDone()
+    {
+        Color = Color.Green;
+    }
+}
+```
+
+### Create an ArcRuntime After Gum Is Initialized
+
+An `ArcRuntime` created before `GumUI.Initialize` (or before `ShapeRenderer.Self.Initialize`, for a game that calls it) now stays a plain arc, without gradient, rounded ends or drop shadow, even with `Gum.Shapes`.
+
+Create the arc after that call.
+
+❌ Old:
+
+```csharp
+// Class scope
+ArcRuntime arc = new ArcRuntime { IsEndRounded = true };
+```
+
+✅ New:
+
+```csharp
+// Class scope
+ArcRuntime arc;
+
+// Initialize
+arc = new ArcRuntime { IsEndRounded = true };
+```
+
+`ArcRuntime` now chooses how it draws when it is created, as `CircleRuntime` and `RectangleRuntime` do.
+
 ## Bundles
 
 ### Old .gumpkg Files No Longer Load

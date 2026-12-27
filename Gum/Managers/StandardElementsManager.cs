@@ -992,7 +992,7 @@ public class StandardElementsManager
 
                 if(type == "Arc")
                 {
-                    message += "\nIf using MonoGame/KNI, FNA, did you remember to initialize the shapes library?";
+                    message += "\nDoes the Gum project have an Arc standard element? Adding one in the Gum tool gives Arc its default state.";
                 }
 
                 throw new InvalidOperationException(message);
