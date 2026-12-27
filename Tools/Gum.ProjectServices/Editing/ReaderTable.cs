@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
@@ -10,7 +12,7 @@ namespace Gum.ProjectServices.Editing;
 /// <summary>
 /// Which elements of a project take values from which others: by naming them in a row, through the type of an instance or
 /// through the element they inherit from. The same for every edited element, so it is kept until something in
-/// <see cref="GetInputs"/> changes.
+/// <see cref="VisitInputs"/> changes.
 /// </summary>
 internal sealed class ReaderTable
 {
@@ -32,7 +34,12 @@ internal sealed class ReaderTable
     public ReaderTable(GumProjectSave project)
     {
         _elementsByTypeName = new Dictionary<string, ElementSave?>();
-        _inputs = GetInputs(project).ToList();
+        _inputs = new List<object?>();
+        VisitInputs(project, input =>
+        {
+            _inputs.Add(input);
+            return true;
+        });
         List<ElementSave> elements = GetElements(project).ToList();
         Elements = elements;
 
@@ -78,7 +85,11 @@ internal sealed class ReaderTable
     }
 
     /// <summary>Whether a new table for <paramref name="project"/> would be the same as this one.</summary>
-    public bool IsCurrent(GumProjectSave project) => GetInputs(project).SequenceEqual(_inputs);
+    public bool IsCurrent(GumProjectSave project)
+    {
+        int count = 0;
+        return VisitInputs(project, input => count < _inputs.Count && Equals(input, _inputs[count++])) && count == _inputs.Count;
+    }
 
     /// <summary>The element named <paramref name="typeName"/>, or null. ObjectFinder can scan the whole project for one name.</summary>
     public ElementSave? FindType(string? typeName)
@@ -99,23 +110,30 @@ internal sealed class ReaderTable
         project.StandardElements.Concat<ElementSave>(project.Components).Concat(project.Screens);
 
     /// <summary>
-    /// Everything the table is made from. Anything else read while building it has to be added here, or an edit of it
-    /// leaves an old table in use.
+    /// Passes everything the table is made from to <paramref name="visit"/>, until it returns false. Anything else read
+    /// while building the table has to be added here, or an edit of it leaves an old table in use.
     /// </summary>
-    private static IEnumerable<object?> GetInputs(GumProjectSave project)
+    /// <returns>Whether every input was accepted.</returns>
+    private static bool VisitInputs(GumProjectSave project, Func<object?, bool> visit)
     {
         foreach (ElementSave element in GetElements(project))
         {
-            yield return element;
-            yield return element.Name;
-            yield return element.BaseType;
+            if (!visit(element) || !visit(element.Name) || !visit(element.BaseType))
+            {
+                return false;
+            }
             foreach (InstanceSave instance in element.Instances)
             {
                 // The names decide how a dash in a row that reads this element is read (my-box.X).
-                yield return instance.Name;
-                yield return instance.BaseType;
+                if (!visit(instance.Name) || !visit(instance.BaseType))
+                {
+                    return false;
+                }
             }
-            yield return _endOfInstances;
+            if (!visit(_endOfInstances))
+            {
+                return false;
+            }
             foreach (StateSave state in element.AllStates)
             {
                 foreach (VariableListSave list in state.VariableLists)
@@ -124,12 +142,17 @@ internal sealed class ReaderTable
                     {
                         continue;
                     }
-                    foreach (object? row in list.ValueAsIList)
+                    IList rows = list.ValueAsIList;
+                    for (int i = 0; i < rows.Count; i++)
                     {
-                        yield return row;
+                        if (!visit(rows[i]))
+                        {
+                            return false;
+                        }
                     }
                 }
             }
         }
+        return true;
     }
 }

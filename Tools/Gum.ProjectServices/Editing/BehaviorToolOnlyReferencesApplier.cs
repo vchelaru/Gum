@@ -104,7 +104,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
     private static int ApplyTo(ElementSave element, StateSave stateSave, bool includeElement, Func<InstanceSave, bool> includeInstance,
         ISet<string>? written, ICollection<string>? keptNames = null, bool skipsInherited = false,
-        Func<InstanceSave?, StoredValuesToKeep?>? getStoredValuesToKeep = null)
+        Func<InstanceSave?, StoredValuesToKeep?>? getStoredValuesToKeep = null, Action? onApplied = null)
     {
         // Tool-only references exist solely to drive the element's resting design-time
         // wireframe preview from FormsProperty values, and that resting preview is the
@@ -127,6 +127,7 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             ApplyBehaviorsOf(component, instance: null, stateSave, written, keptNames, skipsInherited,
                 storedValues: getStoredValuesToKeep?.Invoke(null));
+            onApplied?.Invoke();
             passes++;
         }
 
@@ -136,6 +137,7 @@ public static class BehaviorToolOnlyReferencesApplier
             {
                 ApplyBehaviorsOf(instanceComponent, instance, stateSave, written, keptNames, skipsInherited, tabs,
                     getStoredValuesToKeep?.Invoke(instance));
+                onApplied?.Invoke();
                 passes++;
             }
         }
@@ -175,12 +177,14 @@ public static class BehaviorToolOnlyReferencesApplier
             return 0;
         }
 
+        InstanceParents parents = new InstanceParents(stateSave);
         return ApplyTo(element, stateSave, includeElement: elementChanged,
-            includeInstance: instance => (elementChanged && !skipsInherited) || IsOrIsInside(instance.Name, touched, stateSave),
+            includeInstance: instance => (elementChanged && !skipsInherited) || parents.IsOrIsInside(instance.Name, touched),
             written: changedNames, keptNames, skipsInherited,
             // Without skipsInherited, an instance the edit does not name is reached by the element's own value only.
-            getStoredValuesToKeep: instance => instance == null || IsOrIsInside(instance.Name, touched, stateSave)
-                ? null : StoredValuesToKeep.AfterChangeOf(changedNames.ToList()));
+            getStoredValuesToKeep: instance => instance == null || parents.IsOrIsInside(instance.Name, touched)
+                ? null : StoredValuesToKeep.AfterChangeOf(changedNames.ToList()),
+            onApplied: parents.Clear);
     }
 
     /// <summary>
@@ -197,24 +201,6 @@ public static class BehaviorToolOnlyReferencesApplier
         StoredValuesToKeep storedValues) =>
         ApplyTo(element, stateSave, includeElement: false, includeInstance, written: null, skipsInherited: true,
             getStoredValuesToKeep: _ => storedValues);
-
-    /// <summary>Whether the instance or anything it is inside, by <c>Parent</c>, is in <paramref name="touched"/>.</summary>
-    internal static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
-    {
-        HashSet<string> visited = new HashSet<string>();
-        string? current = instanceName;
-        while (!string.IsNullOrEmpty(current) && visited.Add(current))
-        {
-            if (touched.Contains(current))
-            {
-                return true;
-            }
-            // A slot path (TabControl1.TabStripInstance) is inside the instance it starts with.
-            string? parent = stateSave.GetValueRecursive($"{current}.Parent") as string;
-            current = parent == null ? null : parent.Split('.')[0];
-        }
-        return false;
-    }
 
     /// <summary>
     /// Applies only the lines the edit of <paramref name="changedMember"/> on <paramref name="instance"/> (null for
@@ -1149,11 +1135,13 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <param name="pattern">What a right side has to contain.</param>
     /// <param name="includeInstance">Limits the instances; null for all.</param>
     /// <param name="skipsInherited">Whether the state is left as it is where it already gives the value: stored, inherited or resting.</param>
+    /// <param name="onApplied">Called after the lines of an instance, which can change the state.</param>
     public static void ApplyToInstancesWithLineMatching(ElementSave element, StateSave stateSave,
-        System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance, bool skipsInherited = false) =>
+        System.Text.RegularExpressions.Regex pattern, Func<InstanceSave, bool>? includeInstance, bool skipsInherited = false,
+        Action? onApplied = null) =>
         ApplyTo(element, stateSave, includeElement: false,
             includeInstance: instance => includeInstance?.Invoke(instance) != false && HasLineMatching(instance, pattern),
-            written: null, skipsInherited: skipsInherited);
+            written: null, skipsInherited: skipsInherited, onApplied: onApplied);
 
     /// <summary>
     /// Removes what the <c>FindAncestor</c> lines of <paramref name="instance"/> wrote when it has no such ancestor
