@@ -83,6 +83,12 @@ public static class EditHelp
         text.AppendLine("  category, state  Make those changes in this state, when the copy is in the same element.");
         text.AppendLine("  A copy in the same element keeps its values in every state. Another element only gets the Default state's.");
         text.AppendLine();
+        text.AppendLine("Color sets, for components that come in several color schemes:");
+        text.AppendLine("  { \"version\": 1, \"colorSets\": { \"Dark\": { \"accent\": \"#3FA7D6\" }, \"White\": { \"accent\": \"#C2410C\" } }, \"operations\": [ ... ] }");
+        text.AppendLine("  A color variable takes a color's name: \"FillColor\": \"@accent\". Every set needs the same names.");
+        text.AppendLine("  An instance of the component picks a set with \"ColorSetState\": \"White\". Without it, it shows the first set.");
+        text.AppendLine("  The colors are saved in the component Styles, as DarkAccent and WhiteAccent.");
+        text.AppendLine();
         text.AppendLine("Category states:");
         text.AppendLine("  An instance picks a state through the variable <Category>State, so the category Level gives \"LevelState\": \"Low\".");
         text.AppendLine("  All states of a category set the same variables. Setting one in Low also gives Normal the default state's value.");

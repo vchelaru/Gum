@@ -74,6 +74,16 @@ of deleted or renamed elements.
 
   A Text uses `Color` on the left. `lines` replaces all the lines the instance has
   in that state. Give each state of the category its own line.
+- **For several color schemes, use `colorSets`** next to `operations`. It adds the
+  colors to `Styles` and links them for you:
+
+  ```json
+  "colorSets": { "Dark":  { "accent": "#3FA7D6", "text": "#FFFFFF" },
+                 "White": { "accent": "#C2410C", "text": "#222222" } }
+  ```
+
+  Write `"FillColor": "@accent"` in a component's default state. Each instance of the
+  component picks a set with `"ColorSetState": "White"`, or shows the first one.
 - **For your own control, `addBehavior` creates the states.** `ButtonBehavior` adds
   `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
   `gumcli describe MyProject.gumj SliderBehavior` lists the instances and states a
