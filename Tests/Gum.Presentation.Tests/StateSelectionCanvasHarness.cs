@@ -110,6 +110,9 @@ internal static class StateSelectionCanvasHarness
 
         public GraphicalUiElement? BuildOffCanvas(ElementSave element) => _manager.BuildOffCanvas(element);
 
+        /// <summary>What the tool does after an edit it applies without a rebuild. Returns whether it needs one after all.</summary>
+        public bool ReapplyStateLayers() => _manager.ReapplySelectedStateLayers();
+
         public void Select(StateSave state)
         {
             _selected = state;

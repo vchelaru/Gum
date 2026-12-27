@@ -79,6 +79,92 @@ public class StoredCategoryStateCanvasTests : BaseTestClass
         }
     }
 
+    /// <summary>A game runs the same cases in <c>ValueUnderCategoryStateInGameTests</c>.</summary>
+    [Theory]
+    [MemberData(nameof(ValueUnderCategoryStateCase.Indexes), MemberType = typeof(ValueUnderCategoryStateCase))]
+    public void Canvas_ShowsAValueUnderACategoryState_WhereAGameDoes(int caseIndex)
+    {
+        ValueUnderCategoryStateCase stateCase = ValueUnderCategoryStateCase.All[caseIndex];
+        List<string> wrong = new List<string>();
+        foreach ((string place, ElementSave element, InstanceSave? instance, string row, ScreenSave screen, bool shows) in stateCase.AddTo(_project))
+        {
+            // Each edit is alone in the project, so one value can't stand in for another.
+            List<VariableSave> before = element.DefaultState!.Variables.Select(item => item.Clone()).ToList();
+            ValueUnderCategoryStateCase.SetOwn(element, instance, row);
+
+            float width = ValueUnderCategoryStateCase.GetControl(StateSelectionCanvasHarness.Show(screen, screen.DefaultState!)).Width;
+
+            element.DefaultState.Variables = before;
+            if (width != (shows || stateCase.IsPickUnknown ? ValueUnderCategoryStateCase.Own : ValueUnderCategoryStateCase.InStates))
+            {
+                wrong.Add($"{place}: {width}");
+            }
+        }
+
+        string.Join(", ", wrong).ShouldBe("", stateCase.ToString());
+    }
+
+    /// <summary>The edited element itself on the canvas, right after the build and when an edit applies the states again.</summary>
+    [Theory]
+    [InlineData("ScrollBar", null, null)]
+    [InlineData("ScrollBar", "Orientation", "Horizontal")]
+    [InlineData("TextBox", null, null)]
+    [InlineData("TextBox", "TextWrapping", "Wrap")]
+    public void Canvas_ControlInTheShownElement_ShowsItsOwnWidth(string control, string? property, string? value)
+    {
+        ValueUnderCategoryStateCase stateCase = ValueUnderCategoryStateCase.All.Single(item => item.Control == control &&
+            item.ShowsInPanel && item.PanelSets?.Name == property && item.PanelSets?.Value as string == value);
+        (_, ElementSave panel, InstanceSave? instance, string row, _, _) = stateCase.AddTo(_project).Single(item => item.Place == "in Panel");
+        ValueUnderCategoryStateCase.SetOwn(panel, instance, row);
+
+        StateSelectionCanvasHarness.CanvasSession session = new StateSelectionCanvasHarness.CanvasSession(panel, panel.DefaultState!);
+        float afterBuild = session.Root!.GetGraphicalUiElementByName("Inner")!.Width;
+        session.ReapplyStateLayers().ShouldBeFalse();
+
+        afterBuild.ShouldBe(ValueUnderCategoryStateCase.Own);
+        session.Root!.GetGraphicalUiElementByName("Inner")!.Width.ShouldBe(ValueUnderCategoryStateCase.Own);
+    }
+
+    [Fact]
+    public void Canvas_TreeViewItself_ShowsItsOwnWidth()
+    {
+        // No Forms control applies its category.
+        (_, ElementSave treeView, _, string row, _, _) = ValueUnderCategoryStateCase.All.Single(item => item.Control == "TreeView")
+            .AddTo(_project).Single(item => item.Place == "itself");
+        ValueUnderCategoryStateCase.SetOwn(treeView, instance: null, row);
+
+        StateSelectionCanvasHarness.Show(treeView, treeView.DefaultState!).Width.ShouldBe(ValueUnderCategoryStateCase.Own);
+    }
+
+    [Fact]
+    public void Canvas_SelectedStateStoresAnotherOrientationState_KeepsTheInstancesOrientation()
+    {
+        ElementSave panel = ValueUnderCategoryStateCase.All.Single(item => item.Control == "ScrollBar" && item.PanelSets != null)
+            .AddTo(_project).Single(item => item.Place == "in Panel").Element;
+        StateSave lit = new StateSave { Name = "Lit", ParentContainer = panel };
+        lit.SetValue("Inner.OrientationCategoryState", "Vertical", "OrientationCategory");
+        StateSaveCategory mode = new StateSaveCategory { Name = "ModeCategory" };
+        mode.States.Add(lit);
+        panel.Categories.Add(mode);
+
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(panel, lit);
+
+        root.GetGraphicalUiElementByName("Inner")!.GetAppliedState("OrientationCategory").ShouldBe("Horizontal");
+    }
+
+    /// <summary>A game runs the same in <c>ValueUnderCategoryStateInGameTests</c>.</summary>
+    [Theory]
+    [InlineData(true, ValueUnderCategoryStateCase.Own)]
+    [InlineData(false, ValueUnderCategoryStateCase.InStates)]
+    public void Canvas_OrientationSetThroughAnExposedVariable_ShowsTheWidthWhenSetLast(bool isWidthLast, float expected)
+    {
+        ScreenSave screen = ValueUnderCategoryStateCase.AddExposedOrientationTo(_project, isWidthLast);
+
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, screen.DefaultState!);
+
+        ValueUnderCategoryStateCase.GetControl(root).Width.ShouldBe(expected);
+    }
+
     [Theory]
     // A text box that does not wrap shows Multi as MultiNoWrap, as in a game.
     [InlineData("TextBox", "LineModeCategory", "(N1) > 10 && (N1) < 99 ? \"Multi\" : \"Single\"", "MultiNoWrap")]

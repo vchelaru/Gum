@@ -7,8 +7,8 @@ using Gum.Wireframe;
 namespace Gum.Tests.Shared;
 
 /// <summary>
-/// A Width that every state of a Forms control's category sets too, for one test that reads it in a game and one that checks
-/// whether the tool refuses it (#10004). Panel holds the control as <c>Inner</c> and exposes its Width as <c>InnerWidth</c>.
+/// A Width that every state of a Forms control's category sets too, for the tests that read it in a game, on the tool's canvas
+/// and in <c>gumcli screenshot</c>, and one that checks whether the tool refuses it (#10004). Panel holds the control as <c>Inner</c> and exposes its Width as <c>InnerWidth</c>.
 /// </summary>
 /// <param name="ShowsOnItself">Whether a game shows the Width the control's component sets.</param>
 /// <param name="ShowsOnDerived">The same for a component derived from it.</param>
@@ -16,7 +16,7 @@ namespace Gum.Tests.Shared;
 /// <param name="ShowsOnPanelInstance">The same for the InnerWidth a screen sets on its Panel.</param>
 /// <param name="PanelSets">A Forms property Panel sets on Inner before the Width.</param>
 /// <param name="IsPickUnknown">Whether the tool can't tell which state the control picks, as for a tab in no TabControl, so it
-/// refuses nothing.</param>
+/// refuses nothing and its canvas shows the Width.</param>
 public sealed record ValueUnderCategoryStateCase(string Control, string Category, bool ShowsOnItself, bool ShowsOnDerived,
     bool ShowsInPanel, bool ShowsOnPanelInstance, (string Name, object Value)? PanelSets = null, bool IsPickUnknown = false)
 {
@@ -86,6 +86,28 @@ public sealed record ValueUnderCategoryStateCase(string Control, string Category
             ("in Panel, exposed", panel, null, "InnerWidth", ofPanel, ShowsInPanel),
             ("Panel instance", ofPanel, ofPanel.Instances.Single(), "InnerWidth", ofPanel, ShowsOnPanelInstance),
         };
+    }
+
+    /// <summary>
+    /// Adds a screen that makes its Panel's ScrollBar horizontal through an exposed variable, before or after it sets the
+    /// exposed Width. The later one of the two shows.
+    /// </summary>
+    public static ScreenSave AddExposedOrientationTo(GumProjectSave project, bool isWidthLast)
+    {
+        ScreenSave screen = All.First(item => item.Control == "ScrollBar").AddTo(project).Last().Screen;
+        project.Components.Single(item => item.Name == "Panel").DefaultState!.Variables.Add(
+            new VariableSave { Name = "Inner.Orientation", Type = "Orientation", ExposedAsName = "InnerOrientation" });
+        List<VariableSave> values = new List<VariableSave>
+        {
+            new VariableSave { Name = "Box.InnerOrientation", Type = "Orientation", Value = "Horizontal", SetsValue = true },
+            new VariableSave { Name = "Box.InnerWidth", Type = "float", Value = Own, SetsValue = true },
+        };
+        if (!isWidthLast)
+        {
+            values.Reverse();
+        }
+        screen.DefaultState!.Variables.AddRange(values);
+        return screen;
     }
 
     /// <summary>Sets <paramref name="row"/> to <see cref="Own"/> in the Default state, as an edit of the row does.</summary>
