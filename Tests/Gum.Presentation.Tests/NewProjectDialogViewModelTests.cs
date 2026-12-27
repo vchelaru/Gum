@@ -188,6 +188,7 @@ public class NewProjectDialogViewModelTests
         viewModel.Platforms.Select(platform => platform.Name).ShouldBe(NewProjectPlatforms.MainNames.Select(entry => entry.Name));
         viewModel.Platforms.Single(platform => platform.Name == "stride").Label.ShouldBe("Stride (Windows only)");
         viewModel.Platforms.Single(platform => platform.Name == "kniskia").Label.ShouldBe("KNI with Skia");
+        viewModel.Platforms.Single(platform => platform.Name == "kniweb").Label.ShouldBe("KNI (web)");
     }
 
     [Fact]
@@ -303,6 +304,26 @@ public class NewProjectDialogViewModelTests
 
         viewModel.GumProjectPath.ShouldBe(Path.Combine(Folder, "MyGame", "Content", "GumProject", "GumProject.gumx"));
         viewModel.CommandLineNote.ShouldContain(NewProjectDialogText.NoXmlWithCodeProjectNote);
+    }
+
+    [Fact]
+    public void ABrowserProject_ShowsTheGumProjectUnderWwwroot_OpenDownToItsFile()
+    {
+        NewProjectDialogViewModel viewModel = Create(vm =>
+        {
+            vm.IncludeCodeProject = true;
+            vm.PlatformName = "kniweb";
+        });
+
+        viewModel.GumProjectPath.ShouldBe(Path.Combine(Folder, "MyGame", "wwwroot", "Content", "GumProject", "GumProject.gumj"));
+        NewProjectLayoutNode node = viewModel.FolderTree.Single();
+        foreach (string folder in new[] { "wwwroot", "Content", "GumProject" })
+        {
+            node.IsExpanded.ShouldBeTrue(node.Name);
+            node = node.Children.Single(child => child.Name == folder);
+        }
+        node.IsExpanded.ShouldBeTrue("the GumProject folder");
+        node.Children.Single(child => child.Name == "GumProject.gumj").IsMainFile.ShouldBeTrue();
     }
 
     [Fact]

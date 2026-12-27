@@ -9,7 +9,7 @@ public class NewProjectRequest
     /// The path as <c>gumcli new</c> reads it. Without a platform: a <c>.gumj</c>/<c>.gumx</c> file path, or a
     /// project name or folder (creates <c>&lt;path&gt;/&lt;name&gt;.gumj</c>); empty means <c>GumProject/GumProject.gumj</c>
     /// in the current folder. With a platform: the game folder (never a project file; empty means <c>MyGumGame</c>),
-    /// holding the Gum project at <c>Content/GumProject/GumProject.gumj</c>. A dialog passes <c>Path.Combine(location, name)</c>.
+    /// holding the Gum project at <c>Content/GumProject/GumProject.gumj</c> (under <c>wwwroot</c> for a browser game). A dialog passes <c>Path.Combine(location, name)</c>.
     /// </summary>
     public string? Path { get; init; }
 

@@ -27,7 +27,7 @@ public class NewProjectLayoutTests : BaseTestClass
 
     public static IEnumerable<object?[]> AllCombinations()
     {
-        foreach (string? platform in new string?[] { null, "monogame", "kni", "kniskia", "raylib", "stride", "silknet" })
+        foreach (string? platform in new string?[] { null, "monogame", "kni", "kniweb", "kniskia", "raylib", "stride", "silknet" })
         {
             foreach (bool xml in new[] { false, true })
             {
@@ -100,11 +100,11 @@ public class NewProjectLayoutTests : BaseTestClass
         string gumFolder = Path.Combine(root, layout.GumFolder);
         List<string> expectedRootFolders = platform == null
             ? NewProjectLayout.GumFolders.Concat(NewProjectLayout.OptionalGumFolders).OrderBy(name => name, StringComparer.Ordinal).ToList()
-            : new List<string> { NewProjectLayout.ContentFolderName };
+            : layout.Folders.Select(folder => folder.Split('/')[0]).Distinct().ToList();
         Names(Directory.GetDirectories(root)).ShouldBeSubsetOf(expectedRootFolders);
         if (platform != null)
         {
-            Names(Directory.GetDirectories(Path.Combine(root, NewProjectLayout.ContentFolderName)))
+            Names(Directory.GetDirectories(Path.Combine(root, NewProjectLayout.GetContentFolder(ParsePlatform(platform)))))
                 .ShouldBe(new List<string> { NewProjectLayout.GumProjectFolderName });
         }
 
@@ -116,6 +116,7 @@ public class NewProjectLayoutTests : BaseTestClass
     [Theory]
     [InlineData("monogame", true)]
     [InlineData("kni", true)]
+    [InlineData("kniweb", true)]
     [InlineData("kniskia", true)]
     [InlineData("raylib", false)]
     [InlineData("stride", false)]
