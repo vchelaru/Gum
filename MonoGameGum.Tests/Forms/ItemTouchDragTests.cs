@@ -247,6 +247,82 @@ public class ItemTouchDragTests : BaseTestClass
         clicks.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(nameof(ScrollViewer))]
+    [InlineData(nameof(TabControl))]
+    [InlineData(nameof(ListBox))]
+    public void DragInAViewerWhoseContentFits_ShouldScrollTheOuterViewer_AndNotAct(string kind)
+    {
+        int actions = 0;
+        ScrollViewer inner;
+        FrameworkElement pressed;
+        if (kind == nameof(TabControl))
+        {
+            TabControl tabs = CreateTabControl();
+            tabs.SelectionChanged += (_, _) => actions++;
+            inner = tabs;
+            pressed = tabs.TabItems[1];
+        }
+        else if (kind == nameof(ListBox))
+        {
+            ListBox listBox = CreateListBox();
+            listBox.SelectionChanged += (_, _) => actions++;
+            inner = listBox;
+            pressed = listBox.ListBoxItems[0];
+        }
+        else
+        {
+            Button button = new Button();
+            button.Click += (_, _) => actions++;
+            inner = new ScrollViewer { Width = 250, Height = 150 };
+            inner.AddChild(button);
+            pressed = button;
+        }
+        ScrollViewer outer = CreateScrollViewer(inner, canScroll: true);
+        inner.VerticalScrollBarMaximum.ShouldBe(0);
+
+        // In steps, so the finger is still over the inner viewer when it starts to move.
+        (int x, int y) = GetStart(pressed);
+        for (int moved = 0; moved <= DragDistance; moved += 5)
+        {
+            Frame(outer.Visual, x, y - moved, isTouch: true, isDown: true);
+        }
+        outer.VerticalScrollBarValue.ShouldBe(DragDistance);
+        ShouldBeOver(pressed);
+        Frame(outer.Visual, x, y - DragDistance, isTouch: true, isDown: false);
+
+        actions.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ButtonInScrollViewer_ShouldClick_WhenTheFingerMovesLessThanTheDragThreshold()
+    {
+        int clicks = 0;
+        Button button = new Button();
+        button.Click += (_, _) => clicks++;
+        ScrollViewer viewer = CreateScrollViewer(button, canScroll: true);
+
+        TouchAndMoveVertically(viewer.Visual, button, -6);
+
+        clicks.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(DragDistance, 0)]
+    public void SecondTapInScrollViewer_ShouldDoubleClickOnlyWhenNotDragged(int distance, int expected)
+    {
+        int doubleClicks = 0;
+        Button button = new Button();
+        button.Visual.DoubleClick += (_, _) => doubleClicks++;
+        ScrollViewer viewer = CreateScrollViewer(button, canScroll: true);
+
+        TouchAndMove(viewer.Visual, button, 0);
+        TouchAndMove(viewer.Visual, button, distance);
+
+        doubleClicks.ShouldBe(expected);
+    }
+
     [Fact]
     public void ScrollOverAButton_ShouldRaiseLosePush_AndNoClickEvents()
     {
