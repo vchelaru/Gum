@@ -450,6 +450,9 @@ public class PolygonRuntime : InteractiveGue
         set
         {
             _strokeWidth = value;
+#if XNALIKE
+            PushStrokeWidth();
+#endif
             NotifyPropertyChanged();
         }
     }
@@ -463,6 +466,9 @@ public class PolygonRuntime : InteractiveGue
         set
         {
             _strokeWidthUnits = value;
+#if XNALIKE
+            PushStrokeWidth();
+#endif
             NotifyPropertyChanged();
         }
     }
@@ -508,8 +514,17 @@ public class PolygonRuntime : InteractiveGue
     /// <see cref="StrokeWidthUnits"/> against the current camera zoom so a ScreenPixel
     /// stroke holds its on-screen pixel width regardless of zoom.
     /// </summary>
-    public override void PreRender()
+    public override void PreRender() => PushStrokeWidth();
+
+    // On XNA-likes the setters call this too: IsRedrawNeeded compares what the outline holds before PreRender runs.
+    void PushStrokeWidth()
     {
+        if (RenderableComponent == null)
+        {
+            // Created with fullInstantiation: false.
+            return;
+        }
+
         float strokeWidth = _strokeWidth;
         if (_strokeWidthUnits == DimensionUnitType.ScreenPixel)
         {

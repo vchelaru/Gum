@@ -1,4 +1,5 @@
 using Gum.GueDeriving;
+using Gum.Wireframe;
 using Raylib_cs;
 using RaylibGum.Tests.Helpers;
 using Shouldly;
@@ -9,6 +10,7 @@ namespace RaylibGum.Tests.Rendering;
 /// <summary>
 /// A rotated raylib RectangleRuntime is the unrotated one turned counterclockwise about its position:
 /// its fill draws, its corners stay round, and its dropshadow and the dropshadow's offset turn with it.
+/// The same goes for the dashes of a CircleRuntime (#9990).
 /// </summary>
 public class RotatedRectangleDrawTests : BaseTestClass
 {
@@ -43,14 +45,42 @@ public class RotatedRectangleDrawTests : BaseTestClass
     [InlineData(Style.DashedStrokeBlurredShadow, 14)]
     public void Draw_Rotated_MatchesTheUnrotatedDrawTurned(Style style, float cornerRadius)
     {
+        ShouldMatchTheUnrotatedDrawTurned(() => CreateRectangle(style, cornerRadius));
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(true, 6)]
+    public void Draw_RotatedDashedCircle_MatchesTheUnrotatedDrawTurned(bool hasShadow, float blur)
+    {
+        ShouldMatchTheUnrotatedDrawTurned(() => new CircleRuntime
+        {
+            Width = 50,
+            Height = 50,
+            IsFilled = false,
+            StrokeColor = Color.White,
+            StrokeWidth = 6,
+            StrokeDashLength = 20,
+            StrokeGapLength = 11,
+            HasDropshadow = hasShadow,
+            DropshadowColor = new Color((byte)255, (byte)0, (byte)0, (byte)255),
+            DropshadowBlur = blur,
+            DropshadowOffsetX = 12,
+            DropshadowOffsetY = 8,
+        });
+    }
+
+    private static void ShouldMatchTheUnrotatedDrawTurned(Func<GraphicalUiElement> createShape)
+    {
         foreach ((float own, float parent) in new[] { (20f, 0f), (90f, 0f), (-20f, 0f), (0f, 20f), (25f, 20f) })
         {
             double radians = (own + parent) * Math.PI / 180;
             float cos = (float)Math.Cos(radians);
             float sin = (float)Math.Sin(radians);
 
-            PixelGrid unrotated = Draw(style, cornerRadius, rotation: 0, parentRotation: 0);
-            PixelGrid rotated = Draw(style, cornerRadius, own, parent);
+            PixelGrid unrotated = Draw(createShape, rotation: 0, parentRotation: 0);
+            PixelGrid rotated = Draw(createShape, own, parent);
 
             CountDrawn(unrotated).ShouldBeGreaterThan(500);
             CountPixelsUnlikeTheTurned(unrotated, rotated, cos, sin)
@@ -112,35 +142,40 @@ public class RotatedRectangleDrawTests : BaseTestClass
         return count;
     }
 
-    private static PixelGrid Draw(Style style, float cornerRadius, float rotation, float parentRotation) =>
+    private static PixelGrid Draw(Func<GraphicalUiElement> createShape, float rotation, float parentRotation) =>
         RaylibPixelHarness.Render(CanvasSize, CanvasSize, Backdrop, container =>
         {
-            bool isDashed = style is Style.DashedStroke or Style.DashedStrokeHardShadow or Style.DashedStrokeBlurredShadow;
-            bool isHardShadow = style is Style.HardShadow or Style.StrokeHardShadow or Style.DashedStrokeHardShadow;
-            bool isBlurredShadow = style is Style.BlurredShadow or Style.StrokeBlurredShadow or Style.DashedStrokeBlurredShadow;
             ContainerRuntime parent = new()
             {
                 X = PivotX, Y = PivotY, Width = 0, Height = 0, Rotation = parentRotation,
             };
-            RectangleRuntime rectangle = new()
-            {
-                Width = 60,
-                Height = 40,
-                CornerRadius = cornerRadius,
-                Rotation = rotation,
-                IsFilled = style is Style.Fill or Style.FillAndStroke or Style.HardShadow or Style.BlurredShadow,
-                FillColor = new Color((byte)0, (byte)200, (byte)0, (byte)255),
-                StrokeColor = Color.White,
-                StrokeWidth = style is Style.Fill or Style.HardShadow or Style.BlurredShadow ? 0 : 6,
-                StrokeDashLength = isDashed ? 12 : 0,
-                StrokeGapLength = isDashed ? 7 : 0,
-                HasDropshadow = isHardShadow || isBlurredShadow,
-                DropshadowColor = new Color((byte)255, (byte)0, (byte)0, (byte)255),
-                DropshadowBlur = isHardShadow ? 0 : 10,
-                DropshadowOffsetX = 12,
-                DropshadowOffsetY = 8,
-            };
-            parent.AddChild(rectangle);
+            GraphicalUiElement shape = createShape();
+            shape.Rotation = rotation;
+            parent.AddChild(shape);
             container.AddChild(parent);
         });
+
+    private static RectangleRuntime CreateRectangle(Style style, float cornerRadius)
+    {
+        bool isDashed = style is Style.DashedStroke or Style.DashedStrokeHardShadow or Style.DashedStrokeBlurredShadow;
+        bool isHardShadow = style is Style.HardShadow or Style.StrokeHardShadow or Style.DashedStrokeHardShadow;
+        bool isBlurredShadow = style is Style.BlurredShadow or Style.StrokeBlurredShadow or Style.DashedStrokeBlurredShadow;
+        return new RectangleRuntime
+        {
+            Width = 60,
+            Height = 40,
+            CornerRadius = cornerRadius,
+            IsFilled = style is Style.Fill or Style.FillAndStroke or Style.HardShadow or Style.BlurredShadow,
+            FillColor = new Color((byte)0, (byte)200, (byte)0, (byte)255),
+            StrokeColor = Color.White,
+            StrokeWidth = style is Style.Fill or Style.HardShadow or Style.BlurredShadow ? 0 : 6,
+            StrokeDashLength = isDashed ? 12 : 0,
+            StrokeGapLength = isDashed ? 7 : 0,
+            HasDropshadow = isHardShadow || isBlurredShadow,
+            DropshadowColor = new Color((byte)255, (byte)0, (byte)0, (byte)255),
+            DropshadowBlur = isHardShadow ? 0 : 10,
+            DropshadowOffsetX = 12,
+            DropshadowOffsetY = 8,
+        };
+    }
 }

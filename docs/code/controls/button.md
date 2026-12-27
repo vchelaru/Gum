@@ -6,7 +6,7 @@ The Button control providing an event for handling clicks.
 
 `Click`, not `Push`, is the primary event for reacting to button activation. Its timing depends on the input device:
 
-* **Mouse or touch** - `Click` fires on release, after a matching push over the same button. The cursor can leave and return before releasing; see [Click](../gum-code-reference/interactivegue/click.md) for details.
+* **Mouse or touch** - `Click` fires on release, after a matching push over the same button. The cursor can leave and return before releasing; see [Click](../gum-code-reference/interactivegue/click.md) for details. Scrolling a [ScrollViewer](scrollviewer/README.md) with a finger never clicks a button in it.
 * **Keyboard or gamepad** - `Click` fires immediately when the activation key or button is pressed, with no release-based confirmation.
 
 ## Code Example: Adding a Button

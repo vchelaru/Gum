@@ -313,6 +313,12 @@ container.Alpha = 255;
 
 This lets a Container fade a whole group without the cost of a render target. See [Alpha and Children](../gum-elements/general-properties/alpha.md#alpha-and-children).
 
+### StrokeWidth Applies to Shapes Added With AddToManagers
+
+On MonoGame, KNI and FNA without Gum.Shapes, a `RectangleRuntime` or `PolygonRuntime` added straight to a layer with the obsolete `AddToManagers` now draws its outline as thick as its `StrokeWidth`. Before, the outline was always 1 pixel thick. The outline of the `RectangleRuntime` also follows its `Width` and `Height` now. Before, it stayed 50 by 50.
+
+To keep the thin outline, set `StrokeWidth` to `1` with `StrokeWidthUnits` at `Absolute`, the default. Shapes added with `AddToRoot` or as a child look the same.
+
 ### Shadows of Outlined Shapes on SkiaSharp Are Full Size
 
 On SkiaSharp, a `RectangleRuntime` or `CircleRuntime` with a fill and an outline now casts a shadow as large as the shape, as on the other runtimes. Before, the shadow was smaller by the outline's width on each side. Shapes without an outline look the same.
@@ -349,6 +355,12 @@ LottieAnimations now play the same way on every platform.
 On MonoGame, KNI, FNA and raylib, the `DropshadowOffsetX` and `DropshadowOffsetY` of a rotated rectangle or circle now turn with the shape, as they do on Skia and for text. The same goes for an arc on MonoGame, KNI and FNA. Before, the shadow stayed on the same side of the screen.
 
 To keep the old look, change the offsets of each rotated shape. Shapes without rotation look the same.
+
+### A Rotated Circle's Dashes Turn With It
+
+On MonoGame, KNI, FNA and raylib, the dashes of a `CircleRuntime` outline now turn with the circle, as they do on Skia. The dashes of its shadow turn too. Before, only the circle's position changed.
+
+To keep the dashes still, set the `Rotation` of the circle and its parents to `0`. Solid circles look the same.
 
 ## Text
 

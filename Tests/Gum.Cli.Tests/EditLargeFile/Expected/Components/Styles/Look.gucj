@@ -1,0 +1,65 @@
+{
+  "Name": "Styles/Look",
+  "BaseType": "Container",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Gap",
+          "Type": "float",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsFloat": 13
+        },
+        {
+          "Name": "MySwatch.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 128
+        },
+        {
+          "Name": "MySwatch.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 80
+        },
+        {
+          "Name": "MySwatch.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 32
+        },
+        {
+          "Name": "MySwatch.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 20
+        },
+        {
+          "Name": "MySwatch.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 21
+        },
+        {
+          "Name": "State",
+          "Type": "State",
+          "Category": "States and Visibility",
+          "ValueAsString": "Default"
+        }
+      ],
+      "VariableLists": []
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "MySwatch",
+      "BaseType": "Rectangle"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

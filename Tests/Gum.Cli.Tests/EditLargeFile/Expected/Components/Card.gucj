@@ -1,0 +1,146 @@
+{
+  "Name": "Card",
+  "BaseType": "Container",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Bg.Height",
+          "Type": "float",
+          "ExposedAsName": "BgHeight",
+          "SetsValue": true,
+          "ValueAsFloat": 130
+        },
+        {
+          "Name": "Bg.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 63
+        },
+        {
+          "Name": "Bg.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 4
+        },
+        {
+          "Name": "SizeState",
+          "Type": "Size",
+          "SetsValue": true
+        },
+        {
+          "Name": "State",
+          "Type": "State",
+          "Category": "States and Visibility",
+          "ValueAsString": "Default"
+        },
+        {
+          "Name": "Title.FontSize",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "Title.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Bg"
+        },
+        {
+          "Name": "Title.Text",
+          "Type": "string",
+          "ExposedAsName": "TitleText"
+        },
+        {
+          "Name": "Title.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 31.5
+        },
+        {
+          "Name": "Title.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 32.5
+        }
+      ],
+      "VariableLists": [
+        {
+          "Name": "Bg.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "Width = Components/Styles/Look.MySwatch.Width * 3",
+            "Height = Components/Styles/Look.Gap * 10"
+          ]
+        },
+        {
+          "Name": "Title.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "X = Bg.Width / 2",
+            "Y = Title.X \u002B 1"
+          ]
+        }
+      ]
+    }
+  ],
+  "Categories": [
+    {
+      "Name": "Size",
+      "States": [
+        {
+          "Name": "Small",
+          "Variables": [
+            {
+              "Name": "Bg.X",
+              "Type": "float",
+              "SetsValue": true,
+              "ValueAsFloat": 50
+            },
+            {
+              "Name": "Height",
+              "Type": "float",
+              "SetsValue": true,
+              "ValueAsFloat": 50
+            }
+          ],
+          "VariableLists": []
+        },
+        {
+          "Name": "Big",
+          "Variables": [
+            {
+              "Name": "Bg.X",
+              "Type": "float",
+              "Category": "Position",
+              "SetsValue": true,
+              "ValueAsFloat": 300
+            },
+            {
+              "Name": "Height",
+              "Type": "float",
+              "Category": "Dimensions",
+              "SetsValue": true,
+              "ValueAsFloat": 300
+            }
+          ],
+          "VariableLists": []
+        }
+      ]
+    }
+  ],
+  "Instances": [
+    {
+      "Name": "Bg",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "Title",
+      "BaseType": "Text"
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

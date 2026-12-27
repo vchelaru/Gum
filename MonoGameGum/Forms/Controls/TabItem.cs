@@ -165,6 +165,7 @@ public class TabItem : FrameworkElement, ISelectableRow
     protected override void ReactToVisualChanged()
     {
         Visual.Push += HandlePush;
+        Visual.Click += HandleClick;
         Visual.LosePush += HandleInteractionChanged;
         Visual.RemovedAsPushed += HandleInteractionChanged;
         RefreshInternalVisualReferences();
@@ -178,6 +179,7 @@ public class TabItem : FrameworkElement, ISelectableRow
     {
         base.ReactToVisualRemoved();
         Visual.Push -= HandlePush;
+        Visual.Click -= HandleClick;
         Visual.LosePush -= HandleInteractionChanged;
         Visual.RemovedAsPushed -= HandleInteractionChanged;
     }
@@ -187,26 +189,49 @@ public class TabItem : FrameworkElement, ISelectableRow
     internal override void RefreshNamedChildren() =>
         _codeText.MoveTo(ref _text, Visual.GetGraphicalUiElementByName("TextInstance"));
 
+    // Set by a touch push that may start a scroll, so the tab is selected only if a click follows.
+    private bool _selectsOnClick;
+
     private void HandlePush(object? sender, EventArgs args)
     {
-        if (IsEnabled)
+        _selectsOnClick = ScrollViewer.IsPossibleScrollStart(Visual, args);
+        if (!_selectsOnClick)
         {
-            IsSelectingFromUi = true;
-            try
-            {
-                IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
-            }
-            finally
-            {
-                IsSelectingFromUi = false;
-            }
+            SelectFromUi();
         }
         UpdateState();
         Pushed?.Invoke(this, args);
     }
 
+    private void HandleClick(object? sender, EventArgs args)
+    {
+        // A click raised from code does not end the touch push that set the flag.
+        if (_selectsOnClick && args is InputEventArgs { InputDevice: ICursor })
+        {
+            _selectsOnClick = false;
+            SelectFromUi();
+        }
+    }
+
+    private void SelectFromUi()
+    {
+        if (!IsEnabled)
+        {
+            return;
+        }
+        IsSelectingFromUi = true;
+        try
+        {
+            IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
+        }
+        finally
+        {
+            IsSelectingFromUi = false;
+        }
+    }
+
     /// <summary>
-    /// True only while a push is changing <see cref="IsSelected"/>. The owning TabControl reads it so
+    /// True only while a push or tap is changing <see cref="IsSelected"/>. The owning TabControl reads it so
     /// that the selection change raises SelectionChangedByUi.
     /// </summary>
     internal bool IsSelectingFromUi { get; private set; }

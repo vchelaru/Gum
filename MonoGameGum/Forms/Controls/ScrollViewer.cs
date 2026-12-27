@@ -698,14 +698,26 @@ public class ScrollViewer :
         base.ReactToVisualRemoved();
     }
 
+    private bool CanScroll => VerticalScrollBarMaximum > 0 || HorizontalScrollBarMaximum > 0;
+
+    // Whether the drag belongs to what was pushed, such as a Slider, so no ScrollViewer around this one gets it.
+    // A ListBoxItem always handles Dragging, but only a ListBox that reorders uses it.
+    private protected virtual bool IsDragUsedByContent =>
+#if FRB
+        false;
+#else
+        MainCursor.WindowPushed is { HasDraggingHandler: true, FormsControlAsObject: not ListBoxItem };
+#endif
+
     private void HandleRollOver(object? sender, RoutedEventArgs args)
     {
+        // With nothing to scroll here, the drag is left for a ScrollViewer around this one.
         // On the frame a touch first makes contact, XChange/YChange reflect the jump from
         // wherever the cursor last was (a prior tap, or 0,0) to the new touch position, not
         // real finger movement. Applying that as a scroll delta causes a random-looking jump
         // on every tap and can shift content out from under the finger, eating the tap (#4394).
         if (MainCursor.PrimaryDown && MainCursor.LastInputDevice == InputDevice.TouchScreen &&
-            !MainCursor.PrimaryPush)
+            !MainCursor.PrimaryPush && (CanScroll || IsDragUsedByContent))
         {
             ScrollVerticallyContinuously(-MainCursor.YChange /
                 global::RenderingLibrary.ISystemManagers.Default.Renderer.Camera.Zoom);
@@ -720,6 +732,26 @@ public class ScrollViewer :
         }
     }
 
+#if !FRB
+    // Whether element is, or is inside, a ScrollViewer whose content is larger than its view in either direction.
+    internal static bool IsInsideOneThatCanScroll(GraphicalUiElement element)
+    {
+        for (GraphicalUiElement? current = element; current != null; current = current.Parent as GraphicalUiElement)
+        {
+            if (current is InteractiveGue { FormsControlAsObject: ScrollViewer { CanScroll: true } })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether the push raised with args may be a finger starting to scroll (#10001). A control that acts on
+    // the push waits for the click then. A push raised from code names no cursor, and no click follows it.
+    internal static bool IsPossibleScrollStart(GraphicalUiElement element, EventArgs args) =>
+        args is InputEventArgs { InputDevice: ICursor { LastInputDevice: InputDevice.TouchScreen } } &&
+        IsInsideOneThatCanScroll(element);
+#endif
 
     #endregion
 

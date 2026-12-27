@@ -1130,6 +1130,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeWidth = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1143,6 +1144,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeWidthUnits = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1169,6 +1171,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _isAntialiased = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1186,8 +1189,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _cornerRadius = value;
-            if (_fill != null) _fill.CornerRadius = value;
-            _stroke.CornerRadius = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1207,6 +1209,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _cornerRadiusUnits = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1223,8 +1226,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusTopLeft = value;
-            if (_fill != null) _fill.CustomRadiusTopLeft = value;
-            _stroke.CustomRadiusTopLeft = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1237,8 +1239,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusTopRight = value;
-            if (_fill != null) _fill.CustomRadiusTopRight = value;
-            _stroke.CustomRadiusTopRight = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1251,8 +1252,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusBottomLeft = value;
-            if (_fill != null) _fill.CustomRadiusBottomLeft = value;
-            _stroke.CustomRadiusBottomLeft = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1265,8 +1265,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _customRadiusBottomRight = value;
-            if (_fill != null) _fill.CustomRadiusBottomRight = value;
-            _stroke.CustomRadiusBottomRight = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1598,6 +1597,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeDashLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1610,6 +1610,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         set
         {
             _strokeGapLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -1617,8 +1618,31 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
     #endregion
 
     /// <inheritdoc cref="CircleRuntime.PreRender()"/>
-    public override void PreRender()
+    public override void PreRender() => PushPreRenderValues();
+
+    // Layout sizes only the fill, and IsRedrawNeeded reads the stroke before PreRender runs. One shared delegate, so a
+    // shape allocates nothing for it.
+    static readonly EventHandler PushSizeToStrokeHandler = (sender, _) => ((RectangleRuntime)sender!).PushSizeToStroke();
+
+    void PushSizeToStroke()
     {
+        if (_fill is IPositionedSizedObject fillSized && _stroke is IPositionedSizedObject strokeSized)
+        {
+            strokeSized.Width = fillSized.Width;
+            strokeSized.Height = fillSized.Height;
+        }
+    }
+
+    // The setters of the values read here call this too: IsRedrawNeeded compares what the renderables hold before
+    // PreRender runs. Not virtual, so a PreRender override still runs once per frame.
+    void PushPreRenderValues()
+    {
+        if (_stroke == null)
+        {
+            // Created with fullInstantiation: false.
+            return;
+        }
+
         // Resolve the camera once up front — drives both the ScreenPixel → world conversion
         // for StrokeWidth and the screen → world conversion for aposAaContribution (#2936).
         // Mirrors CircleRuntime.PreRender.
@@ -1647,18 +1671,12 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         }
 
         // Mirror size to stroke when fill is the contained object — see CircleRuntime.PreRender.
-        if (_fill is IPositionedSizedObject fillSized && _stroke is IPositionedSizedObject strokeSized)
-        {
-            strokeSized.Width = fillSized.Width;
-            strokeSized.Height = fillSized.Height;
-        }
+        PushSizeToStroke();
 
         // Issue #2925 (Phase 0) — resolve unit-aware corner radii each frame so ScreenPixel
         // holds a constant on-screen size at non-1 camera zoom. Mirrors the Skia branch in
-        // RoundedRectangleRuntime.PreRender / RectangleRuntime SKIA PreRender. The setters
-        // already pushed the raw values into both slots; this pass overwrites them with the
-        // resolved values when the camera is available. Under Absolute (or with no camera)
-        // the resolved values equal the raw values so the slot state is unchanged.
+        // RoundedRectangleRuntime.PreRender / RectangleRuntime SKIA PreRender. Under Absolute
+        // (or with no camera) the resolved values equal the raw values.
         float cornerRadius = _cornerRadius;
         float? topLeft = _customRadiusTopLeft;
         float? topRight = _customRadiusTopRight;
@@ -1739,6 +1757,9 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
         // onto the freshly-built slots too. See CircleRuntime.Clone for the full rationale.
         toReturn._gradientState.PushAll(toReturn._fill as IGradientedRenderable, toReturn._stroke as IGradientedRenderable, toReturn._isFilled, toReturn._fillColor, toReturn._strokeColor);
         toReturn._dropshadowState.PushAll(toReturn._fill as IDropshadowRenderable, toReturn._stroke as IDropshadowRenderable, toReturn._isFilled);
+        toReturn.PushPreRenderValues();
+        // base.Clone cleared the clone's handlers.
+        toReturn.SizeChanged += PushSizeToStrokeHandler;
         return toReturn;
     }
 
@@ -2075,11 +2096,8 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
             // produces a visible shadow without further setup.
             _dropshadowState.SeedConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
-            if (_fill is IPositionedSizedObject ctorFill && _stroke is IPositionedSizedObject ctorStroke)
-            {
-                ctorStroke.Width = ctorFill.Width;
-                ctorStroke.Height = ctorFill.Height;
-            }
+            PushPreRenderValues();
+            SizeChanged += PushSizeToStrokeHandler;
 #elif SKIA
             // Issue #2814: two-slot fill+stroke composition for Skia (mirrors the CircleRuntime
             // wiring from issue #2790). The contained renderable becomes the fill slot; a
