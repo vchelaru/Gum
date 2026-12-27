@@ -240,7 +240,7 @@ public class ShadowBlurCacheTests : BaseTestClass
         circle.IsFilled = false; circle.StrokeColor = Color.White; circle.StrokeWidth = 8;
         circle.StrokeDashLength = dashLength; circle.StrokeGapLength = 11;
         circle.HasDropshadow = true; circle.DropshadowBlur = 6; circle.DropshadowColor = Color.Red;
-        GumService.Default.Root.Children.Add(circle);
+        Gum.GumService.Default.Root.Children.Add(circle);
         DrawFrame();
         DrawFrame();
 
