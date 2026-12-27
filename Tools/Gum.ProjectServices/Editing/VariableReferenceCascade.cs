@@ -109,10 +109,6 @@ public interface IVariableReferenceCascade
 public class VariableReferenceCascade : IVariableReferenceCascade
 {
     private readonly InheritedReferenceRows _inheritedRows = new InheritedReferenceRows();
-    private ReaderTable? _readerTable;
-
-    /// <summary>How many times the table of which element reads which was made, so a test can count the work.</summary>
-    internal int ReaderTablesMade { get; private set; }
 
     /// <summary>
     /// The rows to re-read when <paramref name="changedNames"/> changed: <paramref name="seedRows"/> (rows that
@@ -389,20 +385,17 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         return outside.Count == rows.Count ? null : new HashSet<ReferenceRow>(outside);
     }
 
-    private ValueReaders? CreateReaders(ElementSave element, out int elementCount)
+    private static ValueReaders? CreateReaders(ElementSave element, out int elementCount)
     {
-        elementCount = 0;
-        if (ObjectFinder.Self.GumProjectSave is not { } project)
+        List<ElementSave> allElements = new List<ElementSave>();
+        if (ObjectFinder.Self.GumProjectSave is { } project)
         {
-            return null;
+            allElements.AddRange(project.StandardElements);
+            allElements.AddRange(project.Components);
+            allElements.AddRange(project.Screens);
         }
-        if (_readerTable?.IsCurrent(project) != true)
-        {
-            _readerTable = new ReaderTable(project);
-            ReaderTablesMade++;
-        }
-        elementCount = _readerTable.Elements.Count;
-        return elementCount == 0 ? null : new ValueReaders(_readerTable, element);
+        elementCount = allElements.Count;
+        return elementCount == 0 ? null : new ValueReaders(allElements, element);
     }
 
     /// <inheritdoc/>
