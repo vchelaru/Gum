@@ -16,7 +16,12 @@ This is the **tool-content** side: a theme is a self-contained Gum project under
 `Components/`, `Behaviors/`, `Screens/`, `Standards/`) that Add Forms copies into the user's
 project. `Bubblegum`, `Hazard`, `DarkPro`, `Retro95`, `ForestGlade`, `Neon`, `Meadow`, and `Editor`
 have parity today (staged per-theme in `Gum/GumFormsPlugin/GumFormsPlugin.csproj`'s postbuild,
-alongside the default `Standard` theme — 9 entries in the tool's theme dropdown).
+alongside the default `Standard` theme and `Base`: 10 entries in the tool's theme dropdown).
+
+`Base` is the plain theme new themes start from: flat square shapes, nine colors and nine text styles,
+all read from its `Styles`. It has no `Gum.Themes.*` package, so it stays out of the tests that compare
+a theme with its C# twin (`Tests/Gum.Themes.Tests`, the palette and geometry parity tests).
+`BaseTemplateTests` guards that editing `Styles` alone recolors every control and state.
 
 `Editor` is the exception to "clone a themed theme": the code theme (`Themes/Gum.Themes.Editor.*`)
 leaves most controls on the stock V3 look, so the content is a copy of `Templates/FormsTemplate`
@@ -34,16 +39,16 @@ Standard's `Behaviors/` (TreeView, SettingsView, ...) ride along in the theme fo
 Each gotcha below is cheap to prevent up front and expensive to discover one at a time via manual
 testing after the fact. Sequence a new theme port like this:
 
-1. Clone an existing theme's whole tree (fastest correct starting point — layout, state set, and
-   structure are almost all theme-agnostic) rather than hand-authoring controls from scratch;
-   namespace it and scan physical files on disk (not just the `.gumx`'s reference list) for
-   orphans, before anything else.
+1. Copy the whole `Base` tree. Its layout, states and structure carry over, and it has no gradients,
+   shadows or leftover colors from another theme to remove. Rename the `Base/` prefix and scan the
+   files on disk (not just the `.gumx`'s reference list) for orphans, before anything else. Text and
+   marks on an accent fill read `TextOnAccent`; everything else reads `Text` or `Muted`.
 2. Build `Styles.gucx` matching the code-only `*Colors`/`*Text` class names first — every control
    wires against it, so getting names right early avoids a rename pass later.
 3. Recolor per "Recoloring after a clone" below instead of hand-placing literals control-by-control.
 4. Grep the code-only theme's `*Visual.cs` files for `CornerRadius` and `HasDropshadow`/
    `Dropshadow*` constants — a separate axis from color, untouched by any Styles-swatch rename. A
-   theme whose corner radius or shadow use differs uniformly from the clone's needs a project-wide
+   theme whose corner radius or shadow use differs uniformly from `Base`'s needs a project-wide
    mechanical fix (rewrite every `CornerRadius`, flip every `HasDropshadow`) that nothing catches
    automatically. Do this sweep across **`Screens/` too, not just `Components/`** — a demo screen's own instances
    (e.g. a panel background) are just as likely to still carry the cloned theme's raw values, and
@@ -231,7 +236,8 @@ GetOrCreateBakedFont`) with **no Output-panel message at all** — quieter than 
 failure above, and easy to mistake for "the fix didn't take" after already fixing the family-name
 half of this. There's no separate "pick the bold weight" mechanism on this path — a `Strong`/bold
 style must point `Font` at the bold-weight file directly (`"Fonts/SairaCondensed-SemiBold.ttf"`);
-`IsBold` alone does nothing for a `.ttf`-valued `Font`. This has no color-style parallel to check against:
+set `IsBold` to false. `IsBold` on a regular `.ttf`
+thickens the regular letters, which come out wider spaced than a real bold. This has no color-style parallel to check against:
 `AllColorVariables_ShouldBeStylesWired` only inspects color-channel suffixes, so a family-name
 `Font` value passes every existing automated check. After fixing `Styles.gucx`, rerun
 `ThemeRecolorHelper` (above) to cascade to every control and screen that references

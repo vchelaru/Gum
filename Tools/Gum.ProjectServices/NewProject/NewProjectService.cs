@@ -130,7 +130,7 @@ public class NewProjectService : INewProjectService
             return Fail(NewProjectErrorKind.InvalidProjectName, typedProblem);
         }
 
-        Targets targets = ComputeTargets(request.Path, options.Platform != null, GetGumExtension(request));
+        Targets targets = ComputeTargets(request.Path, options.Platform, GetGumExtension(request));
 
         // Only a bare file system root resolves to a folder with no name.
         if (string.IsNullOrEmpty(targets.Name))
@@ -324,14 +324,14 @@ public class NewProjectService : INewProjectService
     }
 
     // The one place the path rules live, for both the Gum-only and the platform layout.
-    private static Targets ComputeTargets(string? path, bool isPlatform, string gumExtension)
+    private static Targets ComputeTargets(string? path, HostPlatform? platform, string gumExtension)
     {
-        if (isPlatform)
+        if (platform != null)
         {
             string root = PlatformProjectScaffolder.GetFullDirectory(
                 string.IsNullOrEmpty(path) ? DefaultPlatformProjectName : path);
             (string csproj, string gumProject) = PlatformProjectScaffolder.GetProjectPaths(
-                root, useXmlFormat: gumExtension != GumProjectSave.ProjectJsonExtension);
+                root, platform.Value, useXmlFormat: gumExtension != GumProjectSave.ProjectJsonExtension);
             return new Targets
             {
                 RootDirectory = root,

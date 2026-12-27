@@ -20,7 +20,7 @@ public class NewProjectUiFoldersTests
     private static readonly string Separator = Path.DirectorySeparatorChar.ToString();
 
     public static IEnumerable<object[]> Platforms() =>
-        new[] { "monogame", "kni", "kniskia", "raylib", "stride", "silknet" }.Select(name => new object[] { name });
+        new[] { "monogame", "kni", "kniweb", "kniskia", "raylib", "stride", "silknet" }.Select(name => new object[] { name });
 
     [AvaloniaFact]
     public void GumOnly_ShowsTheNewFolderAsTheRoot_ThePlainGumFolders_AndTheProjectFile()
@@ -58,7 +58,12 @@ public class NewProjectUiFoldersTests
             rows.ShouldContain(expected + Separator, $"{expected} for {platform}");
         }
         rows.ShouldContain("GumProject.gumj");
-        rows.Count.ShouldBe(9, "root, Content, GumProject, five Gum folders and the project file");
+        string[] browserFolders = platform == "kniweb" ? new[] { "wwwroot", "Properties" } : new string[0];
+        foreach (string expected in browserFolders)
+        {
+            rows.ShouldContain(expected + Separator, $"{expected} for {platform}");
+        }
+        rows.Count.ShouldBe(9 + browserFolders.Length, "root, Content, GumProject, five Gum folders and the project file");
     }
 
     [AvaloniaFact]

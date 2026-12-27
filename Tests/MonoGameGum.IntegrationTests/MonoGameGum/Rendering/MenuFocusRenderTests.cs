@@ -51,6 +51,7 @@ public class MenuFocusRenderTests : BaseTestClass
     public static IEnumerable<object[]> ToolTemplates()
     {
         yield return new object[] { "standard", "FormsTemplate", "Controls/", new XnaColor(32, 32, 32) };
+        yield return new object[] { "base", "FormsThemes/Base", "Base/", new XnaColor(255, 255, 255) };
         yield return new object[] { "bubblegum", "FormsThemes/Bubblegum", "Bubblegum/", new XnaColor(255, 240, 249) };
         yield return new object[] { "darkpro", "FormsThemes/DarkPro", "DarkPro/", new XnaColor(26, 27, 30) };
         yield return new object[] { "editor", "FormsThemes/Editor", "Editor/", new XnaColor(27, 27, 27) };

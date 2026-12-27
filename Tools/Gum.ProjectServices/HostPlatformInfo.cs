@@ -12,8 +12,9 @@ namespace Gum.ProjectServices;
 /// <param name="PackageId">The NuGet package id, or null for a runtime that is not packed (Unity).</param>
 /// <param name="ProjectPath">The runtime's csproj inside a Gum checkout, relative to its root.</param>
 /// <param name="Platform">The scaffolded host that uses this runtime, or null when no host targets it directly.</param>
+/// <param name="WebPlatform">The scaffolded browser host that uses this same runtime, or null.</param>
 /// <param name="HasStablePackage">False while the package has only prerelease versions on NuGet, so a Stable project cannot restore it.</param>
-internal sealed record HostPlatformInfo(string AssemblyName, string? PackageId, string ProjectPath, HostPlatform? Platform = null, bool HasStablePackage = true)
+internal sealed record HostPlatformInfo(string AssemblyName, string? PackageId, string ProjectPath, HostPlatform? Platform = null, HostPlatform? WebPlatform = null, bool HasStablePackage = true)
 {
     /// <summary>
     /// Every Gum runtime. The order is the order <c>SyntaxVersionDetectionService</c> tries packages in.
@@ -22,7 +23,7 @@ internal sealed record HostPlatformInfo(string AssemblyName, string? PackageId, 
     internal static IReadOnlyList<HostPlatformInfo> All { get; } = new[]
     {
         new HostPlatformInfo("MonoGameGum", "Gum.MonoGame", Path.Combine("MonoGameGum", "MonoGameGum.csproj"), HostPlatform.MonoGame),
-        new HostPlatformInfo("KniGum", "Gum.KNI", Path.Combine("MonoGameGum", "KniGum", "KniGum.csproj"), HostPlatform.Kni),
+        new HostPlatformInfo("KniGum", "Gum.KNI", Path.Combine("MonoGameGum", "KniGum", "KniGum.csproj"), HostPlatform.Kni, HostPlatform.KniWeb),
         new HostPlatformInfo("FnaGum", "Gum.FNA", Path.Combine("MonoGameGum", "FnaGum", "FnaGum.csproj")),
         new HostPlatformInfo("SkiaGum", "Gum.SkiaSharp", Path.Combine("Runtimes", "SkiaGum", "SkiaGum.csproj")),
         new HostPlatformInfo("RaylibGum", "Gum.raylib", Path.Combine("Runtimes", "RaylibGum", "RaylibGum.csproj"), HostPlatform.Raylib),
@@ -60,8 +61,11 @@ internal sealed record HostPlatformInfo(string AssemblyName, string? PackageId, 
     internal static IReadOnlyList<string> PackageIds { get; } =
         All.Where(info => info.PackageId != null).Select(info => info.PackageId!).ToArray();
 
+    /// <summary>Whether the scaffolded <paramref name="platform"/> host references this runtime.</summary>
+    internal bool IsUsedBy(HostPlatform platform) => Platform == platform || WebPlatform == platform;
+
     /// <summary>The runtime the scaffolded <paramref name="platform"/> host references.</summary>
     internal static HostPlatformInfo For(HostPlatform platform) =>
-        All.FirstOrDefault(info => info.Platform == platform)
+        All.FirstOrDefault(info => info.IsUsedBy(platform))
         ?? throw new ArgumentOutOfRangeException(nameof(platform), platform, null);
 }

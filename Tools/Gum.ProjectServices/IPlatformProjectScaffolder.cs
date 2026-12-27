@@ -10,7 +10,7 @@ public interface IPlatformProjectScaffolder
 {
     /// <summary>
     /// Writes the host .csproj and startup code into <paramref name="projectDirectory"/> (named after the
-    /// folder), creates a Gum project at <c>Content/GumProject/GumProject.gumj</c> (<c>.gumx</c> with <paramref name="useXmlFormat"/>), and writes
+    /// folder), creates a Gum project at <c>Content/GumProject/GumProject.gumj</c> (under <c>wwwroot</c> for a browser game, <c>.gumx</c> with <paramref name="useXmlFormat"/>), and writes
     /// <c>ProjectCodeSettings.codsj</c> for the platform. Gum is referenced through NuGet unless <paramref name="gumSourceDirectory"/> is set.
     /// </summary>
     /// <param name="projectDirectory">The folder for the new project. Its name becomes the project name.</param>

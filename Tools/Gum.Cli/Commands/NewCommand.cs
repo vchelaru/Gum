@@ -43,9 +43,9 @@ public static class NewCommand
         var platformOption = new Option<string?>(
             aliases: new[] { "--platform", "-p" },
             description: "Create a full, runnable game project for a platform (not just a Gum project), referencing Gum " +
-                         "through NuGet, with the Gum project inside it at Content/GumProject and code generation already " +
+                         "through NuGet, with the Gum project inside it at Content/GumProject (wwwroot/Content/GumProject for a browser game) and code generation already " +
                          "configured. <path> then names the project folder. Omit this option to create only a Gum project. " +
-                         $"Accepted values: {NewProjectPlatforms.ValidNames}. 'stride' runs on Windows only; 'brutal' runs on Windows, Linux and macOS with an OpenGL 3.3 driver; 'kniskia' is KNI drawing Gum through Skia.");
+                         $"Accepted values: {NewProjectPlatforms.ValidNames}. 'stride' runs on Windows only; 'brutal' runs on Windows, Linux and macOS with an OpenGL 3.3 driver; 'kniweb' is KNI in a web browser; 'kniskia' is KNI drawing Gum through Skia.");
 
         var noRestoreOption = new Option<bool>(
             "--no-restore",

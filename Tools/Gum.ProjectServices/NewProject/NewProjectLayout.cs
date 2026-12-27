@@ -11,8 +11,11 @@ namespace Gum.ProjectServices;
 /// </summary>
 public class NewProjectLayout
 {
-    /// <summary>The folder a code project puts the Gum project's folder in.</summary>
+    /// <summary>The folder a code project puts the Gum project's folder in. See <see cref="GetContentFolder"/> for where it is.</summary>
     public const string ContentFolderName = "Content";
+
+    /// <summary>The folder a browser project serves to the page.</summary>
+    public const string WebRootFolderName = "wwwroot";
 
     /// <summary>The Gum project's folder, and the name of its project file, in a code project.</summary>
     public const string GumProjectFolderName = "GumProject";
@@ -53,7 +56,7 @@ public class NewProjectLayout
     /// <summary>The Gum project file, relative to <see cref="RootDirectory"/> with <c>/</c> separators.</summary>
     public string GumProjectFile { get; }
 
-    /// <summary>The code project's files in <see cref="RootDirectory"/>: the .csproj, the .slnx, Program.cs and, where the platform writes one, Game1.cs. Empty without a code project.</summary>
+    /// <summary>The code project's files in <see cref="RootDirectory"/>: the .csproj, the .slnx, Program.cs and, where the platform writes one, Game1.cs, plus App.cs in a browser project. Empty without a code project.</summary>
     public IReadOnlyList<string> HostFiles { get; }
 
     /// <summary>The Gum project's folder relative to <see cref="RootDirectory"/>; empty when it is the root.</summary>
@@ -64,7 +67,27 @@ public class NewProjectLayout
 
     /// <summary>Whether a code project for <paramref name="platform"/> has a Game1.cs.</summary>
     public static bool WritesGame1(HostPlatform platform) =>
-        platform is HostPlatform.MonoGame or HostPlatform.Kni or HostPlatform.KniSkia;
+        platform is HostPlatform.MonoGame or HostPlatform.Kni or HostPlatform.KniWeb or HostPlatform.KniSkia;
+
+    /// <summary>
+    /// The folder holding the Gum project's folder in a code project, relative to its root with <c>/</c> separators.
+    /// A browser can only load files under <c>wwwroot</c>, so a browser project keeps it there.
+    /// </summary>
+    public static string GetContentFolder(HostPlatform platform) =>
+        platform == HostPlatform.KniWeb ? WebRootFolderName + "/" + ContentFolderName : ContentFolderName;
+
+    /// <summary>The Gum project file in a code project, relative to its root with <c>/</c> separators.</summary>
+    public static string GetGumProjectFile(HostPlatform platform, bool useXmlFormat) =>
+        GetContentFolder(platform) + "/" + GumProjectFolderName + "/" + GumProjectFolderName + "." + GetExtension(useXmlFormat);
+
+    /// <summary>The files the browser page needs, relative to the project's root with <c>/</c> separators. Empty for other platforms.</summary>
+    internal static IReadOnlyList<string> GetPageFiles(HostPlatform platform) =>
+        platform == HostPlatform.KniWeb
+            ? new[]
+            {
+                "App.cs", "Properties/launchSettings.json", WebRootFolderName + "/index.html", WebRootFolderName + "/decode.min.js"
+            }
+            : Array.Empty<string>();
 
     /// <summary>The layout of a Gum project without a code project: its file in <paramref name="rootDirectory"/>.</summary>
     /// <param name="rootDirectory">The folder holding the project file.</param>
@@ -77,15 +100,20 @@ public class NewProjectLayout
             name + "." + GetExtension(useXmlFormat),
             Array.Empty<string>());
 
-    /// <summary>The layout of a code project: the host files in <paramref name="rootDirectory"/> and the Gum project under <c>Content/GumProject</c>.</summary>
+    /// <summary>The layout of a code project: the host files in <paramref name="rootDirectory"/> and the Gum project under <c>GumProject</c> in <see cref="GetContentFolder"/>.</summary>
     /// <param name="rootDirectory">The game folder; its name is the project name.</param>
     /// <param name="name">The project name.</param>
     /// <param name="platform">The platform the code project runs on.</param>
     /// <param name="useXmlFormat">Whether the Gum project is a .gumx instead of a .gumj.</param>
     public static NewProjectLayout ForCodeProject(string rootDirectory, string name, HostPlatform platform, bool useXmlFormat)
     {
-        string gumFolder = ContentFolderName + "/" + GumProjectFolderName;
-        List<string> folders = new List<string> { ContentFolderName, gumFolder };
+        string contentFolder = GetContentFolder(platform);
+        string gumFolder = contentFolder + "/" + GumProjectFolderName;
+        IReadOnlyList<string> pageFiles = GetPageFiles(platform);
+        List<string> folders = pageFiles.Where(file => file.Contains('/')).Select(file => file[..file.LastIndexOf('/')])
+            .Distinct().ToList();
+        folders.Add(contentFolder);
+        folders.Add(gumFolder);
         folders.AddRange(GumFolders.OrderBy(folder => folder, StringComparer.Ordinal).Select(folder => gumFolder + "/" + folder));
 
         List<string> hostFiles = new List<string> { name + ".csproj", GetSolutionFileName(name), ProgramFileName };
@@ -93,9 +121,9 @@ public class NewProjectLayout
         {
             hostFiles.Add(Game1FileName);
         }
+        hostFiles.AddRange(pageFiles.Where(file => !file.Contains('/')));
 
-        return new NewProjectLayout(
-            rootDirectory, folders, gumFolder + "/" + GumProjectFolderName + "." + GetExtension(useXmlFormat), hostFiles);
+        return new NewProjectLayout(rootDirectory, folders, GetGumProjectFile(platform, useXmlFormat), hostFiles);
     }
 
     private static string GetExtension(bool useXmlFormat) =>
