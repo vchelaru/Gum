@@ -612,6 +612,7 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         set
         {
             _strokeWidth = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -632,6 +633,7 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         set
         {
             _strokeWidthUnits = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -642,7 +644,7 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     /// Length of each dash segment in pixels when stroking a dashed outline. A value of 0 (the
     /// default) produces a solid stroke. Has no effect when <see cref="IsFilled"/> is true.
     /// Like <see cref="StrokeWidth"/> this value is held on the runtime and pushed to the
-    /// renderable each frame in <see cref="PreRender()"/> so ScreenPixel scaling stays in sync.
+    /// renderable when set and each frame in <see cref="PreRender()"/> so ScreenPixel scaling stays in sync.
     /// </summary>
     public float StrokeDashLength
     {
@@ -650,6 +652,7 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         set
         {
             _strokeDashLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -666,6 +669,7 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         set
         {
             _strokeGapLength = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -690,6 +694,7 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         set
         {
             _isAntialiased = value;
+            PushPreRenderValues();
             NotifyPropertyChanged();
         }
     }
@@ -721,8 +726,18 @@ public abstract class CoreShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     /// The renderer visits the renderable, not this runtime, so the renderable's own PreRender calls this. Don't
     /// call base.PreRender, which calls the renderable's PreRender again and never ends.
     /// </remarks>
-    public override void PreRender()
+    public override void PreRender() => PushPreRenderValues();
+
+    // The setters of the values read here call this too: IsRedrawNeeded compares what the renderable holds before
+    // PreRender runs. Not virtual, so a PreRender override still runs once per frame.
+    void PushPreRenderValues()
     {
+        if (RenderableComponent == null)
+        {
+            // Created with fullInstantiation: false.
+            return;
+        }
+
         // With no camera (unit tests, before the runtime is added to the system) the zoom is 1.
         float cameraZoom = GetPreRenderCamera()?.Zoom ?? 1f;
 

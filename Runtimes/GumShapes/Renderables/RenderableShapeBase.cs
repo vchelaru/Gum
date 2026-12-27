@@ -1369,8 +1369,8 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
             hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, DropshadowBlurX), DropshadowBlurY);
         }
         hash = RedrawFingerprint.Mix(hash, IsFilled);
-        // The stroke values reach this shape only in the runtime's PreRender, which runs during Draw, after the
-        // fingerprint is read, so they are read from the runtime when there is one.
+        // Read from the runtime when there is one: a draw at another zoom resolves this shape's own stroke values
+        // again, after the fingerprint is read, and that would ask for one more redraw.
         if ((drawnAs as Gum.GueDeriving.CoreShapeRuntime ?? PreRenderOwner as Gum.GueDeriving.CoreShapeRuntime) is { } owner && ReferenceEquals(owner.RenderableComponent, this))
         {
             hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeWidth), (int)owner.StrokeWidthUnits);
