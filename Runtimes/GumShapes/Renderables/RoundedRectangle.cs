@@ -246,9 +246,12 @@ public class RoundedRectangle : RenderableShapeBase,
             }
 
             // Re-center the (shrunken) shadow box on the body so only the halo extends outward;
-            // the per-side inset equals (size - dropshadowSize)/2 in each axis.
-            var shadowLeft = absoluteLeft + DropshadowOffsetX + (size.X - dropshadowSize.X) / 2f;
-            var shadowTop = absoluteTop + DropshadowOffsetY + (size.Y - dropshadowSize.Y) / 2f;
+            // the per-side inset equals (size - dropshadowSize)/2 in each axis. It turns with the shape, like
+            // the offset, because RenderInternal turns the box about its own top-left.
+            Vector2 shadowOffset = GetRotatedDropshadowOffset(rotationRadians);
+            Vector2 shadowInset = RotateAround((size - dropshadowSize) / 2f, Vector2.Zero, rotationRadians);
+            var shadowLeft = absoluteLeft + shadowOffset.X + shadowInset.X;
+            var shadowTop = absoluteTop + shadowOffset.Y + shadowInset.Y;
 
             RenderInternal(sb, shadowLeft, shadowTop, dropshadowSize,
                 shadowAaSize,

@@ -32,6 +32,8 @@ public static class RecommendedPackages
         HostPlatform.MonoGame => new[] { "Gum.Shapes.MonoGame", "KernSmith.MonoGameGum", "Gum.MonoGame.ShadowDusk", Expressions, DesignTokens },
         // monogame-kni-fna/README.md, KNI tab.
         HostPlatform.Kni => new[] { "Gum.Shapes.KNI", "KernSmith.KniGum", "Gum.KNI.ShadowDusk", Expressions, DesignTokens },
+        // The same, without ShadowDusk: its shader compiler adds tens of megabytes to the download.
+        HostPlatform.KniWeb => new[] { "Gum.Shapes.KNI", "KernSmith.KniGum", Expressions, DesignTokens },
         // raylib-raylib-cs.md.
         HostPlatform.Raylib => new[] { "KernSmith.RaylibGum", "Gum.raylib.ShadowDusk", Expressions, DesignTokens },
         // silk.net.md: Skia-based, so no Gum.Shapes. The Silk.NET packages are already in the host template.

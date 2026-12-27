@@ -80,7 +80,9 @@ $created = $pairs | ForEach-Object -ThrottleLimit 4 -Parallel {
         $log += (& $cli new $project --theme $themeName --platform $platformName --source-linked --no-restore 2>&1 | Out-String)
         if ($LASTEXITCODE -ne 0) { throw "gumcli new exited $LASTEXITCODE" }
 
-        $gumFolder = Join-Path $project "Content/GumProject"
+        # A browser project keeps its Gum project under wwwroot.
+        $contentFolder = if ($platformName -eq "kniweb") { "wwwroot/Content" } else { "Content" }
+        $gumFolder = Join-Path $project "$contentFolder/GumProject"
         $settingsPath = Join-Path $gumFolder "ProjectCodeSettings.codsj"
         $settings = Get-Content $settingsPath -Raw
         if ($settings -notmatch '"ObjectInstantiationType":\s*1') { throw "scaffolded settings no longer default to FindByName" }
