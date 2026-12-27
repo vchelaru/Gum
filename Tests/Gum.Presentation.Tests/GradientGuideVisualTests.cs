@@ -196,21 +196,18 @@ public class GradientGuideVisualTests : BaseTestClass
     }
 
     /// <summary>
-    /// The on-screen width of each visible guide stroke of the internal renderable type <paramref name="renderableType"/>,
-    /// after its runtime resolves the stroke in PreRender, keyed by whether it is an outline (drawn at <see cref="GradientGuideVisual.OutlineZ"/>).
+    /// The on-screen width of each visible guide line, after its runtime resolves the stroke in PreRender, keyed by whether it is an outline (drawn at <see cref="GradientGuideVisual.OutlineZ"/>).
     /// </summary>
-    private List<(bool IsOutline, float ScreenWidth)> ScreenStrokeWidths(string renderableType, float zoom, bool hasFringeOutside)
+    private List<(bool IsOutline, float ScreenWidth)> LineScreenStrokeWidths(float zoom)
     {
         List<(bool, float)> widths = new List<(bool, float)>();
         foreach (RenderableShapeBase shape in _context.OverlayLayer.Renderables.OfType<RenderableShapeBase>()
-            .Where(shape => shape.Visible && shape.GetType().Name == renderableType))
+            .Where(shape => shape.Visible && shape.GetType().Name == "Line"))
         {
             shape.PreRender();
             // Apos draws a line's 1-pixel anti-aliased fringe outside its stroke, and a stroke thinner
-            // than that fringe as the fringe at StrokeAlphaScale strength. An arc fits it inside.
-            float screenWidth = hasFringeOutside
-                ? (shape.StrokeWidth * zoom + 1) * shape.StrokeAlphaScale
-                : shape.StrokeWidth * zoom;
+            // than that fringe as the fringe at StrokeAlphaScale strength.
+            float screenWidth = (shape.StrokeWidth * zoom + 1) * shape.StrokeAlphaScale;
             widths.Add((shape.Z == GradientGuideVisual.OutlineZ, screenWidth));
         }
         return widths;
@@ -229,7 +226,7 @@ public class GradientGuideVisualTests : BaseTestClass
         _visual.Update();
 
         // The connector and both arrow wings: a 1-pixel stroke over a 3-pixel outline.
-        List<(bool IsOutline, float ScreenWidth)> widths = ScreenStrokeWidths("Line", zoom, hasFringeOutside: true);
+        List<(bool IsOutline, float ScreenWidth)> widths = LineScreenStrokeWidths(zoom);
         widths.Count.ShouldBe(6);
         foreach ((bool isOutline, float screenWidth) in widths)
         {
@@ -252,7 +249,15 @@ public class GradientGuideVisualTests : BaseTestClass
         _highlightState.SetFocused("inner row", new[] { new HighlightedVariable(box, "GradientInnerRadius") });
         _visual.Update();
 
-        List<(bool IsOutline, float ScreenWidth)> widths = ScreenStrokeWidths("Arc", zoom, hasFringeOutside: false);
+        // No shape renderer runs here, so these are the plain arcs; GradientGuideCanvasTests covers the tool's.
+        List<(bool IsOutline, float ScreenWidth)> widths = new List<(bool, float)>();
+        foreach (IRenderableIpso arc in _context.OverlayLayer.Renderables.OfType<IRenderableIpso>()
+            .Where(item => item is IArcRenderable && ((IVisible)item).Visible))
+        {
+            arc.PreRender();
+            // An arc's anti-aliased fringe is inside its stroke.
+            widths.Add((arc.Z == GradientGuideVisual.OutlineZ, ((IArcRenderable)arc).StrokeWidth * zoom));
+        }
         widths.ShouldNotBeEmpty();
         foreach ((bool isOutline, float screenWidth) in widths)
         {
