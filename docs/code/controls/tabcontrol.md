@@ -78,7 +78,7 @@ tabControl.SelectionChanged += (_, args) =>
 };
 ```
 
-`SelectionChangedByUi` is raised only when the user changes the tab by pushing it, with the keyboard, or with the gamepad. Setting `SelectedIndex` or `SelectedObject` in code does not raise it. It is raised right after `SelectionChanged`, with the same arguments.
+`SelectionChangedByUi` is raised only when the user changes the tab by pressing or tapping it, with the keyboard, or with the gamepad. Setting `SelectedIndex` or `SelectedObject` in code does not raise it. It is raised right after `SelectionChanged`, with the same arguments.
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.

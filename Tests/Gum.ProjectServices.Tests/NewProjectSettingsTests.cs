@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Shouldly;
+using ToolsUtilities;
 
 namespace Gum.ProjectServices.Tests;
 
@@ -44,5 +45,37 @@ public class NewProjectSettingsTests : NewProjectServiceTestBase
             project.TextureFilter.ShouldBe(expected.TextureFilter);
             project.RestrictToUnitValues.ShouldBe(expected.RestrictToUnitValues);
         }
+    }
+    /// <summary>The settings and the missing demo screen go into the project in one load (#9992).</summary>
+    [Fact]
+    public async Task NewProject_WithoutTheDemoScreen_LoadsTheWrittenProjectOnce()
+    {
+        NewProjectRequest request = new NewProjectRequest
+        {
+            Path = Path.Combine(_folder, "Game"),
+            Template = "forms",
+            IncludeDemoScreen = false
+        };
+        int loads = 0;
+        FileManager.CustomGetStreamFromFile = fileName =>
+        {
+            if (fileName.EndsWith("Game." + GumProjectSave.ProjectJsonExtension, StringComparison.Ordinal))
+            {
+                loads++;
+            }
+            // Not found here, so the file is read from disk.
+            return null!;
+        };
+        try
+        {
+            NewProjectResult result = await Run(request);
+            result.Files.Success.ShouldBeTrue(result.Files.ErrorMessage);
+        }
+        finally
+        {
+            FileManager.CustomGetStreamFromFile = null;
+        }
+
+        loads.ShouldBe(1);
     }
 }

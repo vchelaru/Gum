@@ -716,6 +716,9 @@ public class ListBox : ItemsControl, IInputReceiver
         get; set;
     }
 
+    private protected override bool IsDragUsedByContent =>
+        DragDropReorderMode != DragDropReorderMode.NoReorder || base.IsDragUsedByContent;
+
     public override bool IsEnabled
     {
         get =>base.IsEnabled;

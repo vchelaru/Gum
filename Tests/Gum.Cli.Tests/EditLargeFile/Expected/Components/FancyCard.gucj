@@ -1,0 +1,59 @@
+{
+  "Name": "FancyCard",
+  "BaseType": "Card",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Badge.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 63
+        },
+        {
+          "Name": "Badge.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 65
+        },
+        {
+          "Name": "State",
+          "Type": "State",
+          "Category": "States and Visibility",
+          "ValueAsString": "Default"
+        }
+      ],
+      "VariableLists": [
+        {
+          "Name": "Badge.VariableReferences",
+          "Type": "string",
+          "StringValues": [
+            "X = Bg.Width",
+            "Y = Title.Y * 2"
+          ]
+        }
+      ]
+    }
+  ],
+  "Categories": [],
+  "Instances": [
+    {
+      "Name": "Badge",
+      "BaseType": "Text"
+    },
+    {
+      "Name": "Bg",
+      "BaseType": "Rectangle",
+      "DefinedByBase": true
+    },
+    {
+      "Name": "Title",
+      "BaseType": "Text",
+      "DefinedByBase": true
+    }
+  ],
+  "Events": [],
+  "Behaviors": [],
+  "VariablesHiddenFromInstances": []
+}

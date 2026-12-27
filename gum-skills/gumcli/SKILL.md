@@ -74,6 +74,16 @@ of deleted or renamed elements.
 
   A Text uses `Color` on the left. `lines` replaces all the lines the instance has
   in that state. Give each state of the category its own line.
+- **For several color schemes, use `colorSets`** next to `operations`. It adds the
+  colors to `Styles` and links them for you:
+
+  ```json
+  "colorSets": { "Dark":  { "accent": "#3FA7D6", "text": "#FFFFFF" },
+                 "White": { "accent": "#C2410C", "text": "#222222" } }
+  ```
+
+  Write `"FillColor": "@accent"` in a component's default state. Each instance of the
+  component picks a set with `"ColorSetState": "White"`, or shows the first one.
 - **For your own control, `addBehavior` creates the states.** `ButtonBehavior` adds
   `ButtonCategory`, where `Highlighted` is hover and `Pushed` is pressed.
   `gumcli describe MyProject.gumj SliderBehavior` lists the instances and states a
@@ -82,6 +92,14 @@ of deleted or renamed elements.
   A single channel, such as `FillRed`, takes 0 to 255.
 - **Change numbers from their current value.** In `setVariables`, `add` makes something
   20 wider, for example, and `multiply` scales it, such as `1.2` for 20% wider.
+- **Nest instances with `children`** in `addInstance`, which is shorter than one operation
+  for each. A child takes the same fields, without `op`, `element` and `parent`:
+
+  ```json
+  { "op": "addInstance", "element": "Menu", "name": "Panel", "type": "Container", "children": [
+    { "name": "Title", "type": "Text", "values": { "Text": "Paused" } } ] }
+  ```
+
 - **Make children follow their parent's size**, with `dock` or `RelativeToParent`,
   so a later size change is one edit.
 - **For an icon that grows with its parent, make your own copy of `Elements/Icon`.**

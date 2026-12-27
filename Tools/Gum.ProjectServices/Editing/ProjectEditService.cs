@@ -82,6 +82,8 @@ public enum EditFieldType
     Object,
     /// <summary>A JSON string, or an array of them.</summary>
     StringOrArray,
+    /// <summary>A JSON array of objects.</summary>
+    ObjectArray,
 }
 
 /// <summary>
@@ -101,6 +103,7 @@ public record EditField(string Name, EditFieldType Type)
         EditFieldType.Number => "number",
         EditFieldType.Object => "object",
         EditFieldType.StringOrArray => "string | string[]",
+        EditFieldType.ObjectArray => "object[]",
         _ => "any",
     };
 }
@@ -267,7 +270,7 @@ public partial class ProjectEditService : IProjectEditService
         {
             ["addScreen"] = new(Strings("name"), None, AddScreen),
             ["addComponent"] = new(Strings("name"), Strings("baseType"), AddComponent),
-            ["addInstance"] = new(Strings("element", "name", "type"), Fields(Str("parent"), Values, Anchor, Dock, Margin), DerivingMovedInstances(AddInstance)),
+            ["addInstance"] = new(Strings("element", "name", "type"), Fields(Str("parent"), Values, Anchor, Dock, Margin, Children), DerivingMovedInstances(AddInstance)),
             ["addVariable"] = new(Strings("element", "name", "type"), Fields(new EditField("value", EditFieldType.Any)), AddVariable),
             ["setVariable"] = new(Fields(Str("element"), Str("name"), new EditField("value", EditFieldType.Any)),
                 Fields(Str("state"), Str("category"), AllowHidden), SetVariable, StandardElements: true),
@@ -339,7 +342,9 @@ public partial class ProjectEditService : IProjectEditService
         _valueNotes.Clear();
         _setsOversampling = false;
         _namedElements.Clear();
-        List<(string Op, JsonElement Operation)> operations;
+        _colorSets.Clear();
+        _colorUses.Clear();
+        List<(string Path, string Op, JsonElement Operation)> operations;
         JsonDocument document;
         try
         {
@@ -352,7 +357,7 @@ public partial class ProjectEditService : IProjectEditService
 
         using (document)
         {
-            if (ReadOperations(document.RootElement, out operations) is { } fileError)
+            if ((ReadOperations(document.RootElement, out operations) ?? ReadColorSets(document.RootElement)) is { } fileError)
             {
                 return Fail(ProjectEditFailure.InvalidFile, fileError);
             }
@@ -363,6 +368,15 @@ public partial class ProjectEditService : IProjectEditService
                 return Fail(ProjectEditFailure.OperationFailed, whyNot);
             }
 
+            try
+            {
+                AddColorsToStyles(project);
+            }
+            catch (EditException ex)
+            {
+                return Fail(ProjectEditFailure.OperationFailed, $"{ColorSetsField}: {ex.Message}");
+            }
+
             for (int i = 0; i < operations.Count; i++)
             {
                 try
@@ -370,11 +384,12 @@ public partial class ProjectEditService : IProjectEditService
                     OperationSpec spec = _operations[operations[i].Op];
                     RefuseStandardElement(project, operations[i].Op, spec, operations[i].Operation);
                     ApplyAndCompleteCategories(project, spec, operations[i].Operation);
+                    LinkUsedColors(project);
                     AddNamedElements(project, operations[i].Op, operations[i].Operation);
                 }
                 catch (EditException ex)
                 {
-                    return Fail(ProjectEditFailure.OperationFailed, $"{Describe(i, operations[i].Op, operations[i].Operation, ex.VariableName)}: {ex.Message}");
+                    return Fail(ProjectEditFailure.OperationFailed, $"{Describe(operations[i].Path, operations[i].Op, operations[i].Operation, ex.VariableName)}: {ex.Message}");
                 }
             }
         }
@@ -425,9 +440,9 @@ public partial class ProjectEditService : IProjectEditService
     private static ProjectEditResult Fail(ProjectEditFailure failure, string message) =>
         new ProjectEditResult { Failure = failure, Message = message };
 
-    private string? ReadOperations(JsonElement root, out List<(string Op, JsonElement Operation)> operations)
+    private string? ReadOperations(JsonElement root, out List<(string Path, string Op, JsonElement Operation)> operations)
     {
-        operations = new List<(string, JsonElement)>();
+        operations = new List<(string, string, JsonElement)>();
         if (root.ValueKind != JsonValueKind.Object)
         {
             return "The operations file must be a JSON object with \"version\" and \"operations\".";
@@ -435,7 +450,7 @@ public partial class ProjectEditService : IProjectEditService
 
         foreach (JsonProperty property in root.EnumerateObject())
         {
-            if (property.Name != "version" && property.Name != "operations")
+            if (property.Name is not ("version" or "operations" or ColorSetsField))
             {
                 return $"The operations file has an unknown field \"{property.Name}\".";
             }
@@ -459,22 +474,21 @@ public partial class ProjectEditService : IProjectEditService
         int index = 0;
         foreach (JsonElement operation in list.EnumerateArray())
         {
-            if (ValidateOperation(operation, out string op) is { } error)
+            if (ReadOperation($"operations[{index}]", operation, operations) is { } error)
             {
-                return $"{Describe(index, op, operation, variableName: null)}: {error}";
+                return error;
             }
-            operations.Add((op, operation.Clone()));
             index++;
         }
         return null;
     }
 
     // The operation with the names it edits: operations[3] (setVariables "Hud" "Play.Width").
-    private static string Describe(int index, string op, JsonElement operation, string? variableName)
+    private static string Describe(string path, string op, JsonElement operation, string? variableName)
     {
         if (op == "")
         {
-            return $"operations[{index}]";
+            return path;
         }
         string[] fields = variableName == null ? new[] { "element", "animation", "instance", "variable", "name" } : new[] { "element" };
         IEnumerable<string> names = fields
@@ -482,7 +496,7 @@ public partial class ProjectEditService : IProjectEditService
             .Append(variableName)
             .Where(name => name != null)
             .Select(name => $" \"{name}\"");
-        return $"operations[{index}] ({op}{string.Concat(names)})";
+        return $"{path} ({op}{string.Concat(names)})";
     }
 
     private string? ValidateOperation(JsonElement operation, out string op)
@@ -533,6 +547,11 @@ public partial class ProjectEditService : IProjectEditService
             if (field.Type == EditFieldType.StringOrArray && property.Value.ValueKind != JsonValueKind.String && !IsStringArray(property.Value))
             {
                 return $"{op}'s \"{property.Name}\" must be a string or an array of strings.";
+            }
+            if (field.Type == EditFieldType.ObjectArray
+                && (property.Value.ValueKind != JsonValueKind.Array || property.Value.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.Object)))
+            {
+                return $"{op}'s \"{property.Name}\" must be an array of objects.";
             }
             if (field.Type == EditFieldType.Number && property.Value.ValueKind != JsonValueKind.Number)
             {
@@ -781,9 +800,12 @@ public partial class ProjectEditService : IProjectEditService
         VariableLocks locks = new VariableLocks(element, editedInstance, state);
         if ((isClear ? locks.FindForClear(editedName) : locks.Find(editedName)) is { } locked)
         {
-            throw new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
+            throw LockedVariable(requestedName, locked, isClear);
         }
     }
+
+    private static EditException LockedVariable(string requestedName, VariableLock locked, bool isClear = false) =>
+        new EditException($"\"{requestedName}\" can't be {(isClear ? "cleared" : "set")}: {locked.Describe()}");
 
     // The Variables tab shows every row but Locked read-only on such an instance.
     private static void RefuseLockedInstance(InstanceSave instance, string whatFails)

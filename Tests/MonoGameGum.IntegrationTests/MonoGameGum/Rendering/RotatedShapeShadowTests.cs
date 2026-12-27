@@ -11,7 +11,8 @@ namespace MonoGameGum.IntegrationTests.MonoGameGum.Rendering;
 
 /// <summary>
 /// Issue #9953: a rotated shape's drop shadow and its offset turn with the shape, as on Skia, so a shape
-/// turned 90 degrees draws the pixels of the unrotated one turned 90 degrees. Real GL, Apos.Shapes.
+/// turned 90 degrees draws the pixels of the unrotated one turned 90 degrees. Issue #9990: so do a circle's dashes.
+/// Real GL, Apos.Shapes.
 /// </summary>
 [Collection(SharedGame.CollectionName)]
 public class RotatedShapeShadowTests : BaseTestClass
@@ -24,7 +25,7 @@ public class RotatedShapeShadowTests : BaseTestClass
     // box that isn't square gets slightly different edges when it is turned, or moved by one pixel.
     private const int StretchedTolerance = 30;
 
-    public enum ShapeKind { Rectangle, RoundedRectangle, RectangleOutline, Circle, CircleOutline, Arc, WideArc, DashedRectangle, DashedArc }
+    public enum ShapeKind { Rectangle, RoundedRectangle, RectangleOutline, Circle, CircleOutline, Arc, WideArc, DashedRectangle, DashedArc, DashedCircle, DashedGradientCircle }
 
     [Theory]
     [InlineData(ShapeKind.Rectangle, 0f)]
@@ -43,6 +44,9 @@ public class RotatedShapeShadowTests : BaseTestClass
     [InlineData(ShapeKind.DashedRectangle, 6f)]
     [InlineData(ShapeKind.DashedArc, 0f)]
     [InlineData(ShapeKind.DashedArc, 6f)]
+    [InlineData(ShapeKind.DashedCircle, 0f)]
+    [InlineData(ShapeKind.DashedCircle, 6f)]
+    [InlineData(ShapeKind.DashedGradientCircle, 0f)]
     public void DropShadowOffset_OfAShapeTurned90Degrees_TurnsWithTheShape(ShapeKind kind, float blur)
     {
         ShouldDrawTheUnrotatedPixelsTurned(kind, blur, offsetX: 14);
@@ -91,7 +95,7 @@ public class RotatedShapeShadowTests : BaseTestClass
         ContainerRuntime root = new() { X = Pivot, Y = Pivot, Width = 0, Height = 0, Rotation = parentRotation };
         GraphicalUiElement shape = CreateShape(kind);
         shape.Rotation = rotation;
-        if (kind is ShapeKind.DashedRectangle or ShapeKind.DashedArc)
+        if (kind is ShapeKind.DashedRectangle or ShapeKind.DashedArc or ShapeKind.DashedCircle or ShapeKind.DashedGradientCircle)
         {
             // On the rectangle these end every dash near a pixel's edge. A dash that ends on a pixel's center
             // can round to the other side once turned.
@@ -131,6 +135,16 @@ public class RotatedShapeShadowTests : BaseTestClass
             return new ArcRuntime
             {
                 Width = kind == ShapeKind.WideArc ? 44 : 30, Height = 30, Color = green, Thickness = 6, StartAngle = 20, SweepAngle = 200,
+            };
+        }
+
+        if (kind is ShapeKind.DashedCircle or ShapeKind.DashedGradientCircle)
+        {
+            // At this size a quarter turn is not close to a whole number of dashes, so unturned dashes show.
+            return new CircleRuntime
+            {
+                Width = 44, Height = 44, IsFilled = false, StrokeColor = green, StrokeWidth = 6,
+                UseGradient = kind == ShapeKind.DashedGradientCircle, Color2 = XnaColor.Yellow, GradientX2 = 44,
             };
         }
 

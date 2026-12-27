@@ -187,6 +187,7 @@ public class DescribeCommandTests : BaseTestClass
         result.ExitCode.ShouldBe(0, result.StandardError);
         using JsonDocument document = JsonDocument.Parse(result.StandardOutput);
         document.RootElement.GetProperty("version").GetInt32().ShouldBe(1);
+        ReadFields(document.RootElement, "optional").ShouldBe(new[] { ("colorSets", "object") });
         JsonElement setVariable = document.RootElement.GetProperty("operations").EnumerateArray()
             .Single(item => item.GetProperty("op").GetString() == "setVariable");
         ReadFields(setVariable, "required").ShouldBe(new[] { ("element", "string"), ("name", "string"), ("value", "any") });
@@ -213,8 +214,8 @@ public class DescribeCommandTests : BaseTestClass
         CliTestHelper schema = CliTestHelper.Run("edit", "--schema", "--json");
         schema.ExitCode.ShouldBe(0, schema.StandardError);
         using JsonDocument document = JsonDocument.Parse(schema.StandardOutput);
-        Dictionary<string, object?> validValues = new() { ["string"] = "x", ["bool"] = true, ["any"] = null, ["string[]"] = new[] { "x" }, ["int"] = 0, ["number"] = 0, ["object"] = new { Width = 1 }, ["string | string[]"] = "x" };
-        Dictionary<string, object> wrongValues = new() { ["string"] = 5, ["bool"] = "true", ["string[]"] = new[] { 5 }, ["int"] = "0", ["number"] = "0", ["object"] = new[] { "x" }, ["string | string[]"] = new[] { 5 } };
+        Dictionary<string, object?> validValues = new() { ["string"] = "x", ["bool"] = true, ["any"] = null, ["string[]"] = new[] { "x" }, ["int"] = 0, ["number"] = 0, ["object"] = new { Width = 1 }, ["string | string[]"] = "x", ["object[]"] = new[] { new { name = "x" } } };
+        Dictionary<string, object> wrongValues = new() { ["string"] = 5, ["bool"] = "true", ["string[]"] = new[] { 5 }, ["int"] = "0", ["number"] = "0", ["object"] = new[] { "x" }, ["string | string[]"] = new[] { 5 }, ["object[]"] = new[] { "x" } };
         int checkedFields = 0;
 
         foreach (JsonElement operation in document.RootElement.GetProperty("operations").EnumerateArray())
@@ -252,6 +253,7 @@ public class DescribeCommandTests : BaseTestClass
         result.StandardOutput.ShouldContain("value: any");
         result.StandardOutput.ShouldContain("[state: string]");
         result.StandardOutput.ShouldContain("replace: bool");
+        result.StandardOutput.ShouldContain("[colorSets: object]");
     }
 
     [Fact]

@@ -17,6 +17,8 @@ A click occurs when the following happens:
 1. The user presses on the InteractiveGue (touch or mouse button not down last frame, is down this frame)
 2. The user releases on the same InteractiveGue (touch or mouse button was down last frame, is not down this frame)
 
+Dragging a finger inside a [ScrollViewer](../../controls/scrollviewer/README.md) whose content is larger than its view scrolls instead, so lifting it does not raise Click.
+
 {% hint style="info" %}
 Some UI elements should react immediately when pressed rather than waiting for the cursor to be released. For this type of behavior, see the Push event. For more information, see the [Push event page](push.md).
 {% endhint %}
