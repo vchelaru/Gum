@@ -20,7 +20,7 @@ namespace Gum.Renderables;
 /// <remarks>
 /// A sprite is a rectangle, so an arc made of one sprite per segment overlaps itself and shows darker
 /// spokes when translucent. This fills the band one screen pixel row at a time instead, and each pixel is
-/// covered once. The rows are recalculated only when something that moves them changes.
+/// covered once. Only the visible rows are calculated, and only when something that moves them changes.
 /// <see cref="IsEndRounded"/> is stored but has no effect; the ends are always cut straight.
 /// </remarks>
 public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedrawFingerprintRenderable
@@ -34,7 +34,7 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
     private readonly record struct RowSpan(int Row, int Left, int Right);
 
     private readonly record struct Geometry(float Left, float Top, float Width, float Height, float Rotation,
-        float StartAngle, float SweepAngle, float StrokeWidth, float Zoom);
+        float StartAngle, float SweepAngle, float StrokeWidth, float Zoom, int FirstVisibleRow, int EndVisibleRow);
 
     // In screen pixels, relative to the world origin.
     private List<RowSpan> _spans;
@@ -108,8 +108,10 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
 
         Renderer renderer = ((SystemManagers)managers).Renderer;
         float zoom = renderer.CurrentZoom;
-        Geometry geometry = new Geometry(this.GetAbsoluteLeft(), this.GetAbsoluteTop(), Width, Height,
-            this.GetAbsoluteRotation(), StartAngle, SweepAngle, StrokeWidth, zoom);
+        float absoluteTop = this.GetAbsoluteTop();
+        (int firstVisibleRow, int endVisibleRow) = GetVisibleRows(renderer, absoluteTop, zoom);
+        Geometry geometry = new Geometry(this.GetAbsoluteLeft(), absoluteTop, Width, Height,
+            this.GetAbsoluteRotation(), StartAngle, SweepAngle, StrokeWidth, zoom, firstVisibleRow, endVisibleRow);
         if (_spansGeometry != geometry)
         {
             UpdateSpans(geometry);
@@ -134,6 +136,24 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
         }
     }
 
+    /// <summary>
+    /// The rows of the arc's surroundings that can be seen. An arc that is fully visible gets the same rows
+    /// wherever the camera is, so moving the camera does not recalculate it.
+    /// </summary>
+    private (int First, int End) GetVisibleRows(Renderer renderer, float absoluteTop, float zoom)
+    {
+        // However the box is turned about its top left corner, it stays within its diagonal of it.
+        float reach = MathF.Sqrt(Width * Width + Height * Height);
+        float top = absoluteTop - reach;
+        float bottom = absoluteTop + reach;
+        if (renderer.TryGetVisibleWorldSpanY(out float visibleTop, out float visibleBottom))
+        {
+            top = Math.Clamp(visibleTop, top, bottom);
+            bottom = Math.Clamp(visibleBottom, top, bottom);
+        }
+        return ((int)MathF.Floor(top * zoom) - 1, (int)MathF.Ceiling(bottom * zoom) + 1);
+    }
+
     private void UpdateSpans(in Geometry geometry)
     {
         _spans.Clear();
@@ -147,8 +167,8 @@ public class DefaultArcRenderable : InvisibleRenderable, IArcRenderable, IRedraw
             bottom = MathF.Max(bottom, MathF.Max(_outerPoints[i].Y, _innerPoints[i].Y));
         }
 
-        int endRow = FirstPixelAtOrAfter(bottom);
-        for (int row = FirstPixelAtOrAfter(top); row < endRow; row++)
+        int endRow = Math.Min(FirstPixelAtOrAfter(bottom), geometry.EndVisibleRow);
+        for (int row = Math.Max(FirstPixelAtOrAfter(top), geometry.FirstVisibleRow); row < endRow; row++)
         {
             int rowStart = _spans.Count;
             for (int i = 0; i < segmentCount; i++)
