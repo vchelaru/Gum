@@ -174,6 +174,12 @@ public partial class ProjectEditService
         {
             throw new EditException($"the category \"{ColorSetCategory}\" comes from \"{owner.Name}\", so \"{text}\" cannot be set in \"{element.Name}\".");
         }
+        if (ObjectFinder.Self.GetElementsInheritingFrom(element)
+            .FirstOrDefault(item => item.Categories.Any(category => category.Name == ColorSetCategory)) is { } derived)
+        {
+            throw new EditException($"\"{derived.Name}\" derives from \"{element.Name}\" and has its own category \"{ColorSetCategory}\", "
+                + $"so \"{text}\" cannot be set in \"{element.Name}\".");
+        }
         List<string> setNames = _colorSets.Select(set => set.Name).ToList();
         if (element.Categories.FirstOrDefault(item => item.Name == ColorSetCategory) is { } category
             && !category.States.Select(item => item.Name).SequenceEqual(setNames))

@@ -152,6 +152,46 @@ public class EditColorSetsTests : BaseTestClass, IClassFixture<PreparedProjectFi
     public void AColorNameThatCannotBeUsed_IsRefused(string operations, string expectedMessage) =>
         ShouldFail(CreateProject("Project"), Sets, operations, exitCode: 1, expectedMessage);
 
+    // An instance of Fancy that picks White would show the White of Fancy's own category only, not that of Card's parts.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AColorNameInABaseWhoseDerivedComponentHasTheSets_IsRefused(bool inOneFile)
+    {
+        const string derived = """
+            { "op": "addComponent", "name": "Fancy", "baseType": "Card" },
+            { "op": "addInstance", "element": "Fancy", "name": "Bar", "type": "Rectangle", "values": { "FillColor": "@accent" } }
+            """;
+        const string inBase = """{ "op": "setVariable", "element": "Card", "name": "Panel.FillColor", "value": "@accent" }""";
+        string projectPath = CreateProject("Project");
+        if (!inOneFile)
+        {
+            Edit(projectPath, Sets, derived);
+        }
+
+        ShouldFail(projectPath, Sets, inOneFile ? $"{derived}, {inBase}" : inBase, exitCode: 1,
+            $"operations[{(inOneFile ? 2 : 0)}] (setVariable \"Card\" \"Panel.FillColor\"): "
+                + "\"Fancy\" derives from \"Card\" and has its own category \"ColorSet\", so \"@accent\" cannot be set in \"Card\".");
+    }
+
+    [Fact]
+    public void AColorName_WorksInMoveInstanceToElement()
+    {
+        string projectPath = CreateProject("Project");
+
+        Edit(projectPath, Sets, """
+            { "op": "addComponent", "name": "Source" },
+            { "op": "addInstance", "element": "Source", "name": "Moved", "type": "Rectangle" },
+            { "op": "moveInstanceToElement", "element": "Source", "instance": "Moved", "toElement": "Card", "values": { "FillColor": "@accent" } }
+            """);
+
+        string card = ReadCard(projectPath);
+        card.ShouldContain("Moved.VariableReferences");
+        card.ShouldContain("FillColor = Components/Styles.DarkAccent.FillColor");
+        card.ShouldContain("FillColor = Components/Styles.WhiteAccent.FillColor");
+        File.ReadAllText(Path.Combine(Path.GetDirectoryName(projectPath)!, "Components", "Source.gucx")).ShouldNotContain("ColorSet");
+    }
+
     [Theory]
     [InlineData("""{ "Dark": { "accent": "#111111", "text": "#FFFFFF" }, "White": { "accent": "#222222" } }""", "the set \"White\" has no color \"text\", which \"Dark\" has.")]
     [InlineData("""{ "Dark": { "accent": "#111111" }, "White": { "accent": "#222222", "text": "#000000" } }""", "the set \"Dark\" has no color \"text\", which \"White\" has.")]
