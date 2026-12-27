@@ -256,7 +256,7 @@ To get the old size back, right-click the variable on the scroll bar and select 
 
 A component that exposes a property of a Forms control inside it, such as the `Orientation` of a `ScrollBar`, now gets that property in its generated class. Before, generated code left it out, and with **Fully In Code** the values set for it were lost.
 
-If you wrote a property with the same name in the component's custom code file, delete it after generating code again.
+If you wrote a property with the same name in the component's custom code file, delete it after generating code again, or rename the exposed variable if your property does more than pass the value on.
 
 ### Typed Characters on FNA Need a Focused Text Control
 
