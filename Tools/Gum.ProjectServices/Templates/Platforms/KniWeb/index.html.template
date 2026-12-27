@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>{{ProjectName}}</title>
+    <base href="./" />
+    <style>
+        body { margin: 0; background: #000; color: #fff; font-family: sans-serif; }
+        #loading { position: fixed; top: 50%; width: 100%; text-align: center; }
+        #canvasHolder { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; }
+        #theCanvas { position: fixed; top: 0; left: 0; touch-action: none; }
+        #blazor-error-ui { display: none; position: fixed; bottom: 0; width: 100%; padding: 0.6em; background: lightyellow; color: #000; }
+    </style>
+</head>
+
+<body>
+    <div id="canvasHolder">
+        <canvas id="theCanvas"></canvas>
+    </div>
+
+    <!-- App.cs replaces this when the game starts. -->
+    <div id="app">
+        <div id="loading">Loading...</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred. <a href="">Reload</a>
+    </div>
+
+    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
+    <script>
+        // Set this to true when your web host does not send compressed files. It needs a published build.
+        const enableBrotliDecompression = false;
+
+        async function loadBrotli(uri, contentType) {
+            const { BrotliDecode } = await import('./decode.min.js');
+            const response = await fetch(uri + '.br', { cache: 'no-cache' });
+            if (!response.ok) {
+                throw new Error(response.statusText);
+            }
+            const decompressed = BrotliDecode(new Int8Array(await response.arrayBuffer()));
+            return new Response(decompressed, { headers: { 'content-type': contentType } });
+        }
+
+        Blazor.start({
+            loadBootResource: function (type, name, defaultUri, integrity) {
+                if (enableBrotliDecompression && type !== 'dotnetjs' && location.hostname !== 'localhost') {
+                    return loadBrotli(defaultUri, type === 'dotnetwasm' ? 'application/wasm' : 'application/octet-stream');
+                }
+            }
+        });
+    </script>
+
+    <script src="_content/nkast.Wasm.JSInterop/js/JSObject.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Window.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Document.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Navigator.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Gamepad.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Media.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.XHR/js/XHR.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Canvas/js/Canvas.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Canvas/js/CanvasGLContext.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Audio/js/Audio.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.XR/js/XR.10.0.3.js"></script>
+
+    <script>
+        function tickJS() {
+            window.theInstance.invokeMethod('TickDotNet');
+            window.requestAnimationFrame(tickJS);
+        }
+
+        window.initRenderJS = (instance) => {
+            window.theInstance = instance;
+
+            const canvas = document.getElementById('theCanvas');
+            const holder = document.getElementById('canvasHolder');
+            canvas.width = holder.clientWidth;
+            canvas.height = holder.clientHeight;
+            canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+            window.requestAnimationFrame(tickJS);
+        };
+
+        // Keep Space, the arrow keys and the mouse wheel from scrolling a page the game is embedded in, such as itch.io.
+        window.addEventListener('keydown', e => {
+            if ([' ', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+    </script>
+</body>
+
+</html>

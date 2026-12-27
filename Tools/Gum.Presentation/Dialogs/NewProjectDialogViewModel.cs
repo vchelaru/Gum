@@ -1082,8 +1082,9 @@ public class NewProjectDialogViewModel : DialogViewModel
         string name = EffectiveName;
         string path = NewProjectCommandLine.GetPath(EffectiveLocation, name, Extension, game);
 
+        NewProjectPlatforms.TryParse(PlatformName, out HostPlatform platform);
         GumProjectPath = game
-            ? Path.Combine(path, "Content", "GumProject", "GumProject" + Extension)
+            ? NewProjectDisplayPath.Normalize(Path.Combine(path, NewProjectLayout.GetGumProjectFile(platform, UseXmlFormat)))
             : path;
         bool generatesCode = game && GeneratesCode;
         bool chained = game && (AddsRecommendedPackages || generatesCode);
@@ -1344,7 +1345,7 @@ public class NewProjectDialogViewModel : DialogViewModel
 
         FolderTree = layout == null
             ? Array.Empty<NewProjectLayoutNode>()
-            : new[] { NewProjectLayoutNode.Build(layout, NewProjectDisplayPath.AsFolder(root), openDepth: game ? 3 : 1) };
+            : new[] { NewProjectLayoutNode.Build(layout, NewProjectDisplayPath.AsFolder(root), openDepth: layout.GumFolder.Length == 0 ? 1 : layout.GumFolder.Split('/').Length + 1) };
     }
 
     private void RefreshChecks()
@@ -1416,6 +1417,7 @@ public class NewProjectDialogViewModel : DialogViewModel
     {
         "monogame" => "MonoGame",
         "kni" => "KNI",
+        "kniweb" => "KNI (web)",
         KniSkiaPlatform => "KNI with Skia",
         "raylib" => "raylib",
         "stride" => "Stride (Windows only)",
