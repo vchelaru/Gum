@@ -20,7 +20,7 @@ There are two modes:
 | `path` | `GumProject` | Where to create the project. A name creates `<name>/<name>.gumj`; a path ending in `.gumj` or `.gumx` is used as is. With `--platform` it names the project folder instead. |
 | `--template`, `-t` | `forms` | `forms` (all Forms controls, behaviors and assets) or `empty` (standard elements only). |
 | `--theme` | none | With `forms`, start from a bundled theme such as `Meadow`. `list` prints the names and creates nothing. |
-| `--platform`, `-p` | none | `monogame`, `kni`, `kniskia` (KNI drawn by Skia), `raylib`, `stride` (Windows only), `silknet` or `brutal` (Windows, Linux and macOS, OpenGL 3.3). Creates a full game project (not just a Gum project) that references Gum through NuGet, with the Gum project inside it. Leave it out for just a Gum project. |
+| `--platform`, `-p` | none | `monogame`, `kni`, `kniweb` (KNI in a web browser), `kniskia` (KNI drawn by Skia), `raylib`, `stride` (Windows only), `silknet` or `brutal` (Windows, Linux and macOS, OpenGL 3.3). Creates a full game project (not just a Gum project) that references Gum through NuGet, with the Gum project inside it. Leave it out for just a Gum project. |
 | `--no-restore` | off | With `--platform`, skip the `dotnet restore` that runs after creation. |
 | `--source-linked` | off | With `--platform`, reference the platform's runtime project in the Gum checkout instead of the NuGet package. The checkout is the one this gumcli was built from, or the one the current folder is in. For testing local Gum changes. |
 
@@ -38,6 +38,7 @@ Game project and Gum project together:
 ```
 gumcli new MyGame --platform monogame     # MonoGame DesktopGL
 gumcli new MyGame -p kni                  # KNI DesktopGL
+gumcli new MyGame -p kniweb               # KNI in a web browser
 gumcli new MyGame -p kniskia              # KNI DesktopGL, Gum drawn by Skia
 gumcli new MyGame -p raylib               # raylib-cs
 gumcli new MyGame -p stride               # Stride 3D, Windows only
@@ -217,6 +218,10 @@ gumcli fonts path/to/MyProject.gumj
 ### `gumcli edit <project.gumj> <operations.json> [--json]`
 
 Applies a JSON file of operations (add screens, components, instances and states, set variables, rename, remove) through the same code the Gum tool runs, then saves. Nothing is saved if an operation fails or the edit adds an error. `setVariables` sets several variables on several instances at once. `gumcli edit --help` shows a complete operations file, and `gumcli edit --schema` prints every operation and its fields. See [edit](https://docs.flatredball.com/gum/cli/edit).
+
+### `gumcli mock <operations.json> [<element>] [--output <path>] [--keep <folder>] [--size <WxH>]... [--background <hex>]`
+
+Turns an operations file into a picture without a project. `--keep` saves the project it made in a new or empty folder. See [mock](https://docs.flatredball.com/gum/cli/mock).
 
 ### `gumcli describe <project.gumj> [<element>] [--instance <name>] [--state <category/state>] [--short] [--json]`
 

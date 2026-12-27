@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.CommandLine;
 using System.IO;
+using System.Linq;
 using Gum.ProjectServices.MonoGame;
 using Gum.ProjectServices.Raylib;
 using Gum.ProjectServices.Screenshot;
@@ -32,6 +33,23 @@ internal static class RenderOptions
         AllowMultipleArgumentsPerToken = false,
     };
 
+    public static Option<int?> CreateWidthOption() => new Option<int?>(
+        "--width",
+        "Width of the output image in pixels. Defaults to the project canvas width.");
+
+    public static Option<int?> CreateHeightOption() => new Option<int?>(
+        "--height",
+        "Height of the output image in pixels. Defaults to the project canvas height.");
+
+    public static Option<string[]> CreateImageSizeOption() => CreateSizeOption(
+        "Size of the output image as WIDTHxHEIGHT, such as 1280x720, instead of --width and --height. Repeat it for one "
+            + "image per size, each with the size in its file name (Hud_1280x720.png).");
+
+    public static Option<string?> CreateBackgroundOption() => new Option<string?>(
+        "--background",
+        "Background color to clear to before rendering, as 6-digit (RRGGBB) or 8-digit "
+            + "(RRGGBBAA) hex, with or without a leading '#'. Defaults to fully transparent.");
+
     public static Option<string[]> CreateSizeOption(string description) => new Option<string[]>("--size", description)
     {
         AllowMultipleArgumentsPerToken = false,
@@ -50,13 +68,16 @@ internal static class RenderOptions
         return true;
     }
 
+    /// <summary>The service <c>screenshot</c> uses without <c>--backend</c>.</summary>
+    public static IScreenshotService CreateDefaultService() => new MonoGameScreenshotService();
+
     /// <summary>The service for a <c>--backend</c> value, or null after printing why there is none.</summary>
     public static IScreenshotService? CreateService(string backend)
     {
         switch (backend.ToLowerInvariant())
         {
             case MonoGameBackend:
-                return new MonoGameScreenshotService();
+                return CreateDefaultService();
             case RaylibBackend:
                 return new RaylibScreenshotService();
             case SkiaBackend:
@@ -82,6 +103,59 @@ internal static class RenderOptions
             overrides.Add(variableOverride!);
         }
         return overrides;
+    }
+
+    /// <summary>
+    /// The sizes to render, empty for the one <paramref name="width"/> and <paramref name="height"/> give, or null after
+    /// printing why the options do not go together.
+    /// </summary>
+    public static List<(int Width, int Height)>? ParseImageSizes(string[] sizeTexts, int? width, int? height)
+    {
+        List<(int Width, int Height)>? sizes = ParseSizes(sizeTexts);
+        if (sizes?.Count > 0 && (width != null || height != null))
+        {
+            Console.Error.WriteLine("error: --size cannot be combined with --width or --height.");
+            return null;
+        }
+        return sizes;
+    }
+
+    /// <summary>False, after printing it, when a <c>--background</c> value is not a color.</summary>
+    public static bool TryParseBackground(string? background, out ScreenshotColor? color)
+    {
+        color = null;
+        if (background == null)
+        {
+            return true;
+        }
+        if (!ScreenshotColor.TryParse(background, out ScreenshotColor parsedColor))
+        {
+            Console.Error.WriteLine(
+                $"error: Invalid --background value '{background}'. Expected 6-digit (RRGGBB) or "
+                    + "8-digit (RRGGBBAA) hex, with or without a leading '#'.");
+            return false;
+        }
+        color = parsedColor;
+        return true;
+    }
+
+    /// <summary>
+    /// One request per size, each with the size in its file name when there are several, or one for
+    /// <paramref name="width"/> and <paramref name="height"/> when <paramref name="sizes"/> is empty.
+    /// </summary>
+    public static IEnumerable<ScreenshotRequest> CreateRequests(IReadOnlyList<(int Width, int Height)> sizes, int? width, int? height,
+        string outputPath, Func<int?, int?, string, ScreenshotRequest> createRequest) =>
+        sizes.Count == 0
+            ? new[] { createRequest(width, height, outputPath) }
+            : sizes.Select(size => createRequest(size.Width, size.Height,
+                sizes.Count == 1 ? outputPath : AddSizeToName(outputPath, size.Width, size.Height)));
+
+    // Hud.png becomes Hud_1280x720.png, and a folder of frames becomes frames_1280x720.
+    private static string AddSizeToName(string outputPath, int width, int height)
+    {
+        string path = Path.TrimEndingDirectorySeparator(outputPath);
+        string extension = Path.GetExtension(path);
+        return $"{path.Substring(0, path.Length - extension.Length)}_{width}x{height}{extension}";
     }
 
     /// <summary>The <c>--size</c> values, or null after printing which one is not a size.</summary>
@@ -115,8 +189,9 @@ internal static class RenderOptions
     /// <summary>
     /// Runs <paramref name="requests"/> in order up to the first one that fails, passing each result to
     /// <paramref name="onResult"/>, and ends with one hint when fonts were missing and one for a picture's note. Returns the exit code.
+    /// <paramref name="projectWithoutFonts"/> is the project to run <c>gumcli fonts</c> on, or null when its fonts were just generated.
     /// </summary>
-    public static int Run(IScreenshotService service, IEnumerable<ScreenshotRequest> requests, string projectPath, bool hasOverrides,
+    public static int Run(IScreenshotService service, IEnumerable<ScreenshotRequest> requests, string? projectWithoutFonts, bool hasOverrides,
         Action<ScreenshotResult> onResult)
     {
         // MonoGame/KNI/FNA and raylib each compile their own copy of the runtime's property-assignment
@@ -149,7 +224,7 @@ internal static class RenderOptions
 
         if (missingFonts.Files.Count > 0)
         {
-            Console.Error.WriteLine(MissingFontHint.BuildHint(missingFonts.Files, projectPath, hasOverrides));
+            Console.Error.WriteLine(MissingFontHint.BuildHint(missingFonts.Files, projectWithoutFonts, hasOverrides));
         }
         if (note != null)
         {

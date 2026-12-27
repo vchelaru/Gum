@@ -51,4 +51,13 @@ public class StandardDefaultStateDispatchTests : RegistrationIsolatedTest
 
         reflected.ShouldBeEmpty($"{standardName} ({reflected.Count}): {string.Join(", ", reflected)}");
     }
+
+    // #9977: a project's Arc without an initialized shape renderer.
+    [Fact]
+    public void ApplyState_ArcDefaultStateOnThePlainArc_NeverUsesReflection()
+    {
+        ShapeRenderer.Self.SetIsInitializedForTesting(false);
+
+        ApplyState_StandardDefaultStateOnStockRuntime_NeverUsesReflection("Arc", () => new ArcRuntime());
+    }
 }

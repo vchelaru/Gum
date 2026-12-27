@@ -148,6 +148,11 @@ public class Expander : FrameworkElement
 
     private void HandleHeaderClick(object? sender, EventArgs args)
     {
+        // Lifting the finger after scrolling the Expander's container is not a tap on the header (#9995).
+        if (MainCursor.LastInputDevice == InputDevice.TouchScreen && !MainCursor.PrimaryClickNoSlide)
+        {
+            return;
+        }
         IsExpanded = !IsExpanded;
     }
 

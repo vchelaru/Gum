@@ -1,4 +1,5 @@
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -10,8 +11,8 @@ using Cursor = Gum.Input.Cursor;
 namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
-/// A finger that drags and lifts over a list or menu item picks nothing, while a tap does (#9980). The
-/// mouse picks on the press, so moving before the release changes nothing.
+/// A finger that drags and lifts over a control that acts on the release does nothing, while a tap does
+/// (#9980, #9995). The mouse picks list and menu items on the press, so moving before the release changes nothing.
 /// </summary>
 public class ItemTouchDragTests : BaseTestClass
 {
@@ -90,6 +91,129 @@ public class ItemTouchDragTests : BaseTestClass
         item.IsSelected.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(0)]
+    // Inside Cursor.TouchDragThreshold.
+    [InlineData(-10)]
+    public void ComboBoxRow_Tap_ShouldSelectAndClose(int distance)
+    {
+        ComboBox comboBox = CreateOpenComboBox();
+        ListBoxItem row = comboBox.ListBox.ListBoxItems[2];
+
+        TouchAndMoveVertically(PopupRoot, row, distance);
+
+        comboBox.SelectedIndex.ShouldBe(2);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ComboBoxRow_TouchDrag_ShouldScrollAndStayOpen_UntilARowIsTapped()
+    {
+        ComboBox comboBox = CreateOpenComboBox();
+        ListBoxItem row = comboBox.ListBox.ListBoxItems[2];
+
+        TouchAndMoveVertically(PopupRoot, row, -DragDistance);
+
+        comboBox.ListBox.VerticalScrollBarValue.ShouldBeGreaterThan(0);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        comboBox.SelectedIndex.ShouldBe(-1);
+
+        TouchAndMoveVertically(PopupRoot, comboBox.ListBox.ListBoxItems[4], 0);
+
+        comboBox.SelectedIndex.ShouldBe(4);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ComboBoxRow_TouchDragOffTheList_ShouldStayOpen_UntilATapOutside()
+    {
+        ComboBox comboBox = CreateOpenComboBox();
+        (int x, int y) = GetStart(comboBox.ListBox.ListBoxItems[2]);
+        int outsideX = (int)comboBox.ListBox.Visual.AbsoluteRight + DragDistance;
+
+        Frame(PopupRoot, x, y, isTouch: true, isDown: true);
+        Frame(PopupRoot, outsideX, y, isTouch: true, isDown: true);
+        Frame(PopupRoot, outsideX, y, isTouch: true, isDown: false);
+
+        _cursor.PrimaryClick.ShouldBeTrue();
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        comboBox.SelectedIndex.ShouldBe(-1);
+
+        Frame(PopupRoot, outsideX, y, isTouch: true, isDown: true);
+
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ComboBoxRow_MousePressThatMoves_ShouldSelectOnThePressAndCloseOnTheRelease()
+    {
+        ComboBox comboBox = CreateOpenComboBox();
+        ListBoxItem row = comboBox.ListBox.ListBoxItems[2];
+
+        MousePress(PopupRoot, row);
+        comboBox.SelectedIndex.ShouldBe(2);
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        MouseMoveAndRelease(PopupRoot, row);
+
+        comboBox.SelectedIndex.ShouldBe(2);
+        comboBox.IsDropDownOpen.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(DragDistance, false)]
+    public void ExpanderHeader_Touch_ShouldToggleOnlyWhenNotDragged(int distance, bool expected)
+    {
+        Expander expander = CreateExpander();
+
+        (int x, int y) = GetStart(expander);
+        Frame(expander.Visual, x, y, isTouch: true, isDown: true);
+        Frame(expander.Visual, x + distance, y, isTouch: true, isDown: true);
+        Frame(expander.Visual, x + distance, y, isTouch: true, isDown: false);
+
+        _cursor.PrimaryClick.ShouldBeTrue();
+        expander.IsExpanded.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ExpanderHeader_MousePressThatMoves_ShouldToggleOnTheRelease()
+    {
+        Expander expander = CreateExpander();
+
+        (int x, int y) = GetStart(expander);
+        Frame(expander.Visual, x, y, isTouch: false, isDown: false);
+        Frame(expander.Visual, x, y, isTouch: false, isDown: true);
+        Frame(expander.Visual, x + DragDistance, y, isTouch: false, isDown: true);
+        expander.IsExpanded.ShouldBeFalse();
+        Frame(expander.Visual, x + DragDistance, y, isTouch: false, isDown: false);
+
+        expander.IsExpanded.ShouldBeTrue();
+    }
+
+    private static Expander CreateExpander()
+    {
+        ContainerRuntime visual = new ContainerRuntime { Width = 200, Height = 40 };
+        visual.AddChild(new ContainerRuntime { Name = "HeaderContainer", Width = 200, Height = 40 });
+        Expander expander = new Expander(visual);
+        expander.AddToRoot();
+        return expander;
+    }
+
+    private static InteractiveGue PopupRoot => Gum.GumService.Default.PopupRoot;
+
+    private static ComboBox CreateOpenComboBox()
+    {
+        ComboBox comboBox = new ComboBox();
+        comboBox.Width = 200;
+        comboBox.AddToRoot();
+        for (int i = 0; i < 40; i++)
+        {
+            comboBox.Items.Add("Item " + i);
+        }
+        comboBox.IsDropDownOpen = true;
+        return comboBox;
+    }
+
     private static ListBox CreateListBox()
     {
         ListBox listBox = new ListBox();
@@ -118,6 +242,17 @@ public class ItemTouchDragTests : BaseTestClass
         _cursor.VisualOver.ShouldBe(item.Visual);
         Frame(root, x + distance, y, isTouch: true, isDown: false);
         _cursor.PrimaryClick.ShouldBeTrue();
+    }
+
+    private void TouchAndMoveVertically(InteractiveGue root, FrameworkElement item, int distance)
+    {
+        (int x, int y) = GetStart(item);
+        Frame(root, x, y, isTouch: true, isDown: true);
+        Frame(root, x, y + distance, isTouch: true, isDown: true);
+        Frame(root, x, y + distance, isTouch: true, isDown: false);
+        _cursor.PrimaryClick.ShouldBeTrue();
+        // The list moved with the finger, so it lifts over the same item.
+        _cursor.VisualOver.ShouldBe(item.Visual);
     }
 
     private void MousePress(InteractiveGue root, FrameworkElement item)

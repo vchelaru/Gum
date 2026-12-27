@@ -52,4 +52,4 @@ Invoke-Checked 'theme projects, KNI Skia' { pwsh -NoProfile $themes -Cli $Cli -P
 # Every `gumcli new --platform` host, as a user gets it (Standard theme, default code settings), so a platform
 # template that does not compile fails the PR that broke it (#8136). Source-linked: main's templates target this
 # checkout's runtimes, not the last release on NuGet.
-Invoke-Checked 'platform projects' { pwsh -NoProfile $themes -Cli $Cli -Theme Standard -Platform 'monogame,kni,kniskia,raylib,stride,silknet,brutal' -DefaultCodegenSettings }
+Invoke-Checked 'platform projects' { pwsh -NoProfile $themes -Cli $Cli -Theme Standard -Platform 'monogame,kni,kniweb,kniskia,raylib,stride,silknet,brutal' -DefaultCodegenSettings }

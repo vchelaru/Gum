@@ -391,6 +391,23 @@ public class NewCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void New_WithKniWebPlatform_ShouldProduceABrowserProjectThatCodegenAcceptsAndChecksClean()
+    {
+        string projectDir = Path.Combine(TempDirectory, "MyGame");
+
+        CliTestHelper result = CliTestHelper.Run("new", projectDir, "-p", "kniweb", "--no-restore", "--demo");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        string gumjPath = Path.Combine(projectDir, "wwwroot", "Content", "GumProject", "GumProject.gumj");
+        result.StandardOutput.ShouldContain(gumjPath);
+        CliTestHelper checkResult = CliTestHelper.Run("check", gumjPath);
+        CliTestHelper codegenResult = CliTestHelper.Run("codegen", gumjPath);
+        checkResult.ExitCode.ShouldBe(0, checkResult.StandardOutput + checkResult.StandardError);
+        codegenResult.ExitCode.ShouldBe(0, codegenResult.StandardOutput + codegenResult.StandardError);
+        File.Exists(Path.Combine(projectDir, "Screens", "DemoScreenGum.Generated.cs")).ShouldBeTrue();
+    }
+
+    [Fact]
     public void New_WithStridePlatform_ShouldCreateHostProjectWithoutGameClass()
     {
         string projectDir = Path.Combine(TempDirectory, "MyGame");
@@ -638,7 +655,7 @@ public class NewCommandTests : BaseTestClass
 
         result.ExitCode.ShouldBe(2);
         result.StandardError.Trim().ShouldEndWith(
-            "Unknown platform 'nope'. Valid values are: monogame, kni, kniskia, raylib, stride, silknet, brutal.");
+            "Unknown platform 'nope'. Valid values are: monogame, kni, kniweb, kniskia, raylib, stride, silknet, brutal.");
     }
 
     [Fact]

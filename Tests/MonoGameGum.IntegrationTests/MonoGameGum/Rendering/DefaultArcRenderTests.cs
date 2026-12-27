@@ -306,7 +306,7 @@ public class DefaultArcRenderTests : BaseTestClass
     private static XnaColor[] RenderPlain(ArcCase arc, XnaColor color)
     {
         using ShapeGameLease game = new ShapeGameLease();
-        DefaultArcRenderable renderable = RenderableRegistry.Create<IArcRenderable>().ShouldBeOfType<DefaultArcRenderable>();
+        DefaultArcRenderable renderable = new DefaultArcRenderable();
         renderable.Color = color;
         return CaptureCase(game.GraphicsDevice, renderable, arc);
     }

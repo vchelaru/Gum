@@ -65,7 +65,7 @@ public class HostPlatformInfoDriftTests
     public void EveryHostPlatform_HasARuntimeEntry()
     {
         List<string> problems = Enum.GetValues<HostPlatform>()
-            .Where(platform => HostPlatformInfo.All.Count(info => info.Platform == platform) != 1)
+            .Where(platform => HostPlatformInfo.All.Count(info => info.IsUsedBy(platform)) != 1)
             .Select(platform => $"give HostPlatform.{platform} exactly one entry in HostPlatformInfo.All")
             .ToList();
 
