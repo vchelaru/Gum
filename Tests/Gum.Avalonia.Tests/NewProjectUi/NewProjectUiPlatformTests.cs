@@ -11,13 +11,13 @@ namespace Gum.Avalonia.Tests.NewProjectUi;
 
 /// <summary>
 /// The platform drop-down of the New Project dialog, driven with the arrow keys in the head's own window: what each of
-/// the six platforms shows, forces and enables, and that a create writes that platform's files.
+/// the platforms shows, forces and enables, and that a create writes that platform's files.
 /// </summary>
 [Trait("Category", "NewProjectUi")]
 public class NewProjectUiPlatformTests
 {
     public static IEnumerable<object[]> Platforms() =>
-        new[] { "monogame", "kni", "kniskia", "raylib", "stride", "silknet" }.Select(name => new object[] { name });
+        new[] { "monogame", "kni", "kniweb", "kniskia", "raylib", "stride", "silknet" }.Select(name => new object[] { name });
 
     private static string? ExpectedNote(string platform) => platform switch
     {
@@ -36,13 +36,13 @@ public class NewProjectUiPlatformTests
     }
 
     [AvaloniaFact]
-    public void PlatformDropDown_ListsTheSevenPlatformsInOrder_AndStartsOnMonoGame()
+    public void PlatformDropDown_ListsEveryPlatformInOrder_AndStartsOnMonoGame()
     {
         using NewProjectUiFixture fixture = new NewProjectUiFixture();
         fixture.Dialog.SetChecked(NewProjectUiText.CreateCodeProject, true);
 
-        fixture.Dialog.PlatformBox.ItemCount.ShouldBe(7);
-        fixture.ViewModel.Platforms.Select(option => option.Name).ShouldBe(new[] { "monogame", "kni", "kniskia", "raylib", "stride", "silknet", "brutal" });
+        fixture.Dialog.PlatformBox.ItemCount.ShouldBe(8);
+        fixture.ViewModel.Platforms.Select(option => option.Name).ShouldBe(new[] { "monogame", "kni", "kniweb", "kniskia", "raylib", "stride", "silknet", "brutal" });
         fixture.Dialog.PlatformBox.SelectedValue.ShouldBe("monogame");
         fixture.Dialog.PlatformBox.IsEffectivelyVisible.ShouldBeTrue();
     }
@@ -98,8 +98,9 @@ public class NewProjectUiPlatformTests
         fixture.ViewModel.IsCodeProjectCreated.ShouldBeTrue();
         File.Exists(csproj).ShouldBeTrue();
         File.Exists(Path.Combine(gameFolder, "Program.cs")).ShouldBeTrue();
-        File.Exists(Path.Combine(gameFolder, "Game1.cs")).ShouldBe(platform is "monogame" or "kni" or "kniskia");
-        Path.GetFullPath(fixture.ViewModel.CreatedGumProjectPath!).ShouldBe(Path.Combine(gameFolder, "Content", "GumProject", "GumProject.gumj"));
+        File.Exists(Path.Combine(gameFolder, "Game1.cs")).ShouldBe(platform is "monogame" or "kni" or "kniweb" or "kniskia");
+        string gumProjectFile = (platform == "kniweb" ? "wwwroot/" : "") + "Content/GumProject/GumProject.gumj";
+        Path.GetFullPath(fixture.ViewModel.CreatedGumProjectPath!).ShouldBe(Path.GetFullPath(Path.Combine(gameFolder, gumProjectFile)));
         File.Exists(fixture.ViewModel.CreatedGumProjectPath!).ShouldBeTrue();
 
         // The Folders tree promised exactly these.
@@ -108,7 +109,7 @@ public class NewProjectUiPlatformTests
         {
             Directory.Exists(Path.Combine(gameFolder, folder)).ShouldBeTrue($"{folder} was shown for {platform}");
         }
-        mainFiles.ShouldBe(new[] { "Content/GumProject/GumProject.gumj" });
+        mainFiles.ShouldBe(new[] { gumProjectFile });
         string reference = File.ReadAllText(csproj);
         reference.ShouldContain("PackageReference", Case.Sensitive, "every platform uses the NuGet package");
         reference.Contains("Version=\"*-*\"").ShouldBe(platform == "kniskia", "only KNI with Skia has no stable package");

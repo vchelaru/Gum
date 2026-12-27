@@ -50,6 +50,7 @@ public class ThemeTabControlDefaultSelectionTests : FileThemeInputTestBase
 
     [Theory]
     [InlineData("")]
+    [InlineData("Base")]
     [InlineData("Bubblegum")]
     [InlineData("DarkPro")]
     [InlineData("Meadow")]

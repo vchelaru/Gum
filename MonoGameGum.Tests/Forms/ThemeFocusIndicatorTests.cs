@@ -35,7 +35,7 @@ public class ThemeFocusIndicatorTests : BeginnerDriverTestBase
     }
 
     public static IEnumerable<object[]> Themes() =>
-        new[] { "", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" }
+        new[] { "", "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" }
             .Select(theme => new object[] { theme });
 
     [Theory]

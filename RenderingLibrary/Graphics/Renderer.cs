@@ -172,6 +172,42 @@ public partial class Renderer : IRenderer
         return true;
     }
 
+    /// <summary>
+    /// The world rows the current SpriteBatch can draw to: the viewport, cut to the active scissor. False
+    /// when its transform does not keep world rows as screen rows, so the caller must draw everything.
+    /// </summary>
+    internal bool TryGetVisibleWorldSpanY(out float worldTop, out float worldBottom)
+    {
+        worldTop = 0;
+        worldBottom = 0;
+        Viewport viewport = InitializedGraphicsDevice.Viewport;
+        if (spriteRenderer.CurrentTransformMatrix is not Microsoft.Xna.Framework.Matrix transform
+            || transform.M12 != 0 || transform.M22 <= 0 || Camera.ClientHeight != viewport.Height)
+        {
+            return false;
+        }
+
+        float screenYAtZero = transform.M42;
+        // Only then does the projection, not the transform, center the camera (see SpriteRenderer.BeginSpriteBatch).
+        if (UsingEffect && Camera.CameraCenterOnScreen == CameraCenterOnScreen.Center
+            && CurrentRenderLayer.LayerCameraSettings?.IsInScreenSpace != true)
+        {
+            screenYAtZero += Camera.ClientHeight / 2f;
+        }
+
+        float screenTop = 0;
+        float screenBottom = viewport.Height;
+        if (spriteRenderer.CurrentScissorRectangle is System.Drawing.Rectangle scissor)
+        {
+            screenTop = System.Math.Max(screenTop, scissor.Top - viewport.Y);
+            screenBottom = System.Math.Min(screenBottom, scissor.Bottom - viewport.Y);
+        }
+
+        worldTop = (screenTop - screenYAtZero) / transform.M22;
+        worldBottom = (screenBottom - screenYAtZero) / transform.M22;
+        return true;
+    }
+
     Texture2D mSinglePixelTexture = null!;
     Texture2D mDottedLineTexture = null!;
 

@@ -16,6 +16,7 @@ public class ThemeTabItemHeaderTests : FileThemeInputTestBase
 {
     [Theory]
     [InlineData("")]
+    [InlineData("Base")]
     [InlineData("Bubblegum")]
     [InlineData("DarkPro")]
     [InlineData("Meadow")]
@@ -36,6 +37,7 @@ public class ThemeTabItemHeaderTests : FileThemeInputTestBase
 
     [Theory]
     [InlineData("")]
+    [InlineData("Base")]
     [InlineData("Bubblegum")]
     [InlineData("DarkPro")]
     [InlineData("Meadow")]

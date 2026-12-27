@@ -70,7 +70,7 @@ public class FormsThemeCreationTests : IDisposable
         FormsThemeLocator locator = new FormsThemeLocator(new[] { FindThemesRoot() });
 
         locator.GetAvailableThemes().ShouldBe(
-            new[] { "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" });
+            new[] { "Base", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" });
     }
 
     [Fact]
@@ -96,6 +96,7 @@ public class FormsThemeCreationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Base")]
     [InlineData("Bubblegum")]
     [InlineData("DarkPro")]
     [InlineData("Editor")]

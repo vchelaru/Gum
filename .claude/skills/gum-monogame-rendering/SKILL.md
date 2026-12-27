@@ -341,3 +341,7 @@ When changing batch logic:
 ## Arc in a Non-Square Box (#6256)
 
 Arc fills its box on every runtime (Skia's is an ellipse); a stroked Circle stays a circle at the shorter side. Apos.Shapes has no elliptical arc, so `Arc.Render` draws the circle at the shorter side and stretches the longer axis with `ShapeRenderer.PushView`/`PopView` (the way `Svg` does), centered on the box and turned with its rotation. In a non-square box the stroke is exact on the short axis and thicker along the long axis (by long / short), and a stroke under 2 world units draws as 2 so it cannot fall between pixel rows. The push costs two batch flushes, paid only when Width differs from Height (the dropshadow pass pushes again). The alpha bounds mask uses the box, outside the push. Dashes, round caps and a radial gradient stretch with the arc; linear gradient points are mapped back through the inverse matrix because Apos reads them before the view. `ArcFillsBoxTests` pins all of it; the raylib arc is still a shorter-side circle (#6267).
+
+## Curved Shapes Through SpriteBatch
+
+Sprites are rectangles, so a curved band built from one sprite per segment overlaps itself and shows darker spokes when translucent. `DefaultArcRenderable` (the core arc, no Gum.Shapes) fills the band in one-pixel rows instead; `DefaultArcRenderTests` pins the even color and compares its pixels with Skia's.

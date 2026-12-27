@@ -19,7 +19,7 @@ public class DemoScreenItemsTests
     public static IEnumerable<object[]> ProjectDirectories => new[]
     {
         "FormsTemplate",
-        "FormsThemes/Bubblegum", "FormsThemes/DarkPro", "FormsThemes/Editor", "FormsThemes/ForestGlade",
+        "FormsThemes/Base", "FormsThemes/Bubblegum", "FormsThemes/DarkPro", "FormsThemes/Editor", "FormsThemes/ForestGlade",
         "FormsThemes/Hazard", "FormsThemes/Meadow", "FormsThemes/Neon", "FormsThemes/Retro95"
     }.Select(name => new object[] { name });
 
