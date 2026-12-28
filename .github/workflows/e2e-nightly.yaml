@@ -8,14 +8,46 @@ name: End-to-End Nightly
 # Linux runs under Xvfb with the device tests opted in, so the canvas scenarios run there; they
 # skip on the other two OSes, which have no GL driver on the runner.
 #
+# A PR runs only Browser-Samples, and only when it changes the browser samples or a file they build in.
+# Nothing else in per-PR CI runs those tests.
+#
 # Not a required check. A failed scheduled run files an issue (Report-Nightly-Failure).
 on:
   schedule:
     - cron: '17 3 * * *'
+  # A draft starts nothing and a stacked PR is left out; see build-and-test.yaml.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main, 'release/**']
+    paths:
+      - 'Samples/KniGumInCode/**'
+      - 'Samples/MonoGameGumInCode/MonoGameGumInCode.Web/**'
+      - 'GumCommon/Forms/AriaSnapshot.cs'
+      # Files from elsewhere that the two samples link in (their csproj files and KniGumInCodeContent.mgcb).
+      - 'Samples/MonoGameGumInCode/MonoGameGumInCode/Screens/LottieScreen.cs'
+      - 'Samples/MonoGameGumInCode/MonoGameGumInCode/Content/Grayscale.fx'
+      - 'Tests/Gum.Automation/GumElementLookup.cs'
+      - 'Tests/Shared/LottieFiles/**'
+      - '.github/workflows/e2e-nightly.yaml'
   workflow_dispatch:
 
+# A new push to a PR cancels the run it supersedes; the nightly and manual runs are never cancelled.
+# A draft has its own group; see build-and-test.yaml.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}${{ github.event.pull_request.draft && '-draft' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Reads the PR's `manual-ci` label, which skips this workflow. Pull requests only.
+  Manual-CI:
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/manual-ci.yaml
+
+  # Not on a PR: build-and-test.yaml already runs these tests there.
   End-to-End:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +90,8 @@ jobs:
   # (Samples/MonoGameGumInCode/MonoGameGumInCode.Web runs the same game). Each build is served
   # locally and the same tests run once per URL. Chrome comes preinstalled on the runner.
   Browser-Samples:
+    needs: Manual-CI
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.Manual-CI.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

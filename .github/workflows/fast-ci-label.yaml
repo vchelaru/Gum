@@ -71,7 +71,7 @@ jobs:
           changes="$(printf '%s\n%s %s\n' "$changes" "$LABEL_AT" "$LABEL" | sort)"
 
           todo=""
-          for workflow in build-and-test.yaml build-samples.yaml project-sweep.yaml verify-script-tests.yaml build-and-release.yml; do
+          for workflow in build-and-test.yaml build-samples.yaml e2e-nightly.yaml project-sweep.yaml verify-script-tests.yaml build-and-release.yml; do
             # Only build-and-test.yaml reads fast-ci.
             labels='manual-ci'; if [ "$workflow" = build-and-test.yaml ]; then labels='(manual-ci|fast-ci)'; fi
             changed_at="$(echo "$changes" | { grep -E " $labels\$" || true; } | tail -1 | cut -d' ' -f1)"
