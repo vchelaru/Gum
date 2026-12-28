@@ -227,7 +227,7 @@ Children: `ThumbInstance` and `TrackInstance`. Without a `TrackInstance`, the th
 | `ThumbInstance` | `IsEnabled` | The slider's `IsEnabled` changes. |
 | `TrackInstance` | `RaiseChildrenEventsOutsideOfBounds` set to true | Visual assignment. |
 
-The control never writes the thumb's `Width` or `Height`. When `Orientation` changes, it puts back the thumb's original position, units, and origins before it moves the thumb along the new direction. A vertical slider centers a thumb whose `XUnits` is `Percentage`.
+The control never writes the thumb's `Width` or `Height`. When `Orientation` changes, it puts back the thumb's position and units on the axis it no longer moves along, and keeps what your code set on the other axis. A vertical slider centers a thumb whose `XUnits` is `Percentage`, which also sets its `XOrigin` until the slider is horizontal again.
 
 States:
 

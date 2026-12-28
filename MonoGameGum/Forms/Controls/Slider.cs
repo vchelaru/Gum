@@ -103,7 +103,8 @@ public class Slider : ThumbRangeBase, IInputReceiver
     /// </summary>
     /// <remarks>
     /// Left and right change the Value of a horizontal slider, up and down that of a vertical one. Changing the
-    /// Orientation sets <see cref="FrameworkElement.IsUsingLeftAndRightGamepadDirectionsForNavigation"/> to match.
+    /// Orientation sets <see cref="FrameworkElement.IsUsingLeftAndRightGamepadDirectionsForNavigation"/> to match,
+    /// unless it was set to something else.
     /// </remarks>
     public override Orientation Orientation
     {
@@ -112,8 +113,12 @@ public class Slider : ThumbRangeBase, IInputReceiver
         {
             if (value != Orientation)
             {
+                _isNavigationSetByGame |= IsUsingLeftAndRightGamepadDirectionsForNavigation != IsNavigatingLeftAndRightByDefault;
                 base.Orientation = value;
-                UpdateNavigationDirections();
+                if (!_isNavigationSetByGame)
+                {
+                    IsUsingLeftAndRightGamepadDirectionsForNavigation = IsNavigatingLeftAndRightByDefault;
+                }
             }
         }
     }
@@ -175,12 +180,14 @@ public class Slider : ThumbRangeBase, IInputReceiver
             SmallChange = 5;
         }
 
-        UpdateNavigationDirections();
+        IsUsingLeftAndRightGamepadDirectionsForNavigation = IsNavigatingLeftAndRightByDefault;
+        _isNavigationSetByGame = false;
     }
 
     // The directions along the slider change its Value, so left and right only navigate from a vertical one.
-    private void UpdateNavigationDirections() =>
-        IsUsingLeftAndRightGamepadDirectionsForNavigation = Orientation == Orientation.Vertical;
+    private bool IsNavigatingLeftAndRightByDefault => Orientation == Orientation.Vertical;
+
+    private bool _isNavigationSetByGame;
 
     protected override void ReactToVisualChanged()
     {
@@ -443,6 +450,7 @@ public class Slider : ThumbRangeBase, IInputReceiver
             if (thumb.Visual.XUnits == global::Gum.Converters.GeneralUnitType.Percentage)
             {
                 thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+                SetThumbXOrigin(global::RenderingLibrary.Graphics.HorizontalAlignment.Center);
                 thumb.X = 0;
             }
 

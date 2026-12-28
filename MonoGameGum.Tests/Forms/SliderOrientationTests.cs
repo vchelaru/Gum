@@ -155,9 +155,107 @@ public class SliderOrientationTests : BeginnerDriverTestBase
         CenterX(Thumb(slider)).ShouldBe(CenterX(slider.Track!));
     }
 
+    [Theory]
+    [InlineData(HorizontalAlignment.Left)]
+    [InlineData(HorizontalAlignment.Center)]
+    [InlineData(HorizontalAlignment.Right)]
+    public void Orientation_VerticalWithoutStates_CentersTheThumbWhateverItsOriginAndPutsTheOriginBack(HorizontalAlignment origin)
+    {
+        InteractiveGue visual = CreateVisualWithoutStates();
+        GraphicalUiElement thumb = visual.GetGraphicalUiElementByName("ThumbInstance")!;
+        thumb.Width = 10;
+        thumb.XUnits = GeneralUnitType.Percentage;
+        thumb.XOrigin = origin;
+        Slider slider = new Slider(visual) { Value = 50 };
+        float horizontalLeft = thumb.AbsoluteLeft;
+
+        slider.Orientation = Orientation.Vertical;
+        thumb.AbsoluteLeft.ShouldBe(5);
+
+        slider.Orientation = Orientation.Horizontal;
+        thumb.XOrigin.ShouldBe(origin);
+        thumb.AbsoluteLeft.ShouldBe(horizontalLeft);
+
+        slider.Orientation = Orientation.Vertical;
+        thumb.AbsoluteLeft.ShouldBe(5);
+    }
+
+    [Fact]
+    public void Orientation_DefaultVisual_TurnsTheTrackAndTheFocusIndicator()
+    {
+        // Focused, because the indicator is only laid out while visible.
+        Slider slider = AddToRoot(new Slider { IsFocused = true }, "Slider");
+        SliderVisual visual = (SliderVisual)slider.Visual;
+
+        slider.Orientation = Orientation.Vertical;
+        BoundsOf(visual).ShouldBe((0f, 0f, 24f, 128f));
+        BoundsOf(visual.TrackBackground).ShouldBe((8f, 16f, 8f, 96f));
+        BoundsOf(visual.FocusedIndicator).ShouldBe((26f, 16f, 2f, 96f));
+
+        slider.Orientation = Orientation.Horizontal;
+        BoundsOf(visual).ShouldBe((0f, 0f, 128f, 24f));
+        BoundsOf(visual.TrackBackground).ShouldBe((16f, 8f, 96f, 8f));
+        BoundsOf(visual.FocusedIndicator).ShouldBe((16f, 26f, 96f, 2f));
+    }
+
+    private static (float Left, float Top, float Width, float Height) BoundsOf(GraphicalUiElement element) =>
+        (element.AbsoluteLeft, element.AbsoluteTop, element.AbsoluteWidth, element.AbsoluteHeight);
+
     #endregion
 
     #region Changing the orientation
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Orientation_ChangedBackAndForth_KeepsAnOffsetTheGameGaveTheThumb(bool usesDefaultVisual)
+    {
+        Slider slider = usesDefaultVisual ? new Slider() : new Slider(CreateVisualWithoutStates());
+        slider.Value = 50;
+        GraphicalUiElement thumb = Thumb(slider);
+
+        thumb.Y = 7;
+        float horizontalTop = thumb.AbsoluteTop;
+        slider.Orientation = Orientation.Vertical;
+        thumb.X = 6;
+        float verticalLeft = thumb.AbsoluteLeft;
+
+        slider.Orientation = Orientation.Horizontal;
+        (thumb.Y, thumb.AbsoluteTop).ShouldBe((7f, horizontalTop));
+
+        slider.Orientation = Orientation.Vertical;
+        (thumb.X, thumb.AbsoluteLeft).ShouldBe((6f, verticalLeft));
+    }
+
+    [Fact]
+    public void Orientation_ChangedBackAndForth_KeepsAnOriginTheGameGaveTheThumb()
+    {
+        Slider slider = new Slider(CreateVisualWithoutStates()) { Value = 50 };
+        GraphicalUiElement thumb = Thumb(slider);
+        thumb.XOrigin = HorizontalAlignment.Center;
+
+        slider.Orientation = Orientation.Vertical;
+        thumb.YOrigin = VerticalAlignment.Center;
+        slider.Orientation = Orientation.Horizontal;
+
+        thumb.XOrigin.ShouldBe(HorizontalAlignment.Center);
+        thumb.YOrigin.ShouldBe(VerticalAlignment.Center);
+    }
+
+    [Theory]
+    [InlineData(Orientation.Horizontal, true)]
+    [InlineData(Orientation.Vertical, false)]
+    public void Orientation_ChangedBackAndForth_KeepsTheNavigationTheGameChose(Orientation orientation, bool isUsingLeftAndRight)
+    {
+        Slider slider = new Slider { Orientation = orientation };
+        slider.IsUsingLeftAndRightGamepadDirectionsForNavigation = isUsingLeftAndRight;
+
+        slider.Orientation = orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical;
+        slider.IsUsingLeftAndRightGamepadDirectionsForNavigation.ShouldBe(isUsingLeftAndRight);
+        slider.Orientation = orientation;
+
+        slider.IsUsingLeftAndRightGamepadDirectionsForNavigation.ShouldBe(isUsingLeftAndRight);
+    }
 
     [Fact]
     public void Orientation_ChangedBackAndForthWithoutStates_LeavesNothingOnTheOtherAxis()
@@ -274,6 +372,29 @@ public class SliderOrientationTests : BeginnerDriverTestBase
         Driver.SetButton(MouseButton.Primary, held: false);
 
         slider.Value.ShouldBe(50);
+    }
+
+    [Theory]
+    [InlineData(VerticalAlignment.Top)]
+    [InlineData(VerticalAlignment.Center)]
+    [InlineData(VerticalAlignment.Bottom)]
+    public void DragThumb_VerticalWithAnyOrigin_KeepsTheValueOnPushAndFollowsTheCursor(VerticalAlignment origin)
+    {
+        InteractiveGue visual = CreateVisualWithoutStates();
+        visual.X = visual.Y = 40;
+        visual.GetGraphicalUiElementByName("ThumbInstance")!.YOrigin = origin;
+        Slider slider = AddToRoot(new Slider(visual) { Orientation = Orientation.Vertical, Value = 50 }, "Slider");
+        int x = (int)CenterX(Thumb(slider));
+        int y = (int)Thumb(slider).AbsoluteTop + 3;
+
+        Driver.MoveTo(x, y);
+        Driver.SetButton(MouseButton.Primary, held: true);
+        Driver.Step(2);
+        slider.Value.ShouldBe(50);
+
+        Driver.MoveTo(x, y - 40);
+        slider.Value.ShouldBe(70, 0.01);
+        Driver.SetButton(MouseButton.Primary, held: false);
     }
 
     [Fact]

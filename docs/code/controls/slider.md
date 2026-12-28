@@ -78,7 +78,7 @@ slider.Orientation = Orientation.Vertical;
 slider.Height = 200;
 ```
 
-Set `Height` after `Orientation`, which resets the size of the default Visual.
+Set `Width` and `Height` after `Orientation`. Changing `Orientation` in either direction resets both on the default Visual.
 
 ## Clicking the Track
 

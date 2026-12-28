@@ -554,17 +554,16 @@ public abstract class ThumbRangeBase : RangeBase
 
     #region Orientation
 
-    // Placing the thumb rewrites its position, units and origin on the axis the control runs along. After an
-    // orientation change that axis is the cross axis, which keeps the rewritten values unless they are put back first
-    // (a thumb centered across the track would sit at its edge). The layout is read before the first rewrite, once per
-    // thumb.
+    // Placing the thumb rewrites its position and units on the axis the control runs along. After an orientation change
+    // that axis is the cross axis, so what it had before is put back (a thumb centered across the track would sit at
+    // its edge otherwise). It is read again at each change, so a value the game sets on the cross axis is kept.
     private GraphicalUiElement? _thumbLayoutOwner;
     private float _thumbX;
     private float _thumbY;
     private global::Gum.Converters.GeneralUnitType _thumbXUnits;
     private global::Gum.Converters.GeneralUnitType _thumbYUnits;
-    private global::RenderingLibrary.Graphics.HorizontalAlignment _thumbXOrigin;
-    private global::RenderingLibrary.Graphics.VerticalAlignment _thumbYOrigin;
+    private OriginOfOrientation<global::RenderingLibrary.Graphics.HorizontalAlignment> _thumbXOrigin;
+    private OriginOfOrientation<global::RenderingLibrary.Graphics.VerticalAlignment> _thumbYOrigin;
 
     private protected void RememberThumbAxisLayout()
     {
@@ -574,32 +573,102 @@ public abstract class ThumbRangeBase : RangeBase
         }
 
         _thumbLayoutOwner = visual;
+        _thumbXOrigin = default;
+        _thumbYOrigin = default;
+        ReadThumbAxisLayout(visual);
+    }
+
+    private void ReadThumbAxisLayout(GraphicalUiElement visual)
+    {
         _thumbX = visual.X;
         _thumbY = visual.Y;
         _thumbXUnits = visual.XUnits;
         _thumbYUnits = visual.YUnits;
-        _thumbXOrigin = visual.XOrigin;
-        _thumbYOrigin = visual.YOrigin;
     }
 
-    private void RestoreThumbAxisLayout()
+    private void SwitchThumbAxisLayout()
     {
         if (thumb?.Visual is not { } visual || !ReferenceEquals(_thumbLayoutOwner, visual))
         {
             return;
         }
 
-        visual.X = _thumbX;
-        visual.Y = _thumbY;
-        visual.XUnits = _thumbXUnits;
-        visual.YUnits = _thumbYUnits;
-        visual.XOrigin = _thumbXOrigin;
-        visual.YOrigin = _thumbYOrigin;
+        if (Orientation == Orientation.Vertical)
+        {
+            visual.X = _thumbX;
+            visual.XUnits = _thumbXUnits;
+        }
+        else
+        {
+            visual.Y = _thumbY;
+            visual.YUnits = _thumbYUnits;
+        }
+        visual.XOrigin = _thumbXOrigin.Switch(visual.XOrigin);
+        visual.YOrigin = _thumbYOrigin.Switch(visual.YOrigin);
+
+        ReadThumbAxisLayout(visual);
+    }
+
+    /// <summary>Sets the thumb's XOrigin for the current orientation only.</summary>
+    private protected void SetThumbXOrigin(global::RenderingLibrary.Graphics.HorizontalAlignment origin)
+    {
+        if (thumb?.Visual is { } visual)
+        {
+            visual.XOrigin = _thumbXOrigin.Write(visual.XOrigin, origin);
+        }
+    }
+
+    /// <summary>Sets the thumb's YOrigin for the current orientation only.</summary>
+    private protected void SetThumbYOrigin(global::RenderingLibrary.Graphics.VerticalAlignment origin)
+    {
+        if (thumb?.Visual is { } visual)
+        {
+            visual.YOrigin = _thumbYOrigin.Write(visual.YOrigin, origin);
+        }
+    }
+
+    // An origin the control wrote for one orientation. The other orientation has the origin that was there before. One
+    // that the game set over the control's is left alone.
+    private struct OriginOfOrientation<T> where T : struct
+    {
+        private T? _own;
+        private T _replaced;
+        private bool _isApplied;
+
+        public T Write(T current, T own)
+        {
+            if (!_isApplied || !current.Equals(own))
+            {
+                _replaced = current;
+            }
+            _own = own;
+            _isApplied = true;
+            return own;
+        }
+
+        public T Switch(T current)
+        {
+            if (_own is not { } own)
+            {
+                return current;
+            }
+            if (!_isApplied)
+            {
+                return Write(current, own);
+            }
+            _isApplied = false;
+            if (current.Equals(own))
+            {
+                return _replaced;
+            }
+            _own = null;
+            return current;
+        }
     }
 
     private void UpdateVisualToOrientation()
     {
-        RestoreThumbAxisLayout();
+        SwitchThumbAxisLayout();
         ApplyStateOfOwnValue();
         UpdateVisualToRange();
     }

@@ -278,6 +278,26 @@ public class ScrollBarTests : BaseTestClass
         thumb.X.ShouldBe(3);
     }
 
+    [Fact]
+    public void Orientation_ChangedBackAndForthWithoutStates_KeepsAnOffsetTheGameGaveTheThumb()
+    {
+        ContainerRuntime visual = new() { Width = 100, Height = 100 };
+        ContainerRuntime track = new() { Width = 100, Height = 100 };
+        ContainerRuntime thumb = new() { Name = "ThumbInstance", Width = 10, Height = 10 };
+        visual.Children.Add(track);
+        track.Children.Add(thumb);
+        ScrollBar scrollBar = new(visual) { Value = 50 };
+
+        thumb.X = 6;
+        scrollBar.Orientation = Orientation.Horizontal;
+        thumb.Y = 7;
+        scrollBar.Orientation = Orientation.Vertical;
+        thumb.X.ShouldBe(6);
+
+        scrollBar.Orientation = Orientation.Horizontal;
+        thumb.Y.ShouldBe(7);
+    }
+
     private static ScrollBar CreateHorizontalScrollBarWithMinimumThumb()
     {
         ScrollBar scrollBar = new();

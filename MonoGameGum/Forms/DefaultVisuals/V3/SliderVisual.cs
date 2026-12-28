@@ -267,7 +267,7 @@ public class SliderVisual : InteractiveGue
     private void DefineOrientationStates(InteractiveGue thumbVisual)
     {
         // A subclass can give these other lengths than the constructor did, so each state takes them over from the
-        // axis the slider ran along before.
+        // axis the slider ran along before. The Slider positions the thumb, so the states leave its X and Y alone.
         bool isVertical = false;
 
         OrientationCategory.States.Add(States.OrientationStates.Horizontal);
@@ -289,8 +289,6 @@ public class SliderVisual : InteractiveGue
             TrackBackground.Height = 8f;
             TrackBackground.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-            thumbVisual.Y = 0f;
-            thumbVisual.YUnits = GeneralUnitType.PixelsFromMiddle;
             thumbVisual.Width = thumbLength;
             thumbVisual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
             thumbVisual.Height = 0f;
@@ -327,8 +325,6 @@ public class SliderVisual : InteractiveGue
             TrackBackground.Height = 0f;
             TrackBackground.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
 
-            thumbVisual.X = 0f;
-            thumbVisual.XUnits = GeneralUnitType.PixelsFromMiddle;
             thumbVisual.Width = 0f;
             thumbVisual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             thumbVisual.Height = thumbLength;

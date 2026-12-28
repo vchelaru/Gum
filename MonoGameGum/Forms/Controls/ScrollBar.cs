@@ -423,7 +423,7 @@ public class ScrollBar : ThumbRangeBase
             thumb.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
             thumb.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-            thumb.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
+            SetThumbYOrigin(global::RenderingLibrary.Graphics.VerticalAlignment.Top);
 
             thumb.Y = MinThumbPosition + range * (float)ratioDown;
         }
@@ -432,7 +432,7 @@ public class ScrollBar : ThumbRangeBase
             thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
             thumb.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-            thumb.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
+            SetThumbXOrigin(global::RenderingLibrary.Graphics.HorizontalAlignment.Left);
 
             thumb.X = MinThumbPosition + range * (float)ratioDown;
         }
