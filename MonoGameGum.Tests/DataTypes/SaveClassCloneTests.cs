@@ -178,10 +178,11 @@ public class SaveClassCloneTests
         _ => throw new NotSupportedException($"{save.GetType()} has no Clone."),
     };
 
-    // What a file holds: public, writable and not XmlIgnored.
+    // What a file holds: public, writable (or a get-only list, which XmlSerializer fills) and not XmlIgnored.
     private static IEnumerable<MemberInfo> SavedMembers(Type type) => type
         .GetMembers(BindingFlags.Public | BindingFlags.Instance)
-        .Where(member => member is FieldInfo or PropertyInfo { SetMethod.IsPublic: true })
+        .Where(member => member is FieldInfo or PropertyInfo { SetMethod.IsPublic: true }
+            || member is PropertyInfo { SetMethod: null } property && typeof(IList).IsAssignableFrom(property.PropertyType))
         .Where(member => member.GetCustomAttribute<XmlIgnoreAttribute>() == null);
 
     private static Type MemberType(MemberInfo member) =>
@@ -196,7 +197,7 @@ public class SaveClassCloneTests
         {
             field.SetValue(owner, value);
         }
-        else
+        else if (((PropertyInfo)member).CanWrite)
         {
             ((PropertyInfo)member).SetValue(owner, value);
         }

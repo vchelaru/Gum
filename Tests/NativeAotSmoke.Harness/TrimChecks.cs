@@ -64,12 +64,26 @@ internal static class TrimChecks
         ThrowIfAny(failures);
     }
 
-    /// <summary>Checks what only the NativeAOT build does: it drops the XML save classes and refuses to write XML.</summary>
+    /// <summary>Checks what only the NativeAOT build does: it drops the XML save classes and refuses to read or write XML.</summary>
     public static void RunNativeAot()
     {
         List<string> failures = new List<string>();
         Check(failures, "unused save class dropped", () => Expect(FindUnusedSaveClass(), null));
         Check(failures, "XML saving refused", RefuseXmlSaving);
+        // Version 1 takes the paths that no other check covers: the compact ones also refuse in GetCompactSerializer.
+        const int version = 1;
+        Check(failures, "element file refused", () => RefuseXmlFile("Source.gucx", "<ComponentSave />",
+            file => ElementReference.DeserializeElement<ComponentSave>(file, version)));
+        Check(failures, "behavior file refused", () => RefuseXmlFile("Source.behx", "<BehaviorSave />",
+            file => BehaviorReference.DeserializeBehavior(file, version)));
+        Check(failures, "element text refused", () => ExpectRefused(nameof(ComponentSave),
+            _ => GumFileSerializer.DeserializeElementSave<ComponentSave>("<ComponentSave />", version)));
+        Check(failures, "behavior text refused", () => ExpectRefused(nameof(BehaviorSave),
+            _ => GumFileSerializer.DeserializeBehaviorSave("<BehaviorSave />", version)));
+        Check(failures, "element bytes refused", () => ExpectRefused("Source",
+            name => new ComponentSave { Name = name }.GetFileBytes(isJsonFormat: false, useCompactFormat: false)));
+        Check(failures, "project bytes refused", () => ExpectRefused(nameof(GumProjectSave),
+            _ => new GumProjectSave { Version = version }.GetFileBytes(isJsonFormat: false)));
         Check(failures, ".gumj snapshot", ExportJsonSnapshot);
         ThrowIfAny(failures);
     }
@@ -94,17 +108,33 @@ internal static class TrimChecks
         Expect(Directory.Exists(folder), false);
     }
 
-    private static void ExpectRefused(string file, Action<string> save)
+    private static void RefuseXmlFile(string name, string xml, Action<string> load)
+    {
+        string folder = TempFolder();
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string file = Path.Combine(folder, name);
+            File.WriteAllText(file, xml);
+            ExpectRefused(file, load);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void ExpectRefused(string fileOrTypeName, Action<string> action)
     {
         try
         {
-            save(file);
+            action(fileOrTypeName);
         }
-        catch (NotSupportedException ex) when (ex.Message.Contains(file) && ex.Message.Contains(".gumj"))
+        catch (NotSupportedException ex) when (ex.Message.Contains(fileOrTypeName) && ex.Message.Contains(".gumj"))
         {
             return;
         }
-        throw new InvalidOperationException($"{file} was not refused");
+        throw new InvalidOperationException($"{fileOrTypeName} was not refused");
     }
 
     private static void ExportJsonSnapshot()
