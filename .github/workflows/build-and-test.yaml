@@ -426,20 +426,41 @@ jobs:
         run: echo "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Publish harness as Native AOT
-        run: dotnet publish "Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj" --configuration Release -r win-x64 --self-contained
+        run: |
+          foreach ($framework in 'net8.0', 'net10.0') {
+            dotnet publish "Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj" --configuration Release -f $framework -r win-x64 --self-contained
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      # Same harness on the normal runtime with PublishTrimmed, the only trimmed build that can load a .gumx project (#10017).
+      - name: Publish harness trimmed
+        run: dotnet publish "Tests/NativeAotSmoke.Harness/NativeAotSmoke.Harness.csproj" --configuration Release -f net10.0 -r win-x64 --self-contained -p:TrimOnly=true -o Tests/NativeAotSmoke.Harness/bin/trimmed
 
       # Shared with RaylibGum.Tests' Mesa install step below (#4915).
       - name: Install Mesa llvmpipe (software GL, no GPU on the runner)
         uses: ./.github/actions/install-mesa-llvmpipe
         with:
-          dest-dirs: Tests/NativeAotSmoke.Harness/bin/Release/net8.0/win-x64/publish
+          dest-dirs: |
+            Tests/NativeAotSmoke.Harness/bin/Release/net8.0/win-x64/publish
+            Tests/NativeAotSmoke.Harness/bin/Release/net10.0/win-x64/publish
+            Tests/NativeAotSmoke.Harness/bin/trimmed
 
       - name: Run harness (exit code is the assertion)
         timeout-minutes: 10
         env:
           GALLIUM_DRIVER: llvmpipe
         run: |
-          & "Tests/NativeAotSmoke.Harness/bin/Release/net8.0/win-x64/publish/NativeAotSmoke.Harness.exe"
+          foreach ($framework in 'net8.0', 'net10.0') {
+            & "Tests/NativeAotSmoke.Harness/bin/Release/$framework/win-x64/publish/NativeAotSmoke.Harness.exe"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run trimmed harness on a .gumx project
+        timeout-minutes: 10
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          & "Tests/NativeAotSmoke.Harness/bin/trimmed/NativeAotSmoke.Harness.exe" gumx
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # Regenerates every Tests/CodeGen_* harness with GumCli, fails on drift, then

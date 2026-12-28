@@ -1,8 +1,4 @@
-﻿#if NET5_0_OR_GREATER
-using System.Diagnostics.CodeAnalysis;
-#endif
-using System.Xml.Serialization;
-using ToolsUtilities;
+﻿using System.Xml.Serialization;
 
 namespace Gum.DataTypes
 {
@@ -42,23 +38,7 @@ namespace Gum.DataTypes
             set;
         }
 
-        // Modify Clone if adding any XmlIgnored properties
-
-        // Gated because this file also compiles into GumDataTypesNet6.csproj (netstandard2.0),
-        // which has no trim attributes.
-#if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("Trimming", "IL2026",
-            Justification = "Clones this InstanceSave instance, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-        [UnconditionalSuppressMessage("AOT", "IL3050",
-            Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
-#endif
-        public InstanceSave Clone()
-        {
-            InstanceSave cloned = FileManager.CloneSaveObject(this);
-            cloned.ParentContainer = this.ParentContainer;
-            return cloned;
-
-        }
+        public InstanceSave Clone() => (InstanceSave)MemberwiseClone();
 
         public override string ToString()
         {

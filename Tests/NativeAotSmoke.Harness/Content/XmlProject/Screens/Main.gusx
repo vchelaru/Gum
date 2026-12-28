@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScreenSave xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Name>Main</Name>
+  <State>
+    <Name>Default</Name>
+    <Variable>
+      <Type>float</Type>
+      <Name>Box.X</Name>
+      <Value xsi:type="xsd:float">12.5</Value>
+      <SetsValue>true</SetsValue>
+    </Variable>
+    <VariableList xsi:type="VariableListSaveOfString">
+      <Type>string</Type>
+      <Name>Box.VariableReferences</Name>
+      <Value>
+        <string>Y = Box.X</string>
+      </Value>
+    </VariableList>
+  </State>
+  <Category>
+    <Name>Mode</Name>
+    <State>
+      <Name>On</Name>
+      <Variable>
+        <Type>float</Type>
+        <Name>Box.X</Name>
+        <Value xsi:type="xsd:float">40</Value>
+        <SetsValue>true</SetsValue>
+      </Variable>
+    </State>
+  </Category>
+  <Instance>
+    <Name>Box</Name>
+    <BaseType>Container</BaseType>
+  </Instance>
+</ScreenSave>

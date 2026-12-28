@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ElementAnimationsSave xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Animations>
+    <AnimationSave>
+      <Loops>false</Loops>
+      <Name>Go</Name>
+      <States>
+        <AnimatedStateSave>
+          <StateName>Mode/Off</StateName>
+          <Time>0</Time>
+        </AnimatedStateSave>
+        <AnimatedStateSave>
+          <StateName>Mode/On</StateName>
+          <Time>1.5</Time>
+        </AnimatedStateSave>
+      </States>
+      <Animations>
+        <AnimationReferenceSave>
+          <Name>Other</Name>
+          <Time>2</Time>
+        </AnimationReferenceSave>
+      </Animations>
+      <Events>
+        <NamedEventSave>
+          <Name>Done</Name>
+          <Time>3</Time>
+        </NamedEventSave>
+      </Events>
+    </AnimationSave>
+  </Animations>
+</ElementAnimationsSave>

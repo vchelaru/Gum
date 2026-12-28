@@ -43,7 +43,7 @@ Everything else about oversampled text is the normal font's: line tops, baseline
 
 ## `.fnt` encodings
 
-BMFont defines three encodings for the same data, and `ParsedFontFile` picks a branch off the first character. Gum's tool and KernSmith both emit **text**, so that is the only branch normal users reach. XML requires hand-authoring a file from BMFont's XML export and deserializes via `XmlSerializer` (so it is not Native AOT safe); binary throws outright. Treat gaps confined to the XML or binary branch as near-zero user impact.
+BMFont defines three encodings for the same data, and `ParsedFontFile` picks a branch off the first character. Gum's tool and KernSmith both emit **text**, so that is the only branch normal users reach. XML requires hand-authoring a file from BMFont's XML export and is read with `System.Xml.Linq`, which works under Native AOT; binary throws outright. Treat gaps confined to the XML or binary branch as near-zero user impact.
 
 ## Three Font Loading Paths
 

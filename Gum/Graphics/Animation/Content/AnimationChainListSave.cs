@@ -70,9 +70,19 @@ namespace Gum.Content.AnimationChain
         #endregion
 
         [UnconditionalSuppressMessage("Trimming", "IL2026",
-            Justification = "Deserializes AnimationChainListSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\") under Gum.Content.AnimationChain.*.")]
+            Justification = "Deserializes AnimationChainListSave, whose members the DynamicDependency attributes keep.")]
         [UnconditionalSuppressMessage("AOT", "IL3050",
             Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+#if NET5_0_OR_GREATER
+        // XmlSerializer reads .achx by reflection: the types' members, and each list's indexer, constructor and Add.
+        [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AnimationChainListSave))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AnimationChainSave))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AnimationFrameSave))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, typeof(List<AnimationChainSave>))]
+        [DynamicDependency(nameof(List<AnimationChainSave>.Add), typeof(List<AnimationChainSave>))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, typeof(List<AnimationFrameSave>))]
+        [DynamicDependency(nameof(List<AnimationFrameSave>.Add), typeof(List<AnimationFrameSave>))]
+#endif
         public static AnimationChainListSave FromFile(string fileName)
         {
             AnimationChainListSave? toReturn = null;

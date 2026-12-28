@@ -203,6 +203,48 @@ namespace Gum.DataTypes
             Categories = new List<StateSaveCategory>();
         }
 
+        // Copies what the element's file holds. No XmlSerializer: under NativeAOT it returns an empty element.
+        private protected T CloneAs<T>() where T : ElementSave
+        {
+            T clone = (T)MemberwiseClone();
+            clone.FileName = null;
+            clone.IsSourceFileMissing = false;
+            clone.States = States.ConvertAll(CloneWithoutParent);
+            clone.Categories = Categories.ConvertAll(category =>
+            {
+                StateSaveCategory categoryClone = category.Clone();
+                categoryClone.States.ForEach(state => state.ParentContainer = null);
+                return categoryClone;
+            });
+            clone.Instances = Instances.ConvertAll(instance =>
+            {
+                InstanceSave instanceClone = instance.Clone();
+                instanceClone.ParentContainer = null;
+                return instanceClone;
+            });
+            clone.Events = Events.ConvertAll(item => new EventSave
+            {
+                Name = item.Name,
+                Enabled = item.Enabled,
+                ExposedAsName = item.ExposedAsName
+            });
+            clone.Behaviors = Behaviors.ConvertAll(item => new ElementBehaviorReference
+            {
+                ProjectName = item.ProjectName,
+                BehaviorName = item.BehaviorName
+            });
+            clone.VariablesHiddenFromInstances = new List<string>(VariablesHiddenFromInstances);
+            clone.AnimationFiles = new List<string>(AnimationFiles);
+            return clone;
+        }
+
+        private static StateSave CloneWithoutParent(StateSave state)
+        {
+            StateSave clone = state.Clone();
+            clone.ParentContainer = null;
+            return clone;
+        }
+
         /// <summary>
         /// Returns the instance by name owned by this element.
         /// </summary>

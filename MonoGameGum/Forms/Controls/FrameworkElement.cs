@@ -108,11 +108,11 @@ public delegate void KeyEventHandler(object? sender, KeyEventArgs e);
 
 
 /// <remarks>
-/// The type annotation makes the trimmer keep the public properties of every derived control.
+/// The type annotation makes the trimmer keep the public properties and methods of every derived control.
 /// Binding, behavior-driven property application, and <see cref="RegisterRuntimeProperty(string)"/>
-/// all resolve those properties by name through reflection.
+/// all resolve properties by name through reflection, and an event binding does the same with a method.
 /// </remarks>
-[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods)]
 public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocalizedTextTarget
 {
     #region Fields/Properties

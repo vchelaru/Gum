@@ -8,4 +8,12 @@
 		<CompilerVisibleProperty Include="GumShake" />
 	</ItemGroup>
 
+	<!-- GumCommon's ILLink.Descriptors.xml keeps every save class for a trimmed game, because XmlSerializer reads
+	     .gumx projects by reflection. A NativeAOT game can't load .gumx (GumProjectSave.Load refuses it), so this
+	     lets the trimmer drop the ones it doesn't use. A build without this file keeps them all. So does a build of a
+	     mobile game that is not a publish: iOS trims that one too, but runs it on Mono, which does load .gumx. -->
+	<ItemGroup Condition="'$(PublishAot)' == 'true' and ('$(TargetPlatformIdentifier)' == '' or '$(_IsPublishing)' == 'true')">
+		<RuntimeHostConfigurationOption Include="Gum.KeepXmlSaveClasses" Value="false" Trim="true" />
+	</ItemGroup>
+
 </Project>

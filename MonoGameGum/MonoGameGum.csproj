@@ -352,12 +352,6 @@
 		<PackageReference Include="TextCopy" Version="6.2.1" Condition="!$(TargetFramework.Contains('ios'))" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<EmbeddedResource Include="ILLink.Descriptors.xml">
-			<LogicalName>ILLink.Descriptors.xml</LogicalName>
-		</EmbeddedResource>
-	</ItemGroup>
-
 	<!--
 		Guards against a consumer whose own AssemblyName collides with this package's assembly
 		name (MonoGameGum), which silently overwrites the runtime DLL in the shared output folder.

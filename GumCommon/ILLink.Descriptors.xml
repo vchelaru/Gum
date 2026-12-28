@@ -1,12 +1,7 @@
 <linker>
   <assembly fullname="GumCommon">
-    <type fullname="Gum.DataTypes.*" preserve="all" />
-    <type fullname="Gum.StateAnimation.SaveClasses.*" preserve="all" />
-    <type fullname="Gum.Forms.Controls.*" preserve="all" />
-    <type fullname="Gum.Wireframe.GraphicalUiElement" preserve="all" />
-    <!-- AnimationChainListSave/AnimationChainSave/AnimationFrameSave: loaded from .achx/.achj files
-         by AnimationChainListSave.FromFile, reachable at runtime via
-         CustomSetPropertyOnRenderable's AnimationChains property setter. -->
-    <type fullname="Gum.Content.AnimationChain.*" preserve="all" />
+    <!-- XmlSerializer reads .gumx projects through these. A NativeAOT game can't load .gumx, so
+         build/FlatRedBall.GumCommon.props turns the feature off there. -->
+    <type fullname="Gum.DataTypes.*" preserve="all" feature="Gum.KeepXmlSaveClasses" featurevalue="true" featuredefault="true" />
   </assembly>
 </linker>
