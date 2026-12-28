@@ -228,6 +228,27 @@ public class SliderOrientationTests : BeginnerDriverTestBase
     }
 
     [Fact]
+    public void Orientation_HorizontalAfterAReloadReplacedTheVerticalThumb_CentersTheNewThumbAcrossTheTrack()
+    {
+        Slider slider = new Slider(CreateVisualWithoutStates()) { Orientation = Orientation.Vertical, Value = 30 };
+        GraphicalUiElement old = Thumb(slider);
+        InteractiveGue replacement = Box("ThumbInstance", 20, 10);
+        replacement.YUnits = GeneralUnitType.PixelsFromMiddle;
+        replacement.YOrigin = VerticalAlignment.Center;
+        GraphicalUiElement track = (GraphicalUiElement)old.Parent!;
+        old.Parent = null;
+        track.Children.Add(replacement);
+
+        // The two calls a hot reload makes on the control.
+        slider.RefreshNamedChildrenAfterReload();
+        slider.ApplyRuntimeProperties();
+        (replacement.YUnits, replacement.Y).ShouldBe((GeneralUnitType.Percentage, 70f));
+
+        slider.Orientation = Orientation.Horizontal;
+        CenterY(replacement).ShouldBe(CenterY(track));
+    }
+
+    [Fact]
     public void Orientation_ChangedBackAndForth_KeepsAnOriginTheGameGaveTheThumb()
     {
         Slider slider = new Slider(CreateVisualWithoutStates()) { Value = 50 };

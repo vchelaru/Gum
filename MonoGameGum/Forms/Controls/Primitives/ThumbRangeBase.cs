@@ -1,5 +1,6 @@
 using Gum.Wireframe;
 using System;
+using System.Collections.Generic;
 using RenderingLibrary;
 
 #if FRB
@@ -255,6 +256,7 @@ public abstract class ThumbRangeBase : RangeBase
         {
             thumb = thumbVisual.FormsControlAsObject as Button;
         }
+        RememberThumbAxisLayout();
 
         if (thumb != null && thumb != _hookedThumb)
         {
@@ -567,7 +569,8 @@ public abstract class ThumbRangeBase : RangeBase
 
     private protected void RememberThumbAxisLayout()
     {
-        if (thumb?.Visual is not { } visual || ReferenceEquals(_thumbLayoutOwner, visual))
+        InteractiveGue? visual = thumb?.Visual;
+        if (ReferenceEquals(_thumbLayoutOwner, visual))
         {
             return;
         }
@@ -575,7 +578,10 @@ public abstract class ThumbRangeBase : RangeBase
         _thumbLayoutOwner = visual;
         _thumbXOrigin = default;
         _thumbYOrigin = default;
-        ReadThumbAxisLayout(visual);
+        if (visual != null)
+        {
+            ReadThumbAxisLayout(visual);
+        }
     }
 
     private void ReadThumbAxisLayout(GraphicalUiElement visual)
@@ -637,7 +643,7 @@ public abstract class ThumbRangeBase : RangeBase
 
         public T Write(T current, T own)
         {
-            if (!_isApplied || !current.Equals(own))
+            if (!_isApplied || !AreEqual(current, own))
             {
                 _replaced = current;
             }
@@ -657,13 +663,16 @@ public abstract class ThumbRangeBase : RangeBase
                 return Write(current, own);
             }
             _isApplied = false;
-            if (current.Equals(own))
+            if (AreEqual(current, own))
             {
                 return _replaced;
             }
             _own = null;
             return current;
         }
+
+        // Equals on an enum boxes both values, and a ScrollBar compares them whenever it scrolls.
+        private static bool AreEqual(T first, T second) => EqualityComparer<T>.Default.Equals(first, second);
     }
 
     private void UpdateVisualToOrientation()
