@@ -52,6 +52,7 @@ internal static class TrimChecks
             ScreenSave screen = project.Screens.Single();
             Expect(screen.Instances.Single().BaseType, "Container");
             Expect(screen.Categories.Single().States.Single().Name, "On");
+            Expect(screen.DefaultState!.VariableLists.Single().ValueAsIList[0], "Y = Box.X");
             GraphicalUiElement visual = screen.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
             GraphicalUiElement box = visual.GetGraphicalUiElementByName("Box")!;
             Expect(box.X, 12.5f);
@@ -266,7 +267,7 @@ internal static class TrimChecks
         FindOnVisual(new TextRuntime(), nameof(TextRuntime.OutlineThickness), nameof(TextRuntime.LineHeightMultiplier));
         SpriteRuntime sprite = new SpriteRuntime();
         FindOnVisual(sprite, nameof(SpriteRuntime.FlipVertical), nameof(SpriteRuntime.AnimationChainSpeed));
-        FindOnRenderable((IRenderableIpso)sprite.RenderableComponent, nameof(Sprite.FlipVertical), nameof(Sprite.Animate));
+        FindOnRenderable((IRenderableIpso)sprite.RenderableComponent!, nameof(Sprite.FlipVertical), nameof(Sprite.Animate));
         if (missing.Count > 0)
         {
             throw new InvalidOperationException("missing " + string.Join(", ", missing));
