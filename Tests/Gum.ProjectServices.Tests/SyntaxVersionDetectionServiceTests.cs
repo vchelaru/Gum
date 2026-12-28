@@ -115,10 +115,10 @@ public class SyntaxVersionDetectionServiceTests : IDisposable
     }
 
     [Fact]
-    public void Detect_RuntimeReferencedButVersionUnreadable_StaysAtLegacyVersionZero()
+    public void Detect_UnrestoredPackageWithAnOldVersion_UsesLegacyVersionZero()
     {
-        // A referenced runtime whose version cannot be read is more likely an old build than a new
-        // one, so only a project with no Gum runtime reference at all is assumed to be the latest.
+        // The package can't be read, but 1.2.3 is older than the first package with syntax version 3. Without such
+        // evidence the runtime is assumed to be current (this replaces the choice in issue #6793).
         string gameDir = Path.Combine(_tempDirectory, "game");
         Directory.CreateDirectory(gameDir);
         File.WriteAllText(Path.Combine(gameDir, "MyGame.csproj"),
@@ -382,85 +382,6 @@ $@"<Project Sdk=""Microsoft.NET.Sdk"">
 
         version.ShouldBeNull();
     }
-
-    #region ExtractProjectReferencePath tests
-
-    [Fact]
-    public void ExtractProjectReferencePath_SelfClosingTag_ReturnsPath()
-    {
-        string csproj = @"<Project Sdk=""Microsoft.NET.Sdk"">
-  <ItemGroup>
-    <ProjectReference Include=""..\libs\MonoGameGum\MonoGameGum.csproj"" />
-  </ItemGroup>
-</Project>";
-
-        string? result = SyntaxVersionDetectionService.ExtractProjectReferencePath(csproj, "MonoGameGum");
-
-        result.ShouldNotBeNull();
-        result.ShouldBe(@"..\libs\MonoGameGum\MonoGameGum.csproj");
-    }
-
-    [Fact]
-    public void ExtractProjectReferencePath_OpenCloseTag_ReturnsPath()
-    {
-        string csproj = @"<Project Sdk=""Microsoft.NET.Sdk"">
-  <ItemGroup>
-    <ProjectReference Include=""..\..\Runtimes\SkiaGum\SkiaGum.csproj"">
-      <Name>SkiaGum</Name>
-    </ProjectReference>
-  </ItemGroup>
-</Project>";
-
-        string? result = SyntaxVersionDetectionService.ExtractProjectReferencePath(csproj, "SkiaGum");
-
-        result.ShouldNotBeNull();
-        result.ShouldBe(@"..\..\Runtimes\SkiaGum\SkiaGum.csproj");
-    }
-
-    [Fact]
-    public void ExtractProjectReferencePath_KniGum_ReturnsPath()
-    {
-        string csproj = @"<Project Sdk=""Microsoft.NET.Sdk"">
-  <ItemGroup>
-    <ProjectReference Include=""..\MonoGameGum\KniGum\KniGum.csproj"" />
-  </ItemGroup>
-</Project>";
-
-        string? result = SyntaxVersionDetectionService.ExtractProjectReferencePath(csproj, "KniGum");
-
-        result.ShouldNotBeNull();
-        result.ShouldBe(@"..\MonoGameGum\KniGum\KniGum.csproj");
-    }
-
-    [Theory]
-    [InlineData(@"..\Runtimes\KniSkiaGum\KniSkiaGum.csproj")]
-    [InlineData(@"..\Runtimes\SkiaGum.Standalone\SkiaGum.Standalone.csproj")]
-    public void ExtractProjectReferencePath_OtherProjectContainingTheName_ReturnsNull(string include)
-    {
-        string csproj = $@"<Project Sdk=""Microsoft.NET.Sdk"">
-  <ItemGroup>
-    <ProjectReference Include=""{include}"" />
-  </ItemGroup>
-</Project>";
-
-        SyntaxVersionDetectionService.ExtractProjectReferencePath(csproj, "SkiaGum").ShouldBeNull();
-    }
-
-    [Fact]
-    public void ExtractProjectReferencePath_NotPresent_ReturnsNull()
-    {
-        string csproj = @"<Project Sdk=""Microsoft.NET.Sdk"">
-  <ItemGroup>
-    <ProjectReference Include=""..\SomeOtherLib\SomeOtherLib.csproj"" />
-  </ItemGroup>
-</Project>";
-
-        string? result = SyntaxVersionDetectionService.ExtractProjectReferencePath(csproj, "MonoGameGum");
-
-        result.ShouldBeNull();
-    }
-
-    #endregion
 
     #region ExtractPackageReferenceVersion tests
 
@@ -1209,33 +1130,6 @@ $@"<Project ToolsVersion=""4.0"">
         SyntaxVersionResult result = _sut.Detect(AutoDetectSettings, gameDir);
 
         result.Source.ShouldBe(SyntaxVersionSource.Fallback);
-    }
-
-    [Fact]
-    public void ExtractReferenceHintPath_OtherDllWithSameSuffix_ReturnsNull()
-    {
-        string csproj =
-@"<Reference Include=""NotSkiaGum"">
-  <HintPath>Assets\NotSkiaGum.dll</HintPath>
-</Reference>";
-
-        SyntaxVersionDetectionService.ExtractReferenceHintPath(csproj, "SkiaGum").ShouldBeNull();
-    }
-
-    [Fact]
-    public void ExtractReferenceHintPath_AmongOtherReferences_ReturnsMatchingPath()
-    {
-        string csproj =
-@"<Reference Include=""GumCommon"">
-  <HintPath>D:\Game\Assets\Gum\DLLs\GumCommon.dll</HintPath>
-</Reference>
-<Reference Include=""SkiaGum"">
-  <Private>False</Private>
-  <HintPath>D:\Game\Assets\Gum\DLLs\SkiaGum.dll</HintPath>
-</Reference>";
-
-        SyntaxVersionDetectionService.ExtractReferenceHintPath(csproj, "SkiaGum")
-            .ShouldBe(@"D:\Game\Assets\Gum\DLLs\SkiaGum.dll");
     }
 
     #endregion

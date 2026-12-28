@@ -48,7 +48,7 @@ public enum SyntaxVersionSource
     /// <summary>Auto-detected from a plain assembly Reference's HintPath (e.g. Unity's generated .csproj).</summary>
     AssemblyReference,
 
-    /// <summary>Auto-detection failed; fell back to default version 0.</summary>
+    /// <summary>No version could be read. The newest version is assumed, or 0 when the runtime is known to be an old build.</summary>
     Fallback
 }
 
@@ -60,13 +60,16 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
     // Gum.Shapes.MonoGame share the "Gum." prefix, and FindRuntimePackageVersion needs the runtime's.
     private static readonly IReadOnlyList<string> GumPackageNames = HostPlatformInfo.PackageIds;
 
-    // The subset of the runtimes above that shipped before the namespace unification. Only these can
-    // be an old build whose version is unreadable; every other runtime started on the current conventions.
+    // When no version can be read, a current runtime is assumed: games on a runtime from before the namespace
+    // unification get rarer over time (this replaces the choice in issue #6793). Version 0 needs evidence of an old
+    // build of one of these runtimes, the ones that shipped before the unification: a dll or source folder without a
+    // stamp, or a package version below FirstUnifiedPackageVersion.
     private static readonly string[] LegacyEraRuntimeNames = { "MonoGameGum", "KniGum", "FnaGum", "SkiaGum", "SkiaGum.Maui", "SkiaGum.Wpf" };
     private static readonly string[] LegacyEraPackageNames = { "Gum.MonoGame", "Gum.KNI", "Gum.FNA", "Gum.SkiaSharp", "Gum.SkiaSharp.Maui" };
 
-    private static readonly HostPlatformInfo[] CurrentEraRuntimes =
-        HostPlatformInfo.All.Where(info => !LegacyEraRuntimeNames.Contains(info.AssemblyName)).ToArray();
+    // 2026.6.14.1-preview.1 is the first package stamped with syntax version 3, which moved GumService to the Gum
+    // namespace. The package before it, 2026.6.12.1, is stamped 2.
+    private static readonly Version FirstUnifiedPackageVersion = new Version(2026, 6, 14);
 
     private readonly ICodeGenLogger _logger;
     private readonly string _nuGetCacheRoot;
@@ -146,28 +149,22 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         // project in the ProjectReference graph is checked, nearest first. Per project: a ProjectReference to
         // a runtime (source linking), then a NuGet PackageReference, then a plain assembly Reference with a
         // HintPath to a runtime dll (e.g. Unity, which copies dlls into the project).
-        List<CodeProjectFile> projects = ReadProjectGraph(csprojPath, csprojContents);
-        foreach (CodeProjectFile project in projects)
+        string? oldBuild = null;
+        foreach (CodeProjectFile project in ReadProjectGraph(csprojPath, csprojContents))
         {
             string via = project.Path == csprojPath ? "" : $", through {Path.GetFileName(project.Path)}";
-            SyntaxVersionResult? result = TryDetectFromProjectReference(project.Contents, project.Path, via)
-                ?? TryDetectFromNuGetPackage(project.Contents, project.Path, via)
-                ?? TryDetectFromAssemblyReference(project.Contents, project.Path, via);
+            SyntaxVersionResult? result = TryDetectFromProjectReference(project.Contents, project.Path, via, ref oldBuild)
+                ?? TryDetectFromNuGetPackage(project.Contents, project.Path, via, ref oldBuild)
+                ?? TryDetectFromAssemblyReference(project.Contents, project.Path, via, ref oldBuild);
             if (result != null)
             {
                 return result;
             }
         }
 
-        // SkiaGum is a dependency of BRUTAL, Stride and the other Skia hosts, so it is often listed beside them. A
-        // runtime that never had the legacy conventions proves that the SkiaGum it runs on is not an old build.
-        if (projects.Any(project => ReferencesLegacyEraRuntime(project.Contents))
-            && !projects.Any(project => ReferencesCurrentEraRuntime(project.Contents)))
-        {
-            return CreateLegacyFallback("A Gum runtime is referenced but its version could not be read.");
-        }
-
-        return CreateFallback("No Gum runtime with a legacy version found in the .csproj or the projects it references.");
+        return oldBuild == null
+            ? CreateFallback("No Gum runtime version could be read from the .csproj or the projects it references.")
+            : CreateFallback($"{oldBuild} is from before the Gum namespaces were unified.", version: 0);
     }
 
     /// <summary>
@@ -263,7 +260,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         }
     }
 
-    private SyntaxVersionResult? TryDetectFromProjectReference(string csprojContents, string csprojPath, string via)
+    private SyntaxVersionResult? TryDetectFromProjectReference(string csprojContents, string csprojPath, string via, ref string? oldBuild)
     {
         // Look for a ProjectReference to a Gum runtime that stamps a GumSyntaxVersion.
         foreach (Match referenceMatch in ProjectReferenceIncludeRegex.Matches(csprojContents))
@@ -293,12 +290,17 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                     Description = $"Syntax Version: {version.Value} (auto-detected from ProjectReference to {projectName}{via})"
                 };
             }
+
+            if (IsLegacyEraRuntime(projectName) && Directory.Exists(referencedProjectDir))
+            {
+                oldBuild ??= $"The {projectName} source in \"{referencedProjectDir}\"";
+            }
         }
 
         return null;
     }
 
-    private SyntaxVersionResult? TryDetectFromAssemblyReference(string csprojContents, string csprojPath, string via)
+    private SyntaxVersionResult? TryDetectFromAssemblyReference(string csprojContents, string csprojPath, string via, ref string? oldBuild)
     {
         foreach (Match referenceMatch in ReferenceHintPathRegex.Matches(csprojContents))
         {
@@ -328,7 +330,11 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                 continue;
             }
 
-            int? version = ReadVersionFromAssembly(dllPath);
+            if (!TryReadVersionFromAssembly(dllPath, out int? version))
+            {
+                continue;
+            }
+
             if (version.HasValue)
             {
                 return new SyntaxVersionResult
@@ -338,12 +344,17 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                     Description = $"Syntax Version: {version.Value} (auto-detected from assembly Reference to {Path.GetFileName(dllPath)}{via})"
                 };
             }
+
+            if (IsLegacyEraRuntime(runtimeName))
+            {
+                oldBuild ??= $"\"{dllPath}\"";
+            }
         }
 
         return null;
     }
 
-    private SyntaxVersionResult? TryDetectFromNuGetPackage(string csprojContents, string csprojPath, string via)
+    private SyntaxVersionResult? TryDetectFromNuGetPackage(string csprojContents, string csprojPath, string via, ref string? oldBuild)
     {
         foreach (string packageName in GumPackageNames)
         {
@@ -353,14 +364,23 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                 continue;
             }
 
+            bool isLegacyEraPackage = LegacyEraPackageNames.Contains(packageName);
             string? dllPath = FindDllInNuGetCache(packageName, ResolveFloatingVersion(packageName, packageVersion));
             if (dllPath == null)
             {
                 _logger.PrintOutput($"Could not locate {packageName} {packageVersion} in NuGet cache.");
+                if (isLegacyEraPackage && IsOlderThanUnification(packageVersion))
+                {
+                    oldBuild ??= $"{packageName} {packageVersion}";
+                }
                 continue;
             }
 
-            int? version = ReadVersionFromAssembly(dllPath);
+            if (!TryReadVersionFromAssembly(dllPath, out int? version))
+            {
+                continue;
+            }
+
             if (version.HasValue)
             {
                 return new SyntaxVersionResult
@@ -369,6 +389,11 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                     Source = SyntaxVersionSource.NuGetPackage,
                     Description = $"Syntax Version: {version.Value} (auto-detected from NuGet package {packageName} {packageVersion}{via})"
                 };
+            }
+
+            if (isLegacyEraPackage)
+            {
+                oldBuild ??= $"{packageName} {packageVersion}";
             }
         }
 
@@ -395,27 +420,15 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return engineName.EndsWith("Gum", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static string? ExtractReferenceHintPath(string csprojContents, string assemblyName)
-    {
-        // Match a HintPath to the runtime's dll anywhere inside a plain assembly Reference,
-        // whatever children come before it:
-        // <Reference Include="SkiaGum">
-        //   <Private>False</Private>
-        //   <HintPath>D:\Game\Assets\Gum\DLLs\SkiaGum.dll</HintPath>
-        // </Reference>
-        string pattern = $@"<Reference\b[^>]*>(?:(?!</Reference>).)*?<HintPath>\s*((?:[^<]*[\\/])?{Regex.Escape(assemblyName)}\.dll)\s*</HintPath>";
-        Match match = Regex.Match(csprojContents, pattern, RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        return match.Success ? match.Groups[1].Value : null;
-    }
+    private static bool IsLegacyEraRuntime(string name) =>
+        LegacyEraRuntimeNames.Contains(name, StringComparer.OrdinalIgnoreCase);
 
-    internal static string? ExtractProjectReferencePath(string csprojContents, string projectName)
+    // A float counts as its highest possible match, so "2025.*" is old and "2026.*" is not. An exact pin ("[1.2.3]")
+    // is read as its version. A range, a property or a bare "*" doesn't parse, so it can't tell.
+    private static bool IsOlderThanUnification(string packageVersion)
     {
-        // Match: <ProjectReference Include="..\..\MonoGameGum\MonoGameGum.csproj" />
-        // or: <ProjectReference Include="path\to\MonoGameGum.csproj">
-        // The file name must equal the project name, so SkiaGum does not match KniSkiaGum or SkiaGum.Standalone.
-        string pattern = $"<ProjectReference\\s+Include=\"((?:[^\"]*[\\\\/])?{Regex.Escape(projectName)}\\.csproj)\"";
-        Match match = Regex.Match(csprojContents, pattern, RegexOptions.IgnoreCase);
-        return match.Success ? match.Groups[1].Value : null;
+        string numbers = packageVersion.Trim('[', ']').Split('-')[0].Replace("*", int.MaxValue.ToString());
+        return Version.TryParse(numbers, out Version? version) && version < FirstUnifiedPackageVersion;
     }
 
     // The version a PackageReference asks for: VersionOverride or Version on the reference, otherwise
@@ -629,8 +642,10 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         }
     }
 
-    private int? ReadVersionFromAssembly(string dllPath)
+    // False when the dll can't be read. True with a null version when it was read and has no stamp.
+    private bool TryReadVersionFromAssembly(string dllPath, out int? version)
     {
+        version = null;
         try
         {
             // Read the assembly-level custom attribute via raw ECMA-335 metadata rather than
@@ -657,9 +672,10 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                 CustomAttributeValue<string> decoded = customAttribute.DecodeValue(NullCustomAttributeTypeProvider.Instance);
                 foreach (CustomAttributeNamedArgument<string> namedArgument in decoded.NamedArguments)
                 {
-                    if (namedArgument.Name == "Version" && namedArgument.Value is int version)
+                    if (namedArgument.Name == "Version" && namedArgument.Value is int stampedVersion)
                     {
-                        return version;
+                        version = stampedVersion;
+                        return true;
                     }
                 }
             }
@@ -667,9 +683,10 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         catch (Exception ex)
         {
             _logger.PrintError($"Error reading syntax version from {dllPath}: {ex.Message}");
+            return false;
         }
 
-        return null;
+        return true;
     }
 
     private static string? GetAttributeTypeName(MetadataReader reader, CustomAttribute customAttribute)
@@ -737,13 +754,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return null;
     }
 
-    // Nothing is referenced, or a runtime that never had the legacy conventions such as Stride, Silk.NET or
-    // raylib is, so the project gets the current conventions.
     private SyntaxVersionResult CreateFallback(string reason) => CreateFallback(reason, LatestSyntaxVersion);
-
-    // Only runtimes from before the unification are referenced and their version could not be read. The
-    // attribute is absent on old builds, so this stays on the legacy conventions rather than guessing newer.
-    private SyntaxVersionResult CreateLegacyFallback(string reason) => CreateFallback(reason, 0);
 
     private SyntaxVersionResult CreateFallback(string reason, int version)
     {
@@ -764,16 +775,4 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
             .GetCustomAttributes(typeof(Gum.DataTypes.GumSyntaxVersionAttribute), inherit: false)
             .Cast<Gum.DataTypes.GumSyntaxVersionAttribute>()
             .FirstOrDefault()?.Version ?? 0;
-
-    private static bool ReferencesLegacyEraRuntime(string csprojContents) =>
-        LegacyEraRuntimeNames.Any(name => ReferencesProjectOrDll(csprojContents, name))
-        || LegacyEraPackageNames.Any(name => FindPackageReferenceElement(csprojContents, name) != null);
-
-    private static bool ReferencesCurrentEraRuntime(string csprojContents) =>
-        CurrentEraRuntimes.Any(info => ReferencesProjectOrDll(csprojContents, info.AssemblyName)
-            || (info.PackageId != null && FindPackageReferenceElement(csprojContents, info.PackageId) != null));
-
-    private static bool ReferencesProjectOrDll(string csprojContents, string runtimeName) =>
-        ExtractProjectReferencePath(csprojContents, runtimeName) != null
-        || ExtractReferenceHintPath(csprojContents, runtimeName) != null;
 }

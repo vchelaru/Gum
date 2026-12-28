@@ -10,8 +10,12 @@ namespace Gum.ProjectServices.Tests;
 
 /// <summary>
 /// The Gum usings in the custom code stub and the generated file, for every runtime in <see cref="HostPlatformInfo"/>
-/// and every way a game's csproj can reference it. Only a runtime that shipped before the namespace unification may
-/// lead to the <c>MonoGameGum</c> namespaces.
+/// and every way a game's csproj can reference it.
+/// <para>
+/// When the runtime's version can't be told, codegen assumes a current runtime. Games on a runtime from before the
+/// <c>MonoGameGum</c> to <c>Gum</c> move get rarer over time, so <c>MonoGameGum</c> needs evidence of an old build. This
+/// replaces the choice made in issue #6793, which assumed an old build.
+/// </para>
 /// </summary>
 public class ReferencedRuntimeUsingsTests : BaseTestClass
 {
@@ -25,7 +29,7 @@ public class ReferencedRuntimeUsingsTests : BaseTestClass
 
     private const string PackageVersion = "2026.11.2.1";
 
-    // Runtimes with released builds that predate the syntax version stamp, so an unreadable one may be old.
+    // Runtimes with released builds that predate the syntax version stamp and used the MonoGameGum namespaces.
     private static readonly string[] RuntimesWithLegacyBuilds = { "MonoGameGum", "KniGum", "FnaGum", "SkiaGum", "SkiaGum.Maui" };
 
     private static HostPlatformInfo SkiaGum => HostPlatformInfo.All.Single(info => info.AssemblyName == "SkiaGum");
@@ -61,7 +65,7 @@ public class ReferencedRuntimeUsingsTests : BaseTestClass
     // dlls or the source by path lists it beside the runtime.
     [Theory]
     [MemberData(nameof(StylesAndPlacements))]
-    public void UnreadableRuntimeBesideSkiaGum_UsesLegacyNamespacesOnlyWhenEveryRuntimeHasLegacyBuilds(
+    public void UnreadableRuntimeBesideSkiaGum_UsesCurrentNamespaces(
         ReferenceStyle style, bool isRuntimeInLibrary, bool isSkiaInLibrary)
     {
         List<string> problems = new();
@@ -72,7 +76,7 @@ public class ReferencedRuntimeUsingsTests : BaseTestClass
                 gameItems: (isRuntimeInLibrary ? "" : Reference(runtime, style)) + (isSkiaInLibrary ? "" : skiaReference),
                 libraryItems: (isRuntimeInLibrary ? Reference(runtime, style) : "") + (isSkiaInLibrary ? skiaReference : ""));
 
-            AddProblems(problems, runtime, expectLegacy: RuntimesWithLegacyBuilds.Contains(runtime.AssemblyName));
+            AddProblems(problems, runtime, expectLegacy: false);
         }
 
         problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
@@ -83,14 +87,14 @@ public class ReferencedRuntimeUsingsTests : BaseTestClass
     [InlineData(ReferenceStyle.CentrallyManagedPackage)]
     [InlineData(ReferenceStyle.ProjectReference)]
     [InlineData(ReferenceStyle.HintPath)]
-    public void UnreadableRuntimeAlone_UsesLegacyNamespacesOnlyWhenItHasLegacyBuilds(ReferenceStyle style)
+    public void UnreadableRuntimeAlone_UsesCurrentNamespaces(ReferenceStyle style)
     {
         List<string> problems = new();
         foreach (HostPlatformInfo runtime in RuntimesFor(style))
         {
             WriteGame(style, gameItems: Reference(runtime, style), libraryItems: "");
 
-            AddProblems(problems, runtime, expectLegacy: RuntimesWithLegacyBuilds.Contains(runtime.AssemblyName));
+            AddProblems(problems, runtime, expectLegacy: false);
         }
 
         problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
@@ -130,6 +134,138 @@ public class ReferencedRuntimeUsingsTests : BaseTestClass
         }
 
         problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
+    }
+
+    // Evidence of an old build: the dll was read and has no stamp.
+    [Theory]
+    [InlineData(ReferenceStyle.Package)]
+    [InlineData(ReferenceStyle.HintPath)]
+    public void RuntimeDllWithoutAStamp_UsesLegacyNamespacesOnlyForRuntimesWithLegacyBuilds(ReferenceStyle style)
+    {
+        List<string> problems = new();
+        foreach (HostPlatformInfo runtime in RuntimesFor(style))
+        {
+            // Any managed dll without the attribute stands in for a runtime built before the stamp existed.
+            PlaceRuntimeDll(runtime, style, Path.Combine(AppContext.BaseDirectory, "Shouldly.dll"));
+            WriteGame(style, gameItems: Reference(runtime, style), libraryItems: "");
+
+            AddProblems(problems, runtime, expectLegacy: RuntimesWithLegacyBuilds.Contains(runtime.AssemblyName));
+        }
+
+        problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
+    }
+
+    // A dll that can't be read says nothing about its age.
+    [Theory]
+    [InlineData(ReferenceStyle.Package)]
+    [InlineData(ReferenceStyle.HintPath)]
+    public void RuntimeDllThatFailsToRead_UsesCurrentNamespaces(ReferenceStyle style)
+    {
+        string brokenDll = Path.Combine(_tempDirectory, "broken.dll");
+        File.WriteAllText(brokenDll, "not a dll");
+        List<string> problems = new();
+        foreach (HostPlatformInfo runtime in RuntimesFor(style))
+        {
+            PlaceRuntimeDll(runtime, style, brokenDll);
+            WriteGame(style, gameItems: Reference(runtime, style), libraryItems: "");
+
+            AddProblems(problems, runtime, expectLegacy: false);
+        }
+
+        problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
+    }
+
+    // Evidence of an old build: the source is there and has no stamp.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("[assembly: System.CLSCompliant(true)]")]
+    public void RuntimeSourceWithoutAStamp_UsesLegacyNamespacesOnlyForRuntimesWithLegacyBuilds(string? assemblyAttributes)
+    {
+        List<string> problems = new();
+        foreach (HostPlatformInfo runtime in HostPlatformInfo.All)
+        {
+            string sourceFolder = CreateFolder("gumsource", runtime.AssemblyName);
+            if (assemblyAttributes != null)
+            {
+                File.WriteAllText(Path.Combine(sourceFolder, "AssemblyAttributes.cs"), assemblyAttributes);
+            }
+            WriteGame(ReferenceStyle.ProjectReference,
+                gameItems: Reference(runtime, ReferenceStyle.ProjectReference), libraryItems: "");
+
+            AddProblems(problems, runtime, expectLegacy: RuntimesWithLegacyBuilds.Contains(runtime.AssemblyName));
+        }
+
+        problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
+    }
+
+    // Evidence of an old build: a package version from before 2026.6.14.1-preview.1, the first one stamped with syntax
+    // version 3. The one before it, 2026.6.12.1, is stamped 2.
+    [Theory]
+    [InlineData("2025.12.28.1", true)]
+    [InlineData("2026.6.12.1", true)]
+    [InlineData("[2026.6.12.1]", true)]
+    [InlineData("2025.*", true)]
+    [InlineData("2025.*-*", true)]
+    [InlineData("2026.5.*", true)]
+    [InlineData("2026.6.14.1-preview.1", false)]
+    [InlineData("2026.6.19.1", false)]
+    [InlineData("2026.6.*", false)]
+    [InlineData("2026.*", false)]
+    [InlineData("*", false)]
+    [InlineData("*-*", false)]
+    [InlineData("[2025.1.1,)", false)]
+    [InlineData("$(GumVersion)", false)]
+    public void PackageNotRestored_UsesLegacyNamespacesOnlyWhenItsVersionIsOld(string version, bool isOld)
+    {
+        List<string> problems = new();
+        foreach (HostPlatformInfo runtime in HostPlatformInfo.All.Where(info => info.PackageId != null))
+        {
+            WriteGame(ReferenceStyle.Package,
+                gameItems: $"<PackageReference Include=\"{runtime.PackageId}\" Version=\"{version}\" />", libraryItems: "");
+
+            AddProblems(problems, runtime, expectLegacy: isOld && RuntimesWithLegacyBuilds.Contains(runtime.AssemblyName));
+        }
+
+        problems.ShouldBeEmpty(string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void PackageWithNoVersionAnywhere_UsesCurrentNamespaces()
+    {
+        HostPlatformInfo monoGame = HostPlatformInfo.For(HostPlatform.MonoGame);
+        WriteGame(ReferenceStyle.Package,
+            gameItems: Reference(monoGame, ReferenceStyle.CentrallyManagedPackage), libraryItems: "");
+
+        GenerateUsings().StubUsings.ShouldNotContain("MonoGameGum");
+    }
+
+    // KniGum and FnaGum compile the stamp in the folder above them.
+    [Theory]
+    [InlineData("KniGum")]
+    [InlineData("FnaGum")]
+    public void RuntimeSourceStampedInItsParentFolder_UsesCurrentNamespaces(string assemblyName)
+    {
+        CreateFolder("gumsource", assemblyName);
+        File.WriteAllText(Path.Combine(_tempDirectory, "gumsource", "AssemblyAttributes.cs"),
+            "[assembly: GumSyntaxVersion(Version = 11)]");
+        WriteGame(ReferenceStyle.ProjectReference,
+            gameItems: Reference(HostPlatformInfo.All.Single(info => info.AssemblyName == assemblyName), ReferenceStyle.ProjectReference),
+            libraryItems: "");
+
+        GenerateUsings().StubUsings.ShouldNotContain("MonoGameGum");
+    }
+
+    [Fact]
+    public void StampThatIsRead_WinsOverEvidenceOfAnOldBuild()
+    {
+        HostPlatformInfo monoGame = HostPlatformInfo.For(HostPlatform.MonoGame);
+        CreateFolder("gumsource", monoGame.AssemblyName);
+        MakeReadable(monoGame, ReferenceStyle.Package);
+        WriteGame(ReferenceStyle.Package,
+            gameItems: Reference(monoGame, ReferenceStyle.ProjectReference),
+            libraryItems: Reference(monoGame, ReferenceStyle.Package));
+
+        GenerateUsings().StubUsings.ShouldNotContain("MonoGameGum");
     }
 
     // An MSBuild property in the path is not evaluated, so the version stays unreadable however valid the path is.
@@ -217,25 +353,26 @@ public class ReferencedRuntimeUsingsTests : BaseTestClass
         _ => $"<Reference Include=\"{runtime.AssemblyName}\"><HintPath>..\\dlls\\{runtime.AssemblyName}.dll</HintPath></Reference>",
     };
 
-    // GumCommon.dll carries the same version stamp as the runtimes, so it stands in for their dlls.
     private void MakeReadable(HostPlatformInfo runtime, ReferenceStyle style)
     {
-        string gumCommonDll = Path.Combine(AppContext.BaseDirectory, "GumCommon.dll");
-        switch (style)
+        if (style == ReferenceStyle.ProjectReference)
         {
-            case ReferenceStyle.Package:
-            case ReferenceStyle.CentrallyManagedPackage:
-                string libFolder = CreateFolder("nuget-cache", runtime.PackageId!.ToLowerInvariant(), PackageVersion, "lib", "net8.0");
-                File.Copy(gumCommonDll, Path.Combine(libFolder, runtime.AssemblyName + ".dll"));
-                break;
-            case ReferenceStyle.ProjectReference:
-                File.WriteAllText(Path.Combine(CreateFolder("gumsource", runtime.AssemblyName), "AssemblyAttributes.cs"),
-                    "[assembly: GumSyntaxVersion(Version = 11)]");
-                break;
-            default:
-                File.Copy(gumCommonDll, Path.Combine(CreateFolder("dlls"), runtime.AssemblyName + ".dll"));
-                break;
+            File.WriteAllText(Path.Combine(CreateFolder("gumsource", runtime.AssemblyName), "AssemblyAttributes.cs"),
+                "[assembly: GumSyntaxVersion(Version = 11)]");
         }
+        else
+        {
+            // GumCommon.dll carries the same version stamp as the runtimes, so it stands in for their dlls.
+            PlaceRuntimeDll(runtime, style, Path.Combine(AppContext.BaseDirectory, "GumCommon.dll"));
+        }
+    }
+
+    private void PlaceRuntimeDll(HostPlatformInfo runtime, ReferenceStyle style, string sourceDll)
+    {
+        string folder = style == ReferenceStyle.HintPath
+            ? CreateFolder("dlls")
+            : CreateFolder("nuget-cache", runtime.PackageId!.ToLowerInvariant(), PackageVersion, "lib", "net8.0");
+        File.Copy(sourceDll, Path.Combine(folder, runtime.AssemblyName + ".dll"));
     }
 
     private void WriteGame(ReferenceStyle style, string gameItems, string libraryItems)
