@@ -161,7 +161,7 @@ To have the list start with an item already focused — so the D-pad navigates i
 
 ## Slider Adjustment
 
-When a `Slider` has focus, pressing left or right on the D-pad (or tilting the left stick left or right) decreases or increases the slider's `Value` by `SmallChange`. By default, a `Slider` sets `IsUsingLeftAndRightGamepadDirectionsForNavigation` to `false` so that left and right inputs adjust the value rather than moving focus to another control.
+When a `Slider` has focus, pressing left or right on the D-pad (or tilting the left stick left or right) decreases or increases the slider's `Value` by `SmallChange`. By default, a `Slider` sets `IsUsingLeftAndRightGamepadDirectionsForNavigation` to `false` so that left and right inputs adjust the value rather than moving focus to another control. A vertical `Slider` uses up and down instead, and left and right move focus.
 
 The following example creates a `Slider` with a range of 0–100, enables gamepad input, and displays the current value:
 

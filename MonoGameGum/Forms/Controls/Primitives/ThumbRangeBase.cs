@@ -91,7 +91,7 @@ public abstract class ThumbRangeBase : RangeBase
     /// <summary>
     /// The amount to change Value when the user presses the up or down buttons on a scrollbar,
     /// per mouse wheel tick on a scrollbar, or the amount to change the value in response
-    /// to left/right presses on gamepad or keyboard on a Slider.
+    /// to gamepad or keyboard presses on a Slider: left/right, or up/down when it is vertical.
     /// </summary>
     public double SmallChange
     {
@@ -154,6 +154,28 @@ public abstract class ThumbRangeBase : RangeBase
     /// according to the LargeChange value.
     /// </summary>
     public bool IsMoveToPointEnabled { get; set; }
+
+    /// <inheritdoc/>
+    public override Orientation Orientation
+    {
+        get => base.Orientation;
+        set
+        {
+            if (value != Orientation)
+            {
+                base.Orientation = value;
+
+                // Without a Visual, the state is applied when one is assigned.
+                if (Visual != null)
+                {
+                    UpdateVisualToOrientation();
+                }
+            }
+        }
+    }
+
+    // Whether Maximum is at the left or top end of the track rather than at the right or bottom.
+    private protected virtual bool IsMaximumAtTrackStart => false;
 
     #endregion
 
@@ -451,19 +473,7 @@ public abstract class ThumbRangeBase : RangeBase
         // Only reached while the track is pushed, so Track is set.
         if (IsMoveToPointEnabled && Track is { } track)
         {
-            var left = track.GetAbsoluteX();
-            var right = track.GetAbsoluteX() + track.AbsoluteWidth;
-
-            var screenX = MainCursor.XRespectingGumZoomAndBounds();
-
-            var ratio = (screenX - left) / (right - left);
-
-            ratio = System.Math.Max(0, ratio);
-            ratio = System.Math.Min(1, ratio);
-
-            var value = Minimum + (Maximum - Minimum) * ratio;
-
-            ApplyValueConsideringSnapping(value);
+            ApplyValueConsideringSnapping(GetValueAtCursor(track));
         }
         else
         {
@@ -505,20 +515,7 @@ public abstract class ThumbRangeBase : RangeBase
         }
 
         var currentPercentageOver = (Value - Minimum) / (Maximum - Minimum);
-        float clickedPercentageOver;
-
-        if(Orientation == Orientation.Horizontal)
-        {
-            var trackWidth = track.AbsoluteWidth;
-            var cursorX = MainCursor.XRespectingGumZoomAndBounds();
-            clickedPercentageOver = (cursorX - track.AbsoluteLeft) / trackWidth;
-        }
-        else
-        {
-            var trackHeight = track.AbsoluteHeight;
-            var cursorY = MainCursor.YRespectingGumZoomAndBounds();
-            clickedPercentageOver = (cursorY - track.AbsoluteTop) / trackHeight;
-        }
+        var clickedPercentageOver = GetCursorRatioFromMinimum(track);
 
         if(clickedPercentageOver < currentPercentageOver)
         {
@@ -533,6 +530,82 @@ public abstract class ThumbRangeBase : RangeBase
             return 0;
         }
     }
+
+    // 0 at the Minimum end of the track and 1 at the Maximum end. Beyond the track it is below 0 or above 1.
+    private float GetCursorRatioFromMinimum(InteractiveGue track)
+    {
+        var ratioFromStart = Orientation == Orientation.Vertical
+            ? (MainCursor.YRespectingGumZoomAndBounds() - track.AbsoluteTop) / track.AbsoluteHeight
+            : (MainCursor.XRespectingGumZoomAndBounds() - track.AbsoluteLeft) / track.AbsoluteWidth;
+
+        return IsMaximumAtTrackStart ? 1 - ratioFromStart : ratioFromStart;
+    }
+
+    private protected double GetValueAtCursor(InteractiveGue track)
+    {
+        var ratio = GetCursorRatioFromMinimum(track);
+        ratio = System.Math.Max(0, ratio);
+        ratio = System.Math.Min(1, ratio);
+
+        return Minimum + (Maximum - Minimum) * ratio;
+    }
+
+    #endregion
+
+    #region Orientation
+
+    // Placing the thumb rewrites its position, units and origin on the axis the control runs along. After an
+    // orientation change that axis is the cross axis, which keeps the rewritten values unless they are put back first
+    // (a thumb centered across the track would sit at its edge). The layout is read before the first rewrite, once per
+    // thumb.
+    private GraphicalUiElement? _thumbLayoutOwner;
+    private float _thumbX;
+    private float _thumbY;
+    private global::Gum.Converters.GeneralUnitType _thumbXUnits;
+    private global::Gum.Converters.GeneralUnitType _thumbYUnits;
+    private global::RenderingLibrary.Graphics.HorizontalAlignment _thumbXOrigin;
+    private global::RenderingLibrary.Graphics.VerticalAlignment _thumbYOrigin;
+
+    private protected void RememberThumbAxisLayout()
+    {
+        if (thumb?.Visual is not { } visual || ReferenceEquals(_thumbLayoutOwner, visual))
+        {
+            return;
+        }
+
+        _thumbLayoutOwner = visual;
+        _thumbX = visual.X;
+        _thumbY = visual.Y;
+        _thumbXUnits = visual.XUnits;
+        _thumbYUnits = visual.YUnits;
+        _thumbXOrigin = visual.XOrigin;
+        _thumbYOrigin = visual.YOrigin;
+    }
+
+    private void RestoreThumbAxisLayout()
+    {
+        if (thumb?.Visual is not { } visual || !ReferenceEquals(_thumbLayoutOwner, visual))
+        {
+            return;
+        }
+
+        visual.X = _thumbX;
+        visual.Y = _thumbY;
+        visual.XUnits = _thumbXUnits;
+        visual.YUnits = _thumbYUnits;
+        visual.XOrigin = _thumbXOrigin;
+        visual.YOrigin = _thumbYOrigin;
+    }
+
+    private void UpdateVisualToOrientation()
+    {
+        RestoreThumbAxisLayout();
+        ApplyStateOfOwnValue();
+        UpdateVisualToRange();
+    }
+
+    private protected override (string Category, string State)? StateOfOwnValue =>
+        ("OrientationCategory", Orientation == Orientation.Horizontal ? "Horizontal" : "Vertical");
 
     #endregion
 

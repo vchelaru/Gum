@@ -235,6 +235,49 @@ public class ScrollBarTests : BaseTestClass
         scrollBar.Value.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(Orientation.Vertical, 0.25f)]
+    [InlineData(Orientation.Vertical, 0.75f)]
+    [InlineData(Orientation.Horizontal, 0.25f)]
+    [InlineData(Orientation.Horizontal, 0.75f)]
+    public void DragTrack_MoveToPoint_SetsTheValueAlongTheOrientation(Orientation orientation, float ratio)
+    {
+        ScrollBar scrollBar = new() { Orientation = orientation, IsMoveToPointEnabled = true };
+        scrollBar.AddToRoot();
+        GraphicalUiElement track = scrollBar.Track!;
+        Mock<ICursor> cursor = new();
+        // The other axis stays at the start of the track, which is 0 if the wrong one is read.
+        float along = orientation == Orientation.Vertical
+            ? track.AbsoluteTop + track.AbsoluteHeight * ratio
+            : track.AbsoluteLeft + track.AbsoluteWidth * ratio;
+        cursor.Setup(c => c.XRespectingGumZoomAndBounds()).Returns(orientation == Orientation.Vertical ? track.AbsoluteLeft : along);
+        cursor.Setup(c => c.YRespectingGumZoomAndBounds()).Returns(orientation == Orientation.Vertical ? along : track.AbsoluteTop);
+        FrameworkElement.MainCursor = cursor.Object;
+
+        scrollBar.Track!.TryCallDragging();
+
+        scrollBar.Value.ShouldBe(100 * ratio, 0.01);
+    }
+
+    [Fact]
+    public void Orientation_ChangedWithoutStates_PutsTheThumbBackAcrossTheTrack()
+    {
+        ContainerRuntime visual = new() { Width = 100, Height = 100 };
+        ContainerRuntime track = new() { Width = 100, Height = 100 };
+        ContainerRuntime thumb = new() { Name = "ThumbInstance", X = 3, Y = 4, Width = 10, Height = 10 };
+        visual.Children.Add(track);
+        track.Children.Add(thumb);
+        ScrollBar scrollBar = new(visual) { Value = 50 };
+        thumb.Y.ShouldBeGreaterThan(4);
+
+        scrollBar.Orientation = Orientation.Horizontal;
+        thumb.Y.ShouldBe(4);
+        thumb.X.ShouldBeGreaterThan(3);
+
+        scrollBar.Orientation = Orientation.Vertical;
+        thumb.X.ShouldBe(3);
+    }
+
     private static ScrollBar CreateHorizontalScrollBarWithMinimumThumb()
     {
         ScrollBar scrollBar = new();
