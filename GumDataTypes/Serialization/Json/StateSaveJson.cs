@@ -52,7 +52,7 @@ internal static class StateSaveJsonMapper
         {
             Name = source.Name,
             ColorName = string.IsNullOrEmpty(source.ColorName) ? null : source.ColorName,
-            States = source.States.Select(ToJson).ToList(),
+            States = (source.States ?? new List<StateSave>()).Select(ToJson).ToList(),
         };
     }
 

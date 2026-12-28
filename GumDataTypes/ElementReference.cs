@@ -204,10 +204,8 @@ namespace Gum.DataTypes
         // Gated because this file also compiles into GumDataTypesNet6.csproj (netstandard2.0),
         // which has no trim attributes.
 #if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("Trimming", "IL2026",
-            Justification = "T is always an ElementSave subtype, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-        [UnconditionalSuppressMessage("AOT", "IL3050",
-            Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
         public static T DeserializeElement<T>(string filePath, int projectVersion) where T : ElementSave, new()
         {
@@ -222,6 +220,7 @@ namespace Gum.DataTypes
                 }
             }
 
+            GumProjectSave.RequireXmlSupport(filePath);
             if (projectVersion >= (int)GumProjectSave.GumxVersions.AttributeVersion)
             {
                 return GumFileSerializer.DeserializeElementSave<T>(FileManager.FromFileText(filePath), projectVersion);

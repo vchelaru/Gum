@@ -15,8 +15,11 @@
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <PublishAot>true</PublishAot>
+    <!-- net8.0 is what Gum's packages target. net10.0 adds .achx and .ganx, which XmlSerializer can't read in a .NET 8 NativeAOT build. -->
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- Off with -p:TrimOnly=true: a PublishTrimmed build on the normal runtime, which also loads .gumx (run it with the gumx argument). -->
+    <PublishAot Condition="'$(TrimOnly)' != 'true'">true</PublishAot>
+    <PublishTrimmed Condition="'$(TrimOnly)' == 'true'">true</PublishTrimmed>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -41,6 +44,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+
+  <!-- What FlatRedBall.GumCommon's package adds to every game that uses a runtime package. -->
+  <Import Project="..\..\GumCommon\build\FlatRedBall.GumCommon.props" />
 
   <!-- What each package's buildTransitive targets adds to a game: the module initializer that sets it up (#9367, #9366). -->
   <Import Project="..\..\Runtimes\GumShadowDusk\build\GumShadowDusk.AutoRegister.targets" />

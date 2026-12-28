@@ -370,8 +370,17 @@ if ($buildsOk) {
         [void](Invoke-Build 'Build-Generated-Code' (20 * $size.LimitFactor) @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build-generated-code.ps1'), '-Cli', $gumcli) 'pwsh')
     }
     # As in CI, the harness's exit code is the assertion.
-    if ($runAot -and (Invoke-Build 'publish Native-AOT-Smoke' (10 * $size.LimitFactor) @('publish', $aot, '--configuration', 'Release', '-r', 'win-x64', '--self-contained'))) {
-        [void](Invoke-Build 'Native-AOT-Smoke' 10 @() (Join-Path $repo "$(Get-Folder $aot)/bin/Release/net8.0/win-x64/publish/NativeAotSmoke.Harness.exe"))
+    if ($runAot) {
+        $publish = @('publish', $aot, '--configuration', 'Release', '-r', 'win-x64', '--self-contained')
+        foreach ($framework in 'net8.0', 'net10.0') {
+            if (Invoke-Build "publish Native-AOT-Smoke $framework" (10 * $size.LimitFactor) ($publish + @('-f', $framework))) {
+                [void](Invoke-Build "Native-AOT-Smoke $framework" 10 @() (Join-Path $repo "$(Get-Folder $aot)/bin/Release/$framework/win-x64/publish/NativeAotSmoke.Harness.exe"))
+            }
+        }
+        $trimmed = "$(Get-Folder $aot)/bin/trimmed"
+        if (Invoke-Build 'publish trimmed harness' (10 * $size.LimitFactor) ($publish + @('-f', 'net10.0', '-p:TrimOnly=true', '-o', $trimmed))) {
+            [void](Invoke-Build 'trimmed harness on a .gumx project' 10 @('gumx') (Join-Path $repo "$trimmed/NativeAotSmoke.Harness.exe"))
+        }
     }
 }
 

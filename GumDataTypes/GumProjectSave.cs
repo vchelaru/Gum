@@ -863,10 +863,8 @@ public class GumProjectSave
     // Gated because this file also compiles into GumDataTypesNet6.csproj (netstandard2.0),
     // which has no trim attributes.
 #if NET5_0_OR_GREATER
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Deserializes GumProjectSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "Under NativeAOT, Load throws for XML projects before reaching XmlSerializer (see GetXmlUnsupportedMessage); only the JSON path runs there.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
     public static GumProjectSave? Load(string fileName, LinkLoadingPreference linkLoadingPreference, out GumLoadResult result)
     {
@@ -955,10 +953,8 @@ public class GumProjectSave
     }
 
 #if NET5_0_OR_GREATER
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Deserializes GumProjectSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "Under NativeAOT, Load throws for XML projects before reaching XmlSerializer (see GetXmlUnsupportedMessage); only the JSON path runs there.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
     private static GumProjectSave ReadProject(string content, string fileName, bool isJsonFormat)
     {
@@ -1275,7 +1271,7 @@ public class GumProjectSave
     [UnconditionalSuppressMessage("SingleFile", "IL3000",
         Justification = "An empty Location is exactly what this checks for.")]
 #endif
-    private static bool IsNativeAot() =>
+    internal static bool IsNativeAot() =>
 #if NET5_0_OR_GREATER
         !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported &&
         string.IsNullOrEmpty(typeof(GumProjectSave).Assembly.Location) &&
@@ -1298,6 +1294,22 @@ public class GumProjectSave
             "Convert the project to JSON with `gumcli convert-to-json <project.gumx>` or the Gum tool's " +
             "Content > Convert to JSON menu item, then load the .gumj file instead.";
     }
+
+    /// <summary>
+    /// Throws under NativeAOT, where XmlSerializer can't run and the save classes it needs are trimmed.
+    /// Call it before reading or writing a save class as XML, and before touching the file.
+    /// </summary>
+    internal static void RequireXmlSupport(string fileOrTypeName)
+    {
+        if (IsNativeAot())
+        {
+            throw new NotSupportedException(GetXmlFileUnsupportedMessage(fileOrTypeName));
+        }
+    }
+
+    internal static string GetXmlFileUnsupportedMessage(string fileOrTypeName) =>
+        $"Cannot read or write {fileOrTypeName}: XML Gum files (.gumx, .gusx, .gucx, .gutx, .behx) don't work under NativeAOT. " +
+        "Use the JSON format instead (.gumj, .gusj, .gucj, .gutj, .behj).";
 
     /// <summary>
     /// True when <paramref name="fileName"/> is a Gum project file in either format -
@@ -1354,13 +1366,16 @@ public class GumProjectSave
         string.Compare(first, second, StringComparison.InvariantCulture);
 
 #if NET5_0_OR_GREATER
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Serializes this GumProjectSave instance, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
     public void Save(string fileName, bool saveElements)
     {
+        if (!IsJsonFormat(fileName))
+        {
+            RequireXmlSupport(fileName);
+        }
+
         // Entries are appended in creation order, but loading sorts them, so a project saved
         // unsorted would reorder on its next save after reopening.
         SortElementsAndReferencesByName();
@@ -1405,10 +1420,8 @@ public class GumProjectSave
     /// The lists are in the order they are in; Save sorts them first.
     /// </summary>
 #if NET5_0_OR_GREATER
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Serializes this GumProjectSave instance, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
     public byte[] GetFileBytes(bool isJsonFormat)
     {
@@ -1416,14 +1429,13 @@ public class GumProjectSave
         {
             return GumJsonFileSerializer.GetFileBytes(GumJsonFileSerializer.SerializeProject(this));
         }
+        RequireXmlSupport(nameof(GumProjectSave));
         return FileManager.XmlSerializeToBytes(this, GetProjectSerializer());
     }
 
 #if NET5_0_OR_GREATER
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "GumProjectSave is preserved in full by GumCommon's ILLink.Descriptors.xml (preserve=\"all\").")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
     private XmlSerializer GetProjectSerializer() =>
         Version >= (int)GumxVersions.AttributeVersion

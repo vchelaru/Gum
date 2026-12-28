@@ -83,11 +83,11 @@ public enum Dock
 /// GraphicalUiElements are also considered "Visuals" for Forms objects such as Button and TextBox.
 /// </summary>
 /// <remarks>
-/// The type annotation makes the trimmer keep the public properties of every derived runtime type,
-/// including the ones the Gum tool generates. Binding and state application resolve those properties
-/// by name through reflection, so they would silently stop working if they were trimmed.
+/// The type annotation makes the trimmer keep the public properties and methods of every derived runtime type,
+/// including the ones the Gum tool generates. Binding and state application resolve properties by name through
+/// reflection, and an event binding does the same with a method, so they would stop working if they were trimmed.
 /// </remarks>
-[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods)]
 public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyPropertyChanged, IHasRenderableComponent, IDrawnBoundsRenderable, global::RenderingLibrary.IClipModeSource
 {
     #region Enums/Internal Classes

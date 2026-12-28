@@ -22,7 +22,7 @@ using RenderingLibrary;
 // Forms-under-AOT spike (RegisterFromFileFormRuntimeDefaults maps a project component to its
 // DefaultFromFile*Runtime wrapper, which then applies Behavior-declared FormsProperties onto the
 // live FrameworkElement via formsControl.GetType().GetProperty(name) - the same reflection shape
-// #4115 fixed for PublishTrimmed via GumCommon's embedded ILLink.Descriptors.xml, but never proven
+// #4115 fixed for PublishTrimmed, but never proven
 // under a real Native AOT publish). All of these failure modes only a real
 // `dotnet publish -p:PublishAot=true` reproduces. This harness drives Gum's real Initialize
 // pipeline - real GraphicsDevice, loading a real .gumj project and its referenced standard
@@ -32,7 +32,8 @@ using RenderingLibrary;
 
 try
 {
-    using SmokeGame game = new SmokeGame();
+    bool isGumxRun = args.Contains("gumx");
+    using SmokeGame game = new SmokeGame(isGumxRun ? "XmlProject/XmlProject.gumx" : "GumProject/GumProject.gumj");
     game.RunOneFrame();
 
     Console.WriteLine($"[native-aot-smoke] Adapter = {game.GraphicsDevice.Adapter.Description}");
@@ -42,6 +43,16 @@ try
     {
         throw new InvalidOperationException("GumService.Initialize did not return a loaded project.");
     }
+
+    if (isGumxRun)
+    {
+        TrimChecks.RunGumx(loadedProject);
+        TrimChecks.Run();
+        Console.WriteLine("[native-aot-smoke] PASS: a PublishTrimmed build loaded a .gumx project.");
+        return 0;
+    }
+    TrimChecks.Run();
+    TrimChecks.RunNativeAot();
     if (loadedProject.StandardElements.Count != 8)
     {
         throw new InvalidOperationException(
@@ -245,11 +256,13 @@ catch (Exception ex)
 sealed class SmokeGame : Game
 {
     private readonly GraphicsDeviceManager _graphics;
+    private readonly string _projectFile;
 
     public GumProjectSave? LoadedProject { get; private set; }
 
-    public SmokeGame()
+    public SmokeGame(string projectFile)
     {
+        _projectFile = projectFile;
         _graphics = new GraphicsDeviceManager(this)
         {
             // Gum.Shapes (Apos.Shapes) needs HiDef.
@@ -265,7 +278,7 @@ sealed class SmokeGame : Game
         // Off screen so a local run opens no visible window; every pixel check reads a render target.
         Window.Position = new Point(-20000, -20000);
         base.Initialize();
-        LoadedProject = GumService.Default.Initialize(this, "GumProject/GumProject.gumj");
+        LoadedProject = GumService.Default.Initialize(this, _projectFile);
     }
 
     protected override void Draw(GameTime gameTime)

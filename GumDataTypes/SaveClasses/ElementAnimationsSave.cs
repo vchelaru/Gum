@@ -53,7 +53,7 @@ public class ElementAnimationsSave
     // which has no trim attributes.
 #if NET5_0_OR_GREATER
     [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Serializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (Gum.StateAnimation.SaveClasses.*, preserve=\"all\").")]
+        Justification = "Serializes ElementAnimationsSave, whose members KeepXmlMembers keeps.")]
     [UnconditionalSuppressMessage("AOT", "IL3050",
         Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
 #endif
@@ -66,8 +66,30 @@ public class ElementAnimationsSave
         }
         else
         {
+            KeepXmlMembers();
             FileManager.XmlSerialize(this, fileName);
         }
+    }
+
+    // Does nothing itself. XmlSerializer reads .ganx by reflection, and calling this keeps what it needs in a trimmed
+    // build: the types' members, and each list's indexer, constructor and Add.
+#if NET5_0_OR_GREATER
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ElementAnimationsSave))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AnimationSave))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AnimatedStateSave))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(AnimationReferenceSave))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(NamedEventSave))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, typeof(List<AnimationSave>))]
+    [DynamicDependency(nameof(List<AnimationSave>.Add), typeof(List<AnimationSave>))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, typeof(List<AnimatedStateSave>))]
+    [DynamicDependency(nameof(List<AnimatedStateSave>.Add), typeof(List<AnimatedStateSave>))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, typeof(List<AnimationReferenceSave>))]
+    [DynamicDependency(nameof(List<AnimationReferenceSave>.Add), typeof(List<AnimationReferenceSave>))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor, typeof(List<NamedEventSave>))]
+    [DynamicDependency(nameof(List<NamedEventSave>.Add), typeof(List<NamedEventSave>))]
+#endif
+    private static void KeepXmlMembers()
+    {
     }
 
     /// <summary>
@@ -76,15 +98,18 @@ public class ElementAnimationsSave
     /// </summary>
 #if NET5_0_OR_GREATER
     [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (Gum.StateAnimation.SaveClasses.*, preserve=\"all\").")]
+        Justification = "Deserializes ElementAnimationsSave, whose members KeepXmlMembers keeps.")]
     [UnconditionalSuppressMessage("AOT", "IL3050",
         Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
 #endif
     public static ElementAnimationsSave Load(string fileName)
     {
-        return IsJsonFormat(fileName)
-            ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(FileManager.FromFileText(fileName))
-            : RequireNoNullEntries(FileManager.XmlDeserialize<ElementAnimationsSave>(fileName));
+        if (IsJsonFormat(fileName))
+        {
+            return GumAnimationJsonFileSerializer.DeserializeElementAnimations(FileManager.FromFileText(fileName));
+        }
+        KeepXmlMembers();
+        return RequireNoNullEntries(FileManager.XmlDeserialize<ElementAnimationsSave>(fileName));
     }
 
     /// <summary>
@@ -93,7 +118,7 @@ public class ElementAnimationsSave
     /// </summary>
 #if NET5_0_OR_GREATER
     [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (Gum.StateAnimation.SaveClasses.*, preserve=\"all\").")]
+        Justification = "Deserializes ElementAnimationsSave, whose members KeepXmlMembers keeps.")]
     [UnconditionalSuppressMessage("AOT", "IL3050",
         Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
 #endif
@@ -106,6 +131,7 @@ public class ElementAnimationsSave
                 stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
             return GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd());
         }
+        KeepXmlMembers();
         return RequireNoNullEntries(FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream));
     }
 

@@ -1,3 +1,4 @@
+using Gum.DataTypes.Variables;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -60,11 +61,11 @@ internal static class ElementSaveJsonMapper
         {
             Name = source.Name,
             BaseType = source.BaseType,
-            States = source.States.Select(StateSaveJsonMapper.ToJson).ToList(),
-            Categories = source.Categories.Select(StateSaveJsonMapper.ToJson).ToList(),
-            Instances = source.Instances.Select(InstanceSaveJsonMapper.ToJson).ToList(),
-            Events = source.Events.Select(EventSaveJsonMapper.ToJson).ToList(),
-            Behaviors = source.Behaviors.Select(ElementBehaviorReferenceJsonMapper.ToJson).ToList(),
+            States = (source.States ?? new List<StateSave>()).Select(StateSaveJsonMapper.ToJson).ToList(),
+            Categories = (source.Categories ?? new List<StateSaveCategory>()).Select(StateSaveJsonMapper.ToJson).ToList(),
+            Instances = (source.Instances ?? new List<InstanceSave>()).Select(InstanceSaveJsonMapper.ToJson).ToList(),
+            Events = (source.Events ?? new List<EventSave>()).Select(EventSaveJsonMapper.ToJson).ToList(),
+            Behaviors = (source.Behaviors ?? new List<ElementBehaviorReference>()).Select(ElementBehaviorReferenceJsonMapper.ToJson).ToList(),
             VariablesHiddenFromInstances = new List<string>(source.VariablesHiddenFromInstances ?? new List<string>()),
             AnimationFiles = source.AnimationFiles?.Count > 0 ? new List<string>(source.AnimationFiles) : null,
         };
