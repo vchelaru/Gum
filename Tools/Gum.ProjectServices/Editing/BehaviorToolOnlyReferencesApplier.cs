@@ -1279,7 +1279,8 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>
     /// The Forms properties of <paramref name="component"/> that its behaviors' lines compute
-    /// <paramref name="variableName"/> (its own name, or the name it is exposed as) from, in name order.
+    /// <paramref name="variableName"/> (its own name, or the name it is exposed as) from, in name order. One that a line only
+    /// tests (<c>Orientation == "Horizontal" ? Value : 0</c>) is left out unless the line reads no other.
     /// </summary>
     public static IReadOnlyList<string> GetFormsPropertiesDriving(ComponentSave component, string variableName)
     {
@@ -1288,11 +1289,24 @@ public static class BehaviorToolOnlyReferencesApplier
             .FirstOrDefault(variable => variable.ExposedAsName == variableName)?.Name ?? variableName;
         return GetReferenceLines(component)
             .Where(line => line.Left == storedName)
-            .SelectMany(line => ReadIdentifiers(line.Right))
+            .SelectMany(line => ReadIdentifiersOfValue(line.Right) is { Count: > 0 } ofValue ? ofValue : ReadIdentifiers(line.Right))
             .Where(name => FormsBehaviorChain.FindFormsPropertyDeclaration(component, name) != null)
             .Distinct()
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
+    }
+
+    // The names in a line's branches, without those in its conditions.
+    private static IReadOnlyList<string> ReadIdentifiersOfValue(string right)
+    {
+        ExpressionSyntax syntax = EvaluatedSyntax.ParseRightSide(right);
+        while (syntax is ParenthesizedExpressionSyntax parenthesized)
+        {
+            syntax = parenthesized.Expression;
+        }
+        return syntax is ConditionalExpressionSyntax conditional
+            ? ReadIdentifiersOfValue(conditional.WhenTrue.ToString()).Concat(ReadIdentifiersOfValue(conditional.WhenFalse.ToString())).ToList()
+            : ReadIdentifiers(syntax.ToString());
     }
 
     /// <param name="component">The component whose behaviors' lines are evaluated.</param>
@@ -1322,6 +1336,10 @@ public static class BehaviorToolOnlyReferencesApplier
             EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback, tabs);
             if (line == null)
             {
+                if (GetBranchBesideNull(right) is { } branch)
+                {
+                    RemoveValueOfUnusedLine(left, branch, instance, stateSave, fallback, written);
+                }
                 continue;
             }
 
@@ -1406,6 +1424,33 @@ public static class BehaviorToolOnlyReferencesApplier
             }
             stateSave.SetValue(line.EffectiveLeft, line.Value, instance);
             writtenThisPass.Add(line.EffectiveLeft);
+        }
+    }
+
+    /// <summary>
+    /// The other branch of a line that is <c>condition ? null : value</c>, or null for any other line. Where such a line
+    /// gives null it writes nothing, and the variable keeps the value it has without the behavior.
+    /// </summary>
+    private static string? GetBranchBesideNull(string right) =>
+        EvaluatedSyntax.ParseRightSide(right) is ConditionalExpressionSyntax { WhenTrue: LiteralExpressionSyntax literal } line &&
+        literal.IsKind(SyntaxKind.NullLiteralExpression)
+            ? line.WhenFalse.ToString()
+            : null;
+
+    // An instance's stored value is the line's, since the variable is hidden there. The element's own can be the author's, so
+    // only the value the line gives when it applies is removed.
+    private static void RemoveValueOfUnusedLine(string left, string branch, InstanceSave? instance, StateSave stateSave,
+        Func<string, object?> fallback, ISet<string>? written)
+    {
+        string name = instance == null ? left : $"{instance.Name}.{left}";
+        if (FindSetValue(stateSave, name) is not { } stored ||
+            (instance == null && !Equals(EvaluateLine(left, branch, instance, stateSave, fallback)?.Value, stored)))
+        {
+            return;
+        }
+        if (RemoveValue(stateSave, name))
+        {
+            written?.Add(name);
         }
     }
 

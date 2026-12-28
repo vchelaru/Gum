@@ -142,6 +142,81 @@ public class ThemeRangePreviewTests : BaseTestClass
         (range.AbsoluteWidth, range.AbsoluteHeight).ShouldBe((width, height));
     }
 
+    // FileThemeSliderOrientationTests has the same case in a game.
+    [Fact]
+    public void Wireframe_SliderComponentWithItsOwnThumbY_KeepsItWhenHorizontal()
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 30);
+        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
+        slider.DefaultState!.SetValue("ThumbInstance.Y", 3f, "float");
+
+        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        slider.DefaultState.GetValue("ThumbInstance.Y").ShouldBe(3f);
+        root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("ThumbInstance")!.Y.ShouldBe(3f);
+    }
+
+    [Fact]
+    public void Wireframe_VerticalSliderOfAComponentWithAValue_CentersTheThumbAcrossTheTrack()
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 40);
+        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
+        slider.DefaultState!.SetValue("Value", 30.0, "double");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
+        slider.DefaultState.GetValue("ThumbInstance.X").ShouldBe(30f);
+        state.Variables.Add(new VariableSave { Type = "Orientation", Name = "Range.Orientation", Value = Gum.Forms.Controls.Orientation.Vertical, SetsValue = true });
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement thumb = StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Range")!
+            .GetGraphicalUiElementByName("ThumbInstance")!;
+
+        (thumb.X, thumb.Y).ShouldBe((0f, 60f));
+    }
+
+    /// <summary>A vertical slider inside a component previews at its Value where the component is used.</summary>
+    [Fact]
+    public void Wireframe_VerticalSliderInsideAComponent_PlacesThumbAtValue()
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 40);
+        ComponentSave row = new ComponentSave { Name = "Row", BaseType = "Container" };
+        StateSave rowState = new StateSave { Name = "Default", ParentContainer = row };
+        row.States.Add(rowState);
+        row.Instances.Add(new InstanceSave { Name = "Volume", BaseType = "Controls/Slider", ParentContainer = row });
+        rowState.Variables.Add(new VariableSave { Type = "double", Name = "Volume.Value", Value = 30.0, SetsValue = true });
+        rowState.Variables.Add(new VariableSave { Type = "Orientation", Name = "Volume.Orientation", Value = Gum.Forms.Controls.Orientation.Vertical, SetsValue = true });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(row);
+        screen.Instances.Add(new InstanceSave { Name = "Row1", BaseType = "Row", ParentContainer = screen });
+
+        BehaviorToolOnlyReferencesApplier.Apply(row, rowState);
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement volume = StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Row1")!
+            .GetGraphicalUiElementByName("Volume")!;
+
+        GraphicalUiElement thumb = volume.GetGraphicalUiElementByName("ThumbInstance")!;
+        (volume.AbsoluteWidth, volume.AbsoluteHeight).ShouldBe((24f, 128f));
+        (thumb.X, thumb.Y).ShouldBe((0f, 70f));
+    }
+
+    /// <summary>A Slider component turned vertical and back stores what it did before: a game would read a leftover Y as pixels.</summary>
+    [Fact]
+    public void Apply_SliderComponentTurnedVerticalAndBack_LeavesNoThumbY()
+    {
+        CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 40);
+        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
+        slider.DefaultState!.SetValue("Value", 30.0, "double");
+        slider.DefaultState.SetValue("Orientation", Gum.Forms.Controls.Orientation.Vertical, "Orientation");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
+        slider.DefaultState.GetValue("ThumbInstance.Y").ShouldBe(70f);
+
+        slider.DefaultState.SetValue("Orientation", Gum.Forms.Controls.Orientation.Horizontal, "Orientation");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
+
+        slider.DefaultState.GetValue("ThumbInstance.Y").ShouldBeNull();
+        slider.DefaultState.GetValue("ThumbInstance.X").ShouldBe(30f);
+    }
+
     /// <summary>
     /// A project saved before the fill line existed holds Value but no materialized fill width: the canvas derives
     /// it when it shows the screen, in Default and in another selected state, without an edit.

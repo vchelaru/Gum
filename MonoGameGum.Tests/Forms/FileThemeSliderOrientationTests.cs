@@ -115,6 +115,47 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
         (slider.Visual.AbsoluteWidth, slider.Visual.AbsoluteHeight).ShouldBe((width, height));
     }
 
+    // The canvas has the same case in ThemeRangePreviewTests.
+    [Fact]
+    public void ComponentWithItsOwnThumbY_KeepsItWhenHorizontal()
+    {
+        GumProjectSave project = LoadStandardUnshared(component => component.DefaultState!.SetValue("ThumbInstance.Y", 3f, "float"));
+
+        Slider slider = Place<Slider>(project, "Slider");
+        slider.Value = 30;
+
+        Part(slider, "ThumbInstance").Y.ShouldBe(3f);
+    }
+
+    /// <summary>
+    /// The tool stores the place of the thumb that a line computed. A slider turned the other way must not take it as an
+    /// offset across the track.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllThemes))]
+    public void StoredThumbPlace_IsNotAnOffsetAcrossTheTrack(string theme)
+    {
+        GumProjectSave project = LoadUnshared(theme, component =>
+        {
+            component.DefaultState!.SetValue("Value", 30.0, "double");
+            component.DefaultState.SetValue("ThumbInstance.X", 30f, "float");
+        });
+        Slider slider = Place<Slider>(project, "Slider", (screen, instance) =>
+        {
+            screen.DefaultState!.SetValue("Box.ThumbInstance.Y", 70f, "float");
+            screen.DefaultState.SetValue("Box.Orientation", "Vertical", "Orientation");
+        });
+
+        GraphicalUiElement thumb = Part(slider, "ThumbInstance");
+        thumb.Y.ShouldBe(70f, 0.01f, theme);
+        (thumb.AbsoluteLeft + thumb.AbsoluteWidth / 2).ShouldBe(slider.Visual.AbsoluteLeft + 12, 0.51f, theme);
+
+        slider.Orientation = Orientation.Horizontal;
+
+        thumb.X.ShouldBe(30f, 0.01f, theme);
+        (thumb.AbsoluteTop + thumb.AbsoluteHeight / 2).ShouldBe(slider.Visual.AbsoluteTop + 12, 0.51f, theme);
+    }
+
     [Theory]
     [MemberData(nameof(AllThemes))]
     public void Orientation_ChangedBackAndForth_RestoresTheTheme(string theme)

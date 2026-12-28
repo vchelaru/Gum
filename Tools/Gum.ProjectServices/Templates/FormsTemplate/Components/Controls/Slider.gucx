@@ -313,8 +313,14 @@
       <Variable Type="float" Name="ThumbInstance.Width" SetsValue="true">
         <Value xsi:type="xsd:float">32</Value>
       </Variable>
+      <Variable Type="float" Name="ThumbInstance.X" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
       <Variable Type="PositionUnitType" Name="ThumbInstance.XUnits" SetsValue="true">
         <Value xsi:type="xsd:int">2</Value>
+      </Variable>
+      <Variable Type="float" Name="ThumbInstance.Y" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
       </Variable>
       <Variable Type="PositionUnitType" Name="ThumbInstance.YUnits" SetsValue="true">
         <Value xsi:type="xsd:int">7</Value>
@@ -385,8 +391,14 @@
       <Variable Type="float" Name="ThumbInstance.Width" SetsValue="true">
         <Value xsi:type="xsd:float">29</Value>
       </Variable>
+      <Variable Type="float" Name="ThumbInstance.X" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
       <Variable Type="PositionUnitType" Name="ThumbInstance.XUnits" SetsValue="true">
         <Value xsi:type="xsd:int">6</Value>
+      </Variable>
+      <Variable Type="float" Name="ThumbInstance.Y" SetsValue="true">
+        <Value xsi:type="xsd:float">100</Value>
       </Variable>
       <Variable Type="PositionUnitType" Name="ThumbInstance.YUnits" SetsValue="true">
         <Value xsi:type="xsd:int">3</Value>
