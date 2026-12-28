@@ -41,19 +41,15 @@ public class SliderVisual : BaseSliderVisual
         TrackInstance.AddChild(_track);
 
         _fill = CreateFill();
+        SetGradientDirection(isVertical: false);
         TrackInstance.AddChild(_fill);
 
-        ThumbInstance!.Parent = null;
         _thumb = new SliderThumbVisual();
-        _thumb.Name = "ThumbInstance";
-        _thumb.XUnits = GeneralUnitType.Percentage;
-        _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
-        _thumb.XOrigin = HorizontalAlignment.Center;
-        _thumb.YOrigin = VerticalAlignment.Center;
-        // PositionChanged compares pixels, so a resize that leaves the thumb on the same pixel needs SizeChanged.
-        _thumb.PositionChanged += HandleThumbMoved;
-        TrackInstance.SizeChanged += HandleThumbMoved;
-        TrackInstance.AddChild(_thumb);
+        ThemeSliderLayout.Apply(this, _thumb, _fill, _track);
+
+        // The gradient runs from the minimum to the maximum.
+        States.OrientationStates.Horizontal.Apply += () => SetGradientDirection(isVertical: false);
+        States.OrientationStates.Vertical.Apply += () => SetGradientDirection(isVertical: true);
 
         WireStates();
 
@@ -62,9 +58,6 @@ public class SliderVisual : BaseSliderVisual
             FormsControlAsObject = new Gum.Forms.Controls.Slider(this);
         }
     }
-
-    // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
-    private void HandleThumbMoved(object? sender, System.EventArgs e) => _fill.Width = _thumb.X;
 
     private static RectangleRuntime CreateTrack()
     {
@@ -100,19 +93,23 @@ public class SliderVisual : BaseSliderVisual
         fill.CornerRadius = TrackCornerRadius;
         fill.IsFilled = true;
         fill.StrokeWidth = 0;
-        // CSS .fg-sldr-fill: linear-gradient(90deg, canopy-lit, leaf-bright 70%, sun-pale).
-        // Horizontal gradient — endpoints span left/right via PixelsFromSmall/PixelsFromLarge.
+        // CSS .fg-sldr-fill: linear-gradient(90deg, canopy-lit, leaf-bright 70%, sun-pale). SetGradientDirection
+        // places its ends.
         fill.UseGradient = true;
         fill.GradientType = GradientType.Linear;
-        fill.GradientX1Units = GeneralUnitType.PixelsFromSmall;
-        fill.GradientY1Units = GeneralUnitType.PixelsFromMiddle;
         fill.GradientX1 = 0f;
         fill.GradientY1 = 0f;
-        fill.GradientX2Units = GeneralUnitType.PixelsFromLarge;
-        fill.GradientY2Units = GeneralUnitType.PixelsFromMiddle;
         fill.GradientX2 = 0f;
         fill.GradientY2 = 0f;
         return fill;
+    }
+
+    private void SetGradientDirection(bool isVertical)
+    {
+        _fill.GradientX1Units = isVertical ? GeneralUnitType.PixelsFromMiddle : GeneralUnitType.PixelsFromSmall;
+        _fill.GradientY1Units = isVertical ? GeneralUnitType.PixelsFromLarge : GeneralUnitType.PixelsFromMiddle;
+        _fill.GradientX2Units = isVertical ? GeneralUnitType.PixelsFromMiddle : GeneralUnitType.PixelsFromLarge;
+        _fill.GradientY2Units = isVertical ? GeneralUnitType.PixelsFromSmall : GeneralUnitType.PixelsFromMiddle;
     }
 
     private void WireStates()

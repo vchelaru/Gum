@@ -14,7 +14,7 @@ namespace Gum.Themes.Tests;
 
 /// <summary>
 /// In every theme whose Slider has a fill, the fill covers the track from its left edge to the center of the
-/// thumb. #9969
+/// thumb, or from its bottom edge on a vertical slider. #9969, #10024
 /// </summary>
 public class ThemedSliderFillTests
 {
@@ -100,6 +100,36 @@ public class ThemedSliderFillTests
         slider.Visual.ResumeLayout(recursive: true);
 
         AssertFill(slider, fillName, expectedPercent: 40, theme);
+    }
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Fill_OfAVerticalSlider_ShouldReachFromTheBottomToTheThumb(string theme, Func<bool, InteractiveGue> createVisual, string fillName)
+    {
+        Slider slider = CreateSlider(createVisual);
+        slider.Orientation = Orientation.Vertical;
+        GraphicalUiElement fill = slider.Visual.GetGraphicalUiElementByName(fillName)!;
+        GraphicalUiElement thumb = slider.Visual.GetGraphicalUiElementByName("ThumbInstance")!;
+
+        void AssertVerticalFill(float expectedPercent, string label)
+        {
+            GraphicalUiElement track = slider.Track!;
+            fill.AbsoluteHeight.ShouldBe(track.AbsoluteHeight * expectedPercent / 100, 0.01f, label);
+            (fill.AbsoluteTop + fill.AbsoluteHeight).ShouldBe(track.AbsoluteTop + track.AbsoluteHeight, 0.01f, label);
+            fill.AbsoluteTop.ShouldBe(thumb.AbsoluteTop + thumb.AbsoluteHeight / 2, 0.01f, label);
+        }
+
+        foreach (int value in new[] { 30, 100, 0, 20 })
+        {
+            slider.Value = value;
+            AssertVerticalFill(value, $"{theme} {value}");
+        }
+        slider.Maximum = 50;
+        AssertVerticalFill(40, theme + " Maximum");
+        slider.Visual.Height = 300;
+        AssertVerticalFill(40, theme + " resized");
+        slider.Visual.RefreshStyles();
+        AssertVerticalFill(40, theme + " after RefreshStyles");
     }
 
     private static Slider CreateSlider(Func<bool, InteractiveGue> createVisual)

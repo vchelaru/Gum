@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -99,7 +100,7 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         if (!_lines.TryGetValue(component, out IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine Line, string? State)>? lines))
         {
             lines = BehaviorToolOnlyReferencesApplier.GetSetterLines(component)
-                .Select(line => (line, BehaviorToolOnlyReferencesApplier.GetSetterState(line, line.Properties))).ToList();
+                .Select(line => (line, GetStateOfNewControl(line))).ToList();
             _lines[component] = lines;
         }
         if (lines.Count == 0)
@@ -107,12 +108,20 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
             return;
         }
 
-        // A new control applies the state of the properties it starts with.
         _controls[visual] = lines.Select(item => new SetterCategory(item.Line)).ToList();
         foreach ((BehaviorToolOnlyReferencesApplier.SetterLine line, string? state) in lines)
         {
             Apply(visual, line, state);
         }
+    }
+
+    // A new control applies the state of the properties it starts with. A Slider's visual starts out horizontal, so it
+    // applies only a vertical state (Slider.ReactToVisualChanged), and a size set on the component shows.
+    private static string? GetStateOfNewControl(BehaviorToolOnlyReferencesApplier.SetterLine line)
+    {
+        string? state = BehaviorToolOnlyReferencesApplier.GetSetterState(line, line.Properties);
+        bool isSlider = FormsBehaviorChain.GetBehaviors(line.Component).Any(item => item.Name == StandardFormsBehaviorNames.SliderBehaviorName);
+        return isSlider && state == "Horizontal" ? null : state;
     }
 
     void IFormsPropertyObserver.HandleContainerBuilt(GraphicalUiElement visual)

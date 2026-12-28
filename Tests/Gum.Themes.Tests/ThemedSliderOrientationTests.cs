@@ -14,8 +14,7 @@ using Template = Gum.Themes.Template;
 namespace Gum.Themes.Tests;
 
 /// <summary>
-/// The code themes have no vertical layout of their own for a Slider, so only its thumb follows the Orientation, and
-/// changing back leaves the theme as it was. #10024
+/// Every code theme lays its Slider out along the Orientation, and changing back leaves the theme as it was. #10024
 /// </summary>
 public class ThemedSliderOrientationTests
 {
@@ -51,6 +50,44 @@ public class ThemedSliderOrientationTests
             (thumb.AbsoluteLeft + thumb.AbsoluteWidth / 2).ShouldBe(track.AbsoluteLeft + track.AbsoluteWidth / 2, 0.01f, $"{theme} {value}");
         }
         track.AbsoluteHeight.ShouldBeGreaterThan(track.AbsoluteWidth, theme);
+    }
+
+    /// <summary>
+    /// A vertical slider is the horizontal one turned a quarter counterclockwise: each part of the track is as far from the
+    /// bottom as it was from the left, and as thick. Off by half a pixel at most, where a part is centered on a half pixel.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Vertical_TurnsEveryPartOfTheTrack(string theme, Func<InteractiveGue> createVisual)
+    {
+        Slider horizontal = (Slider)createVisual().FormsControlAsObject!;
+        Slider vertical = (Slider)createVisual().FormsControlAsObject!;
+        // At 50 the thumb is centered both ways, so placing it raises no event for a fill that follows it.
+        foreach (int value in new[] { 50, 0, 30, 100 })
+        {
+            horizontal.Value = value;
+            vertical.Orientation = Orientation.Horizontal;
+            vertical.Value = value;
+
+            vertical.Orientation = Orientation.Vertical;
+
+            (vertical.Visual.AbsoluteWidth, vertical.Visual.AbsoluteHeight)
+                .ShouldBe((horizontal.Visual.AbsoluteHeight, horizontal.Visual.AbsoluteWidth), theme);
+            GraphicalUiElement track = horizontal.Track!;
+            GraphicalUiElement turnedTrack = vertical.Track!;
+            turnedTrack.Children.Count.ShouldBe(track.Children.Count, theme);
+            for (int i = 0; i < track.Children.Count; i++)
+            {
+                GraphicalUiElement part = (GraphicalUiElement)track.Children[i];
+                GraphicalUiElement turned = (GraphicalUiElement)turnedTrack.Children[i];
+                string label = $"{theme} {part.Name} at {value}";
+                turned.AbsoluteHeight.ShouldBe(part.AbsoluteWidth, 0.01f, label);
+                turned.AbsoluteWidth.ShouldBe(part.AbsoluteHeight, 0.01f, label);
+                (turnedTrack.AbsoluteTop + turnedTrack.AbsoluteHeight - turned.AbsoluteTop - turned.AbsoluteHeight)
+                    .ShouldBe(part.AbsoluteLeft - track.AbsoluteLeft, 0.51f, label);
+                (turned.AbsoluteLeft - turnedTrack.AbsoluteLeft).ShouldBe(part.AbsoluteTop - track.AbsoluteTop, 0.51f, label);
+            }
+        }
     }
 
     [Theory]

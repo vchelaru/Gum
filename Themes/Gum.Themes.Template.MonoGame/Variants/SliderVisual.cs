@@ -66,17 +66,8 @@ public class SliderVisual : BaseSliderVisual
 
         // Drop the V3-created Button thumb and replace with our circle thumb (named
         // "ThumbInstance" so ThumbRangeBase can find it).
-        ThumbInstance!.Parent = null;
         _thumb = new SliderThumbVisual();
-        _thumb.Name = "ThumbInstance";
-        _thumb.XUnits = GeneralUnitType.Percentage;
-        _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
-        _thumb.XOrigin = HorizontalAlignment.Center;
-        _thumb.YOrigin = VerticalAlignment.Center;
-        // PositionChanged compares pixels, so a resize that leaves the thumb on the same pixel needs SizeChanged.
-        _thumb.PositionChanged += HandleThumbMoved;
-        TrackInstance.SizeChanged += HandleThumbMoved;
-        TrackInstance.AddChild(_thumb);
+        ThemeSliderLayout.Apply(this, _thumb, _fill, _track, _trackBorder);
 
         WireStates();
 
@@ -86,14 +77,11 @@ public class SliderVisual : BaseSliderVisual
         }
     }
 
-    // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
-    private void HandleThumbMoved(object? sender, System.EventArgs e) => _fill.Width = _thumb.X;
-
     private static RectangleRuntime CreateFillBar()
     {
         // Left-anchored, fixed-height, percentage-width: doesn't fit the centered
         // full-parent shape TemplateShapes builds, so it's constructed directly. Width
-        // is set by HandleThumbMoved.
+        // is set by ThemeSliderLayout.
         RectangleRuntime fill = new RectangleRuntime { Name = "SliderFill" };
         fill.X = 0;
         fill.Y = 0;

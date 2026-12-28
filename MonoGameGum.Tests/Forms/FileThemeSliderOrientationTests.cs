@@ -5,6 +5,7 @@ using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,8 +14,8 @@ using Xunit;
 namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
-/// Issue #10024: a vertical Slider built from a project's files. The packaged themes have no orientation states, so
-/// only the thumb follows the Orientation there.
+/// Issue #10024: a vertical Slider built from a project's files. A project made before the packaged themes had
+/// orientation states keeps a slider whose thumb alone follows the Orientation.
 /// </summary>
 public class FileThemeSliderOrientationTests : FileThemeInputTestBase
 {
@@ -46,7 +47,7 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
     [MemberData(nameof(AllThemes))]
     public void Vertical_InAThemeWithoutOrientationStates_MovesTheThumbUpTheMiddleOfTheTrack(string theme)
     {
-        Slider slider = Place<Slider>(LoadTheme(theme), "Slider");
+        Slider slider = Place<Slider>(LoadThemeWithoutOrientationStates(theme), "Slider");
         slider.Orientation = Orientation.Vertical;
         Resize(slider.Visual, 40, 200);
 
@@ -57,6 +58,61 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
 
         slider.Visual.RefreshStyles();
         AssertThumbAt(slider, 0.25f, theme + " after RefreshStyles");
+    }
+
+    /// <summary>
+    /// A vertical slider is the horizontal one turned a quarter counterclockwise: each part is as far from the bottom as it
+    /// was from the left. Off by half a pixel at most, where a part is centered on a half pixel.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllThemes))]
+    public void Vertical_TurnsEveryPart(string theme)
+    {
+        GumProjectSave project = LoadTheme(theme);
+        Slider horizontal = Place<Slider>(project, "Slider");
+        Slider vertical = Place<Slider>(project, "Slider");
+        vertical.Orientation = Orientation.Vertical;
+        (horizontal.Visual.AbsoluteWidth, horizontal.Visual.AbsoluteHeight).ShouldBe((128f, 24f), theme);
+        (vertical.Visual.AbsoluteWidth, vertical.Visual.AbsoluteHeight).ShouldBe((24f, 128f), theme);
+
+        foreach (int value in new[] { 0, 30, 50, 100 })
+        {
+            horizontal.Value = value;
+            vertical.Value = value;
+
+            foreach (string name in new[] { "TrackInstance", "ThumbInstance", "TrackBackground", "TrackFill", "TrackBevelInstance", "FillInstance" })
+            {
+                if (horizontal.Visual.GetGraphicalUiElementByName(name) is not { } part)
+                {
+                    continue;
+                }
+                GraphicalUiElement turned = Part(vertical, name);
+                string label = $"{theme} {name} at {value}";
+                turned.AbsoluteHeight.ShouldBe(part.AbsoluteWidth, 0.01f, label);
+                turned.AbsoluteWidth.ShouldBe(part.AbsoluteHeight, 0.01f, label);
+                (vertical.Visual.AbsoluteTop + 128 - turned.AbsoluteTop - turned.AbsoluteHeight)
+                    .ShouldBe(part.AbsoluteLeft - horizontal.Visual.AbsoluteLeft, 0.51f, label);
+                (turned.AbsoluteLeft - vertical.Visual.AbsoluteLeft).ShouldBe(part.AbsoluteTop - horizontal.Visual.AbsoluteTop, 0.51f, label);
+            }
+        }
+    }
+
+    // The canvas has the same case in ThemeRangePreviewTests.
+    [Theory]
+    [InlineData(Orientation.Horizontal, 200f, 40f)]
+    [InlineData(Orientation.Vertical, 24f, 128f)]
+    public void ComponentWithItsOwnSize_KeepsItUnlessVertical(Orientation orientation, float width, float height)
+    {
+        GumProjectSave project = LoadStandardUnshared(component =>
+        {
+            component.DefaultState!.SetValue("Width", 200f, "float");
+            component.DefaultState.SetValue("Height", 40f, "float");
+        });
+
+        Slider slider = Place<Slider>(project, "Slider");
+        slider.Orientation = orientation;
+
+        (slider.Visual.AbsoluteWidth, slider.Visual.AbsoluteHeight).ShouldBe((width, height));
     }
 
     [Theory]
@@ -91,16 +147,27 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
         AssertThumbAt(slider, 0.25f, "after RefreshStyles");
     }
 
-    // Not LoadTheme, whose project is shared between the tests.
-    private static GumProjectSave LoadTemplateWithOrientationStates()
+    private static GumProjectSave LoadTemplateWithOrientationStates() => LoadStandardUnshared(component =>
     {
-        string gumx = Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates", "FormsTemplate", "GumProject.gumx");
-        GumProjectSave project = GumProjectSave.Load(gumx, out _)!;
-        ComponentSave component = project.Components.Single(item => item.Name == "Controls/Slider");
+        component.Categories.RemoveAll(item => item.Name == "OrientationCategory");
         StateSaveCategory category = new StateSaveCategory { Name = "OrientationCategory" };
         category.States.Add(CreateSizeState("Horizontal", 180, 30, component));
         category.States.Add(CreateSizeState("Vertical", 30, 180, component));
         component.Categories.Add(category);
+    });
+
+    private static GumProjectSave LoadThemeWithoutOrientationStates(string theme) => LoadUnshared(theme, component =>
+        component.Categories.RemoveAll(item => item.Name == "OrientationCategory"));
+
+    private static GumProjectSave LoadStandardUnshared(Action<ComponentSave> changeSlider) => LoadUnshared("", changeSlider);
+
+    // Not LoadTheme, whose project is shared between the tests.
+    private static GumProjectSave LoadUnshared(string theme, Action<ComponentSave> changeSlider)
+    {
+        string folder = theme.Length == 0 ? "FormsTemplate" : Path.Combine("FormsThemes", theme);
+        string gumx = Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates", folder, "GumProject.gumx");
+        GumProjectSave project = GumProjectSave.Load(gumx, out _)!;
+        changeSlider(project.Components.Single(item => item.Name.EndsWith("/Slider")));
         project.Initialize();
         ObjectFinder.Self.GumProjectSave = project;
         StandardRuntimeRegistrations.Register();

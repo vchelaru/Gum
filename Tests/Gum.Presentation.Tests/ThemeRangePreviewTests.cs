@@ -80,6 +80,69 @@ public class ThemeRangePreviewTests : BaseTestClass
     }
 
     /// <summary>
+    /// A vertical Slider previews as the horizontal one turned a quarter counterclockwise, with the maximum at the top, as
+    /// FileThemeSliderOrientationTests shows for a game (#10024).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Wireframe_VerticalThemeSlider_IsTheHorizontalOneTurned(string template, string prefix)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen(template, prefix + "Slider", minimum: 20, maximum: 70, value: 30);
+        InstanceSave turnedInstance = new InstanceSave { Name = "Turned", BaseType = prefix + "Slider", ParentContainer = screen };
+        screen.Instances.Add(turnedInstance);
+        foreach (VariableSave variable in state.Variables.ToList())
+        {
+            state.Variables.Add(new VariableSave { Type = variable.Type, Name = "Turned." + variable.GetRootName(), Value = variable.Value, SetsValue = true });
+        }
+        state.Variables.Add(new VariableSave { Type = "Orientation", Name = "Turned.Orientation", Value = Gum.Forms.Controls.Orientation.Vertical, SetsValue = true });
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        GraphicalUiElement horizontal = root.GetGraphicalUiElementByName("Range")!;
+        GraphicalUiElement vertical = root.GetGraphicalUiElementByName("Turned")!;
+        (horizontal.AbsoluteWidth, horizontal.AbsoluteHeight).ShouldBe((128f, 24f));
+        (vertical.AbsoluteWidth, vertical.AbsoluteHeight).ShouldBe((24f, 128f));
+        List<string> parts = new List<string> { "TrackInstance", "ThumbInstance", "TrackBackground", "TrackFill", "TrackBevelInstance", "FillInstance" }
+            .Where(name => horizontal.GetGraphicalUiElementByName(name) != null).ToList();
+        parts.Count.ShouldBeGreaterThan(2);
+        foreach (string name in parts)
+        {
+            GraphicalUiElement part = horizontal.GetGraphicalUiElementByName(name)!;
+            GraphicalUiElement turned = vertical.GetGraphicalUiElementByName(name)!;
+            turned.AbsoluteHeight.ShouldBe(part.AbsoluteWidth, 0.01f, name);
+            turned.AbsoluteWidth.ShouldBe(part.AbsoluteHeight, 0.01f, name);
+            (vertical.AbsoluteTop + 128 - turned.AbsoluteTop - turned.AbsoluteHeight).ShouldBe(part.AbsoluteLeft - horizontal.AbsoluteLeft, 0.51f, name);
+            (turned.AbsoluteLeft - vertical.AbsoluteLeft).ShouldBe(part.AbsoluteTop - horizontal.AbsoluteTop, 0.51f, name);
+        }
+    }
+
+    /// <summary>
+    /// A game's Slider applies its orientation state only for a vertical one (Slider.ReactToVisualChanged), so a size set on
+    /// the component shows on a horizontal slider. FileThemeSliderOrientationTests has the same case in a game.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 200f, 40f)]
+    [InlineData("Horizontal", 200f, 40f)]
+    [InlineData("Vertical", 24f, 128f)]
+    public void Wireframe_SliderComponentWithItsOwnSize_KeepsItUnlessVertical(string? orientation, float width, float height)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 30);
+        StateSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!.DefaultState!;
+        slider.SetValue("Width", 200f, "float");
+        slider.SetValue("Height", 40f, "float");
+        if (orientation != null)
+        {
+            state.Variables.Add(new VariableSave { Type = "Orientation", Name = "Range.Orientation", Value = Enum.Parse<Gum.Forms.Controls.Orientation>(orientation), SetsValue = true });
+        }
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement range = StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Range")!;
+
+        (range.AbsoluteWidth, range.AbsoluteHeight).ShouldBe((width, height));
+    }
+
+    /// <summary>
     /// A project saved before the fill line existed holds Value but no materialized fill width: the canvas derives
     /// it when it shows the screen, in Default and in another selected state, without an edit.
     /// </summary>
