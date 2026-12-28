@@ -65,6 +65,9 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
     private static readonly string[] LegacyEraRuntimeNames = { "MonoGameGum", "KniGum", "FnaGum", "SkiaGum", "SkiaGum.Maui", "SkiaGum.Wpf" };
     private static readonly string[] LegacyEraPackageNames = { "Gum.MonoGame", "Gum.KNI", "Gum.FNA", "Gum.SkiaSharp", "Gum.SkiaSharp.Maui" };
 
+    private static readonly HostPlatformInfo[] CurrentEraRuntimes =
+        HostPlatformInfo.All.Where(info => !LegacyEraRuntimeNames.Contains(info.AssemblyName)).ToArray();
+
     private readonly ICodeGenLogger _logger;
     private readonly string _nuGetCacheRoot;
 
@@ -132,7 +135,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         string csprojContents;
         try
         {
-            csprojContents = File.ReadAllText(csprojPath);
+            csprojContents = ReadWithoutComments(csprojPath);
         }
         catch (Exception ex)
         {
@@ -156,7 +159,10 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
             }
         }
 
-        if (projects.Any(project => ReferencesLegacyEraRuntime(project.Contents)))
+        // SkiaGum is a dependency of BRUTAL, Stride and the other Skia hosts, so it is often listed beside them. A
+        // runtime that never had the legacy conventions proves that the SkiaGum it runs on is not an old build.
+        if (projects.Any(project => ReferencesLegacyEraRuntime(project.Contents))
+            && !projects.Any(project => ReferencesCurrentEraRuntime(project.Contents)))
         {
             return CreateLegacyFallback("A Gum runtime is referenced but its version could not be read.");
         }
@@ -181,7 +187,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         string csprojContents;
         try
         {
-            csprojContents = File.ReadAllText(csprojPath);
+            csprojContents = ReadWithoutComments(csprojPath);
         }
         catch
         {
@@ -202,6 +208,10 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
 
         return null;
     }
+
+    // The files are searched as text, so a commented-out reference would otherwise count as a real one.
+    private static string ReadWithoutComments(string msBuildFilePath) =>
+        XmlCommentRegex.Replace(File.ReadAllText(msBuildFilePath), "");
 
     private readonly record struct CodeProjectFile(string Path, string Contents);
 
@@ -224,7 +234,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
 
                 try
                 {
-                    projects.Add(new CodeProjectFile(referencedPath, File.ReadAllText(referencedPath)));
+                    projects.Add(new CodeProjectFile(referencedPath, ReadWithoutComments(referencedPath)));
                 }
                 catch
                 {
@@ -365,6 +375,8 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return null;
     }
 
+    private static readonly Regex XmlCommentRegex = new Regex("<!--.*?-->", RegexOptions.Singleline);
+
     private static readonly Regex ProjectReferenceIncludeRegex =
         new Regex("<ProjectReference\\s+Include=\"([^\"]*)\"", RegexOptions.IgnoreCase);
 
@@ -437,7 +449,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
 
             try
             {
-                Match match = Regex.Match(File.ReadAllText(propsPath), pattern, RegexOptions.IgnoreCase);
+                Match match = Regex.Match(ReadWithoutComments(propsPath), pattern, RegexOptions.IgnoreCase);
                 if (match.Success)
                 {
                     return match.Groups[1].Value;
@@ -725,11 +737,11 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return null;
     }
 
-    // No runtime that has legacy conventions is referenced (nothing at all, or a runtime that never had
-    // them such as Stride, Silk.NET or raylib), so the project gets the current conventions.
+    // Nothing is referenced, or a runtime that never had the legacy conventions such as Stride, Silk.NET or
+    // raylib is, so the project gets the current conventions.
     private SyntaxVersionResult CreateFallback(string reason) => CreateFallback(reason, LatestSyntaxVersion);
 
-    // A runtime from before the unification is referenced but its version could not be read. The
+    // Only runtimes from before the unification are referenced and their version could not be read. The
     // attribute is absent on old builds, so this stays on the legacy conventions rather than guessing newer.
     private SyntaxVersionResult CreateLegacyFallback(string reason) => CreateFallback(reason, 0);
 
@@ -754,7 +766,14 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
             .FirstOrDefault()?.Version ?? 0;
 
     private static bool ReferencesLegacyEraRuntime(string csprojContents) =>
-        LegacyEraRuntimeNames.Any(name => ExtractProjectReferencePath(csprojContents, name) != null
-            || ExtractReferenceHintPath(csprojContents, name) != null)
+        LegacyEraRuntimeNames.Any(name => ReferencesProjectOrDll(csprojContents, name))
         || LegacyEraPackageNames.Any(name => FindPackageReferenceElement(csprojContents, name) != null);
+
+    private static bool ReferencesCurrentEraRuntime(string csprojContents) =>
+        CurrentEraRuntimes.Any(info => ReferencesProjectOrDll(csprojContents, info.AssemblyName)
+            || (info.PackageId != null && FindPackageReferenceElement(csprojContents, info.PackageId) != null));
+
+    private static bool ReferencesProjectOrDll(string csprojContents, string runtimeName) =>
+        ExtractProjectReferencePath(csprojContents, runtimeName) != null
+        || ExtractReferenceHintPath(csprojContents, runtimeName) != null;
 }
