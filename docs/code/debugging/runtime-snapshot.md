@@ -19,7 +19,7 @@ Call `ExportSnapshot`, passing the path to the `.gumx` file you want to write:
 GumUI.ExportSnapshot(@"C:\Temp\GumSnapshot\Snapshot.gumx");
 ```
 
-Gum serializes the live tree under its root and writes a complete project at that path: the `.gumx`, a `Screens/` folder, a `Standards/` folder, and copies of any referenced texture files. Open the `.gumx` in the Gum tool to inspect it.
+Gum serializes the live tree under its root and writes a complete project at that path: the `.gumx`, a `Screens/` folder, a `Standards/` folder, and copies of any referenced texture files. Open the `.gumx` in the Gum tool to inspect it. A Native AOT game must export to a `.gumj` path instead.
 
 Gum doesn't automatically export - you must call `ExportSnapshot` whenever you want an export to happen. The export itself is relatively expensive, though: it serializes the entire tree, writes several files, and copies textures to disk. Trigger it from a debug action rather than calling it unconditionally every frame - for example, on a key press while the game runs:
 

@@ -12,6 +12,6 @@
             get { return ElementReference.ScreenSubfolder; }
         }
 
-        public ScreenSave Clone() => CloneAs<ScreenSave>();
+        public ScreenSave Clone() => CloneFileContents(this, GumProjectSave.IsNativeAot());
     }
 }

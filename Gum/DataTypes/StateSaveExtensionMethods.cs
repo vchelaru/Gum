@@ -941,10 +941,16 @@ public static class StateSaveExtensionMethods
 
     public static StateSave Clone(this StateSave whatToClone)
     {
-        return whatToClone.Clone();
+        return whatToClone.Clone<StateSave>();
     }
 
-    public static T Clone<T>(this StateSave whatToClone) where T : StateSave => (T)whatToClone.Clone();
+    public static T Clone<T>(this StateSave whatToClone) where T : StateSave
+    {
+        T toReturn = (T)whatToClone.Clone();
+        toReturn.Apply = null;
+        toReturn.ParentContainer = null;
+        return toReturn;
+    }
 
     public static void ConvertEnumerationValuesToInts(this StateSave stateSave)
     {

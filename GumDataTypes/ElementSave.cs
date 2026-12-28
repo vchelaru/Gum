@@ -203,47 +203,15 @@ namespace Gum.DataTypes
             Categories = new List<StateSaveCategory>();
         }
 
-        // Copies what the element's file holds. No XmlSerializer: under NativeAOT it returns an empty element.
-        private protected T CloneAs<T>() where T : ElementSave
-        {
-            T clone = (T)MemberwiseClone();
-            clone.FileName = null;
-            clone.IsSourceFileMissing = false;
-            clone.States = States.ConvertAll(CloneWithoutParent);
-            clone.Categories = Categories.ConvertAll(category =>
-            {
-                StateSaveCategory categoryClone = category.Clone();
-                categoryClone.States.ForEach(state => state.ParentContainer = null);
-                return categoryClone;
-            });
-            clone.Instances = Instances.ConvertAll(instance =>
-            {
-                InstanceSave instanceClone = instance.Clone();
-                instanceClone.ParentContainer = null;
-                return instanceClone;
-            });
-            clone.Events = Events.ConvertAll(item => new EventSave
-            {
-                Name = item.Name,
-                Enabled = item.Enabled,
-                ExposedAsName = item.ExposedAsName
-            });
-            clone.Behaviors = Behaviors.ConvertAll(item => new ElementBehaviorReference
-            {
-                ProjectName = item.ProjectName,
-                BehaviorName = item.BehaviorName
-            });
-            clone.VariablesHiddenFromInstances = new List<string>(VariablesHiddenFromInstances);
-            clone.AnimationFiles = new List<string>(AnimationFiles);
-            return clone;
-        }
-
-        private static StateSave CloneWithoutParent(StateSave state)
-        {
-            StateSave clone = state.Clone();
-            clone.ParentContainer = null;
-            return clone;
-        }
+        // Copies what the element's file holds. XmlSerializer can't run under NativeAOT, so the copy goes through the JSON classes there.
+#if NET5_0_OR_GREATER
+        [UnconditionalSuppressMessage("Trimming", "IL2026",
+            Justification = "XmlSerializer runs only outside NativeAOT, where GumCommon's ILLink.Descriptors.xml keeps the save classes in full.")]
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "XmlSerializer runs only outside NativeAOT.")]
+#endif
+        internal static T CloneFileContents<T>(T element, bool isNativeAot) where T : ElementSave, new() => isNativeAot
+            ? ElementSaveJsonMapper.FromJson<T>(ElementSaveJsonMapper.ToJson(element))
+            : FileManager.CloneSaveObject(element);
 
         /// <summary>
         /// Returns the instance by name owned by this element.
@@ -282,10 +250,8 @@ namespace Gum.DataTypes
         // Gated because this file also compiles into GumDataTypesNet6.csproj (netstandard2.0),
         // which has no trim attributes.
 #if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("Trimming", "IL2026",
-            Justification = "this.GetType() is always an ElementSave subtype, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-        [UnconditionalSuppressMessage("AOT", "IL3050",
-            Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
         public byte[] SaveAndGetBytes(string fileName, bool useCompactFormat = false)
         {
@@ -298,6 +264,7 @@ namespace Gum.DataTypes
                 return GumJsonFileSerializer.WriteToFileAndGetBytes(fileName, GumJsonFileSerializer.SerializeElement(this));
             }
 
+            GumProjectSave.RequireXmlSupport(fileName);
             var serializer = useCompactFormat
                 ? GumFileSerializer.GetCompactSerializer(this.GetType())
                 : FileManager.GetXmlSerializer(this.GetType());
@@ -308,10 +275,8 @@ namespace Gum.DataTypes
         /// The bytes <see cref="Save"/> writes for this element in the given format, without writing a file.
         /// </summary>
 #if NET5_0_OR_GREATER
-        [UnconditionalSuppressMessage("Trimming", "IL2026",
-            Justification = "this.GetType() is always an ElementSave subtype, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").")]
-        [UnconditionalSuppressMessage("AOT", "IL3050",
-            Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = GumFileSerializer.TrimSuppressionJustification)]
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = GumFileSerializer.AotSuppressionJustification)]
 #endif
         public byte[] GetFileBytes(bool isJsonFormat, bool useCompactFormat)
         {
@@ -319,6 +284,7 @@ namespace Gum.DataTypes
             {
                 return GumJsonFileSerializer.GetFileBytes(GumJsonFileSerializer.SerializeElement(this));
             }
+            GumProjectSave.RequireXmlSupport(Name);
             return FileManager.XmlSerializeToBytes(this, useCompactFormat
                 ? GumFileSerializer.GetCompactSerializer(this.GetType())
                 : FileManager.GetXmlSerializer(this.GetType()));

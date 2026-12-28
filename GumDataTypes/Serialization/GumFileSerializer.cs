@@ -15,16 +15,12 @@ namespace Gum.DataTypes;
 
 public static class GumFileSerializer
 {
-    // Gated because this file also compiles into GumDataTypesNet6.csproj (netstandard2.0),
-    // which has no trim attributes.
-#if NET5_0_OR_GREATER
-    private const string TrimSuppressionJustification =
-        "rootType/T is always a Gum.DataTypes.* save class (ElementSave/BehaviorSave/GumProjectSave/StateSave and friends), " +
-        "which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\").";
-    private const string AotSuppressionJustification =
-        "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), " +
-        "so no code is generated at runtime; the IL2026 suppression covers the trimming side.";
-#endif
+    internal const string TrimSuppressionJustification =
+        "Serializes only Gum.DataTypes.* save classes. GumCommon's ILLink.Descriptors.xml keeps them in full, except in a " +
+        "NativeAOT build, where GumProjectSave.RequireXmlSupport throws before XmlSerializer runs.";
+    internal const string AotSuppressionJustification =
+        "GumProjectSave.RequireXmlSupport throws under NativeAOT before XmlSerializer runs. On Mono (iOS), which also reports " +
+        "no dynamic code, XmlSerializer uses reflection only.";
 
     private static readonly Dictionary<Type, XmlSerializer> _compactSerializers = new();
     private static readonly Dictionary<Type, XmlSerializer> _legacyInstancesCompactSerializers = new();
@@ -87,6 +83,7 @@ public static class GumFileSerializer
 #endif
     public static XmlSerializer GetCompactSerializer(Type rootType)
     {
+        GumProjectSave.RequireXmlSupport(rootType.Name);
         lock (_compactSerializers)
         {
             if (_compactSerializers.TryGetValue(rootType, out var cached))
@@ -118,6 +115,7 @@ public static class GumFileSerializer
 #endif
     public static XmlSerializer GetLegacyInstancesCompactSerializer(Type rootType)
     {
+        GumProjectSave.RequireXmlSupport(rootType.Name);
         lock (_legacyInstancesCompactSerializers)
         {
             if (_legacyInstancesCompactSerializers.TryGetValue(rootType, out var cached))
@@ -138,6 +136,7 @@ public static class GumFileSerializer
 #endif
     public static XmlSerializer GetGumProjectCompactSerializer()
     {
+        GumProjectSave.RequireXmlSupport(nameof(GumProjectSave));
         lock (_compactSerializers)
         {
             if (_gumProjectCompactSerializer != null)
@@ -213,6 +212,7 @@ public static class GumFileSerializer
 #endif
     public static T DeserializeElementSave<T>(string content, int projectVersion) where T : ElementSave, new()
     {
+        GumProjectSave.RequireXmlSupport(typeof(T).Name);
         if (projectVersion >= (int)GumProjectSave.GumxVersions.AttributeVersion)
         {
             if (IsElementContentCompact(content))
@@ -315,6 +315,7 @@ public static class GumFileSerializer
 #endif
     public static BehaviorSave? DeserializeBehaviorSave(string content, int projectVersion)
     {
+        GumProjectSave.RequireXmlSupport(nameof(BehaviorSave));
         if (projectVersion >= (int)GumProjectSave.GumxVersions.AttributeVersion)
         {
             if (IsElementContentCompact(content))

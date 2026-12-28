@@ -6,6 +6,7 @@ using System.Linq;
 using Gum;
 using Gum.Content.AnimationChain;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
@@ -59,7 +60,70 @@ internal static class TrimChecks
             visual.ApplyState(screen.Categories.Single().States.Single());
             Expect(box.X, 40f);
         });
+        Check(failures, "unused save class kept for .gumx", () => Expect(FindUnusedSaveClass() != null, true));
         ThrowIfAny(failures);
+    }
+
+    /// <summary>Checks what only the NativeAOT build does: it drops the XML save classes and refuses to write XML.</summary>
+    public static void RunNativeAot()
+    {
+        List<string> failures = new List<string>();
+        Check(failures, "unused save class dropped", () => Expect(FindUnusedSaveClass(), null));
+        Check(failures, "XML saving refused", RefuseXmlSaving);
+        Check(failures, ".gumj snapshot", ExportJsonSnapshot);
+        ThrowIfAny(failures);
+    }
+
+    // Joined at runtime: a constant name would make the trimmer keep the class. Nothing in the harness uses it.
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Checks whether the trimmer kept the class.")]
+    private static Type? FindUnusedSaveClass() =>
+        typeof(GumProjectSave).Assembly.GetType(string.Join(".", "Gum", "DataTypes", "PluginSettingsSave"));
+
+    private static string TempFolder() => Path.Combine(Path.GetTempPath(), "GumTrimChecks_" + Guid.NewGuid());
+
+    private static void RefuseXmlSaving()
+    {
+        string folder = TempFolder();
+        ExpectRefused(Path.Combine(folder, "Snap.gumx"), file => GumService.Default.ExportSnapshot(file));
+        ExpectRefused(Path.Combine(folder, "Project.gumx"), file => new GumProjectSave().Save(file, saveElements: true));
+        foreach (bool useCompactFormat in new[] { false, true })
+        {
+            ExpectRefused(Path.Combine(folder, "Source.gucx"), file => new ComponentSave { Name = "Source" }.Save(file, useCompactFormat));
+            ExpectRefused(Path.Combine(folder, "Source.behx"), file => new BehaviorSave { Name = "Source" }.Save(file, useCompactFormat));
+        }
+        Expect(Directory.Exists(folder), false);
+    }
+
+    private static void ExpectRefused(string file, Action<string> save)
+    {
+        try
+        {
+            save(file);
+        }
+        catch (NotSupportedException ex) when (ex.Message.Contains(file) && ex.Message.Contains(".gumj"))
+        {
+            return;
+        }
+        throw new InvalidOperationException($"{file} was not refused");
+    }
+
+    private static void ExportJsonSnapshot()
+    {
+        string folder = TempFolder();
+        ContainerRuntime box = new ContainerRuntime { Name = "Box", Width = 123 };
+        box.AddToRoot();
+        try
+        {
+            string file = Path.Combine(folder, "Snap.gumj");
+            GumService.Default.ExportSnapshot(file);
+            InstanceSave instance = GumProjectSave.Load(file)!.Screens.Single().Instances.Single(item => item.Name == "Box");
+            Expect(instance.BaseType, "Container");
+        }
+        finally
+        {
+            box.RemoveFromRoot();
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
 #if NET10_0_OR_GREATER
@@ -196,7 +260,7 @@ internal static class TrimChecks
     {
         if (!Equals(actual, expected))
         {
-            throw new InvalidOperationException($"expected {expected}, got {actual?.ToString() ?? "null"}");
+            throw new InvalidOperationException($"expected {expected?.ToString() ?? "null"}, got {actual?.ToString() ?? "null"}");
         }
     }
 
@@ -204,7 +268,7 @@ internal static class TrimChecks
     {
         if (failures.Count > 0)
         {
-            throw new InvalidOperationException("trimmed members are missing:\n  " + string.Join("\n  ", failures));
+            throw new InvalidOperationException("trim checks failed:\n  " + string.Join("\n  ", failures));
         }
     }
 

@@ -19,6 +19,6 @@ public class ComponentSave : ElementSave
         get { return ElementReference.ComponentSubfolder; }
     }
 
-    public ComponentSave Clone() => CloneAs<ComponentSave>();
+    public ComponentSave Clone() => CloneFileContents(this, GumProjectSave.IsNativeAot());
 
 }

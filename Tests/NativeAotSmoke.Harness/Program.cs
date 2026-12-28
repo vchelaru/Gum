@@ -44,13 +44,15 @@ try
         throw new InvalidOperationException("GumService.Initialize did not return a loaded project.");
     }
 
-    TrimChecks.Run();
     if (isGumxRun)
     {
         TrimChecks.RunGumx(loadedProject);
+        TrimChecks.Run();
         Console.WriteLine("[native-aot-smoke] PASS: a PublishTrimmed build loaded a .gumx project.");
         return 0;
     }
+    TrimChecks.Run();
+    TrimChecks.RunNativeAot();
     if (loadedProject.StandardElements.Count != 8)
     {
         throw new InvalidOperationException(

@@ -9,7 +9,7 @@ Everything else works without extra configuration. You do not need `TrimmerRootA
 
 ## Convert your project to JSON
 
-`XmlSerializer` relies on runtime code generation, which Native AOT does not allow, so loading an XML project (`.gumx`) throws an error naming the file. The JSON format exists for this reason, and conversion is explicit and non-destructive, leaving your XML files untouched.
+`XmlSerializer` relies on runtime code generation, which Native AOT does not allow, so loading or saving an XML project (`.gumx`) throws an error naming the file. The JSON format exists for this reason, and conversion is explicit and non-destructive, leaving your XML files untouched.
 
 From the command line:
 

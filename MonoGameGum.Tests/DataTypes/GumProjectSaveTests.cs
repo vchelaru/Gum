@@ -1103,6 +1103,17 @@ public class GumProjectSaveTests : BaseTestClass
     }
 
     [Fact]
+    public void GetXmlFileUnsupportedMessage_NamesFileAndJsonExtensions()
+    {
+        string message = GumProjectSave.GetXmlFileUnsupportedMessage("C:/Game/Snapshot.gumx");
+
+        message.ShouldContain("C:/Game/Snapshot.gumx");
+        message.ShouldContain("NativeAOT");
+        message.ShouldContain(".gumj");
+        message.ShouldContain(".gucj");
+    }
+
+    [Fact]
     public void GetXmlUnsupportedMessage_JsonProjectUnderNativeAot_ReturnsNull()
     {
         GumProjectSave.GetXmlUnsupportedMessage("MyGame.gumj", isJsonFormat: true, isNativeAot: true)

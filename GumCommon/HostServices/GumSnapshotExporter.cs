@@ -46,7 +46,7 @@ public class GumSnapshotExporter
     /// </summary>
     /// <param name="root">The live tree to snapshot (typically the owning service's Root).</param>
     /// <param name="filePath">
-    /// Destination project (.gumx) path. Its directory receives the Screens/ and Standards/ subfolders.
+    /// Destination project path, .gumx or .gumj. NativeAOT games need .gumj. Its directory receives the Screens/ and Standards/ subfolders.
     /// </param>
     /// <param name="shake">
     /// When true (default), values equal to the standard-element default are pruned so the artifact is
@@ -61,6 +61,11 @@ public class GumSnapshotExporter
         // textures unresolved (blank in the tool). project.Save resolves relative paths against the current
         // directory anyway, so this changes only the directory computation, not where the project is written.
         filePath = Path.GetFullPath(filePath);
+        if (!GumProjectSave.IsJsonFormat(filePath))
+        {
+            // Save checks too, but only after folders and textures are on disk.
+            GumProjectSave.RequireXmlSupport(filePath);
+        }
 
         string screenName = Path.GetFileNameWithoutExtension(filePath);
 

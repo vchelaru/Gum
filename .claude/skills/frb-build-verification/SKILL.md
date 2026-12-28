@@ -44,6 +44,8 @@ A session that must not touch the primary checkout can build the canary through 
 
 **Run the junction build from the PowerShell tool, never the Bash tool.** From Git Bash, MSBuild resolves the junction to its real path, so `..\Gum` lands in the primary checkout: the build passes against the wrong source and rewrites the primary checkout's `obj/`. Confirm the log's project paths start with the junction folder.
 
+On macOS, symlinks fail (reference assemblies are not found). Clone Gum and FlatRedBall side by side into a scratch folder, check out the branch in the Gum clone, and build the canaries there.
+
 ## Canaries
 
 Pick by what you changed. **The "Lives in" column is the repo containing the `.csproj` file itself** — don't go hunting for it in the other repo. Both rows still need the FlatRedBall sibling present (row 1's target also pulls in some FlatRedBall-side `Embedded\*.cs` files), but only row 2's `.csproj` is physically located there.

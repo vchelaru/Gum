@@ -337,7 +337,7 @@ public partial class GumService : IGumService
     /// instance and the screen is named after the file.
     /// </summary>
     /// <param name="filePath">
-    /// Destination project (.gumx) path. Its directory receives the Screens/ and Standards/ subfolders.
+    /// Destination project path, .gumx or .gumj. NativeAOT games need .gumj. Its directory receives the Screens/ and Standards/ subfolders.
     /// </param>
     /// <param name="shake">
     /// When true (default), values equal to the standard-element default are pruned so the artifact is
