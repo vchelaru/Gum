@@ -1948,6 +1948,9 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     /// </summary>
     public bool IsUsingLeftAndRightGamepadDirectionsForNavigation { get; set; } = true;
 
+    // The up and down counterpart, false for a control (a vertical Slider) that uses them for its own value.
+    private protected virtual bool IsUsingUpAndDownForNavigation => true;
+
 #if !FRB
     /// <summary>
     /// Explicitly sets (or clears, if null) how gamepad D-pad/stick input navigates focus among
@@ -2099,16 +2102,16 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             return;
         }
 #endif
-        if (gamepad.ButtonRepeatRate(GamepadButton.DPadDown) ||
+        if ((IsUsingUpAndDownForNavigation && gamepad.ButtonRepeatRate(GamepadButton.DPadDown)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && gamepad.ButtonRepeatRate(GamepadButton.DPadRight)) ||
-            gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Down) ||
+            (IsUsingUpAndDownForNavigation && gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Down)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Right)))
         {
             this.HandleTab(TabDirection.Down, this, loop:true);
         }
-        else if (gamepad.ButtonRepeatRate(GamepadButton.DPadUp) ||
+        else if ((IsUsingUpAndDownForNavigation && gamepad.ButtonRepeatRate(GamepadButton.DPadUp)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && gamepad.ButtonRepeatRate(GamepadButton.DPadLeft)) ||
-            gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Up) ||
+            (IsUsingUpAndDownForNavigation && gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Up)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Left)))
         {
             this.HandleTab(TabDirection.Up, this, loop: true);
@@ -2122,16 +2125,16 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             ? gamepad.AnalogSticks[0]
             : null;
 
-        if (gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Down) ||
+        if ((IsUsingUpAndDownForNavigation && gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Down)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Right)) ||
-            leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Down) == true ||
+            (IsUsingUpAndDownForNavigation && leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Down) == true) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Right) == true))
         {
             this.HandleTab(TabDirection.Down, this, loop: true);
         }
-        else if (gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Up) ||
+        else if ((IsUsingUpAndDownForNavigation && gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Up)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Left)) ||
-            leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Up) == true ||
+            (IsUsingUpAndDownForNavigation && leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Up) == true) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Left) == true))
         {
             this.HandleTab(TabDirection.Up, this, loop: true);
@@ -2139,10 +2142,10 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     }
     protected void HandleInputDeviceNavigation(IInputDevice inputDevice)
     {
-        var wasUpPressed = inputDevice.DefaultUpPressable.WasJustPressedOrRepeated ||
+        var wasUpPressed = (IsUsingUpAndDownForNavigation && inputDevice.DefaultUpPressable.WasJustPressedOrRepeated) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && inputDevice.DefaultLeftPressable.WasJustPressedOrRepeated);
 
-        var wasDownPressed = inputDevice.DefaultDownPressable.WasJustPressedOrRepeated ||
+        var wasDownPressed = (IsUsingUpAndDownForNavigation && inputDevice.DefaultDownPressable.WasJustPressedOrRepeated) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && inputDevice.DefaultRightPressable.WasJustPressedOrRepeated);
 
         if (wasDownPressed)
@@ -2703,15 +2706,17 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     // existing index-based path (HandleGamepadNavigation above) — a control that disables it
     // (e.g. Slider, which uses Left/Right for its own value adjustment) must keep that exclusion
     // under spatial navigation too, or the same press would both navigate and act on the control.
-    // ignoreLeftRightMask is used only to look up explicit overrides: an override the game set on a
-    // control wins over that control's own use of Left/Right (issue #6937).
-    private DigitalDirectionState GetDigitalDirectionState(IGamePad gamepad, bool ignoreLeftRightMask = false)
+    // Up/Down are gated the same way on IsUsingUpAndDownForNavigation (a vertical Slider).
+    // ignoreMask is used only to look up explicit overrides: an override the game set on a
+    // control wins over that control's own use of a direction (issue #6937).
+    private DigitalDirectionState GetDigitalDirectionState(IGamePad gamepad, bool ignoreMask = false)
     {
-        bool useLeftRight = ignoreLeftRightMask || IsUsingLeftAndRightGamepadDirectionsForNavigation;
+        bool useLeftRight = ignoreMask || IsUsingLeftAndRightGamepadDirectionsForNavigation;
+        bool useUpDown = ignoreMask || IsUsingUpAndDownForNavigation;
         bool right = useLeftRight && gamepad.ButtonDown(GamepadButton.DPadRight);
         bool left = useLeftRight && gamepad.ButtonDown(GamepadButton.DPadLeft);
-        bool down = gamepad.ButtonDown(GamepadButton.DPadDown);
-        bool up = gamepad.ButtonDown(GamepadButton.DPadUp);
+        bool down = useUpDown && gamepad.ButtonDown(GamepadButton.DPadDown);
+        bool up = useUpDown && gamepad.ButtonDown(GamepadButton.DPadUp);
 
         bool shouldFire =
             (right && gamepad.ButtonRepeatRate(GamepadButton.DPadRight)) ||
@@ -2757,9 +2762,9 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     // GetCardinalOverride) so overrides help stick-driven navigation the same way they help the DPad.
     private FrameworkElement? TryGetExplicitDirectionOverride(IGamePad gamepad)
     {
-        // Overrides are looked up before the Left/Right mask applies, so an explicit override on a
-        // control that reserves Left/Right for its own value (e.g. Slider) still wins (issue #6937).
-        DigitalDirectionState overrideState = GetDigitalDirectionState(gamepad, ignoreLeftRightMask: true);
+        // Overrides are looked up before the mask applies, so an explicit override on a control that
+        // reserves a direction for its own value (e.g. Slider) still wins (issue #6937).
+        DigitalDirectionState overrideState = GetDigitalDirectionState(gamepad, ignoreMask: true);
         if (overrideState.ShouldFire)
         {
             FrameworkElement? digitalOverride = GetExplicitDirectionOverride(overrideState);
@@ -2800,8 +2805,8 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
     /// <summary>
     /// Whether the gamepad's current directional press selects an explicit SpatialNavigation override
-    /// on this element. Controls that use Left/Right for their own value (e.g. Slider) skip that
-    /// action on such a press, because the override wins (issue #6937).
+    /// on this element, in a direction the element uses for its own value (e.g. Left/Right on a
+    /// Slider). The control skips that action on such a press, because the override wins (issue #6937).
     /// </summary>
     internal bool IsSpatialNavigationOverridePressed(IGamePad gamepad)
     {
@@ -2811,7 +2816,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             return false;
         }
 
-        if (IsHorizontalOverrideSelected(GetDigitalDirectionState(gamepad, ignoreLeftRightMask: true)))
+        if (IsOwnDirectionOverrideSelected(GetDigitalDirectionState(gamepad, ignoreMask: true)))
         {
             return true;
         }
@@ -2830,7 +2835,9 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         float twoPi = MathF.PI * 2f;
         float normalized = ((MathF.Atan2(-y, x) % twoPi) + twoPi) % twoPi;
         int cardinal = (int)MathF.Round(normalized / (MathF.PI / 2f)) % 4;
-        return (cardinal == 0 && SpatialNavigationRight != null) || (cardinal == 2 && SpatialNavigationLeft != null);
+        return IsUsingUpAndDownForNavigation
+            ? (cardinal == 0 && SpatialNavigationRight != null) || (cardinal == 2 && SpatialNavigationLeft != null)
+            : (cardinal == 1 && SpatialNavigationDown != null) || (cardinal == 3 && SpatialNavigationUp != null);
     }
 
     /// <summary>
@@ -2840,25 +2847,27 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     {
         (GamepadNavigationMode mode, GraphicalUiElement? spatialRoot) = ResolveGamepadNavigationMode();
         return mode == Controls.GamepadNavigationMode.Spatial && spatialRoot != null &&
-            IsHorizontalOverrideSelected(GetDigitalDirectionStateFromKeyCombos(ignoreLeftRightMask: true));
+            IsOwnDirectionOverrideSelected(GetDigitalDirectionStateFromKeyCombos(ignoreMask: true));
     }
 
-    // Only a Left/Right override suppresses a Slider's value change; an Up/Down override firing on a
-    // diagonal leaves a held Left/Right acting on the Value exactly as it did before overrides won.
-    private bool IsHorizontalOverrideSelected(DigitalDirectionState state)
+    // Only an override along the Slider suppresses its value change; on a horizontal one, an Up/Down override
+    // firing on a diagonal leaves a held Left/Right acting on the Value exactly as it did before overrides won.
+    private bool IsOwnDirectionOverrideSelected(DigitalDirectionState state)
     {
-        return state.ShouldFire &&
-            ((state.Right && SpatialNavigationRight != null) || (state.Left && SpatialNavigationLeft != null));
+        return state.ShouldFire && (IsUsingUpAndDownForNavigation
+            ? (state.Right && SpatialNavigationRight != null) || (state.Left && SpatialNavigationLeft != null)
+            : (state.Down && SpatialNavigationDown != null) || (state.Up && SpatialNavigationUp != null));
     }
 
     // Zeroes the stick's horizontal axis when IsUsingLeftAndRightGamepadDirectionsForNavigation is
     // false, mirroring the same exclusion GetDigitalDirectionState applies to DPad left/right — a
     // control that reserves left/right for its own value (e.g. Slider) must not have a horizontal
-    // stick push navigate focus away instead.
+    // stick push navigate focus away instead. The vertical axis follows IsUsingUpAndDownForNavigation.
     private (float x, float y) GetEffectiveStickPosition(IGamePad gamepad)
     {
         float x = IsUsingLeftAndRightGamepadDirectionsForNavigation ? gamepad.LeftStick.X : 0f;
-        return (x, gamepad.LeftStick.Y);
+        float y = IsUsingUpAndDownForNavigation ? gamepad.LeftStick.Y : 0f;
+        return (x, y);
     }
 
     // Snaps a screen-space angle (0 = right, increasing clockwise) to whichever of the four
@@ -2920,13 +2929,14 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     // already uses), so a held combo only triggers on its own push/repeat pulses. Right/Left reuse
     // IsUsingLeftAndRightGamepadDirectionsForNavigation -- the same flag a control like Slider
     // already sets false to keep Left/Right for its own value instead of navigation.
-    private DigitalDirectionState GetDigitalDirectionStateFromKeyCombos(bool ignoreLeftRightMask = false)
+    private DigitalDirectionState GetDigitalDirectionStateFromKeyCombos(bool ignoreMask = false)
     {
-        bool useLeftRight = ignoreLeftRightMask || IsUsingLeftAndRightGamepadDirectionsForNavigation;
+        bool useLeftRight = ignoreMask || IsUsingLeftAndRightGamepadDirectionsForNavigation;
+        bool useUpDown = ignoreMask || IsUsingUpAndDownForNavigation;
         bool right = useLeftRight && AnyComboDown(RightKeyCombos);
         bool left = useLeftRight && AnyComboDown(LeftKeyCombos);
-        bool down = AnyComboDown(DownKeyCombos);
-        bool up = AnyComboDown(UpKeyCombos);
+        bool down = useUpDown && AnyComboDown(DownKeyCombos);
+        bool up = useUpDown && AnyComboDown(UpKeyCombos);
 
         bool shouldFire =
             (right && AnyComboPushed(RightKeyCombos)) ||
@@ -2976,7 +2986,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
         if (mode == Controls.GamepadNavigationMode.Spatial && spatialRoot != null)
         {
-            FrameworkElement? explicitOverride = GetExplicitDirectionOverride(GetDigitalDirectionStateFromKeyCombos(ignoreLeftRightMask: true));
+            FrameworkElement? explicitOverride = GetExplicitDirectionOverride(GetDigitalDirectionStateFromKeyCombos(ignoreMask: true));
             if (explicitOverride != null)
             {
                 // See the matching self-reference guard in HandleGamepadSpatialNavigation.
@@ -2998,12 +3008,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             return;
         }
 
-        if (AnyComboPushed(DownKeyCombos) ||
+        if ((IsUsingUpAndDownForNavigation && AnyComboPushed(DownKeyCombos)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && AnyComboPushed(RightKeyCombos)))
         {
             this.HandleTab(TabDirection.Down, this, loop: true);
         }
-        else if (AnyComboPushed(UpKeyCombos) ||
+        else if ((IsUsingUpAndDownForNavigation && AnyComboPushed(UpKeyCombos)) ||
             (IsUsingLeftAndRightGamepadDirectionsForNavigation && AnyComboPushed(LeftKeyCombos)))
         {
             this.HandleTab(TabDirection.Up, this, loop: true);

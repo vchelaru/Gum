@@ -68,6 +68,18 @@ slider.Value = 20;
 slider.Minimum = 25; // this sets Value to 25
 ```
 
+## Orientation
+
+Set `Orientation` to `Vertical` for a slider with `Minimum` at the bottom and `Maximum` at the top. Up and down then change `Value` instead of left and right.
+
+```csharp
+// Initialize
+slider.Orientation = Orientation.Vertical;
+slider.Height = 200;
+```
+
+Set `Width` and `Height` after `Orientation`. Changing `Orientation` in either direction resets both on the default Visual.
+
 ## Clicking the Track
 
 `IsMoveToPointEnabled` controls what happens when the user clicks the track. It defaults to `false`.

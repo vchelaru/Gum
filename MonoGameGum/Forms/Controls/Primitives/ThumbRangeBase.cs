@@ -1,5 +1,6 @@
 using Gum.Wireframe;
 using System;
+using System.Collections.Generic;
 using RenderingLibrary;
 
 #if FRB
@@ -91,7 +92,7 @@ public abstract class ThumbRangeBase : RangeBase
     /// <summary>
     /// The amount to change Value when the user presses the up or down buttons on a scrollbar,
     /// per mouse wheel tick on a scrollbar, or the amount to change the value in response
-    /// to left/right presses on gamepad or keyboard on a Slider.
+    /// to gamepad or keyboard presses on a Slider: left/right, or up/down when it is vertical.
     /// </summary>
     public double SmallChange
     {
@@ -154,6 +155,28 @@ public abstract class ThumbRangeBase : RangeBase
     /// according to the LargeChange value.
     /// </summary>
     public bool IsMoveToPointEnabled { get; set; }
+
+    /// <inheritdoc/>
+    public override Orientation Orientation
+    {
+        get => base.Orientation;
+        set
+        {
+            if (value != Orientation)
+            {
+                base.Orientation = value;
+
+                // Without a Visual, the state is applied when one is assigned.
+                if (Visual != null)
+                {
+                    UpdateVisualToOrientation();
+                }
+            }
+        }
+    }
+
+    // Whether Maximum is at the left or top end of the track rather than at the right or bottom.
+    private protected virtual bool IsMaximumAtTrackStart => false;
 
     #endregion
 
@@ -233,6 +256,7 @@ public abstract class ThumbRangeBase : RangeBase
         {
             thumb = thumbVisual.FormsControlAsObject as Button;
         }
+        RememberThumbAxisLayout();
 
         if (thumb != null && thumb != _hookedThumb)
         {
@@ -451,19 +475,7 @@ public abstract class ThumbRangeBase : RangeBase
         // Only reached while the track is pushed, so Track is set.
         if (IsMoveToPointEnabled && Track is { } track)
         {
-            var left = track.GetAbsoluteX();
-            var right = track.GetAbsoluteX() + track.AbsoluteWidth;
-
-            var screenX = MainCursor.XRespectingGumZoomAndBounds();
-
-            var ratio = (screenX - left) / (right - left);
-
-            ratio = System.Math.Max(0, ratio);
-            ratio = System.Math.Min(1, ratio);
-
-            var value = Minimum + (Maximum - Minimum) * ratio;
-
-            ApplyValueConsideringSnapping(value);
+            ApplyValueConsideringSnapping(GetValueAtCursor(track));
         }
         else
         {
@@ -505,20 +517,7 @@ public abstract class ThumbRangeBase : RangeBase
         }
 
         var currentPercentageOver = (Value - Minimum) / (Maximum - Minimum);
-        float clickedPercentageOver;
-
-        if(Orientation == Orientation.Horizontal)
-        {
-            var trackWidth = track.AbsoluteWidth;
-            var cursorX = MainCursor.XRespectingGumZoomAndBounds();
-            clickedPercentageOver = (cursorX - track.AbsoluteLeft) / trackWidth;
-        }
-        else
-        {
-            var trackHeight = track.AbsoluteHeight;
-            var cursorY = MainCursor.YRespectingGumZoomAndBounds();
-            clickedPercentageOver = (cursorY - track.AbsoluteTop) / trackHeight;
-        }
+        var clickedPercentageOver = GetCursorRatioFromMinimum(track);
 
         if(clickedPercentageOver < currentPercentageOver)
         {
@@ -533,6 +532,158 @@ public abstract class ThumbRangeBase : RangeBase
             return 0;
         }
     }
+
+    // 0 at the Minimum end of the track and 1 at the Maximum end. Beyond the track it is below 0 or above 1.
+    private float GetCursorRatioFromMinimum(InteractiveGue track)
+    {
+        var ratioFromStart = Orientation == Orientation.Vertical
+            ? (MainCursor.YRespectingGumZoomAndBounds() - track.AbsoluteTop) / track.AbsoluteHeight
+            : (MainCursor.XRespectingGumZoomAndBounds() - track.AbsoluteLeft) / track.AbsoluteWidth;
+
+        return IsMaximumAtTrackStart ? 1 - ratioFromStart : ratioFromStart;
+    }
+
+    private protected double GetValueAtCursor(InteractiveGue track)
+    {
+        var ratio = GetCursorRatioFromMinimum(track);
+        ratio = System.Math.Max(0, ratio);
+        ratio = System.Math.Min(1, ratio);
+
+        return Minimum + (Maximum - Minimum) * ratio;
+    }
+
+    #endregion
+
+    #region Orientation
+
+    // Placing the thumb rewrites its position and units on the axis the control runs along. After an orientation change
+    // that axis is the cross axis, so what it had before is put back (a thumb centered across the track would sit at
+    // its edge otherwise). It is read again at each change, so a value the game sets on the cross axis is kept.
+    private GraphicalUiElement? _thumbLayoutOwner;
+    private float _thumbX;
+    private float _thumbY;
+    private global::Gum.Converters.GeneralUnitType _thumbXUnits;
+    private global::Gum.Converters.GeneralUnitType _thumbYUnits;
+    private OriginOfOrientation<global::RenderingLibrary.Graphics.HorizontalAlignment> _thumbXOrigin;
+    private OriginOfOrientation<global::RenderingLibrary.Graphics.VerticalAlignment> _thumbYOrigin;
+
+    private protected void RememberThumbAxisLayout()
+    {
+        InteractiveGue? visual = thumb?.Visual;
+        if (ReferenceEquals(_thumbLayoutOwner, visual))
+        {
+            return;
+        }
+
+        _thumbLayoutOwner = visual;
+        _thumbXOrigin = default;
+        _thumbYOrigin = default;
+        if (visual != null)
+        {
+            ReadThumbAxisLayout(visual);
+        }
+    }
+
+    private void ReadThumbAxisLayout(GraphicalUiElement visual)
+    {
+        _thumbX = visual.X;
+        _thumbY = visual.Y;
+        _thumbXUnits = visual.XUnits;
+        _thumbYUnits = visual.YUnits;
+    }
+
+    private void SwitchThumbAxisLayout()
+    {
+        if (thumb?.Visual is not { } visual || !ReferenceEquals(_thumbLayoutOwner, visual))
+        {
+            return;
+        }
+
+        if (Orientation == Orientation.Vertical)
+        {
+            visual.X = _thumbX;
+            visual.XUnits = _thumbXUnits;
+        }
+        else
+        {
+            visual.Y = _thumbY;
+            visual.YUnits = _thumbYUnits;
+        }
+        visual.XOrigin = _thumbXOrigin.Switch(visual.XOrigin);
+        visual.YOrigin = _thumbYOrigin.Switch(visual.YOrigin);
+
+        ReadThumbAxisLayout(visual);
+    }
+
+    /// <summary>Sets the thumb's XOrigin for the current orientation only.</summary>
+    private protected void SetThumbXOrigin(global::RenderingLibrary.Graphics.HorizontalAlignment origin)
+    {
+        if (thumb?.Visual is { } visual)
+        {
+            visual.XOrigin = _thumbXOrigin.Write(visual.XOrigin, origin);
+        }
+    }
+
+    /// <summary>Sets the thumb's YOrigin for the current orientation only.</summary>
+    private protected void SetThumbYOrigin(global::RenderingLibrary.Graphics.VerticalAlignment origin)
+    {
+        if (thumb?.Visual is { } visual)
+        {
+            visual.YOrigin = _thumbYOrigin.Write(visual.YOrigin, origin);
+        }
+    }
+
+    // An origin the control wrote for one orientation. The other orientation has the origin that was there before. One
+    // that the game set over the control's is left alone.
+    private struct OriginOfOrientation<T> where T : struct
+    {
+        private T? _own;
+        private T _replaced;
+        private bool _isApplied;
+
+        public T Write(T current, T own)
+        {
+            if (!_isApplied || !AreEqual(current, own))
+            {
+                _replaced = current;
+            }
+            _own = own;
+            _isApplied = true;
+            return own;
+        }
+
+        public T Switch(T current)
+        {
+            if (_own is not { } own)
+            {
+                return current;
+            }
+            if (!_isApplied)
+            {
+                return Write(current, own);
+            }
+            _isApplied = false;
+            if (AreEqual(current, own))
+            {
+                return _replaced;
+            }
+            _own = null;
+            return current;
+        }
+
+        // Equals on an enum boxes both values, and a ScrollBar compares them whenever it scrolls.
+        private static bool AreEqual(T first, T second) => EqualityComparer<T>.Default.Equals(first, second);
+    }
+
+    private void UpdateVisualToOrientation()
+    {
+        SwitchThumbAxisLayout();
+        ApplyStateOfOwnValue();
+        UpdateVisualToRange();
+    }
+
+    private protected override (string Category, string State)? StateOfOwnValue =>
+        ("OrientationCategory", Orientation == Orientation.Horizontal ? "Horizontal" : "Vertical");
 
     #endregion
 

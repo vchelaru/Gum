@@ -91,7 +91,7 @@ A control with a Pushed state (Button) shouldn't switch border color families be
 
 A `ProgressBar` needs none of this: it resizes whatever child is named `"IndicatorInstance"`. To restyle it, detach the V3 NineSlice and add your shape under that name, then override the virtual `TrackColor`/`IndicatorColor` so they color your shapes.
 
-A `Slider` fill follows the thumb, not the value. `Slider` sets the thumb's `X` to a percentage of the track for every change of `Value`, `Minimum` or `Maximum`, so put the fill in `TrackInstance` with `PercentageOfParent` width and copy the thumb's `X` to it in both the thumb's `PositionChanged` and `TrackInstance.SizeChanged` (see the Template's `SliderVisual`). `PositionChanged` alone misses a resize that leaves the thumb on the same pixel. `ThemedSliderFillTests` covers every theme with a fill; add a new theme to it.
+A `Slider` fill follows the thumb, not the value. `Slider` sets the thumb's `X` to a percentage of the track for every change of `Value`, `Minimum` or `Maximum`, so put the fill in `TrackInstance` with `PercentageOfParent` width and copy the thumb's `X` to it in both the thumb's `PositionChanged` and `TrackInstance.SizeChanged` (see the Template's `SliderVisual`). `PositionChanged` alone misses a resize that leaves the thumb on the same pixel. `ThemedSliderFillTests` covers every theme with a fill; add a new theme to it. On a vertical `Slider` the thumb's `Y` is the percentage instead, 0 at `Maximum`, so a fill there runs from the thumb to the bottom of the track.
 
 Any other visual that reacts to a `RangeBase` value:
 

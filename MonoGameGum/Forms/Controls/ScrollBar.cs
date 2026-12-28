@@ -79,13 +79,7 @@ public class ScrollBar : ThumbRangeBase
         set
         {
             hasAssignedOrientation = true;
-
-            if(value != Orientation)
-            {
-                base.Orientation = value;
-
-                UpdateOrientationState();
-            }
+            base.Orientation = value;
         }
     }
 
@@ -125,7 +119,7 @@ public class ScrollBar : ThumbRangeBase
         {
             // The Orientation is kept across a Visual change, but the new Visual
             // has not had the matching state applied yet.
-            ApplyOrientationStateToVisual();
+            ApplyStateOfOwnValue();
         }
         base.ReactToVisualChanged();
 
@@ -429,7 +423,7 @@ public class ScrollBar : ThumbRangeBase
             thumb.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
             thumb.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-            thumb.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
+            SetThumbYOrigin(global::RenderingLibrary.Graphics.VerticalAlignment.Top);
 
             thumb.Y = MinThumbPosition + range * (float)ratioDown;
         }
@@ -438,7 +432,7 @@ public class ScrollBar : ThumbRangeBase
             thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
             thumb.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-            thumb.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
+            SetThumbXOrigin(global::RenderingLibrary.Graphics.HorizontalAlignment.Left);
 
             thumb.X = MinThumbPosition + range * (float)ratioDown;
         }
@@ -575,60 +569,9 @@ public class ScrollBar : ThumbRangeBase
         }
     }
 
-    // The position and size updates above rewrite the units and origin of the thumb on the axis the bar runs along.
-    // After an orientation change that axis is the cross axis, which keeps the rewritten values unless they are
-    // put back first (a thumb centered across the bar, as its default state authored, would sit at the top). The
-    // layout is read before the first rewrite, once per thumb.
-    private GraphicalUiElement? _thumbLayoutOwner;
-    private global::Gum.Converters.GeneralUnitType _thumbXUnits;
-    private global::Gum.Converters.GeneralUnitType _thumbYUnits;
-    private global::RenderingLibrary.Graphics.HorizontalAlignment _thumbXOrigin;
-    private global::RenderingLibrary.Graphics.VerticalAlignment _thumbYOrigin;
-
-    private void RememberThumbAxisLayout()
-    {
-        if (thumb?.Visual is not { } visual || ReferenceEquals(_thumbLayoutOwner, visual))
-        {
-            return;
-        }
-
-        _thumbLayoutOwner = visual;
-        _thumbXUnits = visual.XUnits;
-        _thumbYUnits = visual.YUnits;
-        _thumbXOrigin = visual.XOrigin;
-        _thumbYOrigin = visual.YOrigin;
-    }
-
-    private void RestoreThumbAxisLayout()
-    {
-        if (thumb?.Visual is not { } visual || !ReferenceEquals(_thumbLayoutOwner, visual))
-        {
-            return;
-        }
-
-        visual.XUnits = _thumbXUnits;
-        visual.YUnits = _thumbYUnits;
-        visual.XOrigin = _thumbXOrigin;
-        visual.YOrigin = _thumbYOrigin;
-    }
-
-    private void UpdateOrientationState()
-    {
-        RestoreThumbAxisLayout();
-        ApplyOrientationStateToVisual();
-
-        UpdateThumbSize();
-        UpdateThumbPositionAccordingToValue();
-    }
-
-    private protected override (string Category, string State)? StateOfOwnValue =>
-        ("OrientationCategory", Orientation == Orientation.Horizontal ? "Horizontal" : "Vertical");
-
     private protected override void PutBackOwnPartValues()
     {
         base.PutBackOwnPartValues();
         UpdateThumbSize();
     }
-
-    private void ApplyOrientationStateToVisual() => ApplyStateOfOwnValue();
 }

@@ -164,7 +164,7 @@ myStackPanel.AddChild(button);
 button.IsUsingLeftAndRightGamepadDirectionsForNavigation = false;
 ```
 
-`IsUsingLeftAndRightGamepadDirectionsForNavigation` is set to true on all controls except on `Sliders`, which use left/right input for changing the `Slider`'s `Value`.
+`IsUsingLeftAndRightGamepadDirectionsForNavigation` is set to true on all controls except on horizontal `Sliders`, which use left/right input for changing the `Slider`'s `Value`.
 
 ## Spatial (Any-Angle) Gamepad Navigation
 
@@ -250,7 +250,7 @@ Leaving the property unset is not the same as blocking the direction. With no ov
 
 #### Overrides on a Slider
 
-A `Slider` uses left and right to change its `Value`. An explicit `SpatialNavigationLeft` or `SpatialNavigationRight` on a focused `Slider` takes priority: the press moves focus and leaves the `Value` unchanged. With no override, left and right (D-pad or left stick) change the `Value` and up/down navigate.
+A `Slider` uses left and right to change its `Value`. An explicit `SpatialNavigationLeft` or `SpatialNavigationRight` on a focused `Slider` takes priority: the press moves focus and leaves the `Value` unchanged. With no override, left and right (D-pad or left stick) change the `Value` and up/down navigate. On a vertical `Slider` the two pairs swap roles.
 
 Setting and clearing the overrides lets a game lock in a `Slider`, the way console menus do: A starts editing so left and right change the `Value`, and A or B stops editing so left and right move focus again. The `Slider` does not use the A button, so the game can read it directly:
 

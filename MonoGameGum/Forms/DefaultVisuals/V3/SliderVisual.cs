@@ -32,7 +32,8 @@ namespace Gum.Forms.DefaultVisuals.V3;
 
 /// <summary>
 /// Default V3 visual for a Slider control. Contains a track container with a background bar,
-/// a draggable thumb button, and a focus indicator bar.
+/// a draggable thumb button, and a focus indicator bar. Supports both horizontal and vertical
+/// orientations via the OrientationCategory states.
 /// </summary>
 public class SliderVisual : InteractiveGue
 {
@@ -52,7 +53,7 @@ public class SliderVisual : InteractiveGue
     public ButtonVisual? ThumbInstance { get; private set; }
 
     /// <summary>
-    /// A thin bar displayed at the bottom of the control when focused.
+    /// A thin bar displayed at the bottom of the control when focused, or at its right when vertical.
     /// </summary>
     public NineSliceRuntime FocusedIndicator { get; private set; }
     public class SliderCategoryStates
@@ -64,6 +65,13 @@ public class SliderVisual : InteractiveGue
         public StateSave Highlighted { get; set; } = new StateSave() { Name = FrameworkElement.HighlightedStateName };
         public StateSave HighlightedFocused { get; set; } = new StateSave() { Name = FrameworkElement.HighlightedFocusedStateName };
         public StateSave Pushed { get; set; } = new StateSave() { Name = FrameworkElement.PushedStateName };
+        public OrientationStates OrientationStates { get; set; } = new();
+    }
+
+    public class OrientationStates
+    {
+        public StateSave Horizontal { get; set; } = new StateSave() { Name = FrameworkElement.HorizontalStateName };
+        public StateSave Vertical { get; set; } = new StateSave() { Name = FrameworkElement.VerticalStateName };
     }
 
     /// <summary>This visual's category states, typed by name. Hides the untyped States dictionary on GraphicalUiElement.</summary>
@@ -73,6 +81,11 @@ public class SliderVisual : InteractiveGue
     /// The state category used by the Forms control to apply visual states.
     /// </summary>
     public StateSaveCategory SliderCategory { get; private set; }
+
+    /// <summary>
+    /// The state category controlling horizontal vs vertical layout.
+    /// </summary>
+    public StateSaveCategory OrientationCategory { get; private set; }
 
     Color _trackBackgroundColor;
     /// <summary>
@@ -186,10 +199,15 @@ public class SliderVisual : InteractiveGue
         SliderCategory.Name = "SliderCategory";
         this.AddCategory(SliderCategory);
 
+        OrientationCategory = new Gum.DataTypes.Variables.StateSaveCategory();
+        OrientationCategory.Name = "OrientationCategory";
+        this.AddCategory(OrientationCategory);
+
         TrackBackgroundColor = Styling.ActiveStyle.Colors.InputBackground;
         FocusedIndicatorColor = Styling.ActiveStyle.Colors.Warning;
 
         DefineDynamicStyleChanges();
+        DefineOrientationStates(thumbVisual);
 
         if (tryCreateFormsObject)
         {
@@ -243,6 +261,85 @@ public class SliderVisual : InteractiveGue
         States.Pushed.Apply = () =>
         {
             SetValuesForState(isFocused: false, isEnabled: true);
+        };
+    }
+
+    private void DefineOrientationStates(InteractiveGue thumbVisual)
+    {
+        // A subclass can give these other lengths than the constructor did, so each state takes them over from the
+        // axis the slider ran along before. The Slider positions the thumb, so the states leave its X and Y alone.
+        bool isVertical = false;
+
+        OrientationCategory.States.Add(States.OrientationStates.Horizontal);
+        States.OrientationStates.Horizontal.Apply = () =>
+        {
+            float trackLength = isVertical ? TrackInstance.Height : TrackInstance.Width;
+            float thumbLength = isVertical ? thumbVisual.Height : thumbVisual.Width;
+            float indicatorLength = isVertical ? FocusedIndicator.Height : FocusedIndicator.Width;
+            isVertical = false;
+
+            Width = 128;
+            Height = 24;
+
+            TrackInstance.Width = trackLength;
+            TrackInstance.Height = 0f;
+
+            TrackBackground.Width = 0f;
+            TrackBackground.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TrackBackground.Height = 8f;
+            TrackBackground.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+
+            thumbVisual.Width = thumbLength;
+            thumbVisual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+            thumbVisual.Height = 0f;
+            thumbVisual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+
+            FocusedIndicator.X = 0;
+            FocusedIndicator.XUnits = GeneralUnitType.PixelsFromMiddle;
+            FocusedIndicator.XOrigin = HorizontalAlignment.Center;
+            FocusedIndicator.Y = 2;
+            FocusedIndicator.YUnits = GeneralUnitType.PixelsFromLarge;
+            FocusedIndicator.YOrigin = VerticalAlignment.Top;
+            FocusedIndicator.Width = indicatorLength;
+            FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            FocusedIndicator.Height = 2;
+            FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        };
+
+        OrientationCategory.States.Add(States.OrientationStates.Vertical);
+        States.OrientationStates.Vertical.Apply = () =>
+        {
+            float trackLength = isVertical ? TrackInstance.Height : TrackInstance.Width;
+            float thumbLength = isVertical ? thumbVisual.Height : thumbVisual.Width;
+            float indicatorLength = isVertical ? FocusedIndicator.Height : FocusedIndicator.Width;
+            isVertical = true;
+
+            Width = 24;
+            Height = 128;
+
+            TrackInstance.Width = 0f;
+            TrackInstance.Height = trackLength;
+
+            TrackBackground.Width = 8f;
+            TrackBackground.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+            TrackBackground.Height = 0f;
+            TrackBackground.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+
+            thumbVisual.Width = 0f;
+            thumbVisual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            thumbVisual.Height = thumbLength;
+            thumbVisual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+
+            FocusedIndicator.X = 2;
+            FocusedIndicator.XUnits = GeneralUnitType.PixelsFromLarge;
+            FocusedIndicator.XOrigin = HorizontalAlignment.Left;
+            FocusedIndicator.Y = 0;
+            FocusedIndicator.YUnits = GeneralUnitType.PixelsFromMiddle;
+            FocusedIndicator.YOrigin = VerticalAlignment.Center;
+            FocusedIndicator.Width = 2;
+            FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+            FocusedIndicator.Height = indicatorLength;
+            FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         };
     }
 

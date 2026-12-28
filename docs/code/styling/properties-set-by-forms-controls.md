@@ -223,13 +223,16 @@ Children: `ThumbInstance` and `TrackInstance`. Without a `TrackInstance`, the th
 
 | Child | Property | When |
 |---|---|---|
-| `ThumbInstance` | `XUnits` set to `Percentage`, `X` set to 0 through 100 | `Value`, `Minimum`, or `Maximum` changes, and thumb drags. The value is a percentage of the track, not pixels. |
+| `ThumbInstance` | Horizontal: `XUnits` set to `Percentage`, `X` set to 0 through 100. Vertical: the same with `YUnits` and `Y`, where 0 is `Maximum`. | `Value`, `Minimum`, `Maximum`, or `Orientation` changes, and thumb drags. The value is a percentage of the track, not pixels. |
 | `ThumbInstance` | `IsEnabled` | The slider's `IsEnabled` changes. |
 | `TrackInstance` | `RaiseChildrenEventsOutsideOfBounds` set to true | Visual assignment. |
 
-The control never writes the thumb's `Y`, `Width`, `Height`, or `XOrigin`. A slider is horizontal only, and `Orientation` has no effect.
+The control never writes the thumb's `Width` or `Height`. When `Orientation` changes, it puts back the thumb's position and units on the axis it no longer moves along, and keeps what your code set on the other axis. A vertical slider centers a thumb whose `XUnits` is `Percentage`, which also sets its `XOrigin` until the slider is horizontal again.
 
-States: category `SliderCategory`, names from [How State Names Are Chosen](#how-state-names-are-chosen).
+States:
+
+* Category `SliderCategory`, names from [How State Names Are Chosen](#how-state-names-are-chosen).
+* Category `OrientationCategory` with `Horizontal` and `Vertical`. The control applies it when `Orientation` changes, and when a Visual is assigned to a vertical slider. Without this category only the thumb changes direction. The themes don't draw a vertical slider yet.
 
 ### ScrollViewer
 
@@ -375,7 +378,7 @@ This table lists each control's state category and the states it applies. The [S
 
 | Control | Category | States the control applies |
 |---|---|---|
-| Button, ComboBox, Slider | `ButtonCategory`, `ComboBoxCategory`, `SliderCategory` | `Enabled`, `Highlighted`, `Pushed`, `Focused`, `HighlightedFocused`, `Disabled`, `DisabledFocused` |
+| Button, ComboBox, Slider | `ButtonCategory`, `ComboBoxCategory`, `SliderCategory` (and `OrientationCategory`, see [Slider](#slider)) | `Enabled`, `Highlighted`, `Pushed`, `Focused`, `HighlightedFocused`, `Disabled`, `DisabledFocused` |
 | CheckBox | `CheckBoxCategory` | The seven names above, each followed by `On`, `Off`, or `Indeterminate` |
 | RadioButton | `RadioButtonCategory` | The seven names above, each followed by `On`, `Off`, or `Indeterminate` |
 | ToggleButton | `ToggleCategory` | `Enabled`, `Highlighted`, `Pushed`, `Disabled`, each followed by `On` or `Off` |

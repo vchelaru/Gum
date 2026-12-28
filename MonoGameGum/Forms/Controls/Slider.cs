@@ -98,6 +98,35 @@ public class Slider : ThumbRangeBase, IInputReceiver
     public IInputReceiver? NextInTabSequence { get; set; }
 #endif
 
+    /// <summary>
+    /// The direction the thumb moves. A horizontal slider has Minimum at the left, a vertical one at the bottom.
+    /// </summary>
+    /// <remarks>
+    /// Left and right change the Value of a horizontal slider, up and down that of a vertical one. Changing the
+    /// Orientation sets <see cref="FrameworkElement.IsUsingLeftAndRightGamepadDirectionsForNavigation"/> to match,
+    /// unless it was set to something else.
+    /// </remarks>
+    public override Orientation Orientation
+    {
+        get => base.Orientation;
+        set
+        {
+            if (value != Orientation)
+            {
+                _isNavigationSetByGame |= IsUsingLeftAndRightGamepadDirectionsForNavigation != IsNavigatingLeftAndRightByDefault;
+                base.Orientation = value;
+                if (!_isNavigationSetByGame)
+                {
+                    IsUsingLeftAndRightGamepadDirectionsForNavigation = IsNavigatingLeftAndRightByDefault;
+                }
+            }
+        }
+    }
+
+    private protected override bool IsMaximumAtTrackStart => Orientation == Orientation.Vertical;
+
+    private protected override bool IsUsingUpAndDownForNavigation => Orientation == Orientation.Horizontal;
+
     double ValueOnThumbOrTrackPush;
 
     public const string SliderCategoryName = "SliderCategory";
@@ -151,12 +180,23 @@ public class Slider : ThumbRangeBase, IInputReceiver
             SmallChange = 5;
         }
 
-        // by default sliders use left/right to change the slider value
-        this.IsUsingLeftAndRightGamepadDirectionsForNavigation = false;
+        IsUsingLeftAndRightGamepadDirectionsForNavigation = IsNavigatingLeftAndRightByDefault;
+        _isNavigationSetByGame = false;
     }
+
+    // The directions along the slider change its Value, so left and right only navigate from a vertical one.
+    private bool IsNavigatingLeftAndRightByDefault => Orientation == Orientation.Vertical;
+
+    private bool _isNavigationSetByGame;
 
     protected override void ReactToVisualChanged()
     {
+        // A new Visual is laid out horizontally, so only a vertical slider has a state to apply.
+        if (Orientation == Orientation.Vertical)
+        {
+            ApplyStateOfOwnValue();
+        }
+
         base.ReactToVisualChanged();
 
         UpdateState();
@@ -219,19 +259,38 @@ public class Slider : ThumbRangeBase, IInputReceiver
             return;
         }
 
-        var leftOfThumb = this.thumb.AbsoluteLeft;
-
-        if (this.thumb.Visual.XOrigin == global::RenderingLibrary.Graphics.HorizontalAlignment.Center)
+        if (Orientation == Orientation.Vertical)
         {
-            leftOfThumb += this.thumb.ActualWidth / 2.0f;
-        }
-        else if (this.thumb.Visual.XOrigin == global::RenderingLibrary.Graphics.HorizontalAlignment.Right)
-        {
-            leftOfThumb += this.thumb.ActualWidth;
-        }
-        var cursorScreen = MainCursor.XRespectingGumZoomAndBounds();
+            var topOfThumb = this.thumb.AbsoluteTop;
 
-        cursorGrabOffsetRelativeToThumb = cursorScreen - leftOfThumb;
+            if (this.thumb.Visual.YOrigin == global::RenderingLibrary.Graphics.VerticalAlignment.Center)
+            {
+                topOfThumb += this.thumb.ActualHeight / 2.0f;
+            }
+            else if (this.thumb.Visual.YOrigin == global::RenderingLibrary.Graphics.VerticalAlignment.Bottom)
+            {
+                topOfThumb += this.thumb.ActualHeight;
+            }
+            var cursorScreen = MainCursor.YRespectingGumZoomAndBounds();
+
+            cursorGrabOffsetRelativeToThumb = cursorScreen - topOfThumb;
+        }
+        else
+        {
+            var leftOfThumb = this.thumb.AbsoluteLeft;
+
+            if (this.thumb.Visual.XOrigin == global::RenderingLibrary.Graphics.HorizontalAlignment.Center)
+            {
+                leftOfThumb += this.thumb.ActualWidth / 2.0f;
+            }
+            else if (this.thumb.Visual.XOrigin == global::RenderingLibrary.Graphics.HorizontalAlignment.Right)
+            {
+                leftOfThumb += this.thumb.ActualWidth;
+            }
+            var cursorScreen = MainCursor.XRespectingGumZoomAndBounds();
+
+            cursorGrabOffsetRelativeToThumb = cursorScreen - leftOfThumb;
+        }
 
         ValueOnThumbOrTrackPush = Value;
     }
@@ -277,19 +336,7 @@ public class Slider : ThumbRangeBase, IInputReceiver
         // Raised by the track, so it is set.
         if (IsMoveToPointEnabled && Track is { } track)
         {
-            var left = track.GetAbsoluteX();
-            var right = track.GetAbsoluteX() + track.AbsoluteWidth;
-
-            var screenX = MainCursor.XRespectingGumZoomAndBounds();
-
-            var ratio = (screenX - left) / (right - left);
-
-            ratio = System.Math.Max(0, ratio);
-            ratio = System.Math.Min(1, ratio);
-
-            var value = Minimum + (Maximum - Minimum) * ratio;
-
-            ApplyValueConsideringSnapping(value);
+            ApplyValueConsideringSnapping(GetValueAtCursor(track));
         }
         else
         {
@@ -382,24 +429,38 @@ public class Slider : ThumbRangeBase, IInputReceiver
             ratioOver = 0;
         }
 
+        PlaceThumb(100 * (float)(IsMaximumAtTrackStart ? 1 - ratioOver : ratioOver));
+    }
 
-        // Update December 26, 2022
-        // If the thumb uses XUnits of
-        // absolute, then if the slider
-        // changes, the thumb will be in
-        // the old position. By using an X
-        // value of percentage, then changes
-        // in width won't cause thumb positioning
-        // problems:
+    // The place is a percentage of the track from its left or top end rather than pixels, so the thumb stays at its
+    // Value when the track changes size.
+    private void PlaceThumb(float percentage)
+    {
+        if (thumb == null)
+        {
+            return;
+        }
 
-        //thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        //thumb.X = Microsoft.Xna.Framework.MathHelper.Lerp(0, Track.AbsoluteWidth,
-        //    (float)ratioOver);
+        RememberThumbAxisLayout();
 
-        if(thumb != null)
+        if (Orientation == Orientation.Vertical)
+        {
+            // A visual without a vertical state can have its thumb's X laid out for a horizontal slider, which says
+            // nothing about where the thumb belongs across a vertical track.
+            if (thumb.Visual.XUnits == global::Gum.Converters.GeneralUnitType.Percentage)
+            {
+                thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+                SetThumbXOrigin(global::RenderingLibrary.Graphics.HorizontalAlignment.Center);
+                thumb.X = 0;
+            }
+
+            thumb.Visual.YUnits = global::Gum.Converters.GeneralUnitType.Percentage;
+            thumb.Y = percentage;
+        }
+        else
         {
             thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.Percentage;
-            thumb.X = 100 * (float)ratioOver;
+            thumb.X = percentage;
         }
     }
 
@@ -417,35 +478,26 @@ public class Slider : ThumbRangeBase, IInputReceiver
 
         var valueBefore = Value;
 
-        var cursorScreenX = cursor.XRespectingGumZoomAndBounds();
+        var isVertical = Orientation == Orientation.Vertical;
+        var cursorRelativeToTrack = isVertical
+            ? cursor.YRespectingGumZoomAndBounds() - track.AbsoluteTop
+            : cursor.XRespectingGumZoomAndBounds() - track.AbsoluteLeft;
+        var pixelOffset = cursorRelativeToTrack - cursorGrabOffsetRelativeToThumb;
+        var trackLength = isVertical ? track.AbsoluteHeight : track.AbsoluteWidth;
 
-        var cursorXRelativeToTrack = cursorScreenX - track.AbsoluteLeft;
+        // prevent divide by 0's
+        var percentage = 100 * pixelOffset / (trackLength == 0 ? 1 : trackLength);
+        PlaceThumb(percentage);
 
-        // See UpdateThumbPositionAccordingToValue for an explanation of why we use
-        // Percentage rather than PixelsFromSmall:
-        //thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        //thumb.X = cursorXRelativeToTrack - cursorGrabOffsetRelativeToThumb;
-
-        thumb.Visual.XUnits = global::Gum.Converters.GeneralUnitType.Percentage;
-
-        var pixelOffset = cursorXRelativeToTrack - cursorGrabOffsetRelativeToThumb;
-        var width = track.AbsoluteWidth;
-        if (width == 0)
+        if (trackLength != 0)
         {
-            // prevent divide by 0's
-            width = 1;
-        }
-
-        thumb.X = 100 * pixelOffset / width;
-
-        float range = track.AbsoluteWidth;
-
-
-        if (range != 0)
-        {
-            var ratio = (thumb.X) / 100;
+            var ratio = percentage / 100;
             ratio = System.Math.Max(0, ratio);
             ratio = System.Math.Min(1, ratio);
+            if (IsMaximumAtTrackStart)
+            {
+                ratio = 1 - ratio;
+            }
 
             var valueToSet = Minimum + (Maximum - Minimum) * ratio;
 
@@ -475,6 +527,12 @@ public class Slider : ThumbRangeBase, IInputReceiver
     {
         var gamepads = FrameworkElement.GamePadsForUiControl;
 
+        var isVertical = Orientation == Orientation.Vertical;
+        var decreaseButton = isVertical ? GamepadButton.DPadDown : GamepadButton.DPadLeft;
+        var increaseButton = isVertical ? GamepadButton.DPadUp : GamepadButton.DPadRight;
+        var decreaseDirection = isVertical ? DPadDirection.Down : DPadDirection.Left;
+        var increaseDirection = isVertical ? DPadDirection.Up : DPadDirection.Right;
+
         for (int i = 0; i < gamepads.Count; i++)
         {
             var gamepad = gamepads[i];
@@ -490,13 +548,13 @@ public class Slider : ThumbRangeBase, IInputReceiver
             var valueBeforeGamepad = Value;
 
             // A disabled control can hold focus (AllowFocusWhenDisabled) but does not change its value.
-            if (IsEnabled && !isOverridePressed && (gamepad.ButtonRepeatRate(GamepadButton.DPadLeft) ||
-                gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Left)))
+            if (IsEnabled && !isOverridePressed && (gamepad.ButtonRepeatRate(decreaseButton) ||
+                gamepad.LeftStick.AsDPadPushedRepeatRate(decreaseDirection)))
             {
                 SetValueInRange(Value - SmallChange);
             }
-            else if (IsEnabled && !isOverridePressed && (gamepad.ButtonRepeatRate(GamepadButton.DPadRight) ||
-                gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Right)))
+            else if (IsEnabled && !isOverridePressed && (gamepad.ButtonRepeatRate(increaseButton) ||
+                gamepad.LeftStick.AsDPadPushedRepeatRate(increaseDirection)))
             {
                 SetValueInRange(Value + SmallChange);
             }
@@ -535,13 +593,13 @@ public class Slider : ThumbRangeBase, IInputReceiver
 
             var valueBeforeGamepad = Value;
 
-            if (gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Left) ||
-                leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Left) == true)
+            if (gamepad.DPadRepeatRate(decreaseDirection) ||
+                leftStick?.AsDPadPushedRepeatRate(decreaseDirection) == true)
             {
                 SetValueInRange(Value - SmallChange);
             }
-            else if (gamepad.DPadRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Right) ||
-                leftStick?.AsDPadPushedRepeatRate(FlatRedBall.Input.Xbox360GamePad.DPadDirection.Right) == true)
+            else if (gamepad.DPadRepeatRate(increaseDirection) ||
+                leftStick?.AsDPadPushedRepeatRate(increaseDirection) == true)
             {
                 SetValueInRange(Value + SmallChange);
             }
@@ -568,16 +626,19 @@ public class Slider : ThumbRangeBase, IInputReceiver
 
         bool isKeyboardOverridePressed = IsSpatialNavigationOverridePressedByKeyboard();
 
+        // Fully qualified so this compiles regardless of the file-level `using Keys = ...` alias.
+        var decreaseKey = isVertical ? Gum.Forms.Input.Keys.Down : Gum.Forms.Input.Keys.Left;
+        var increaseKey = isVertical ? Gum.Forms.Input.Keys.Up : Gum.Forms.Input.Keys.Right;
+
         foreach (var keyboard in KeyboardsForUiControl)
         {
             var valueBeforeKeyboard = Value;
 
-            // Fully qualified so this compiles regardless of the file-level `using Keys = ...` alias.
-            if(!isKeyboardOverridePressed && keyboard.KeyTyped(Gum.Forms.Input.Keys.Right) == true)
+            if(!isKeyboardOverridePressed && keyboard.KeyTyped(increaseKey) == true)
             {
                 SetValueInRange(Value + SmallChange);
             }
-            if(!isKeyboardOverridePressed && keyboard.KeyTyped(Gum.Forms.Input.Keys.Left) == true)
+            if(!isKeyboardOverridePressed && keyboard.KeyTyped(decreaseKey) == true)
             {
                 SetValueInRange(Value - SmallChange);
             }
