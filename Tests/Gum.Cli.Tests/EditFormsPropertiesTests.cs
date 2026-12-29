@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using System.Text.Json;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -27,7 +28,7 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
         CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
         CliTestHelper.Run("add-forms", projectPath).ExitCode.ShouldBe(0);
         PreparedProjectFixture.KeepOnly(projectPath, "Controls/Slider", "Controls/CheckBox", "Controls/TextBox", "Controls/StackPanel",
-            "Controls/ProgressBar", "Controls/ListBox");
+            "Controls/ProgressBar", "Controls/ListBox", "Controls/ItemsControl");
         CliTestHelper setup = Edit(projectPath, """
             { "version": 1, "operations": [
               { "op": "addScreen", "name": "Settings" },
@@ -357,6 +358,28 @@ public class EditFormsPropertiesTests : BaseTestClass, IClassFixture<PreparedPro
         CliTestHelper result = Edit(projectPath, JsonSerializer.Serialize(new { version = 1, operations }));
 
         result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+    }
+
+    [Theory]
+    [InlineData("StackPanel", "ChildrenLayout")]
+    [InlineData("ListBox", "InnerPanelInstance.ChildrenLayout")]
+    [InlineData("ItemsControl", "InnerPanelInstance.ChildrenLayout")]
+    public void Edit_OrientationOfAPanel_SavesTheLayoutUnderItsFullTypeName(string control, string variable)
+    {
+        string projectPath = CreateFormsProject();
+
+        Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "addInstance", "element": "Settings", "name": "Panel", "type": "Controls/{{control}}" },
+              { "op": "setVariable", "element": "Settings", "name": "Panel.Orientation", "value": "Horizontal" },
+              { "op": "setVariable", "element": "Settings", "name": "Panel.Width", "value": 90 }
+            ] }
+            """).ExitCode.ShouldBe(0);
+
+        XElement saved = XDocument.Load(Path.Combine(Path.GetDirectoryName(projectPath)!, "Screens", "Settings.gusx")).Descendants("Variable")
+            .Single(item => (string?)item.Attribute("Name") == "Panel." + variable);
+        saved.Attribute("Type")!.Value.ShouldBe("Gum.Managers.ChildrenLayout");
+        saved.Element("Value")!.Value.ShouldBe("LeftToRightStack");
     }
 
     // Older tools stored a double as System.Double (#9470).

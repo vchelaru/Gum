@@ -44,17 +44,8 @@ public class SliderVisual : BaseSliderVisual
         _fill = CreateFill();
         TrackInstance.AddChild(_fill);
 
-        ThumbInstance!.Parent = null;
         _thumb = new SliderThumbVisual();
-        _thumb.Name = "ThumbInstance";
-        _thumb.XUnits = GeneralUnitType.Percentage;
-        _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
-        _thumb.XOrigin = HorizontalAlignment.Center;
-        _thumb.YOrigin = VerticalAlignment.Center;
-        // PositionChanged compares pixels, so a resize that leaves the thumb on the same pixel needs SizeChanged.
-        _thumb.PositionChanged += HandleThumbMoved;
-        TrackInstance.SizeChanged += HandleThumbMoved;
-        TrackInstance.AddChild(_thumb);
+        ThemeSliderLayout.Apply(this, _thumb, _fill, _track);
 
         WireStates();
 
@@ -63,9 +54,6 @@ public class SliderVisual : BaseSliderVisual
             FormsControlAsObject = new Gum.Forms.Controls.Slider(this);
         }
     }
-
-    // The Slider places the thumb as a percentage of the track, for a new value and for a new range.
-    private void HandleThumbMoved(object? sender, System.EventArgs e) => _fill.Width = _thumb.X;
 
     private static RectangleRuntime CreateTrack()
     {

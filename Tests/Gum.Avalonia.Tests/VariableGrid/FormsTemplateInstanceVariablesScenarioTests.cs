@@ -51,6 +51,28 @@ public class FormsTemplateInstanceVariablesScenarioTests
     }
 
     [AvaloniaFact]
+    public void SliderInstance_PickingVerticalOrientation_DrivesTheHiddenState_AndHorizontalClearsIt()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave slider = AddStandardInstance(grid, "Volume", "Controls/Slider");
+        ElementSave owner = grid.SelectedState.SelectedElement!;
+        grid.Select(slider);
+        grid.ShownMemberNames().ShouldContain("Volume.Orientation");
+        grid.ShownMemberNames().ShouldNotContain("Volume.OrientationCategoryState");
+        grid.ComboText("Orientation").ShouldBe("Horizontal");
+
+        grid.PickComboItem("Orientation", "Vertical");
+
+        VariableGridHarness.StoredValue(owner, "Volume.OrientationCategoryState").ShouldBe("Vertical");
+        VariableGridHarness.StoredValue(owner, "Volume.ThumbInstance.Y").ShouldBe(100f);
+
+        grid.PickComboItem("Orientation", "Horizontal");
+
+        VariableGridHarness.StoredValue(owner, "Volume.OrientationCategoryState").ShouldBeNull();
+        VariableGridHarness.StoredValue(owner, "Volume.ThumbInstance.Y").ShouldBeNull();
+    }
+
+    [AvaloniaFact]
     public void HorizontalScrollBarInstance_SizeRowsAreEditable_AndTheSavedOrderPutsHeightBeforeOrientation()
     {
         using EnumFixups fixups = new EnumFixups();

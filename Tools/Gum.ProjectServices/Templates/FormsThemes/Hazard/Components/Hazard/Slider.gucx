@@ -7,6 +7,7 @@
     <Variable Type="float" Name="Height" SetsValue="true">
       <Value xsi:type="xsd:float">24</Value>
     </Variable>
+    <Variable Type="OrientationCategory" Name="OrientationCategoryState" SetsValue="true" />
     <Variable Type="SliderCategory" Name="SliderCategoryState" SetsValue="false" />
     <Variable Type="State" Name="State" Category="States and Visibility" SetsValue="true" />
     <Variable Type="float" Name="ThumbInstance.Height" SetsValue="true">
@@ -294,6 +295,87 @@
       </VariableList>
     </State>
   </Category>
+  <Category>
+    <Name>OrientationCategory</Name>
+    <State>
+      <Name>Horizontal</Name>
+      <Variable Type="float" Name="Height" SetsValue="true">
+        <Value xsi:type="xsd:float">24</Value>
+      </Variable>
+      <Variable Type="float" Name="ThumbInstance.X" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="PositionUnitType" Name="ThumbInstance.XUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">2</Value>
+      </Variable>
+      <Variable Type="float" Name="ThumbInstance.Y" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="PositionUnitType" Name="ThumbInstance.YUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">7</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackBackground.Height" SetsValue="true">
+        <Value xsi:type="xsd:float">8</Value>
+      </Variable>
+      <Variable Type="DimensionUnitType" Name="TrackBackground.HeightUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackBackground.Width" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="DimensionUnitType" Name="TrackBackground.WidthUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">2</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackInstance.Height" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackInstance.Width" SetsValue="true">
+        <Value xsi:type="xsd:float">-20</Value>
+      </Variable>
+      <Variable Type="float" Name="Width" SetsValue="true">
+        <Value xsi:type="xsd:float">128</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>Vertical</Name>
+      <Variable Type="float" Name="Height" SetsValue="true">
+        <Value xsi:type="xsd:float">128</Value>
+      </Variable>
+      <Variable Type="float" Name="ThumbInstance.X" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="PositionUnitType" Name="ThumbInstance.XUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">6</Value>
+      </Variable>
+      <Variable Type="float" Name="ThumbInstance.Y" SetsValue="true">
+        <Value xsi:type="xsd:float">100</Value>
+      </Variable>
+      <Variable Type="PositionUnitType" Name="ThumbInstance.YUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackBackground.Height" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="DimensionUnitType" Name="TrackBackground.HeightUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">2</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackBackground.Width" SetsValue="true">
+        <Value xsi:type="xsd:float">8</Value>
+      </Variable>
+      <Variable Type="DimensionUnitType" Name="TrackBackground.WidthUnits" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackInstance.Height" SetsValue="true">
+        <Value xsi:type="xsd:float">-20</Value>
+      </Variable>
+      <Variable Type="float" Name="TrackInstance.Width" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="float" Name="Width" SetsValue="true">
+        <Value xsi:type="xsd:float">24</Value>
+      </Variable>
+    </State>
+  </Category>
   <Instance Name="TrackInstance" BaseType="Container" />
   <Instance Name="TrackBackground" BaseType="Rectangle" />
   <Instance Name="ThumbInstance" BaseType="Hazard/SliderThumb" />
@@ -304,8 +386,13 @@
   </Behaviors>
   <VariablesHiddenFromInstances>
     <string>ThumbInstance.X</string>
+    <string>ThumbInstance.XOrigin</string>
+    <string>ThumbInstance.XUnits</string>
+    <string>ThumbInstance.Y</string>
+    <string>ThumbInstance.YUnits</string>
     <string>SliderPercent</string>
     <string>SliderCategoryState</string>
+    <string>OrientationCategoryState</string>
     <string>ContainedType</string>
     <string>ChildrenLayout</string>
     <string>ClipsChildren</string>

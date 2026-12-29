@@ -53,14 +53,8 @@ public class SliderVisual : BaseSliderVisual
 
         _trackBevel = Retro95Bevel.AddTo(_trackContainer, BevelMode.Inset, Retro95Styling.ActiveStyle.Colors.WhiteFill);
 
-        ThumbInstance!.Parent = null;
         _thumb = new SliderThumbVisual();
-        _thumb.Name = "ThumbInstance";
-        _thumb.XUnits = GeneralUnitType.Percentage;
-        _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
-        _thumb.XOrigin = HorizontalAlignment.Center;
-        _thumb.YOrigin = VerticalAlignment.Center;
-        TrackInstance.AddChild(_thumb);
+        ThemeSliderLayout.Apply(this, _thumb, fill: null, _trackContainer);
 
         WireStates();
 

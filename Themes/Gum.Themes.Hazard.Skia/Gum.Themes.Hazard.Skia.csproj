@@ -36,6 +36,7 @@
     <Compile Include="..\Shared\ThemePlatform.cs" Link="ThemePlatform.cs" />
     <Compile Include="..\Shared\ThemeTextStyles.cs" Link="ThemeTextStyles.cs" />
     <Compile Include="..\Shared\ThemeShapePlatform.cs" Link="ThemeShapePlatform.cs" />
+    <Compile Include="..\Shared\ThemeSliderLayout.cs" Link="ThemeSliderLayout.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Re-embed the TTFs from the MonoGame project's Content\Fonts folder, mapped under this

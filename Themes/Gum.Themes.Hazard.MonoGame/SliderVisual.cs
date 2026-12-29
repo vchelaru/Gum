@@ -49,14 +49,8 @@ public class SliderVisual : BaseSliderVisual
 
         // Drop the V3-created Button thumb and replace with our circle thumb (named
         // "ThumbInstance" so ThumbRangeBase can find it).
-        ThumbInstance!.Parent = null;
         _thumb = new SliderThumbVisual();
-        _thumb.Name = "ThumbInstance";
-        _thumb.XUnits = GeneralUnitType.Percentage;
-        _thumb.YUnits = GeneralUnitType.PixelsFromMiddle;
-        _thumb.XOrigin = HorizontalAlignment.Center;
-        _thumb.YOrigin = VerticalAlignment.Center;
-        TrackInstance.AddChild(_thumb);
+        ThemeSliderLayout.Apply(this, _thumb, fill: null, _track);
 
         WireStates();
 

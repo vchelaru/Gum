@@ -29,7 +29,16 @@
   <FormsProperty Type="bool" Name="IsSnapToTickEnabled">
     <Value xsi:type="xsd:boolean">false</Value>
   </FormsProperty>
-  <ToolOnlyVariableReference>ThumbInstance.X = Maximum &gt; Minimum ? (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 0</ToolOnlyVariableReference>
+  <FormsProperty Type="Orientation" Name="Orientation">
+    <Value xsi:type="xsd:string">Horizontal</Value>
+    <Description>Horizontal places Minimum at the left; Vertical places it at the bottom.</Description>
+  </FormsProperty>
+  <ToolOnlyVariableReference>OrientationCategoryState = Orientation == "Horizontal" ? "Horizontal" : "Vertical"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.X = Orientation == "Horizontal" ? (Maximum &gt; Minimum ? (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 0) : 0.0</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.Y = Orientation == "Horizontal" ? null : (Maximum &gt; Minimum ? 100 - (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 100)</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.XOrigin = Orientation == "Horizontal" ? null : "Center"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.XUnits = Orientation == "Horizontal" ? null : "PixelsFromCenterX"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.YUnits = Orientation == "Horizontal" ? null : "PercentageHeight"</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>SliderCategoryState = IsEnabled ? "Enabled" : "Disabled"</ToolOnlyVariableReference>
   <Category>
     <Name>SliderCategory</Name>
@@ -44,6 +53,15 @@
     </State>
     <State>
       <Name>Focused</Name>
+    </State>
+  </Category>
+  <Category>
+    <Name>OrientationCategory</Name>
+    <State>
+      <Name>Horizontal</Name>
+    </State>
+    <State>
+      <Name>Vertical</Name>
     </State>
   </Category>
   <RequiredInstances>

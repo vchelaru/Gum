@@ -87,6 +87,8 @@ A control with a Pushed state (Button) shouldn't switch border color families be
 
 `V3.SliderVisual` creates its thumb as `new SliderThumb()` and `V3.ScrollBarVisual` as `new ScrollBarThumb()`. Template lookup walks base types, so each resolves through its own type, then `typeof(Thumb)` (both bars), then `typeof(Button)`. With nothing registered, the thumb is your theme's Button, the wrong shape for a thumb in most designs. Register a `ButtonVisual`-based template for `SliderThumb` or `ScrollBarThumb` to restyle one bar's thumb. To build the slider thumb inside a `SliderVisual` subclass instead: pass `tryCreateFormsObject:false` to the base, detach `ThumbInstance.Parent`, add your own thumb visual named `"ThumbInstance"` to `TrackInstance`, then create the Forms `Slider` yourself at the end of the ctor. `ThumbRangeBase` looks up `"ThumbInstance"` by name and wraps it in a Button — your thumb just needs `"ButtonCategory"` state callbacks (use `Button.ButtonCategoryName`) and `HasEvents = true`.
 
+The theme sliders share `Themes/Shared/ThemeSliderLayout.cs`: it puts in the thumb, turns the thumb, track and fill for each `Orientation`, and keeps the fill at the thumb. A new theme calls it with its bars instead of handling thumb movement itself; give it sizes for a horizontal slider.
+
 ## Value-driven visuals
 
 A `ProgressBar` needs none of this: it resizes whatever child is named `"IndicatorInstance"`. To restyle it, detach the V3 NineSlice and add your shape under that name, then override the virtual `TrackColor`/`IndicatorColor` so they color your shapes.
