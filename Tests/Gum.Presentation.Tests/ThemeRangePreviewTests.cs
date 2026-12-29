@@ -310,6 +310,74 @@ public class ThemeRangePreviewTests : BaseTestClass
             .Select(item => $"{item.Type} {item.Name} = {item.Value}").OrderBy(item => item).ToList();
     }
 
+    /// <summary>
+    /// A thumb Y the instance sets, through an exposed variable or a state it picks, stays when a Forms value is set after it.
+    /// FileThemeSliderOrientationTests has the same cases in a game.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Wireframe_HorizontalInstanceWithItsOwnThumbY_KeepsItBesideAValue(bool hasEmptyStates, bool isFromState)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 90, value: 30);
+        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
+        MakeOlder(slider, hasEmptyStates);
+        slider.DefaultState!.Variables.Add(new VariableSave { Type = "float", Name = "ThumbInstance.Y", Value = 2f, SetsValue = true, ExposedAsName = "ThumbOffset" });
+        if (isFromState)
+        {
+            StateSave raised = new StateSave { Name = "Raised", ParentContainer = slider };
+            raised.SetValue("ThumbInstance.Y", 5f, "float");
+            StateSaveCategory look = new StateSaveCategory { Name = "Look" };
+            look.States.Add(raised);
+            slider.Categories.Add(look);
+            state.Variables.Insert(0, new VariableSave { Type = "Look", Name = "Range.LookState", Value = "Raised", SetsValue = true });
+        }
+        else
+        {
+            state.Variables.Insert(0, new VariableSave { Type = "float", Name = "Range.ThumbOffset", Value = 5f, SetsValue = true });
+        }
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+
+        StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Range")!
+            .GetGraphicalUiElementByName("ThumbInstance")!.Y.ShouldBe(5f);
+    }
+
+    /// <summary>
+    /// The canvas updates in place after an edit that changes a horizontal slider's Value, such as a scrub that a variable
+    /// reference passes on, and rebuilds only when the Orientation changes.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReapplyStateLayers_HorizontalSliderValueEdited_NeedsNoRebuild(bool isOlder)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 30);
+        if (isOlder)
+        {
+            MakeOlder(ObjectFinder.Self.GetComponent("Controls/Slider")!, hasEmptyStates: false);
+        }
+        StateSelectionCanvasHarness.CanvasSession session = new StateSelectionCanvasHarness.CanvasSession(screen, state);
+        int rebuilds = 0;
+
+        foreach ((string name, double value) in new[] { ("Range.Value", 40.0), ("Range.Value", 50.0), ("Range.Minimum", 10.0), ("Range.Maximum", 90.0) })
+        {
+            state.SetValue(name, value, "double");
+            BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+            rebuilds += session.ReapplyStateLayers() ? 1 : 0;
+        }
+
+        rebuilds.ShouldBe(0);
+        session.Root!.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("ThumbInstance")!.X.ShouldBe(50f);
+        state.SetValue("Range.Orientation", Gum.Forms.Controls.Orientation.Vertical, "Orientation");
+        session.ReapplyStateLayers().ShouldBeTrue();
+        session.Refresh();
+        state.SetValue("Range.Value", 60.0, "double");
+        session.ReapplyStateLayers().ShouldBeTrue();
+    }
+
     /// <summary>The units the component sets are the author's, so turning it vertical and back leaves them.</summary>
     [Theory]
     [InlineData(false)]

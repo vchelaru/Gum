@@ -824,9 +824,9 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <summary>
     /// The state the setters give with <paramref name="properties"/>, or null when the category lacks it. For a line without a
-    /// category, its value, or where it gives null the component's own one, which is null when a state sets it.
+    /// category, its value.
     /// </summary>
-    internal static object? GetSetterValue(SetterLine line, IReadOnlyDictionary<string, object?> properties, bool isNewControl)
+    internal static object? GetSetterValue(SetterLine line, IReadOnlyDictionary<string, object?> properties)
     {
         StateSave state = new StateSave { Name = "Properties", ParentContainer = line.Component };
         state.Variables.AddRange(properties.Where(item => item.Value != null)
@@ -835,10 +835,7 @@ public static class BehaviorToolOnlyReferencesApplier
         object? value = EvaluateLine(line.Left, line.Right, instance: null, state, fallback)?.Value;
         if (line.Category == null)
         {
-            bool isSetByState = InheritedCategories.GetCategories(line.Component).Any(category =>
-                FormsSetterProperties.Categories.Contains(category.Name) &&
-                category.States.Any(item => FindSetValue(item, line.Left) != null));
-            return value ?? (isNewControl || isSetByState ? null : line.Component.DefaultState!.GetValueRecursive(line.Left));
+            return value;
         }
         if (value is not string stateName || !HasState(line.Category, stateName))
         {
@@ -847,6 +844,22 @@ public static class BehaviorToolOnlyReferencesApplier
         ValuesInEffect values = new ValuesInEffect(state, state.Variables, Array.Empty<VariableSave>(), Array.Empty<VariableSave>());
         return GetStateInGame(line.Category, stateName, line.Component, line.Right, values, prefix: "", fallback, stored: null);
     }
+
+    /// <summary>The component's own value of what <paramref name="line"/> sets, or null when a state the setters apply sets it.</summary>
+    internal static object? GetOwnValue(SetterLine line)
+    {
+        bool isSetByState = InheritedCategories.GetCategories(line.Component).Any(category =>
+            FormsSetterProperties.Categories.Contains(category.Name) &&
+            category.States.Any(item => FindSetValue(item, line.Left) != null));
+        return isSetByState ? null : line.Component.DefaultState!.GetValueRecursive(line.Left);
+    }
+
+    /// <summary>
+    /// The properties that change what <paramref name="line"/> gives. While a line without a category gives null, those are
+    /// the ones in its condition.
+    /// </summary>
+    internal static IEnumerable<string> GetPropertiesInUse(SetterLine line, bool givesValue) =>
+        line.Category != null || givesValue ? line.Properties.Keys : line.Properties.Keys.Except(ReadIdentifiersOfValue(line.Right));
 
     /// <summary>A line of <see cref="GetSetterLines"/>, with the properties it reads as the component sets them.</summary>
     internal sealed record SetterLine(ComponentSave Component, string Left, string Right, StateSaveCategory? Category,

@@ -70,7 +70,8 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         {
             return "";
         }
-        HashSet<string> names = lines.SelectMany(line => line.Properties.Keys).ToHashSet();
+        HashSet<string> names = _controls.Values.SelectMany(categories => categories)
+            .SelectMany(category => BehaviorToolOnlyReferencesApplier.GetPropertiesInUse(category.Line, category.GivesValue)).ToHashSet();
         HashSet<string> types = lines.Select(line => line.Category?.Name).OfType<string>().ToHashSet();
         IEnumerable<string> stored = element.AllStates.SelectMany(state => state.Variables
             .Where(item => item.SetsValue && item.Value != null)
@@ -120,13 +121,14 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         for (int i = 0; i < lines.Count; i++)
         {
             Apply(visual, _controls[visual][i], lines[i].Value);
+            _controls[visual][i].GivesValue = lines[i].Value != null;
         }
     }
 
     // A new control applies the state of the properties it starts with.
     private static object? GetValueOfNewControl(BehaviorToolOnlyReferencesApplier.SetterLine line)
     {
-        object? value = BehaviorToolOnlyReferencesApplier.GetSetterValue(line, line.Properties, isNewControl: true);
+        object? value = BehaviorToolOnlyReferencesApplier.GetSetterValue(line, line.Properties);
         return BehaviorToolOnlyReferencesApplier.IsAppliedToNewControl(line.Component, line.Left, value) ? value : null;
     }
 
@@ -170,10 +172,13 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
             var key = (category.Line, string.Join("|", category.Properties.Values));
             if (!_states.TryGetValue(key, out object? result))
             {
-                result = BehaviorToolOnlyReferencesApplier.GetSetterValue(category.Line, category.Properties, isNewControl: false);
+                result = BehaviorToolOnlyReferencesApplier.GetSetterValue(category.Line, category.Properties);
                 _states[key] = result;
             }
-            Apply(visual, category, result);
+            // Only a value the line gave is taken back, so one the instance sets stays.
+            bool isTakenBack = result == null && category.Line.Category == null && category.GivesValue;
+            Apply(visual, category, isTakenBack ? BehaviorToolOnlyReferencesApplier.GetOwnValue(category.Line) : result);
+            category.GivesValue = result != null;
         }
     }
 
@@ -197,5 +202,8 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         public BehaviorToolOnlyReferencesApplier.SetterLine Line { get; }
         public Dictionary<string, object?> Properties { get; }
         public object? Final { get; set; }
+
+        /// <summary>Whether the line itself gives a value for the current properties.</summary>
+        public bool GivesValue { get; set; }
     }
 }

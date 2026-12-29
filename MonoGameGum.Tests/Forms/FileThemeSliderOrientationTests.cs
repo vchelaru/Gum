@@ -210,6 +210,39 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
         Part(slider, "ThumbInstance").Y.ShouldBe(3f);
     }
 
+    // The canvas has the same cases in ThemeRangePreviewTests.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HorizontalInstanceWithItsOwnThumbY_KeepsItBesideAValue(bool isFromState)
+    {
+        GumProjectSave project = LoadStandardUnshared(component =>
+        {
+            component.Categories.RemoveAll(item => item.Name == "OrientationCategory");
+            component.DefaultState!.Variables.Add(new VariableSave { Type = "float", Name = "ThumbInstance.Y", Value = 2f, SetsValue = true, ExposedAsName = "ThumbOffset" });
+            StateSave raised = new StateSave { Name = "Raised", ParentContainer = component };
+            raised.SetValue("ThumbInstance.Y", 5f, "float");
+            StateSaveCategory look = new StateSaveCategory { Name = "Look" };
+            look.States.Add(raised);
+            component.Categories.Add(look);
+        });
+        Slider slider = Place<Slider>(project, "Slider", (screen, _) =>
+        {
+            if (isFromState)
+            {
+                screen.DefaultState!.SetValue("Box.LookState", "Raised", "Look");
+            }
+            else
+            {
+                screen.DefaultState!.SetValue("Box.ThumbOffset", 5f, "float");
+            }
+            screen.DefaultState!.SetValue("Box.Value", 30.0, "double");
+        });
+
+        slider.Value.ShouldBe(30);
+        Part(slider, "ThumbInstance").Y.ShouldBe(5f);
+    }
+
     /// <summary>
     /// The tool stores the place of the thumb that a line computed. A slider turned the other way must not take it as an
     /// offset across the track.
