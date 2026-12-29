@@ -1488,8 +1488,10 @@ public static class BehaviorToolOnlyReferencesApplier
             {
                 written.Add(line.EffectiveLeft);
             }
-            // An enum's type is saved by its short name, as an edit in the Variables tab saves it.
-            stateSave.SetValue(line.EffectiveLeft, line.Value, instance, line.Value is Enum ? line.Value.GetType().Name : null);
+            // The variable keeps its author's form where such a line gives null, so its type is saved as the Variables tab
+            // saves it. Under the full name an enum comes back as a string, which the canvas refuses for a unit.
+            string? typeName = line.Value is Enum && IsValueBesideNull(right) ? line.Value.GetType().Name : null;
+            stateSave.SetValue(line.EffectiveLeft, line.Value, instance, typeName);
             writtenThisPass.Add(line.EffectiveLeft);
         }
     }

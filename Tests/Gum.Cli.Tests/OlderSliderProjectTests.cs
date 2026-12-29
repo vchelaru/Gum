@@ -69,6 +69,37 @@ public class OlderSliderProjectTests : BaseTestClass
             .Single(variable => (string?)variable.Attribute("Name") == "Volume.ThumbInstance.YUnits").Attribute("Type")!.Value.ShouldBe("PositionUnitType");
     }
 
+    /// <summary>
+    /// A horizontal slider saves only its thumb's X beside what the author set, as it did before it had an Orientation. An
+    /// empty range saves a 0 too.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 100, 30, 30)]
+    [InlineData(10, 90, 50, 50)]
+    [InlineData(5, 5, 5, 0)]
+    public void HorizontalSliderWithAValue_SavesOnlyItsThumbX(double minimum, double maximum, double value, double thumbX)
+    {
+        string gumx = CreateProject(isBehaviorOld: false, isComponentOld: false);
+
+        Edit(gumx, $$"""
+            { "op": "addScreen", "name": "VolumeScreen" },
+            { "op": "addInstance", "element": "VolumeScreen", "name": "Volume", "type": "Controls/Slider" },
+            { "op": "setVariable", "element": "VolumeScreen", "name": "Volume.Minimum", "value": {{minimum}} },
+            { "op": "setVariable", "element": "VolumeScreen", "name": "Volume.Maximum", "value": {{maximum}} },
+            { "op": "setVariable", "element": "VolumeScreen", "name": "Volume.Value", "value": {{value}} }
+            """);
+
+        XDocument.Load(Path.Combine(TempDirectory, "Screens", "VolumeScreen.gusx")).Descendants("Variable")
+            .Select(variable => $"{(string?)variable.Attribute("Type")} {(string?)variable.Attribute("Name")} = {variable.Element("Value")?.Value}")
+            .ShouldBe(new[]
+            {
+                $"double Volume.Maximum = {maximum}",
+                $"double Volume.Minimum = {minimum}",
+                $"float Volume.ThumbInstance.X = {thumbX}",
+                $"double Volume.Value = {value}",
+            }, ignoreOrder: true);
+    }
+
     private string CreateProject(bool isBehaviorOld, bool isComponentOld)
     {
         string gumx = Path.Combine(TempDirectory, "MyProject.gumx");

@@ -34,7 +34,7 @@
     <Description>Horizontal places Minimum at the left; Vertical places it at the bottom.</Description>
   </FormsProperty>
   <ToolOnlyVariableReference>OrientationCategoryState = Orientation == "Horizontal" ? "Horizontal" : "Vertical"</ToolOnlyVariableReference>
-  <ToolOnlyVariableReference>ThumbInstance.X = Orientation == "Horizontal" &amp;&amp; Maximum &gt; Minimum ? (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 0.0</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.X = Orientation == "Horizontal" ? (Maximum &gt; Minimum ? (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 0) : 0.0</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>ThumbInstance.Y = Orientation == "Horizontal" ? null : (Maximum &gt; Minimum ? 100 - (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 100)</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>ThumbInstance.XOrigin = Orientation == "Horizontal" ? null : "Center"</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>ThumbInstance.XUnits = Orientation == "Horizontal" ? null : "PixelsFromCenterX"</ToolOnlyVariableReference>
