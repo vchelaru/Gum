@@ -36,6 +36,9 @@
   <ToolOnlyVariableReference>OrientationCategoryState = Orientation == "Horizontal" ? "Horizontal" : "Vertical"</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>ThumbInstance.X = Orientation == "Horizontal" &amp;&amp; Maximum &gt; Minimum ? (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 0</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>ThumbInstance.Y = Orientation == "Horizontal" ? null : (Maximum &gt; Minimum ? 100 - (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 100)</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.XOrigin = Orientation == "Horizontal" ? null : "Center"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.XUnits = Orientation == "Horizontal" ? null : "PixelsFromCenterX"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>ThumbInstance.YUnits = Orientation == "Horizontal" ? null : "PercentageHeight"</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>SliderCategoryState = IsEnabled ? "Enabled" : "Disabled"</ToolOnlyVariableReference>
   <Category>
     <Name>SliderCategory</Name>

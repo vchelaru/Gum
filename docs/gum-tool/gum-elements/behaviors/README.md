@@ -115,7 +115,7 @@ A ScrollBar instance has an `Orientation` setting in the **Behavior** category. 
 A Slider instance also has `Orientation`, which defaults to `Horizontal`. Set it to `Vertical` to turn the slider upright, with `Minimum` at the bottom. To change the size of a vertical slider for the whole project, edit the `Vertical` state of the Slider component's `OrientationCategory`.
 
 {% hint style="info" %}
-Available in Gum January 2027, or now if building Gum from source. A project that already has a Slider component needs a new copy of it: a slider without the `OrientationCategory` states only moves its thumb upright.
+Available in Gum January 2027, or now if building Gum from source. An older project needs the updated `SliderBehavior`, or `Orientation` is not listed. It also needs a new copy of the Slider component, or only the thumb moves and the slider keeps its horizontal shape.
 {% endhint %}
 
 ### Custom Behaviors

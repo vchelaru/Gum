@@ -60,6 +60,33 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
         AssertThumbAt(slider, 0.25f, theme + " after RefreshStyles");
     }
 
+    // The canvas has the same cases in ThemeRangePreviewTests.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Vertical_OfAnOlderComponent_MovesTheThumbUpTheMiddleOfTheTrack(bool hasEmptyStates)
+    {
+        GumProjectSave project = LoadStandardUnshared(component =>
+        {
+            StateSaveCategory category = component.Categories.Single(item => item.Name == "OrientationCategory");
+            category.States.ForEach(state => state.Variables.Clear());
+            if (!hasEmptyStates)
+            {
+                component.Categories.Remove(category);
+            }
+        });
+        Slider slider = Place<Slider>(project, "Slider");
+        slider.Orientation = Orientation.Vertical;
+
+        foreach ((int value, float ratioFromTop) in new[] { (0, 1f), (30, 0.7f), (100, 0f) })
+        {
+            slider.Value = value;
+            GraphicalUiElement track = Part(slider, "TrackInstance");
+            (track.AbsoluteWidth, track.AbsoluteHeight).ShouldBe((96f, 24f));
+            AssertThumbAt(slider, ratioFromTop, "at " + value);
+        }
+    }
+
     /// <summary>
     /// A vertical slider is the horizontal one turned a quarter counterclockwise: each part is as far from the bottom as it
     /// was from the left. Off by half a pixel at most, where a part is centered on a half pixel.

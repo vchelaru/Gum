@@ -45,6 +45,30 @@ public class OlderSliderProjectTests : BaseTestClass
         code.ShouldNotContain("ThumbInstance");
     }
 
+    [Fact]
+    public void VerticalSliderAfterAddFormsUpdatedTheBehavior_ChecksAndGeneratesItsOrientation()
+    {
+        string gumx = CreateProject(isBehaviorOld: true, isComponentOld: true);
+        CliTestHelper.Run("add-forms", gumx, "--behaviors-only", "--overwrite-behaviors").ExitCode.ShouldBe(0);
+        XElement category = XDocument.Load(Path.Combine(TempDirectory, "Components", "Controls", "Slider.gucx")).Root!.Elements("Category")
+            .Single(element => (string?)element.Element("Name") == "OrientationCategory");
+        category.Elements("State").Select(state => (string?)state.Element("Name")).ShouldBe(new[] { "Horizontal", "Vertical" });
+        category.Descendants("Variable").ShouldBeEmpty();
+        Edit(gumx, """
+            { "op": "addScreen", "name": "VolumeScreen" },
+            { "op": "addInstance", "element": "VolumeScreen", "name": "Volume", "type": "Controls/Slider" },
+            { "op": "setVariable", "element": "VolumeScreen", "name": "Volume.Orientation", "value": "Vertical" }
+            """);
+
+        string code = ShouldCheckAndGenerate(gumx);
+
+        code.ShouldContain("Volume.Orientation = global::Gum.Forms.Controls.Orientation.Vertical");
+        code.ShouldNotContain("ThumbInstance");
+        // The type is saved as a hand edit saves it.
+        XDocument.Load(Path.Combine(TempDirectory, "Screens", "VolumeScreen.gusx")).Descendants("Variable")
+            .Single(variable => (string?)variable.Attribute("Name") == "Volume.ThumbInstance.YUnits").Attribute("Type")!.Value.ShouldBe("PositionUnitType");
+    }
+
     private string CreateProject(bool isBehaviorOld, bool isComponentOld)
     {
         string gumx = Path.Combine(TempDirectory, "MyProject.gumx");
@@ -69,7 +93,8 @@ public class OlderSliderProjectTests : BaseTestClass
         List<XElement> added = document.Root!.Descendants().Where(element =>
             (element.Name.LocalName == "Category" && (string?)element.Element("Name") == "OrientationCategory") ||
             ((string?)element.Attribute("Name") is "Orientation" or "OrientationCategoryState") ||
-            (element.Name.LocalName == "string" && element.Value is "OrientationCategoryState" or "ThumbInstance.Y") ||
+            (element.Name.LocalName == "string" && element.Value is "OrientationCategoryState" or "ThumbInstance.Y" or
+                "ThumbInstance.XOrigin" or "ThumbInstance.XUnits" or "ThumbInstance.YUnits") ||
             (element.Name.LocalName == "ToolOnlyVariableReference" && element.Value.Contains("Orientation"))).ToList();
         added.Count.ShouldBeGreaterThan(2);
         added.Remove();

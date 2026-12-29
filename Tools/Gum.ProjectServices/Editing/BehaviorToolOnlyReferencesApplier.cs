@@ -1342,6 +1342,10 @@ public static class BehaviorToolOnlyReferencesApplier
             {
                 continue;
             }
+            if (instance == null && IsFixedValueBesideNull(right))
+            {
+                continue;
+            }
             EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback, tabs);
             if (line == null)
             {
@@ -1431,7 +1435,8 @@ public static class BehaviorToolOnlyReferencesApplier
             {
                 written.Add(line.EffectiveLeft);
             }
-            stateSave.SetValue(line.EffectiveLeft, line.Value, instance);
+            // An enum's type is saved by its short name, as an edit in the Variables tab saves it.
+            stateSave.SetValue(line.EffectiveLeft, line.Value, instance, line.Value is Enum ? line.Value.GetType().Name : null);
             writtenThisPass.Add(line.EffectiveLeft);
         }
     }
@@ -1445,6 +1450,11 @@ public static class BehaviorToolOnlyReferencesApplier
         literal.IsKind(SyntaxKind.NullLiteralExpression)
             ? line.WhenFalse.ToString()
             : null;
+
+    // Whether a line gives null or one fixed value, such as a unit. The element's own value is then the author's: it cannot be
+    // told from one the line wrote, so neither writing nor removing it is safe.
+    private static bool IsFixedValueBesideNull(string right) =>
+        GetBranchBesideNull(right) is { } branch && !ReadIdentifiers(branch).Any();
 
     // An instance's stored value is the line's, since the variable is hidden there. The element's own can be the author's, so
     // only the value the line gives when it applies is removed.

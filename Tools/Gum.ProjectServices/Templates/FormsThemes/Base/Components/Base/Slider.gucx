@@ -671,7 +671,10 @@
   </Behaviors>
   <VariablesHiddenFromInstances>
     <string>ThumbInstance.X</string>
+    <string>ThumbInstance.XOrigin</string>
+    <string>ThumbInstance.XUnits</string>
     <string>ThumbInstance.Y</string>
+    <string>ThumbInstance.YUnits</string>
     <string>SliderPercent</string>
     <string>SliderCategoryState</string>
     <string>OrientationCategoryState</string>

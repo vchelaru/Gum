@@ -175,6 +175,76 @@ public class ThemeRangePreviewTests : BaseTestClass
         (thumb.X, thumb.Y).ShouldBe((0f, 60f));
     }
 
+    /// <summary>
+    /// A Slider component made before the Orientation has no OrientationCategory, or the empty states add-forms
+    /// --behaviors-only --overwrite-behaviors adds. A game moves only its thumb, up the middle of the track.
+    /// FileThemeSliderOrientationTests has the same cases in a game.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 0, 1f)]
+    [InlineData(false, 30, 0.7f)]
+    [InlineData(false, 100, 0f)]
+    [InlineData(true, 0, 1f)]
+    [InlineData(true, 30, 0.7f)]
+    [InlineData(true, 100, 0f)]
+    public void Wireframe_VerticalSliderOfAnOlderComponent_MovesTheThumbUpTheMiddleOfTheTrack(bool hasEmptyStates, double value, float ratioFromTop)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: value);
+        MakeOlder(ObjectFinder.Self.GetComponent("Controls/Slider")!, hasEmptyStates);
+        state.Variables.Add(new VariableSave { Type = "Orientation", Name = "Range.Orientation", Value = Gum.Forms.Controls.Orientation.Vertical, SetsValue = true });
+
+        ShouldPlaceThumb("before an edit");
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        ShouldPlaceThumb("after an edit");
+
+        void ShouldPlaceThumb(string label)
+        {
+            GraphicalUiElement range = StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Range")!;
+            GraphicalUiElement track = range.GetGraphicalUiElementByName("TrackInstance")!;
+            GraphicalUiElement thumb = range.GetGraphicalUiElementByName("ThumbInstance")!;
+            (track.AbsoluteWidth, track.AbsoluteHeight).ShouldBe((96f, 24f), label);
+            (thumb.AbsoluteLeft + thumb.AbsoluteWidth / 2 - track.AbsoluteLeft).ShouldBe(48f, 0.01f, label);
+            (thumb.AbsoluteTop + thumb.AbsoluteHeight / 2 - track.AbsoluteTop).ShouldBe(24f * ratioFromTop, 0.01f, label);
+        }
+    }
+
+    /// <summary>The units the component sets are the author's, so turning it vertical and back leaves them.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Apply_SliderComponentTurnedVerticalAndBack_KeepsItsThumbUnits(bool isOlder)
+    {
+        CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 40);
+        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
+        if (isOlder)
+        {
+            MakeOlder(slider, hasEmptyStates: true);
+        }
+        string[] names = { "ThumbInstance.XOrigin", "ThumbInstance.XUnits", "ThumbInstance.YUnits" };
+        List<object?> before = names.Select(name => slider.DefaultState!.GetValue(name)).ToList();
+        before.ShouldNotContain((object?)null);
+
+        slider.DefaultState!.SetValue("Orientation", Gum.Forms.Controls.Orientation.Vertical, "Orientation");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
+        slider.DefaultState.SetValue("Orientation", Gum.Forms.Controls.Orientation.Horizontal, "Orientation");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
+
+        names.Select(name => slider.DefaultState.GetValue(name)).ShouldBe(before);
+    }
+
+    private static void MakeOlder(ComponentSave slider, bool hasEmptyStates)
+    {
+        StateSaveCategory category = slider.Categories.Single(item => item.Name == "OrientationCategory");
+        if (hasEmptyStates)
+        {
+            category.States.ForEach(item => item.Variables.Clear());
+        }
+        else
+        {
+            slider.Categories.Remove(category);
+        }
+    }
+
     /// <summary>A vertical slider inside a component previews at its Value where the component is used.</summary>
     [Fact]
     public void Wireframe_VerticalSliderInsideAComponent_PlacesThumbAtValue()
