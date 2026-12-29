@@ -10,16 +10,17 @@ namespace Gum.ProjectServices.Editing;
 
 /// <summary>
 /// The category states a game's Forms controls apply only from a property setter (a TextBox's line mode, a ScrollBar's
-/// orientation). The canvas has no controls, so this applies the state at the moment the same walk sets the property, and a
-/// state stored before or after it ends up under or over it as in a game.
+/// orientation), and what the control places after that state (a Slider's thumb). The canvas has no controls, so this
+/// applies them at the moment the same walk sets the property, and a state stored before or after it ends up under or over
+/// it as in a game.
 /// </summary>
 public sealed class FormsSetterStates : IFormsPropertyObserver
 {
-    private readonly Dictionary<ComponentSave, IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine Line, string? State)>> _lines =
-        new Dictionary<ComponentSave, IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine, string?)>>();
+    private readonly Dictionary<ComponentSave, IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine Line, object? Value)>> _lines =
+        new Dictionary<ComponentSave, IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine, object?)>>();
     // Evaluating a line is slow, and the controls of a screen mostly share their values.
-    private readonly Dictionary<(BehaviorToolOnlyReferencesApplier.SetterLine Line, string Values), string?> _states =
-        new Dictionary<(BehaviorToolOnlyReferencesApplier.SetterLine, string), string?>();
+    private readonly Dictionary<(BehaviorToolOnlyReferencesApplier.SetterLine Line, string Values), object?> _states =
+        new Dictionary<(BehaviorToolOnlyReferencesApplier.SetterLine, string), object?>();
     private string _storedAtBuild = "";
     private readonly Dictionary<GraphicalUiElement, List<SetterCategory>> _controls = new Dictionary<GraphicalUiElement, List<SetterCategory>>();
 
@@ -44,7 +45,10 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         {
             foreach (SetterCategory category in categories)
             {
-                category.Final = visual.GetAppliedState(category.Line.Category.Name);
+                if (category.Line.Category != null)
+                {
+                    category.Final = visual.GetAppliedState(category.Line.Category.Name);
+                }
             }
         }
     }
@@ -67,7 +71,7 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
             return "";
         }
         HashSet<string> names = lines.SelectMany(line => line.Properties.Keys).ToHashSet();
-        HashSet<string> types = lines.Select(line => line.Category.Name).ToHashSet();
+        HashSet<string> types = lines.Select(line => line.Category?.Name).OfType<string>().ToHashSet();
         IEnumerable<string> stored = element.AllStates.SelectMany(state => state.Variables
             .Where(item => item.SetsValue && item.Value != null)
             .Where(item => item.Name.EndsWith("State", StringComparison.Ordinal) || names.Contains(item.GetRootName()) || types.Contains(item.Type))
@@ -80,9 +84,14 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
     {
         foreach ((GraphicalUiElement visual, List<SetterCategory> categories) in _controls)
         {
+            bool isStateChanged = false;
             foreach (SetterCategory category in categories)
             {
-                if (visual != root && category.Final != null && visual.GetAppliedState(category.Line.Category.Name) != category.Final)
+                // The state sets what the control places after it, so that is put back with it.
+                isStateChanged = category.Line.Category == null
+                    ? isStateChanged
+                    : visual.GetAppliedState(category.Line.Category.Name) != category.Final as string;
+                if (visual != root && category.Final != null && isStateChanged)
                 {
                     visual.SetProperty(category.Line.Left, category.Final);
                 }
@@ -96,10 +105,10 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         {
             return;
         }
-        if (!_lines.TryGetValue(component, out IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine Line, string? State)>? lines))
+        if (!_lines.TryGetValue(component, out IReadOnlyList<(BehaviorToolOnlyReferencesApplier.SetterLine Line, object? Value)>? lines))
         {
             lines = BehaviorToolOnlyReferencesApplier.GetSetterLines(component)
-                .Select(line => (line, GetStateOfNewControl(line))).ToList();
+                .Select(line => (line, GetValueOfNewControl(line))).ToList();
             _lines[component] = lines;
         }
         if (lines.Count == 0)
@@ -108,17 +117,17 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         }
 
         _controls[visual] = lines.Select(item => new SetterCategory(item.Line)).ToList();
-        foreach ((BehaviorToolOnlyReferencesApplier.SetterLine line, string? state) in lines)
+        for (int i = 0; i < lines.Count; i++)
         {
-            Apply(visual, line, state);
+            Apply(visual, _controls[visual][i], lines[i].Value);
         }
     }
 
     // A new control applies the state of the properties it starts with.
-    private static string? GetStateOfNewControl(BehaviorToolOnlyReferencesApplier.SetterLine line)
+    private static object? GetValueOfNewControl(BehaviorToolOnlyReferencesApplier.SetterLine line)
     {
-        string? state = BehaviorToolOnlyReferencesApplier.GetSetterState(line, line.Properties);
-        return BehaviorToolOnlyReferencesApplier.IsAppliedToNewControl(line.Component, line.Category, state) ? state : null;
+        object? value = BehaviorToolOnlyReferencesApplier.GetSetterValue(line, line.Properties, isNewControl: true);
+        return BehaviorToolOnlyReferencesApplier.IsAppliedToNewControl(line.Component, line.Left, value) ? value : null;
     }
 
     void IFormsPropertyObserver.HandleContainerBuilt(GraphicalUiElement visual)
@@ -159,20 +168,21 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
             }
             category.Properties[property] = value;
             var key = (category.Line, string.Join("|", category.Properties.Values));
-            if (!_states.TryGetValue(key, out string? state))
+            if (!_states.TryGetValue(key, out object? result))
             {
-                state = BehaviorToolOnlyReferencesApplier.GetSetterState(category.Line, category.Properties);
-                _states[key] = state;
+                result = BehaviorToolOnlyReferencesApplier.GetSetterValue(category.Line, category.Properties, isNewControl: false);
+                _states[key] = result;
             }
-            Apply(visual, category.Line, state);
+            Apply(visual, category, result);
         }
     }
 
-    private static void Apply(GraphicalUiElement visual, BehaviorToolOnlyReferencesApplier.SetterLine line, string? state)
+    private static void Apply(GraphicalUiElement visual, SetterCategory category, object? value)
     {
-        if (state != null)
+        if (value != null)
         {
-            visual.SetProperty(line.Left, state);
+            category.Final = value;
+            visual.SetProperty(category.Line.Left, value);
         }
     }
 
@@ -186,6 +196,6 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
 
         public BehaviorToolOnlyReferencesApplier.SetterLine Line { get; }
         public Dictionary<string, object?> Properties { get; }
-        public string? Final { get; set; }
+        public object? Final { get; set; }
     }
 }

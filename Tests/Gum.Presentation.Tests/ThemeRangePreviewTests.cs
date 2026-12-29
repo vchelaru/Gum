@@ -208,6 +208,108 @@ public class ThemeRangePreviewTests : BaseTestClass
         }
     }
 
+    public static IEnumerable<object[]> ThemesAndOlderTemplate => Themes.Select(theme => new[] { theme[0], theme[1], "" })
+        .Append(new object[] { "FormsTemplate", "Controls/", "EmptyStates" }).Append(new object[] { "FormsTemplate", "Controls/", "NoCategory" });
+
+    /// <summary>
+    /// Orientation set on the Slider component: the component, and an instance that inherits it, look like an instance with its
+    /// own Orientation. FileThemeSliderOrientationTests has the same cases in a game.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ThemesAndOlderTemplate))]
+    public void Wireframe_VerticalSliderComponent_LooksLikeAVerticalInstance(string template, string prefix, string older)
+    {
+        foreach (double value in template == "FormsTemplate" ? new[] { 0.0, 30.0, 100.0 } : new[] { 30.0 })
+        {
+            List<string> horizontal = ShowSlider(null, null, null, value, before: false);
+            List<string> vertical = ShowSlider(null, null, "Vertical", value, before: false);
+            vertical.ShouldNotBe(horizontal);
+
+            foreach (bool before in new[] { true, false })
+            {
+                string label = $"{older} at {value}, {(before ? "before" : "after")} an edit";
+                ShowSlider("Vertical", value, null, null, before, showsComponent: true).ShouldBe(vertical, label + ", component");
+                ShowSlider("Vertical", value, null, null, before).ShouldBe(vertical, label + ", instance with the component's Value");
+                ShowSlider("Vertical", 50, null, value, before).ShouldBe(vertical, label + ", instance with its own Value");
+                ShowSlider("Vertical", 50, "Horizontal", value, before).ShouldBe(horizontal, label + ", instance set back to Horizontal");
+                ShowSlider("Vertical", value, "Horizontal", null, before).ShouldBe(horizontal, label + ", instance set back, component's Value");
+            }
+        }
+
+        // before: the screen is shown as an older version saved it, without what the lines store.
+        List<string> ShowSlider(string? componentOrientation, double? componentValue, string? orientation, double? value, bool before, bool showsComponent = false)
+        {
+            (ScreenSave screen, StateSave state) = CreateScreen(template, prefix + "Slider", minimum: 0, maximum: 100, value: 0);
+            state.Variables.Clear();
+            ComponentSave slider = ObjectFinder.Self.GetComponent(prefix + "Slider")!;
+            if (older.Length > 0)
+            {
+                MakeOlder(slider, hasEmptyStates: older == "EmptyStates");
+            }
+            Set(slider.DefaultState!, "", componentOrientation, componentValue);
+            BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState!);
+            Set(state, "Range.", orientation, value);
+            if (!before)
+            {
+                BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+            }
+            GraphicalUiElement root = showsComponent
+                ? StateSelectionCanvasHarness.Show(slider, slider.DefaultState!)
+                : StateSelectionCanvasHarness.Show(screen, state).GetGraphicalUiElementByName("Range")!;
+            return root.Children.Where(child => child.Visible).SelectMany(DescribeLayout).ToList();
+        }
+
+        static void Set(StateSave state, string owner, string? orientation, double? value)
+        {
+            if (orientation != null)
+            {
+                state.SetValue(owner + "Orientation", Enum.Parse<Gum.Forms.Controls.Orientation>(orientation), "Orientation");
+            }
+            if (value != null)
+            {
+                state.SetValue(owner + "Value", value.Value, "double");
+            }
+        }
+
+        static List<string> DescribeLayout(GraphicalUiElement part) => part.Children.Where(child => child.Visible).SelectMany(DescribeLayout)
+            .Prepend($"{part.Name} {part.AbsoluteLeft:0.##} {part.AbsoluteTop:0.##} {part.AbsoluteWidth:0.##} {part.AbsoluteHeight:0.##}").ToList();
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("", 30.0)]
+    [InlineData("EmptyStates", 30.0)]
+    [InlineData("NoCategory", 30.0)]
+    public void Apply_SliderComponentTurnedVerticalAndBack_StoresWhatItDidBefore(string older, double? value)
+    {
+        CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 40);
+        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
+        if (older.Length > 0)
+        {
+            MakeOlder(slider, hasEmptyStates: older == "EmptyStates");
+        }
+        StateSave state = slider.DefaultState!;
+        if (value != null)
+        {
+            state.SetValue("Value", value.Value, "double");
+        }
+        List<string> before = Describe();
+
+        state.SetValue("Orientation", Gum.Forms.Controls.Orientation.Vertical, "Orientation");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, state);
+        state.SetValue("Orientation", Gum.Forms.Controls.Orientation.Horizontal, "Orientation");
+        BehaviorToolOnlyReferencesApplier.Apply(slider, state);
+
+        Describe().ShouldBe(before);
+        FindX().ShouldBe(value == null ? null : (float)value);
+
+        float? FindX() => (float?)state.Variables.FirstOrDefault(item => item.Name == "ThumbInstance.X" && item.SetsValue)?.Value;
+        List<string> Describe() => state.Variables.Where(item => item.Name != "Orientation" && item.SetsValue && item.Value != null)
+            // Any edit stores these two.
+            .Where(item => item.Name is not ("SliderCategoryState" or "ThumbInstance.X"))
+            .Select(item => $"{item.Type} {item.Name} = {item.Value}").OrderBy(item => item).ToList();
+    }
+
     /// <summary>The units the component sets are the author's, so turning it vertical and back leaves them.</summary>
     [Theory]
     [InlineData(false)]
@@ -242,6 +344,7 @@ public class ThemeRangePreviewTests : BaseTestClass
         else
         {
             slider.Categories.Remove(category);
+            slider.DefaultState!.Variables.RemoveAll(item => item.Name == "OrientationCategoryState");
         }
     }
 
@@ -267,24 +370,6 @@ public class ThemeRangePreviewTests : BaseTestClass
         GraphicalUiElement thumb = volume.GetGraphicalUiElementByName("ThumbInstance")!;
         (volume.AbsoluteWidth, volume.AbsoluteHeight).ShouldBe((24f, 128f));
         (thumb.X, thumb.Y).ShouldBe((0f, 70f));
-    }
-
-    /// <summary>A Slider component turned vertical and back stores what it did before: a game would read a leftover Y as pixels.</summary>
-    [Fact]
-    public void Apply_SliderComponentTurnedVerticalAndBack_LeavesNoThumbY()
-    {
-        CreateScreen("FormsTemplate", "Controls/Slider", minimum: 0, maximum: 100, value: 40);
-        ComponentSave slider = ObjectFinder.Self.GetComponent("Controls/Slider")!;
-        slider.DefaultState!.SetValue("Value", 30.0, "double");
-        slider.DefaultState.SetValue("Orientation", Gum.Forms.Controls.Orientation.Vertical, "Orientation");
-        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
-        slider.DefaultState.GetValue("ThumbInstance.Y").ShouldBe(70f);
-
-        slider.DefaultState.SetValue("Orientation", Gum.Forms.Controls.Orientation.Horizontal, "Orientation");
-        BehaviorToolOnlyReferencesApplier.Apply(slider, slider.DefaultState);
-
-        slider.DefaultState.GetValue("ThumbInstance.Y").ShouldBeNull();
-        slider.DefaultState.GetValue("ThumbInstance.X").ShouldBe(30f);
     }
 
     /// <summary>

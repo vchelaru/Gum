@@ -124,6 +124,62 @@ public class FileThemeSliderOrientationTests : FileThemeInputTestBase
         }
     }
 
+    // The canvas has the same cases in ThemeRangePreviewTests.
+    [Theory]
+    [InlineData("")]
+    [InlineData("EmptyStates")]
+    [InlineData("NoCategory")]
+    public void VerticalSliderComponent_LooksLikeAVerticalInstance(string older)
+    {
+        foreach (double value in new[] { 0.0, 30.0, 100.0 })
+        {
+            List<string> horizontal = Show(null, null, null, value);
+            List<string> vertical = Show(null, null, "Vertical", value);
+            vertical.ShouldNotBe(horizontal);
+
+            Show("Vertical", value, null, null).ShouldBe(vertical, older + " with the component's Value " + value);
+            Show("Vertical", 50, null, value).ShouldBe(vertical, older + " with its own Value " + value);
+            Show("Vertical", 50, "Horizontal", value).ShouldBe(horizontal, older + " set back to Horizontal at " + value);
+        }
+
+        List<string> Show(string? componentOrientation, double? componentValue, string? orientation, double? value)
+        {
+            GumProjectSave project = LoadStandardUnshared(component =>
+            {
+                StateSaveCategory category = component.Categories.Single(item => item.Name == "OrientationCategory");
+                if (older == "EmptyStates")
+                {
+                    category.States.ForEach(state => state.Variables.Clear());
+                }
+                else if (older == "NoCategory")
+                {
+                    component.Categories.Remove(category);
+                }
+                Set(component.DefaultState!, "", componentOrientation, componentValue);
+                if (componentOrientation == "Vertical")
+                {
+                    // What the tool stores beside it.
+                    component.DefaultState!.SetValue("OrientationCategoryState", "Vertical", "OrientationCategory");
+                    component.DefaultState.SetValue("ThumbInstance.X", 0f, "float");
+                }
+            });
+            Slider slider = Place<Slider>(project, "Slider", (screen, _) => Set(screen.DefaultState!, "Box.", orientation, value));
+            return slider.Visual.Children.SelectMany(DescribeLayout).ToList();
+        }
+
+        static void Set(StateSave state, string owner, string? orientation, double? value)
+        {
+            if (orientation != null)
+            {
+                state.SetValue(owner + "Orientation", orientation, "Orientation");
+            }
+            if (value != null)
+            {
+                state.SetValue(owner + "Value", value.Value, "double");
+            }
+        }
+    }
+
     // The canvas has the same case in ThemeRangePreviewTests.
     [Theory]
     [InlineData(Orientation.Horizontal, 200f, 40f)]

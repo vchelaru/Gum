@@ -72,7 +72,8 @@ public static class BehaviorToolOnlyReferencesApplier
             Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
             foreach ((string left, string right) in GetReferenceLines(component))
             {
-                if (EvaluateLine(left, right, instance, state, fallback, tabs) is { } line &&
+                if ((instance != null || !IsValueBesideNull(right)) &&
+                    EvaluateLine(left, right, instance, state, fallback, tabs) is { } line &&
                     (instance == null || GetLineUse(right, instance, state, line.IsResting).ReadsSetValue))
                 {
                     values.Add((line.EffectiveLeft, line.Value));
@@ -797,17 +798,21 @@ public static class BehaviorToolOnlyReferencesApplier
     /// Whether a new control applies the state its properties pick. A Slider's visual starts out horizontal, so a Slider applies
     /// only a vertical state (Slider.ReactToVisualChanged) and a size set on the component shows.
     /// </summary>
-    internal static bool IsAppliedToNewControl(ComponentSave component, StateSaveCategory category, string? stateName) =>
-        stateName != "Horizontal" || category.Name != "OrientationCategory" ||
+    internal static bool IsAppliedToNewControl(ComponentSave component, string left, object? value) =>
+        value as string != "Horizontal" || left != "OrientationCategoryState" ||
         !FormsBehaviorChain.GetBehaviors(component).Any(item => item.Name == StandardFormsBehaviorNames.SliderBehaviorName);
 
-    /// <summary>The lines of <paramref name="component"/> that pick a state only a property setter applies.</summary>
+    /// <summary>
+    /// The lines of <paramref name="component"/> that pick a state only a property setter applies, and the ones for what the
+    /// control places itself after that state (<see cref="IsValueBesideNull"/>).
+    /// </summary>
     internal static IReadOnlyList<SetterLine> GetSetterLines(ComponentSave component)
     {
         List<SetterLine> lines = new List<SetterLine>();
         foreach ((string left, string right) in component.DefaultState == null ? Enumerable.Empty<(string, string)>() : GetReferenceLines(component))
         {
-            if (GetCategoryWrittenBy(component, left) is { } category && FormsSetterProperties.Categories.Contains(category.Name))
+            StateSaveCategory? category = GetCategoryWrittenBy(component, left);
+            if (category == null ? IsValueBesideNull(right) : FormsSetterProperties.Categories.Contains(category.Name))
             {
                 Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null);
                 lines.Add(new SetterLine(component, left, right, category,
@@ -817,15 +822,25 @@ public static class BehaviorToolOnlyReferencesApplier
         return lines;
     }
 
-    /// <summary>The state the setters give with <paramref name="properties"/>, or null when the category lacks it.</summary>
-    internal static string? GetSetterState(SetterLine line, IReadOnlyDictionary<string, object?> properties)
+    /// <summary>
+    /// The state the setters give with <paramref name="properties"/>, or null when the category lacks it. For a line without a
+    /// category, its value, or where it gives null the component's own one, which is null when a state sets it.
+    /// </summary>
+    internal static object? GetSetterValue(SetterLine line, IReadOnlyDictionary<string, object?> properties, bool isNewControl)
     {
         StateSave state = new StateSave { Name = "Properties", ParentContainer = line.Component };
         state.Variables.AddRange(properties.Where(item => item.Value != null)
             .Select(item => new VariableSave { Name = item.Key, Value = item.Value, SetsValue = true }));
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(line.Component, instance: null);
-        if (EvaluateLine(line.Left, line.Right, instance: null, state, fallback)?.Value is not string stateName ||
-            !HasState(line.Category, stateName))
+        object? value = EvaluateLine(line.Left, line.Right, instance: null, state, fallback)?.Value;
+        if (line.Category == null)
+        {
+            bool isSetByState = InheritedCategories.GetCategories(line.Component).Any(category =>
+                FormsSetterProperties.Categories.Contains(category.Name) &&
+                category.States.Any(item => FindSetValue(item, line.Left) != null));
+            return value ?? (isNewControl || isSetByState ? null : line.Component.DefaultState!.GetValueRecursive(line.Left));
+        }
+        if (value is not string stateName || !HasState(line.Category, stateName))
         {
             return null;
         }
@@ -833,8 +848,8 @@ public static class BehaviorToolOnlyReferencesApplier
         return GetStateInGame(line.Category, stateName, line.Component, line.Right, values, prefix: "", fallback, stored: null);
     }
 
-    /// <summary>A line that picks a state only a setter applies, with the properties it reads as the component sets them.</summary>
-    internal sealed record SetterLine(ComponentSave Component, string Left, string Right, StateSaveCategory Category,
+    /// <summary>A line of <see cref="GetSetterLines"/>, with the properties it reads as the component sets them.</summary>
+    internal sealed record SetterLine(ComponentSave Component, string Left, string Right, StateSaveCategory? Category,
         IReadOnlyDictionary<string, object?> Properties);
 
     /// <summary>The value <paramref name="component"/> or the nearest of its bases sets for <paramref name="name"/>, or null.</summary>
@@ -1040,6 +1055,8 @@ public static class BehaviorToolOnlyReferencesApplier
         // A value the Forms control assigns (a reference line that is not a category state) belongs to
         // Default, so a category state does not override it, whether it sets it by value or by a reference row (#6908).
         HashSet<string> formsAssigned = new HashSet<string>();
+        // What the control places after its state is not stored in Default, so the state carries it.
+        Dictionary<string, object> placed = new Dictionary<string, object>();
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null);
         ValuesInEffect values = new ValuesInEffect(defaultState, defaultState.Variables,
             Array.Empty<VariableSave>(), Array.Empty<VariableSave>());
@@ -1049,13 +1066,17 @@ public static class BehaviorToolOnlyReferencesApplier
             if (category == null || category.States.Count == 0)
             {
                 formsAssigned.Add(left);
+                if (IsValueBesideNull(right) && EvaluateLine(left, right, instance: null, defaultState, fallback) is { } line)
+                {
+                    placed[left] = line.Value;
+                }
                 continue;
             }
 
             if (IsAppliedByControl(component, left) &&
                 EvaluateLine(left, right, instance: null, defaultState, fallback)?.Value is string stateName &&
                 GetStateInGame(category, stateName, component, right, values, prefix: "", fallback, stored: null) is { } shownName &&
-                IsAppliedToNewControl(component, category, shownName) &&
+                IsAppliedToNewControl(component, left, shownName) &&
                 category.States.FirstOrDefault(item => item.Name == shownName) is { } state)
             {
                 active.Add((category, state));
@@ -1067,6 +1088,10 @@ public static class BehaviorToolOnlyReferencesApplier
             StateSave withoutFormsValues = active[i].State.Clone();
             withoutFormsValues.ParentContainer = element;
             SelectedStateReferenceMerger.RemoveSettersOf(withoutFormsValues, formsAssigned);
+            foreach ((string left, object value) in placed.Where(item => FindSetValue(active[i].State, item.Key) != null))
+            {
+                withoutFormsValues.SetValue(left, value);
+            }
             active[i] = (active[i].Category, withoutFormsValues);
         }
 
@@ -1342,16 +1367,18 @@ public static class BehaviorToolOnlyReferencesApplier
             {
                 continue;
             }
-            if (instance == null && IsFixedValueBesideNull(right))
+            if (instance == null && IsValueBesideNull(right))
             {
+                // What the element stores here is the author's. FormsSetterStates shows the line's value.
                 continue;
             }
             EvaluatedLine? line = EvaluateLine(left, right, instance, stateSave, fallback, tabs);
             if (line == null)
             {
-                if (GetBranchBesideNull(right) is { } branch)
+                // The variable is hidden on an instance, so a value stored there is the line's.
+                if (IsValueBesideNull(right) && RemoveValue(stateSave, $"{instance!.Name}.{left}"))
                 {
-                    RemoveValueOfUnusedLine(left, branch, instance, stateSave, fallback, written);
+                    written?.Add($"{instance.Name}.{left}");
                 }
                 continue;
             }
@@ -1420,6 +1447,19 @@ public static class BehaviorToolOnlyReferencesApplier
                         written?.Add(line.EffectiveLeft);
                     }
                 }
+                else if (!IsAppliedToNewControl(component, left, value))
+                {
+                    // Stored, a game would apply the state. The entry of a category stays, as the template has it.
+                    if (stale?.Value != null)
+                    {
+                        stale.Value = null;
+                        if (category == null)
+                        {
+                            stateSave.Variables.Remove(stale);
+                        }
+                        written?.Add(line.EffectiveLeft);
+                    }
+                }
                 else if (stale != null && !Equals(stale.Value, value))
                 {
                     // Only a value the reference wrote can be here (the variable is derived, never authored
@@ -1442,36 +1482,12 @@ public static class BehaviorToolOnlyReferencesApplier
     }
 
     /// <summary>
-    /// The other branch of a line that is <c>condition ? null : value</c>, or null for any other line. Where such a line
-    /// gives null it writes nothing, and the variable keeps the value it has without the behavior.
+    /// Whether a line is <c>condition ? null : value</c>. Where such a line gives null it writes nothing, and the variable
+    /// keeps the value it has without the behavior.
     /// </summary>
-    private static string? GetBranchBesideNull(string right) =>
-        EvaluatedSyntax.ParseRightSide(right) is ConditionalExpressionSyntax { WhenTrue: LiteralExpressionSyntax literal } line &&
-        literal.IsKind(SyntaxKind.NullLiteralExpression)
-            ? line.WhenFalse.ToString()
-            : null;
-
-    // Whether a line gives null or one fixed value, such as a unit. The element's own value is then the author's: it cannot be
-    // told from one the line wrote, so neither writing nor removing it is safe.
-    private static bool IsFixedValueBesideNull(string right) =>
-        GetBranchBesideNull(right) is { } branch && !ReadIdentifiers(branch).Any();
-
-    // An instance's stored value is the line's, since the variable is hidden there. The element's own can be the author's, so
-    // only the value the line gives when it applies is removed.
-    private static void RemoveValueOfUnusedLine(string left, string branch, InstanceSave? instance, StateSave stateSave,
-        Func<string, object?> fallback, ISet<string>? written)
-    {
-        string name = instance == null ? left : $"{instance.Name}.{left}";
-        if (FindSetValue(stateSave, name) is not { } stored ||
-            (instance == null && !Equals(EvaluateLine(left, branch, instance, stateSave, fallback)?.Value, stored)))
-        {
-            return;
-        }
-        if (RemoveValue(stateSave, name))
-        {
-            written?.Add(name);
-        }
-    }
+    private static bool IsValueBesideNull(string right) =>
+        EvaluatedSyntax.ParseRightSide(right) is ConditionalExpressionSyntax { WhenTrue: LiteralExpressionSyntax literal } &&
+        literal.IsKind(SyntaxKind.NullLiteralExpression);
 
     /// <summary>
     /// Whether <paramref name="storedValues"/> keeps the value the state stores for <paramref name="line"/> or, where it stores
