@@ -232,7 +232,7 @@ The control never writes the thumb's `Width` or `Height`. When `Orientation` cha
 States:
 
 * Category `SliderCategory`, names from [How State Names Are Chosen](#how-state-names-are-chosen).
-* Category `OrientationCategory` with `Horizontal` and `Vertical`. The control applies it when `Orientation` changes, and when a Visual is assigned to a vertical slider. Without this category only the thumb changes direction. The themes don't draw a vertical slider yet.
+* Category `OrientationCategory` with `Horizontal` and `Vertical`. The control applies it when `Orientation` changes, and when a Visual is assigned to a vertical slider. Without this category only the thumb changes direction.
 
 ### ScrollViewer
 

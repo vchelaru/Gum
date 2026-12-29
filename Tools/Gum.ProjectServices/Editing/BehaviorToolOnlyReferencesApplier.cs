@@ -793,6 +793,14 @@ public static class BehaviorToolOnlyReferencesApplier
             GetValueOnComponent(component, name) != null || ownerValues.IsStoredDirectly(prefix + left));
     }
 
+    /// <summary>
+    /// Whether a new control applies the state its properties pick. A Slider's visual starts out horizontal, so a Slider applies
+    /// only a vertical state (Slider.ReactToVisualChanged) and a size set on the component shows.
+    /// </summary>
+    internal static bool IsAppliedToNewControl(ComponentSave component, StateSaveCategory category, string? stateName) =>
+        stateName != "Horizontal" || category.Name != "OrientationCategory" ||
+        !FormsBehaviorChain.GetBehaviors(component).Any(item => item.Name == StandardFormsBehaviorNames.SliderBehaviorName);
+
     /// <summary>The lines of <paramref name="component"/> that pick a state only a property setter applies.</summary>
     internal static IReadOnlyList<SetterLine> GetSetterLines(ComponentSave component)
     {
@@ -1047,6 +1055,7 @@ public static class BehaviorToolOnlyReferencesApplier
             if (IsAppliedByControl(component, left) &&
                 EvaluateLine(left, right, instance: null, defaultState, fallback)?.Value is string stateName &&
                 GetStateInGame(category, stateName, component, right, values, prefix: "", fallback, stored: null) is { } shownName &&
+                IsAppliedToNewControl(component, category, shownName) &&
                 category.States.FirstOrDefault(item => item.Name == shownName) is { } state)
             {
                 active.Add((category, state));

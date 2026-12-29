@@ -1,5 +1,4 @@
 using Gum.DataTypes;
-using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -115,13 +114,11 @@ public sealed class FormsSetterStates : IFormsPropertyObserver
         }
     }
 
-    // A new control applies the state of the properties it starts with. A Slider's visual starts out horizontal, so it
-    // applies only a vertical state (Slider.ReactToVisualChanged), and a size set on the component shows.
+    // A new control applies the state of the properties it starts with.
     private static string? GetStateOfNewControl(BehaviorToolOnlyReferencesApplier.SetterLine line)
     {
         string? state = BehaviorToolOnlyReferencesApplier.GetSetterState(line, line.Properties);
-        bool isSlider = FormsBehaviorChain.GetBehaviors(line.Component).Any(item => item.Name == StandardFormsBehaviorNames.SliderBehaviorName);
-        return isSlider && state == "Horizontal" ? null : state;
+        return BehaviorToolOnlyReferencesApplier.IsAppliedToNewControl(line.Component, line.Category, state) ? state : null;
     }
 
     void IFormsPropertyObserver.HandleContainerBuilt(GraphicalUiElement visual)
