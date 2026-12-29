@@ -23,7 +23,7 @@ public class OlderSliderProjectTests : BaseTestClass
             { "op": "setVariable", "element": "VolumeScreen", "name": "Volume.Value", "value": 30 }
             """);
 
-        ShouldCheckAndGenerate(gumx).ShouldContain("Value = 30");
+        ShouldCheckAndGenerate(gumx).ShouldContain("Volume.Value = 30");
     }
 
     [Theory]
@@ -38,7 +38,11 @@ public class OlderSliderProjectTests : BaseTestClass
             { "op": "setVariable", "element": "VolumeScreen", "name": "Volume.Orientation", "value": "Vertical" }
             """);
 
-        ShouldCheckAndGenerate(gumx).ShouldContain("Volume.Orientation = global::Gum.Forms.Controls.Orientation.Vertical");
+        string code = ShouldCheckAndGenerate(gumx);
+
+        code.ShouldContain("Volume.Orientation = global::Gum.Forms.Controls.Orientation.Vertical");
+        // The control places its thumb, and Volume.Visual has no member for it.
+        code.ShouldNotContain("ThumbInstance");
     }
 
     private string CreateProject(bool isBehaviorOld, bool isComponentOld)
@@ -46,6 +50,8 @@ public class OlderSliderProjectTests : BaseTestClass
         string gumx = Path.Combine(TempDirectory, "MyProject.gumx");
         CliTestHelper.Run("new", gumx, "--template", "forms").ExitCode.ShouldBe(0);
         File.WriteAllText(Path.Combine(TempDirectory, "MyGame.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>");
+        File.WriteAllText(Path.Combine(TempDirectory, "ProjectCodeSettings.codsj"),
+            """{ "CodeProjectRoot": "./", "RootNamespace": "MyGame", "OutputLibrary": "GumForms", "ObjectInstantiationType": "FullyInCode" }""");
         if (isBehaviorOld)
         {
             RemoveOrientation(Path.Combine(TempDirectory, "Behaviors", "SliderBehavior.behx"));

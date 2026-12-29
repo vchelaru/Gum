@@ -7634,7 +7634,9 @@ public class CodeGenerator
             // the runtime still loads it, so it is emitted. Both checks walk the BaseType chain, so
             // instances of a type derived from the hiding element are handled too.
             string rootName = item.GetRootName();
-            shouldInclude = !(ObjectFinder.Self.IsVariableHiddenRecursively(instanceBaseElement, rootName)
+            // A derived variable of a part inside the instance (ThumbInstance.Y) is never emitted: a component older than
+            // the line does not hide it, and Visual has no member for the part.
+            shouldInclude = !((rootName.Contains('.') || ObjectFinder.Self.IsVariableHiddenRecursively(instanceBaseElement, rootName))
                 && ObjectFinder.Self.IsVariableDrivenByToolOnlyReference(instanceBaseElement, rootName));
         }
 
