@@ -352,6 +352,133 @@ public class UseFallbackFontsTests : BaseTestClass
         Height(larger, 'Ж').ShouldBeGreaterThan(Height((BitmapFont)run.Value!, 'Ж') * 3 / 2);
     }
 
+    // ---- The default font, which is embedded in Gum and has no KernSmith session ----
+
+    [Theory]
+    [InlineData("Label", '最')]
+    [InlineData("Label", 'Ł')]
+    [InlineData("Button", '最')]
+    [InlineData("Button", 'Ł')]
+    [InlineData("TextBox", '最')]
+    [InlineData("TextBox", 'Ł')]
+    public void DefaultControl_DrawsLettersItsFontLacks_AndKeepsTheOthers(string control, char letter)
+    {
+        UseJapaneseFallback();
+        (TextRuntime text, Action<string> setText) = CreateControl(control);
+        setText("A");
+        BitmapFont font = FontOf(text);
+        font.EmbeddedSource.ShouldNotBeNull();
+        font.HasCharacter(letter).ShouldBeFalse();
+        Dictionary<char, (int Advance, int Offset, int Top, XnaColor[] Pixels)> before = Describe(font);
+        (int lineHeight, int baseline) = (font.LineHeightInPixels, font.BaselineY);
+        BitmapFont own = Create(letter == '最' ? "Test Japanese" : "Liberation Sans", 18, ((int)letter).ToString(),
+            font.EmbeddedSource.IsBold ? "bold" : "plain");
+
+        setText($"A{letter}g");
+
+        FontOf(text).ShouldBeSameAs(font);
+        GlyphPixels(font, letter).ShouldBe(GlyphPixels(own, letter));
+        GlyphPixels(font, letter).ShouldContain(pixel => pixel.A > 0);
+        (Top(font, letter) - font.BaselineY).ShouldBe(Top(own, letter) - own.BaselineY);
+        (font.LineHeightInPixels, font.BaselineY).ShouldBe((lineHeight, baseline));
+        Dictionary<char, (int Advance, int Offset, int Top, XnaColor[] Pixels)> after = Describe(font);
+        foreach (char other in before.Keys)
+        {
+            (after[other].Advance, after[other].Offset, after[other].Top).ShouldBe((before[other].Advance, before[other].Offset, before[other].Top));
+            after[other].Pixels.ShouldBe(before[other].Pixels);
+        }
+        _errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DefaultText_WithALetterOnTheAtlas_DrawsBothTextures()
+    {
+        UseJapaneseFallback();
+        XnaColor[] latin = Draw(new TextRuntime { Text = "A" });
+        TextRuntime text = new TextRuntime { Text = "A最A" };
+        BitmapFont font = FontOf(text);
+
+        XnaColor[] pixels = Draw(text);
+
+        int advance = font.GetCharacterInfo('A').XAdvance;
+        int letterAdvance = font.GetCharacterInfo('最').XAdvance;
+        Column(pixels, 10, advance).ShouldBe(Column(latin, 10, advance));
+        Column(pixels, 10 + advance, letterAdvance).ShouldContain(pixel => pixel.R > 0);
+        Column(pixels, 10 + advance + letterAdvance, advance).ShouldBe(Column(latin, 10, advance));
+        SystemManagers.Default.Renderer.RenderStateChangeStatistics.DrawCallCount.ShouldBeGreaterThan(1);
+    }
+
+    [Fact]
+    public void DefaultText_ThatLacksNothing_MakesNoSession()
+    {
+        UseJapaneseFallback();
+        (TextRuntime text, Action<string> setText) = CreateControl("Button");
+        setText("Hello é");
+        BitmapFont font = FontOf(text);
+
+        text.CanShowCharacters("最Ł").ShouldBeTrue();
+
+        Creator.AtlasPages.ShouldBeEmpty();
+        font.Textures.Length.ShouldBe(1);
+        setText("Ł");
+        Creator.AtlasPages.ShouldNotBeEmpty("because the first missing letter makes the session");
+    }
+
+    [Fact]
+    public void DefaultText_AfterPageGrowth_KeepsItsLetters()
+    {
+        UseJapaneseFallback();
+        BitmapFont font = FontOf(new TextRuntime { Text = "A最" });
+        XnaColor[] expected = GlyphPixels(font, '最');
+        XnaColor[] latin = GlyphPixels(font, 'A');
+        float latinLeft = font.GetCharacterInfo('A').TULeft;
+        int width = Creator.AtlasPages[0].Width;
+
+        Create(Fallback, 120, "32-126");
+
+        Creator.AtlasPages[0].Width.ShouldBeGreaterThan(width);
+        font.Textures[1].ShouldBeSameAs(Creator.AtlasPages[0]);
+        GlyphPixels(font, '最').ShouldBe(expected);
+        BitmapCharacterInfo info = font.GetCharacterInfo('最');
+        info.TULeft.ShouldBe(info.PixelLeft / (float)Creator.AtlasPages[0].Width);
+        GlyphPixels(font, 'A').ShouldBe(latin);
+        font.GetCharacterInfo('A').TULeft.ShouldBe(latinLeft);
+    }
+
+    [Fact]
+    public void DefaultText_AfterAnotherCreator_KeepsItsLettersAndGetsNewOnes()
+    {
+        UseJapaneseFallback();
+        BitmapFont font = FontOf(new TextRuntime { Text = "最" });
+        XnaColor[] expected = GlyphPixels(font, '最');
+
+        Service.UseKernSmith(new IncrementalAtlas(1024, 1024));
+        _ = new TextRuntime { Text = "Ł" };
+
+        GlyphPixels(font, '最').ShouldBe(expected);
+        GlyphPixels(font, 'Ł').ShouldBe(GlyphPixels(Create("Liberation Sans", 18, "321"), 'Ł'));
+    }
+
+    [Fact]
+    public void DefaultText_AfterUninitializeAndInitialize_StartsOver()
+    {
+        KernSmithFontCreator creator = Creator;
+        UseJapaneseFallback();
+        BitmapFont old = FontOf(new TextRuntime { Text = "最" });
+
+        Service.Uninitialize();
+        Service.Initialize(_game.Game, Gum.Forms.DefaultVisualsVersion.V3);
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        TextRuntime.UseAutomaticFontGrowth = true;
+
+        BitmapFont font = FontOf(new TextRuntime { Text = "A" });
+        font.ShouldNotBeSameAs(old);
+        font.Textures.Length.ShouldBe(1);
+        _ = new TextRuntime { Text = "最" };
+        GlyphPixels(font, '最').ShouldBe(GlyphPixels(old, '最'));
+        font.Textures.ShouldAllBe(texture => !texture!.IsDisposed);
+    }
+
     // ---- How the letter is drawn ----
 
     [Theory]
@@ -526,6 +653,39 @@ public class UseFallbackFontsTests : BaseTestClass
         FontOf(text).HasCharacter('Ж').ShouldBeTrue();
         SystemManagers.Default.Renderer.RenderStateChangeStatistics.DrawCallCount.ShouldBe(latinCalls);
     }
+
+    private void UseJapaneseFallback()
+    {
+        KernSmithFontCreator.RegisterFont("Test Japanese", WithCharacters(Liberation, "最"));
+        Service.UseFallbackFonts("Test Japanese");
+    }
+
+    private static (TextRuntime Text, Action<string> SetText) CreateControl(string control)
+    {
+        switch (control)
+        {
+            case "Label":
+                Gum.Forms.Controls.Label label = new Gum.Forms.Controls.Label();
+                return (InnerText(label), value => label.Text = value);
+            case "Button":
+                Gum.Forms.Controls.Button button = new Gum.Forms.Controls.Button();
+                return (InnerText(button), value => button.Text = value);
+            default:
+                Gum.Forms.Controls.TextBox textBox = new Gum.Forms.Controls.TextBox();
+                return (InnerText(textBox), value => textBox.Text = value);
+        }
+
+        static TextRuntime InnerText(Gum.Forms.Controls.FrameworkElement element) =>
+            element.Visual as TextRuntime ?? (TextRuntime)element.Visual.GetGraphicalUiElementByName("TextInstance")!;
+    }
+
+    private static Dictionary<char, (int Advance, int Offset, int Top, XnaColor[] Pixels)> Describe(BitmapFont font) =>
+        Enumerable.Range('!', 0xFF - '!').Select(id => (char)id).Where(id => font.HasCharacter(id) && Width(font, id) > 0).ToDictionary(id => id, id =>
+            (font.GetCharacterInfo(id).XAdvance, font.GetCharacterInfo(id).XOffsetInPixels, Top(font, id), GlyphPixels(font, id)));
+
+    // The columns of a Draw result from left on.
+    private static XnaColor[] Column(XnaColor[] pixels, int left, int width) =>
+        pixels.Where((_, index) => index % 200 >= left && index % 200 < left + width).ToArray();
 
     private static TextRuntime CreateText(string content, int fontSize = 24) =>
         new TextRuntime { Font = Orbitron, FontSize = fontSize, Text = content };

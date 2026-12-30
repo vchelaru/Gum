@@ -383,6 +383,13 @@ public partial class SystemManagers : ISystemManagers
         string arialName = System.IO.Path.GetFileNameWithoutExtension(
             global::RenderingLibrary.Graphics.Fonts.BmfcSave.GetFontCacheFileNameFor(18, "Arial", 0, useFontSmoothing: true, isItalic: isItalic, isBold: isBold));
         BitmapFont font = LoadEmbeddedFont(arialName, uiSpriteSheet);
+        font.EmbeddedSource = new global::RenderingLibrary.Graphics.Fonts.BmfcSave
+        {
+            FontName = "Liberation Sans",
+            FontSize = 18,
+            IsBold = isBold,
+            IsItalic = isItalic,
+        };
 
         string liberationSansFileName = System.IO.Path.GetFileName(
             global::RenderingLibrary.Graphics.Fonts.BmfcSave.GetFontCacheFileNameFor(18, "Liberation Sans", 0, useFontSmoothing: true, isItalic: isItalic, isBold: isBold));
