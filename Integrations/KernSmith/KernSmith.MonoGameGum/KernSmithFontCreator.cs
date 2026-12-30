@@ -320,6 +320,12 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
             return codepoints;
         }
 
+        if (entry.Session.CurrentModel.Common.LineHeight == 0)
+        {
+            // KernSmith takes the line height and baseline from the first glyph, and this font has none yet.
+            Apply(entry, entry.Session.AddGlyphs(" "));
+        }
+
         List<int> missing = codepoints.Where(codepoint => !entry.Borrowed.ContainsKey(codepoint)).ToList();
         foreach (string fallback in FallbackFonts)
         {

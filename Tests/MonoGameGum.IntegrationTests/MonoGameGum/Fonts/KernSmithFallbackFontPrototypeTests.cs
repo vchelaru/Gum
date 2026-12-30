@@ -140,6 +140,110 @@ public class KernSmithFallbackFontPrototypeTests : BaseTestClass
         Capture(premultiplied: false, useFallback: true, Path.Combine(Output, "after.png"));
     }
 
+    // Observations rather than assertions: what happens at the edges of the design.
+    [Fact]
+    public void Edges()
+    {
+        if (Output == null)
+        {
+            return;
+        }
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        // Taller than the line.
+        KernSmithFontCreator creator = new(game.GraphicsDevice);
+        creator.FallbackFonts.Add("/System/Library/Fonts/NotoNastaliq.ttc");
+        BmfcSave save = Save(Liberation, "plain", 32, "32-126,65018,1593");
+        BitmapFont font = creator.TryCreateFont(save)!;
+        foreach (char letter in "\uFDFA\u0639")
+        {
+            Log($"tall U+{(int)letter:X4}: has {font.HasCharacter(letter)}, top {Top(font, letter)} bottom {Top(font, letter) + Height(font, letter)}, line {font.LineHeightInPixels}");
+        }
+
+        // Kerning.
+        creator = new(game.GraphicsDevice);
+        creator.FallbackFonts.Add(Liberation);
+        save = Save(Path.Combine(System.AppContext.BaseDirectory, "Content", "Fonts", "Orbitron-Black.ttf"), "plain", 48, "32-126");
+        font = creator.TryCreateFont(save)!;
+        ((IGrowableFontCreator)creator).TryAddGlyphs(font, save, "ΑΤ").ShouldBeEmpty();
+        BitmapFont direct = creator.TryCreateFont(Save(Liberation, "plain", 48, "32-126,913,932"))!;
+        Log($"kerning in the fallback, Alpha Tau: {Kerning(font, 'Α', 'Τ')} (direct {Kerning(direct, 'Α', 'Τ')}); T to Alpha across fonts: {Kerning(font, 'T', 'Α')}; main T to o {Kerning(font, 'T', 'o')}");
+
+        // Page growth: the borrowed letter keeps pointing at the same pixels.
+        BitmapCharacterInfo borrowed = font.GetCharacterInfo('Α');
+        (int left, int width) = (borrowed.PixelLeft, creator.AtlasPages[0].Width);
+        creator.TryCreateFont(Save(Liberation, "plain", 120, "32-126"));
+        BitmapCharacterInfo after = font.GetCharacterInfo('Α');
+        Log($"page {width} to {creator.AtlasPages[0].Width}: pixel left {left} to {after.PixelLeft}, coordinate {after.TULeft * creator.AtlasPages[0].Width:0.00}, same page {ReferenceEquals(font.Textures[0], creator.AtlasPages[0])}");
+
+        // A font asked for only letters it does not have.
+        creator = new(game.GraphicsDevice);
+        creator.FallbackFonts.Add(Japanese);
+        font = creator.TryCreateFont(Save(Liberation, "plain", 32, "26368"))!;
+        Log($"only Japanese asked for: line {font.LineHeightInPixels}, base {font.BaselineY}, 最 top {Top(font, '最')}");
+
+        // The rasterizer the browser uses.
+        creator = new(game.GraphicsDevice, KernSmith.RasterizerBackend.StbTrueType);
+        creator.FallbackFonts.Add(Japanese);
+        font = creator.TryCreateFont(Save(Liberation, "plain", 32, "32-126,26368"))!;
+        Log($"StbTrueType: has 最 {font.HasCharacter('最')}, top {Top(font, '最')} bottom {Top(font, '最') + Height(font, '最')}, base {font.BaselineY}, line {font.LineHeightInPixels}");
+
+        List<string> messages = new();
+        System.Action<string> handler = messages.Add;
+        WithCreator(game, () =>
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError += handler;
+            try
+            {
+                KernSmithFontCreator current = (KernSmithFontCreator)CustomSetPropertyOnRenderable.InMemoryFontCreator!;
+                TextRuntime text = new() { Font = Liberation, FontSize = 24, Text = "A最" };
+                Log($"no list yet: has 最 {((Text)text.RenderableComponent).BitmapFont.HasCharacter('最')}, reports {messages.Count}");
+                current.FallbackFonts.Add(Japanese);
+                text.Text = "A最!";
+                Log($"list set later, same text: has 最 {((Text)text.RenderableComponent).BitmapFont.HasCharacter('最')}");
+                TextRuntime other = new() { Font = Liberation, FontSize = 24, Text = "A最" };
+                Log($"list set later, new text: has 最 {((Text)other.RenderableComponent).BitmapFont.HasCharacter('最')}");
+
+                messages.Clear();
+                current.FallbackFonts[0] = "No Such Family";
+                TextRuntime broken = new() { Font = Liberation, FontSize = 25, Text = "A山" };
+                broken.Text = "A山!";
+                Log($"fallback not installed: has A {((Text)broken.RenderableComponent).BitmapFont.HasCharacter('A')}, size {((Text)broken.RenderableComponent).BitmapFont.LineHeightInPixels}, reports {messages.Count}: {string.Join(" / ", messages.Select(message => message.Split('\n')[0] + " " + message.Split('\n').ElementAtOrDefault(1)))}");
+            }
+            finally
+            {
+                CustomSetPropertyOnRenderable.PropertyAssignmentError -= handler;
+            }
+        }, useFallback: false);
+
+        // Memory of registered bytes, which every size can share.
+        KernSmithFontCreator.RegisterFont("Prototype Japanese", File.ReadAllBytes(Japanese));
+        try
+        {
+            creator = new(game.GraphicsDevice);
+            creator.FallbackFonts.Add("Prototype Japanese");
+            foreach (float size in new[] { 24f, 25f, 26f })
+            {
+                save = Save(Liberation, "plain", size, "32-126");
+                font = creator.TryCreateFont(save)!;
+                long before = System.GC.GetTotalMemory(forceFullCollection: true);
+                ((IGrowableFontCreator)creator).TryAddGlyphs(font, save, "最");
+                Log($"registered bytes, size {size}: managed memory kept {(System.GC.GetTotalMemory(forceFullCollection: true) - before) / 1024.0 / 1024.0:0.0} MB");
+            }
+            long table = System.GC.GetTotalMemory(forceFullCollection: true);
+            ((IGrowableFontCreator)creator).TryAddGlyphs(font, save, "高山川日本語");
+            Log($"six more letters at that size: {(System.GC.GetTotalMemory(forceFullCollection: true) - table) / 1024.0:0} KB");
+        }
+        finally
+        {
+            KernSmithFontCreator.UnregisterFont("Prototype Japanese");
+        }
+    }
+
+    private static int Kerning(BitmapFont font, char first, char second) =>
+        font.GetCharacterInfo(first).SecondLetterKearning.TryGetValue(second, out int amount) ? amount : 0;
+
     [Fact]
     public void Costs()
     {
@@ -245,7 +349,7 @@ public class KernSmithFallbackFontPrototypeTests : BaseTestClass
         return pixels;
     }
 
-    // Three times the size, with the line box in yellow and the baseline in red, each one third of a pixel thick.
+    // Three times the size, with the line box in yellow and the baseline in red, each two thirds of a pixel thick.
     private static void Save(GraphicsDevice device, XnaColor[] pixels, List<TextRuntime> texts, string file)
     {
         const int scale = 3;
@@ -269,9 +373,9 @@ public class KernSmithFallbackFontPrototypeTests : BaseTestClass
 
         void DrawLine(int row, XnaColor color)
         {
-            for (int x = 0; x < ImageWidth * scale; x++)
+            for (int i = 0; i < ImageWidth * scale * 2; i++)
             {
-                big[row * scale * ImageWidth * scale + x] = color;
+                big[row * scale * ImageWidth * scale + i] = color;
             }
         }
     }
