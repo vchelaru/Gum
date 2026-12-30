@@ -193,7 +193,7 @@ public class UseFallbackFontsTests : BaseTestClass
 
     [Theory]
     [InlineData("AЖЖ")]
-    [InlineData("AДД")]
+    [InlineData("AШШ")]
     public void CloneOfATextThatFailed_ShowsItsLetterAndLaysOutAgain_AfterTheCall(string cloneContent)
     {
         TextRuntime clone = (TextRuntime)CreateText("AЖЖ").Clone();
