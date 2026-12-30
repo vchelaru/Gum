@@ -115,6 +115,7 @@
     <Compile Include="..\Shared\CrossRuntime\NineSliceSeamSweep.cs" Link="Shared\CrossRuntime\NineSliceSeamSweep.cs" />
     <Compile Include="..\Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" Link="Shared\CrossRuntime\OversampledTextBaselineTestsBase.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
+    <Compile Include="..\Shared\TestFontFile.cs" Link="Shared\TestFontFile.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
     <Compile Include="..\Shared\FormsInputState.cs" Link="Shared\FormsInputState.cs" />
     <Compile Include="..\Shared\KeyTablePins.cs" Link="Shared\KeyTablePins.cs" />

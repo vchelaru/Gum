@@ -14,7 +14,7 @@ namespace Gum;
 /// </summary>
 public static partial class GumServiceKernSmithExtensions
 {
-    // Undoes Register, so a test process without the module initializer leaves no handlers behind.
+    // Undoes Register and forgets the font growth to put back, so a test process without the module initializer leaves no handlers behind.
     internal static void UnregisterForTests()
     {
         lock (Gate)
@@ -22,6 +22,7 @@ public static partial class GumServiceKernSmithExtensions
             GumServiceEvents.Remove((Action<IGumService>)OnGraphicsDeviceReady);
             GumServiceEvents.Remove((Action<IGumService, bool>)OnUninitializing);
             _registered = false;
+            _fontGrowthBeforeFallbackFonts = null;
         }
     }
 

@@ -37,6 +37,24 @@ public class AddOnAutoSetupTests
     }
 
     [Fact]
+    public void LastUninitialize_ClearsTheFallbackFonts_AndPutsGrowthBack()
+    {
+        Run(() =>
+        {
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            KernSmithRaylibFontCreator own = new KernSmithRaylibFontCreator();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = own;
+            Gum.GumService.Default.UseFallbackFonts("Liberation Sans").UseFallbackFonts("Liberation Sans");
+            own.FallbackFonts.ShouldNotBeEmpty();
+
+            Gum.GumService.Default.Uninitialize();
+
+            own.FallbackFonts.ShouldBeEmpty();
+            Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth.ShouldBeFalse();
+        });
+    }
+
+    [Fact]
     public void UseKernSmith_NullableBackendHoldingNull_KeepsTheAutomaticCreator()
     {
         Run(() =>
