@@ -12,6 +12,7 @@ using Raylib_cs;
 using RaylibGum.Helpers;
 using RaylibGum.Renderables;
 using RenderingLibrary;
+using RenderingLibrary.Content;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
@@ -35,12 +36,14 @@ public class UseFallbackFontsTests : BaseTestClass
 
     private readonly IRaylibFontCreator? _savedCreator;
     private readonly bool _savedGrowth;
+    private readonly bool? _savedOversampling;
     private readonly List<string> _errors;
 
     public UseFallbackFontsTests()
     {
         _savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
         _savedGrowth = TextRuntime.UseAutomaticFontGrowth;
+        _savedOversampling = TextRuntime.UseFontOversamplingFromCode;
         _errors = new List<string>();
         CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
         TextRuntime.UseAutomaticFontGrowth = true;
@@ -52,7 +55,9 @@ public class UseFallbackFontsTests : BaseTestClass
     {
         CustomSetPropertyOnRenderable.PropertyAssignmentError -= _errors.Add;
         KernSmithRaylibFontCreator.ClearRegisteredFonts();
-        GumServiceKernSmithExtensions.UnregisterForTests();
+        KernSmithRaylibFontCreator.GetMaxTextureSize = GraphicsContextGuard.GetMaxTextureSize;
+        TextRuntime.MaxInMemoryFontAtlasSize = 4096;
+        TextRuntime.UseFontOversamplingFromCode = _savedOversampling;
         TextRuntime.UseAutomaticFontGrowth = _savedGrowth;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = _savedCreator;
         base.Dispose();
@@ -407,29 +412,198 @@ public class UseFallbackFontsTests : BaseTestClass
         Columns(drawn, advance + letterAdvance, advance).ShouldBe(Columns(drawnLatin, 0, advance));
     }
 
-    [Fact]
-    public void AtlasWithSeveralPages_KeepsEveryLetter()
+    // ---- Growth of every kind of font ----
+
+    [Theory]
+    [InlineData("system", false)]
+    [InlineData("shadow", false)]
+    [InlineData("pages", false)]
+    [InlineData("system", true)]
+    [InlineData("shadow", true)]
+    [InlineData("pages", true)]
+    public void TryAddGlyphs_Grows(string kind, bool withFallbacks)
     {
+        if (withFallbacks)
+        {
+            KernSmithRaylibFontCreator.RegisterFont("Test Japanese", TestFontFile.WithCharacters(Liberation, "最"));
+            Service.UseFallbackFonts("Test Japanese");
+        }
+        TextRuntime.MaxInMemoryFontAtlasSize = kind == "pages" ? 256 : 4096;
+        BmfcSave save = Save(kind == "system" ? Fallback : Orbitron, 48, "65-90,97-122", kind == "shadow" ? "shadow" : "plain");
+        Font created = Creator.TryCreateFont(save)!.Value;
+        (created.Texture.Height > 256 && created.Texture.Width == 256).ShouldBe(kind == "pages");
+        (int, int) metrics = Metrics(created);
+        string letters = "ABCXYZabcxyz";
+        List<GlyphLook> before = letters.Select(letter => Describe(created, letter)).ToList();
+        List<GlyphLook> shadowBefore = DescribeShadow(created, letters);
+
+        Font font = created;
+        string added = withFallbacks ? "€最" : "€";
+        Creator.TryAddGlyphs(ref font, save, added).ShouldBeEmpty();
+
+        Metrics(font).ShouldBe(metrics);
+        added.ShouldAllBe(letter => Describe(font, letter).Pixels.Any(value => value > 0));
+        for (int i = 0; i < letters.Length; i++)
+        {
+            ShouldMatch(Describe(font, letters[i]), before[i]);
+        }
+        List<GlyphLook> shadowAfter = DescribeShadow(font, letters);
+        shadowAfter.Count.ShouldBe(kind == "shadow" ? letters.Length : 0);
+        for (int i = 0; i < shadowAfter.Count; i++)
+        {
+            ShouldMatch(shadowAfter[i], shadowBefore[i]);
+        }
+        DescribeShadow(font, added).ShouldAllBe(look => look.Pixels.Any(value => value > 0));
+    }
+
+    [Fact]
+    public void BbCodeFontRun_GrowsWithoutFallbacks()
+    {
+        KernSmithRaylibFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+
+        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, Text = "A[Font=Test Run]B€[/Font]C" };
+
+        RunFontOf(text).HasCharacter('€').ShouldBeTrue();
+        _errors.ShouldBeEmpty();
+    }
+
+    // ---- What growth replaces is freed ----
+
+    [Theory]
+    [InlineData("system")]
+    [InlineData("shadow")]
+    [InlineData("fallback")]
+    public void OversampledTextWithAGrownLetter_KeepsNoTextureOfAnEarlierZoom(string kind)
+    {
+        if (kind == "fallback")
+        {
+            Service.UseFallbackFonts(Fallback);
+        }
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime text = new TextRuntime { Font = kind == "system" ? Fallback : Orbitron, FontSize = 24, HasDropshadow = kind == "shadow" };
+        text.Text = kind == "fallback" ? "AЖ" : "A€";
+        Service.Root.Children!.Add(text);
+        char letter = text.Text[1];
+        int before = CountTextures();
+
+        foreach (float zoom in new[] { 1.5f, 2f, 2.5f, 3f })
+        {
+            text.RegenerateOversampledFont(zoom).ShouldBeTrue();
+
+            FontOf(text).HasCharacter(letter).ShouldBeTrue();
+            CountTextures().ShouldBe(before + (kind == "shadow" ? 2 : 1), $"at zoom {zoom}");
+        }
+    }
+
+    [Theory]
+    [InlineData("system")]
+    [InlineData("shadow")]
+    [InlineData("file")]
+    [InlineData("fallback")]
+    public void FontCache_FreesEveryTextureOfAGrownFont(string kind)
+    {
+        ClearCache();
+        int before = CountTextures();
+        if (kind == "fallback")
+        {
+            Service.UseFallbackFonts(Fallback);
+        }
+        TextRuntime text = new TextRuntime { Font = kind == "system" ? Fallback : Orbitron, FontSize = 40, HasDropshadow = kind == "shadow" };
+        text.Text = "A€" + (kind == "fallback" ? new string(Enumerable.Range('А', 64).Select(id => (char)id).ToArray()) : "ŒœŠšŽž–—‘’“”");
+        FontOf(text).HasCharacter('€').ShouldBeTrue();
+        CountTextures().ShouldBeGreaterThan(before);
+
+        ClearCache();
+
+        CountTextures().ShouldBe(before);
+    }
+
+    [Fact]
+    public void ManagedFont_FreesTheShadowOfEveryGeneration()
+    {
+        BmfcSave save = Save(Fallback, 24, "65", "shadow");
+        int before = CountTextures();
+        Font created = Creator.TryCreateFont(save)!.Value;
+        Font font = created;
+        uint firstGrown = 0;
+        // Letters go into the texture in place until it is full, and then a larger one replaces it.
+        foreach (char letter in Enumerable.Range('А', 64).Select(id => (char)id))
+        {
+            Creator.TryAddGlyphs(ref font, save, letter.ToString()).ShouldBeEmpty();
+            firstGrown = firstGrown == 0 ? font.Texture.Id : firstGrown;
+        }
+        font.Texture.Id.ShouldNotBe(firstGrown);
+
+        new ManagedFont(created).Dispose();
+
+        CountTextures().ShouldBe(before);
+        RaylibFontShadowRegistry.TryGet(font.Texture.Id, out _).ShouldBeFalse();
+        RaylibFontShadowRegistry.TryGet(firstGrown, out _).ShouldBeFalse();
+    }
+
+    // ---- The largest texture ----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FullFont_ReportsTheLetters_AndKeepsDrawing(bool limitedByTheGpu)
+    {
+        if (limitedByTheGpu)
+        {
+            KernSmithRaylibFontCreator.GetMaxTextureSize = () => 512;
+        }
+        else
+        {
+            TextRuntime.MaxInMemoryFontAtlasSize = 512;
+        }
         Service.UseFallbackFonts(Fallback);
-        BmfcSave save = Save(Orbitron, 48, "65-70");
-        Font font = Creator.TryCreateFont(save)!.Value;
-        save.OutputWidth = 256;
-        save.OutputHeight = 256;
-        Dictionary<char, GlyphLook> before = "ABCDEF".ToDictionary(letter => letter, letter => Describe(font, letter));
-        string cyrillic = new string(Enumerable.Range('А', 64).Select(id => (char)id).ToArray());
+        TextRuntime text = CreateText("AB", fontSize: 48);
+        byte[,] before = Draw(text);
+        Font font = FontOf(text);
 
-        Creator.TryAddGlyphs(ref font, save, cyrillic).ShouldBeEmpty();
+        text.Text = "AB" + new string(Enumerable.Range('А', 256).Select(id => (char)id).ToArray());
+        text.Text = "AB";
 
-        font.Texture.Height.ShouldBeGreaterThan(256, "because the letters need more than one page");
-        Font own = Create(Fallback, 48, "1040-1103");
-        foreach (char letter in cyrillic)
+        FontOf(text).Texture.Width.ShouldBeLessThanOrEqualTo(512);
+        FontOf(text).Texture.Height.ShouldBeLessThanOrEqualTo(512);
+        _errors.ShouldHaveSingleItem().ShouldContain("Error growing font");
+        Columns(Draw(text), 0, 200).ShouldBe(Columns(before, 0, 200));
+        font.HasCharacter('A').ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FallbackLettersOfTheRanges_StayWithinTheMaximum(bool limitedByTheGpu)
+    {
+        if (limitedByTheGpu)
         {
-            ShouldMatch(Describe(font, letter), Describe(own, letter));
+            KernSmithRaylibFontCreator.GetMaxTextureSize = () => 256;
         }
-        foreach ((char letter, GlyphLook look) in before)
+        else
         {
-            ShouldMatch(Describe(font, letter), look);
+            TextRuntime.MaxInMemoryFontAtlasSize = 256;
         }
+        Service.UseFallbackFonts(Fallback);
+
+        Font font = Create(Orbitron, 48, "65-70,1040-1279");
+
+        (font.Texture.Width <= 256 && font.Texture.Height <= 256).ShouldBeTrue();
+        font.HasCharacter('A').ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RangesTooLargeForTheGpu_ThrowNamingTheFont()
+    {
+        KernSmithRaylibFontCreator.GetMaxTextureSize = () => 128;
+
+        Should.Throw<InvalidOperationException>(() => Create(Orbitron, 48, "32-126")).Message.ShouldContain("Orbitron");
+    }
+
+    [Fact]
+    public void GetMaxTextureSize_AsksTheGpu()
+    {
+        GraphicsContextGuard.GetMaxTextureSize().ShouldNotBeNull().ShouldBeGreaterThanOrEqualTo(2048);
     }
 
     [Fact]
@@ -537,6 +711,32 @@ public class UseFallbackFontsTests : BaseTestClass
         }
         Raylib.UnloadImage(image);
         return new GlyphLook((int)area.Width, (int)area.Height, glyph.OffsetX, glyph.OffsetY - baselineY, glyph.AdvanceX, pixels.ToArray());
+    }
+
+    private static List<GlyphLook> DescribeShadow(Font font, string letters) =>
+        RaylibFontShadowRegistry.TryGet(font.Texture.Id, out Font shadow)
+            ? letters.Select(letter => Describe(shadow, letter)).ToList()
+            : new List<GlyphLook>();
+
+    private static void ClearCache()
+    {
+        LoaderManager.Self.CacheTextures = false;
+        LoaderManager.Self.CacheTextures = true;
+    }
+
+    // How many textures OpenGL has, which raylib does not count.
+    private static unsafe int CountTextures()
+    {
+        fixed (byte* name = "glIsTexture\0"u8)
+        {
+            delegate* unmanaged<uint, byte> isTexture = (delegate* unmanaged<uint, byte>)Rlgl.GetProcAddress((sbyte*)name);
+            int count = 0;
+            for (uint id = 1; id < 2000; id++)
+            {
+                count += isTexture(id) != 0 ? 1 : 0;
+            }
+            return count;
+        }
     }
 
     // The alpha of each pixel, by column and row.

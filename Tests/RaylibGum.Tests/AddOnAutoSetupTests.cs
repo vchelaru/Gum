@@ -37,7 +37,7 @@ public class AddOnAutoSetupTests
     }
 
     [Fact]
-    public void LastUninitialize_ClearsTheFallbackFonts_AndPutsGrowthBack()
+    public void LastUninitialize_ClearsTheFallbackFonts_AndLeavesGrowthAlone()
     {
         Run(() =>
         {
@@ -50,7 +50,7 @@ public class AddOnAutoSetupTests
             Gum.GumService.Default.Uninitialize();
 
             own.FallbackFonts.ShouldBeEmpty();
-            Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth.ShouldBeFalse();
+            Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth.ShouldBeTrue();
         });
     }
 
@@ -105,6 +105,8 @@ public class AddOnAutoSetupTests
 
     private static void Run(Action test)
     {
+        bool savedGrowth = Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth;
+        Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = false;
         Gum.GumService.Default.Uninitialize();
         CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
         ElementSaveExtensions.CustomEvaluateExpression = null;
@@ -121,6 +123,7 @@ public class AddOnAutoSetupTests
             GumServiceExpressionsExtensions.UnregisterForTests();
             CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
             ElementSaveExtensions.CustomEvaluateExpression = null;
+            Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = savedGrowth;
             TestAssemblyInitialize.ApplyDefaultTestState();
         }
     }

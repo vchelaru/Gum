@@ -922,6 +922,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             if (font == null && !isFamilyFailed)
             {
+                // Growing them in afterwards would upload the texture twice.
+                bmfcSave.Ranges = string.Join(",", _grownCharacters.Select(codepoint => codepoint.ToString()).Prepend(bmfcSave.Ranges));
                 font = CustomSetPropertyOnRenderableType.InMemoryFontCreator!.TryCreateFont(bmfcSave);
             }
         }
@@ -938,10 +940,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        // Issue #4546: mirrors the XNALIKE ReplayGrownCharacters call above -- this freshly-generated
-        // font was built from BmfcSave.Ranges alone, so replay this Text's own growth history into it
-        // before it becomes live, or continuous zooming would silently drop previously-grown
-        // characters on every regenerate.
+        // Issue #4546: mirrors the XNALIKE ReplayGrownCharacters call above -- a font another text made has only that
+        // text's grown characters, so replay this Text's own, or zooming would silently drop them.
         Font replayedFont = font.Value;
         ReplayGrownCharacters(ref replayedFont, bmfcSave);
         font = replayedFont;

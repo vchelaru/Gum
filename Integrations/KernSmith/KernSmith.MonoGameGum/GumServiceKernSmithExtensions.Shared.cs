@@ -19,9 +19,6 @@ public static partial class GumServiceKernSmithExtensions
     private static bool _registered;
     private static PlatformFontCreator? _automaticCreator;
 
-    // What the first UseFallbackFonts replaced, for the last Uninitialize.
-    private static bool? _fontGrowthBeforeFallbackFonts;
-
     /// <summary>
     /// Makes every GumService install a default KernSmith font creator once its graphics device is ready, unless a font
     /// creator is already installed, and remove it on the last Uninitialize.
@@ -55,11 +52,6 @@ public static partial class GumServiceKernSmithExtensions
         if (isLastService && CustomSetPropertyOnRenderable.InMemoryFontCreator is PlatformFontCreator creator)
         {
             creator.SetFallbackFonts(Array.Empty<string>());
-        }
-        if (isLastService && _fontGrowthBeforeFallbackFonts is bool growth)
-        {
-            global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = growth;
-            _fontGrowthBeforeFallbackFonts = null;
         }
         if (isLastService && _automaticCreator != null)
         {
@@ -114,7 +106,6 @@ public static partial class GumServiceKernSmithExtensions
         }
 
         creator.SetFallbackFonts(fonts);
-        _fontGrowthBeforeFallbackFonts ??= global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth;
         global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
         global::Gum.GueDeriving.TextRuntime.RetryMissingCharacters();
         return gumService;

@@ -35,6 +35,13 @@ public class ManagedFont : IDisposable
     {
         if (!disposed)
         {
+            if (RaylibFontOwnerRegistry.TryGet(Font, out IDisposable? owner))
+            {
+                owner!.Dispose();
+                disposed = true;
+                return;
+            }
+
             // Drop any recorded line metrics first — raylib may reuse this texture id after UnloadFont,
             // and a stale entry would hand the next font the wrong line height.
             RaylibFontMetricsRegistry.Remove(Font.Texture.Id);

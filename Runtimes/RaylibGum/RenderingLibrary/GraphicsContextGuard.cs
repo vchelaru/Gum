@@ -90,6 +90,32 @@ internal static unsafe class GraphicsContextGuard
             || (_getCurrentEglContext != null && _getCurrentEglContext() != IntPtr.Zero);
     }
 
+    private static int? _maxTextureSize;
+
+    /// <summary>
+    /// The largest texture side the GPU allows (GL_MAX_TEXTURE_SIZE), or null when there is no context to ask or raylib
+    /// cannot look up the OpenGL function.
+    /// </summary>
+    internal static int? GetMaxTextureSize()
+    {
+        if (_maxTextureSize == null && Raylib.IsWindowReady() && HasCurrentContext() != false)
+        {
+            delegate* unmanaged<int, int*, void> getInteger;
+            fixed (byte* name = "glGetIntegerv\0"u8)
+            {
+                getInteger = (delegate* unmanaged<int, int*, void>)Rlgl.GetProcAddress((sbyte*)name);
+            }
+            int size = 0;
+            if (getInteger != null)
+            {
+                const int maxTextureSizeName = 0x0D33;
+                getInteger(maxTextureSizeName, &size);
+            }
+            _maxTextureSize = size > 0 ? size : null;
+        }
+        return _maxTextureSize;
+    }
+
     private static delegate* unmanaged<IntPtr> Find(string export, params string[] libraries)
     {
         foreach (string library in libraries)
