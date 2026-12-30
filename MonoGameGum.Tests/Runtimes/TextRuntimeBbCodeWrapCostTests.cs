@@ -37,6 +37,7 @@ public class TextRuntimeBbCodeWrapCostTests : BaseTestClass
     [InlineData("[Red=10][Alpha=90]", "[/Alpha][/Red]")]
     [InlineData("[Wave]", "[/Wave]")]
     [InlineData("[FontScale=2]", "[/FontScale]")]
+    [InlineData("[IsBold=true]", "[/IsBold]")]
     public void WrappingAndMeasuringTaggedText_AllocatesNothing_WhenTheLinesAreUnchanged(string open, string close)
     {
         TextRuntime textRuntime = CreateWrapped($"{open}10{close}{Words}{open}11{close}{Words}", width: 250);

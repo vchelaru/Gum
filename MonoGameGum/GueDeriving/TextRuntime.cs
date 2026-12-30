@@ -1879,9 +1879,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     bool LacksPrintableCharacter(string missing)
     {
 #if XNALIKE
-        foreach ((InlineVariable run, BitmapFont font) in FontRuns)
+        foreach (InlineVariable run in ContainedText.InlineVariables)
         {
-            if (HasPrintableCharacter(font.GetMissingCharacters(GetRunText(run))))
+            if (GetRunFont(run) is BitmapFont font && LacksPrintableCharacter(run, font))
             {
                 return true;
             }
@@ -1993,56 +1993,65 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // own font.
     readonly Dictionary<(string Font, bool IsBold, bool IsItalic), HashSet<int>> _failedRunCharacters = new();
 
-    // The BBCode runs with a font of their own ([Font], [FontSize], [IsBold]...).
-    IEnumerable<(InlineVariable Run, BitmapFont Font)> FontRuns
-    {
-        get
-        {
-            foreach (InlineVariable run in ContainedText.InlineVariables)
-            {
-                if (run.VariableName == nameof(ContainedText.BitmapFont) && run.Value is BitmapFont font)
-                {
-                    yield return (run, font);
-                }
-            }
-        }
-    }
+    // The font of a BBCode run that sets one ([Font], [FontSize], [IsBold]...), else null.
+    BitmapFont? GetRunFont(InlineVariable run) =>
+        run.VariableName == nameof(ContainedText.BitmapFont) ? run.Value as BitmapFont : null;
 
-    string GetRunText(InlineVariable run)
+    (int Start, int End) GetRunRange(InlineVariable run)
     {
         // The runs of the previous text are still here when RawText has just changed.
-        string text = ContainedText.RawText ?? string.Empty;
-        int start = Math.Min(run.StartIndex, text.Length);
-        return text.Substring(start, Math.Min(run.CharacterCount, text.Length - start));
+        int length = ContainedText.RawText?.Length ?? 0;
+        int start = Math.Min(run.StartIndex, length);
+        return (start, start + Math.Min(run.CharacterCount, length - start));
+    }
+
+    // Runs on every wrap, so it reads the run's characters in place.
+    bool LacksPrintableCharacter(InlineVariable run, BitmapFont font)
+    {
+        (int index, int end) = GetRunRange(run);
+        while (index < end)
+        {
+            int codepoint = TextCodepoints.Read(ContainedText.RawText!, ref index);
+            if (!font.HasCharacter(codepoint) && !TextCodepoints.IsControl(codepoint))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Grows the font of each BBCode run with the characters of that run.
     void GrowRunFonts(IGrowableFontCreator growCreator)
     {
-        foreach ((InlineVariable run, BitmapFont font) in FontRuns)
+        foreach (InlineVariable run in ContainedText.InlineVariables)
         {
-            if (CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(font, out BmfcSave? source) != true)
+            if (GetRunFont(run) is not BitmapFont font
+                || CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(font, out BmfcSave? source) != true)
             {
                 continue;
             }
 
-            string runText = GetRunText(run);
-            GrowRunFont(growCreator, font, source!, runText);
+            // The text's own font has just been grown with the whole text.
+            if (font != CheckedFont)
+            {
+                GrowRunFont(growCreator, run, font, source!);
+            }
             if (run.OversampledFont is BitmapFont largerFont && largerFont != ContainedText.BitmapFont)
             {
-                GrowRunFont(growCreator, largerFont, ToInMemorySize(source!, source!.FontSize / run.OversampledFontScale), runText);
+                GrowRunFont(growCreator, run, largerFont, ToInMemorySize(source!, source!.FontSize / run.OversampledFontScale));
             }
         }
     }
 
-    void GrowRunFont(IGrowableFontCreator growCreator, BitmapFont font, BmfcSave bmfcSave, string text)
+    void GrowRunFont(IGrowableFontCreator growCreator, InlineVariable run, BitmapFont font, BmfcSave bmfcSave)
     {
-        string missing = font.GetMissingCharacters(text);
-        if (missing.Length == 0)
+        if (!LacksPrintableCharacter(run, font))
         {
             return;
         }
 
+        (int start, int end) = GetRunRange(run);
+        string missing = font.GetMissingCharacters(ContainedText.RawText!.Substring(start, end - start));
         string fontIdentity = bmfcSave.FontFile ?? bmfcSave.FontName;
         (string, bool, bool) key = (fontIdentity, bmfcSave.IsBold, bmfcSave.IsItalic);
         if (!_failedRunCharacters.TryGetValue(key, out HashSet<int>? alreadyFailed))

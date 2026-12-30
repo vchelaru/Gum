@@ -429,6 +429,16 @@ public class UseFallbackFontsTests : BaseTestClass
     }
 
     [Fact]
+    public void LetterNoFontHas_OutsideTheRunOfATaggedText_IsReportedOnce()
+    {
+        KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+
+        _ = new TextRuntime { Font = Fallback, FontSize = 24, Text = $"A[Font=Test Run]B[/Font]{InNeitherFont}" };
+
+        _errors.ShouldHaveSingleItem().ShouldContain(InNeitherFont);
+    }
+
+    [Fact]
     public void BbCodeFontRun_WhileOversampled_HasTheLetterInItsLargerFont()
     {
         KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
