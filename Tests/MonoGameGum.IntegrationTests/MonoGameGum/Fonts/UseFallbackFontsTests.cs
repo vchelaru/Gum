@@ -191,6 +191,34 @@ public class UseFallbackFontsTests : BaseTestClass
         half.CanShowCharacter('Ж').ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("AЖЖ")]
+    [InlineData("AДД")]
+    public void CloneOfATextThatFailed_ShowsItsLetterAndLaysOutAgain_AfterTheCall(string cloneContent)
+    {
+        TextRuntime clone = (TextRuntime)CreateText("AЖЖ").Clone();
+        clone.Text = cloneContent;
+        float width = clone.GetAbsoluteWidth();
+
+        Service.UseFallbackFonts(Fallback);
+
+        FontOf(clone).HasCharacter(cloneContent[1]).ShouldBeTrue();
+        clone.GetAbsoluteWidth().ShouldNotBe(width);
+        clone.GetAbsoluteWidth().ShouldBe(CreateText(cloneContent).GetAbsoluteWidth());
+    }
+
+    [Fact]
+    public void OnlyATextThatLacksALetter_IsKeptForTheCall()
+    {
+        TextRuntime.IsWaitingForRetry(CreateText("AB")).ShouldBeFalse();
+        TextRuntime text = CreateText("AЖ");
+        TextRuntime.IsWaitingForRetry(text).ShouldBeTrue();
+
+        Service.UseFallbackFonts(Fallback);
+
+        TextRuntime.IsWaitingForRetry(text).ShouldBeFalse();
+    }
+
     [Fact]
     public void TextReportedWithGrowthOff_ShowsTheLetter_AfterTheCall()
     {
@@ -503,6 +531,38 @@ public class UseFallbackFontsTests : BaseTestClass
         font.Textures.Length.ShouldBe(1);
         setText("Ł");
         Creator.AtlasPages.ShouldNotBeEmpty("because the first missing letter makes the session");
+    }
+
+    [Fact]
+    public void ControlCharacters_AreNeitherGrownNorReported()
+    {
+        BitmapFont font = FontOf(new TextRuntime { Text = "A\r\nB\u0001" });
+
+        _errors.ShouldNotContain(error => error.Contains("cannot render"));
+        font.Textures.Length.ShouldBe(1);
+        Creator.AtlasPages.ShouldBeEmpty();
+
+        CreateText("A\r\nB");
+        _errors.ShouldNotContain(error => error.Contains("cannot render"));
+    }
+
+    [Fact]
+    public void DefaultText_WhileOversampled_HasTheLetterInBothFonts()
+    {
+        UseJapaneseFallback();
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime text = new TextRuntime { Text = "A" };
+        Service.Root.Children.Add(text);
+        text.RegenerateOversampledFont(2).ShouldBeTrue();
+
+        text.Text = "A最";
+
+        Text renderable = (Text)text.RenderableComponent;
+        BitmapFont normal = renderable.MeasurementFont.ShouldNotBeNull();
+        normal.EmbeddedSource.ShouldNotBeNull();
+        normal.HasCharacter('最').ShouldBeTrue();
+        renderable.BitmapFont.HasCharacter('最').ShouldBeTrue();
+        Height(renderable.BitmapFont, '最').ShouldBeGreaterThan(Height(normal, '最') * 3 / 2);
     }
 
     [Fact]

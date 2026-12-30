@@ -1729,10 +1729,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // The font _failedGrowthCharacters is about. Another font can have them.
     (string? Font, bool IsCustomFont, bool IsBold, bool IsItalic) _failedGrowthFont;
 
-    // Every live text that has shown something, for RetryMissingCharacters. Which characters a text lacks is only looked
-    // up there, so a game that never calls it does not pay for that.
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextRuntime, object?> _shownTexts = new();
-    bool _isInShownTexts;
+    // Every live text whose last check left a character it cannot draw, for RetryMissingCharacters.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextRuntime, object?> _textsMissingCharacters = new();
+
+    internal static bool IsWaitingForRetry(TextRuntime text) => _textsMissingCharacters.TryGetValue(text, out _);
 
     /// <summary>
     /// Makes every text that shows '?' for a character its font lacks look for it again and lay out. For a font creator
@@ -1740,9 +1740,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// </summary>
     internal static void RetryMissingCharacters()
     {
-        // The period is for an ellipsis, which is not part of the text.
-        List<TextRuntime> texts = _shownTexts.Select(pair => pair.Key)
-            .Where(text => text.LacksPrintableCharacter(text.ContainedText.RawText + ".")).ToList();
+        List<TextRuntime> texts = _textsMissingCharacters.Select(pair => pair.Key).ToList();
+        // A text that still lacks a character is added again by its check.
+        _textsMissingCharacters.Clear();
         foreach (TextRuntime text in texts)
         {
             text._failedGrowthCharacters.Clear();
@@ -1803,12 +1803,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        if (!_isInShownTexts)
-        {
-            _isInShownTexts = true;
-            _shownTexts.Add(this, null);
-        }
-
         // Until the font the properties name is loaded, the Text is on its previous or the default font.
         bool isFontPending = IsFontDirty || IsLoadingFont;
         if (!isFontPending)
@@ -1836,6 +1830,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
         if (!isCheckNeeded)
         {
+            AddForRetryIfLacking(GetMissingCharacters(text));
             return;
         }
 
@@ -1844,7 +1839,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         bool isSuspended = IsLayoutSuspended || IsAllLayoutSuspended;
         if (isFontPending || isSuspended)
         {
-            if (LacksPrintableCharacter(text))
+            if (LacksPrintableCharacter(GetMissingCharacters(text)))
             {
                 ContainedText.PostponeGlyphCheck();
                 if (isSuspended)
@@ -1863,14 +1858,25 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             GrowFontIfNeeded(text);
         }
 
+        string stillMissing = GetMissingCharacters(text);
+        AddForRetryIfLacking(stillMissing);
         if (MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently && HasLoadedFont)
         {
-            HandleMissingCharacters(GetMissingCharacters(text));
+            HandleMissingCharacters(stillMissing);
         }
     }
 
-    // Whether this Text's font lacks one of text's characters, or the font of a BBCode run one of that run's.
-    bool LacksPrintableCharacter(string text)
+    void AddForRetryIfLacking(string missing)
+    {
+        if (LacksPrintableCharacter(missing))
+        {
+            _textsMissingCharacters.AddOrUpdate(this, null);
+        }
+    }
+
+    // Whether missing, what this Text's font lacks, has a character to draw, or the font of a BBCode run lacks one of
+    // that run's.
+    bool LacksPrintableCharacter(string missing)
     {
 #if XNALIKE
         foreach ((InlineVariable run, BitmapFont font) in FontRuns)
@@ -1881,7 +1887,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             }
         }
 #endif
-        return HasPrintableCharacter(GetMissingCharacters(text));
+        return HasPrintableCharacter(missing);
     }
 
     // Line breaks and tabs are layout, not glyphs.
@@ -2044,7 +2050,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             alreadyFailed = new HashSet<int>();
             _failedRunCharacters.Add(key, alreadyFailed);
         }
-        missing = WithoutCharacters(missing, alreadyFailed);
+        missing = GetCharactersToGrow(missing, alreadyFailed);
         if (missing.Length == 0)
         {
             return;
@@ -2248,11 +2254,13 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 #endif
 
-    // Drops the characters an earlier growth attempt already failed on, so they are not retried and re-warned.
-    static string WithoutCharacters(string missing, HashSet<int> alreadyFailed) =>
-        alreadyFailed.Count == 0
-            ? missing
-            : TextCodepoints.ToText(TextCodepoints.Enumerate(missing).Where(codepoint => !alreadyFailed.Contains(codepoint)));
+    // Drops control characters, which are layout and not glyphs, and the characters an earlier growth attempt already
+    // failed on, so they are not retried and re-warned.
+    static string GetCharactersToGrow(string missing, HashSet<int> alreadyFailed) =>
+        HasPrintableCharacter(missing)
+            ? TextCodepoints.ToText(TextCodepoints.Enumerate(missing)
+                .Where(codepoint => !TextCodepoints.IsControl(codepoint) && !alreadyFailed.Contains(codepoint)))
+            : string.Empty;
 
     // Records the outcome of growing missing (UTF-16 text) into the font; failed holds the code points
     // the font file has no glyph for.
@@ -2309,7 +2317,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        missing = WithoutCharacters(missing, _failedGrowthCharacters);
+        missing = GetCharactersToGrow(missing, _failedGrowthCharacters);
         if (missing.Length == 0)
         {
             return;
@@ -2342,7 +2350,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        missing = WithoutCharacters(missing, _failedGrowthCharacters);
+        missing = GetCharactersToGrow(missing, _failedGrowthCharacters);
         if (missing.Length == 0)
         {
             return false;
@@ -2684,6 +2692,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 toReturn._oversampledFontHold = null;
                 clonedText.RestoreNormalFont(_oversampledFontHold.Font.Font);
                 toReturn.ResetAutomaticOversamplingState();
+            }
+            if (IsWaitingForRetry(this))
+            {
+                _textsMissingCharacters.Add(toReturn, null);
             }
         }
 #endif

@@ -109,6 +109,30 @@ public class TextRuntimeAutomaticFontGrowthTests : BaseTestClass
     }
 
     [Fact]
+    public void Text_WithControlCharacters_NeverCallsGrowth()
+    {
+        bool savedFlag = TextRuntime.UseAutomaticFontGrowth;
+        IRaylibFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        try
+        {
+            TextRuntime.UseAutomaticFontGrowth = true;
+            SpyGrowableRaylibFontCreator creator = new();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+
+            TextRuntime textRuntime = new();
+            textRuntime.Font = FixtureFontPath;
+            textRuntime.Text = "A\r\nB\u0001";
+
+            creator.TryAddGlyphsCalls.ShouldBeEmpty();
+        }
+        finally
+        {
+            TextRuntime.UseAutomaticFontGrowth = savedFlag;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
+    [Fact]
     public void Text_WhenACharacterCannotBeRendered_RaisesPropertyAssignmentError_AndDoesNotGrowIt()
     {
         bool savedFlag = TextRuntime.UseAutomaticFontGrowth;
