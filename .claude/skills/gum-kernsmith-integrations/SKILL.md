@@ -14,7 +14,7 @@ description: KernSmith runtime bitmap-font packages. Triggers: Integrations/Kern
 | `KernSmith.GumCommon` | Shared mapping layer: Gum's `BmfcSave` → KernSmith's `FontGeneratorOptions` |
 | `KernSmith.MonoGameGum` | `KernSmithFontCreator`, produces `BitmapFont`s that share one atlas |
 | `KernSmith.KniGum` / `KernSmith.FnaGum` | Link the MonoGame package's `.cs` files (`<Compile Include>`); a new file there must be linked in both |
-| `KernSmith.RaylibGum` | `KernSmithRaylibFontCreator`, produces `Raylib_cs.Font`, one atlas per font |
+| `KernSmith.RaylibGum` | `KernSmithRaylibFontCreator`, produces `Raylib_cs.Font`, one atlas per font. Links `GumServiceKernSmithExtensions.Shared.cs` from the MonoGame package |
 
 Each platform package plugs into `CustomSetPropertyOnRenderable.InMemoryFontCreator` (a game project sets this at startup) so Gum rasterizes fonts on the fly instead of loading pre-generated `.fnt`/`.png` files.
 
@@ -26,9 +26,9 @@ Each platform package plugs into `CustomSetPropertyOnRenderable.InMemoryFontCrea
 - Free a page or font through `SpriteBatchStack.DisposeWhenFlushed`, never `Dispose`: a GumBatch may still have letters queued with it.
 - Sessions take font bytes only, so a family name goes through `GumFontGenerator.ResolveFamilyFont`. KernSmith's own font registry is private, which is why `GumFontGenerator.RegisterFont` keeps a mirror; register through it, not `BmFont.RegisterFont`, or incremental fonts miss the face.
 - KernSmith formats only variant models as text, so the main model's `.fnt` comes from `GumFontGenerator.FormatFntText`.
-- `GumUI.UseFallbackFonts` keeps its list on the creator, and `Install` hands it to the next one. A letter the font lacks is added to a second session on the same pages (one per fallback, size and style), and its glyph is copied into the main `BitmapFont`, moved by the difference between the baselines (`CopyGlyphs`). `FontEntry.Borrowed` remembers them for fonts made again. `TextRuntime.RetryMissingCharacters` updates texts that lack a letter.
+- `GumUI.UseFallbackFonts` keeps its list on the creator (`FallbackFontList`, shared with raylib), and `Install` hands it to the next one. A letter the font lacks is added to a second session on the same pages (one per fallback, size and style), and its glyph is copied into the main `BitmapFont`, moved by the difference between the baselines (`CopyGlyphs`). `FontEntry.Borrowed` remembers them for fonts made again. `TextRuntime.RetryMissingCharacters` updates texts that lack a letter.
 - The fonts embedded in Gum (Arial and Liberation Sans at 18) grow too. `SystemManagers` sets `BitmapFont.EmbeddedSource`, and the creator gives such a font an entry with no session: it keeps its own glyphs and page, the atlas pages follow, and every missing letter is borrowed from full Liberation Sans, then from the fallbacks.
-- Raylib keeps per-font atlases because a raylib `Font` holds one texture.
+- Raylib keeps per-font atlases because a raylib `Font` holds one texture. Several pages, and fallback letters, go into that one texture (`KernSmithRaylibFontCreator.StartAtlas`). Fallback sessions need an atlas they can join, which a resumed session does not have, so a font resumes only while the fallback list is empty.
 
 ## Gotcha
 

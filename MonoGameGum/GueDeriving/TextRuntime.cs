@@ -2394,8 +2394,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             IReadOnlyList<int>? failed = growCreator.TryAddGlyphs(ref font, bmfcSave, missing);
             if (failed == null)
             {
-                // Not created by this creator (or growth otherwise unsupported for it, e.g. a system
-                // font with no backing file) -- font was left untouched, nothing to write back.
+                // Not created by this creator (or growth otherwise unsupported for it) -- font was left untouched, nothing to write back.
                 return false;
             }
 

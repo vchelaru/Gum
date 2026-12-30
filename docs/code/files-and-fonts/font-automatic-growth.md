@@ -71,12 +71,14 @@ text.AddToRoot();
 
 Call it after `Initialize`. It also turns on `TextRuntime.UseAutomaticFontGrowth`. The list applies to every text, including the text of Forms controls. Pass several fonts to try them in order. The letters sit on the main font's baseline, and the line height stays the main font's. Texts already showing a `?` for a letter the list has are updated.
 
+On Raylib, register the font with `KernSmithRaylibFontCreator.RegisterFont` instead.
+
 A second call replaces the list, but letters already added to a font stay as they are. `Uninitialize` clears the list. A family that is neither registered nor installed throws an exception.
 
-A fallback font is loaded once for each size and style that uses it. For a 7.8 MB Japanese font registered with `RegisterFont`, that is about 9 MB each time. Passing the font's path to `UseFallbackFonts` instead takes about twice that. A font takes the letters of its [character ranges](font-strategies.md#character-ranges) that it lacks from the fallbacks as soon as it is created. Other letters are added when a text needs them.
+A fallback font is loaded once for each size and style that uses it. For a 7.8 MB Japanese font registered with `RegisterFont`, that is about 9 MB each time. Passing the font's path to `UseFallbackFonts` instead takes about twice that. On Raylib this is also once for each main font that uses it. A font takes the letters of its [character ranges](font-strategies.md#character-ranges) that it lacks from the fallbacks as soon as it is created. Other letters are added when a text needs them.
 
 {% hint style="info" %}
-`UseFallbackFonts` works on MonoGame, KNI, and FNA. Raylib does not have it yet. It is available in January 2027, or now if building Gum from source.
+`UseFallbackFonts` works on MonoGame, KNI, FNA, and Raylib. It is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 ## Font Oversampling Interaction
@@ -93,10 +95,10 @@ The MonoGame, KNI, and FNA behavior is available in January 2027, or now if buil
 
 ## System Fonts vs. Registered `.ttf`
 
-On MonoGame, KNI, and FNA, a system font name like `"Arial"` grows like a font file. On Raylib, growth needs a real font file: `Font` (or `CustomFontFile`) has to point at a registered `.ttf`. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
+A system font name like `"Arial"` grows like a font file. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
 
 {% hint style="info" %}
-The MonoGame, KNI, and FNA behavior is available in January 2027, or now if building Gum from source.
+Growing a system font is available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 ## Related Pages

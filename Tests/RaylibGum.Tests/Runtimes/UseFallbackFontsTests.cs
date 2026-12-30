@@ -12,7 +12,6 @@ using Raylib_cs;
 using RaylibGum.Helpers;
 using RaylibGum.Renderables;
 using RenderingLibrary;
-using RenderingLibrary.Content;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
@@ -43,7 +42,6 @@ public class UseFallbackFontsTests : BaseTestClass
         _savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
         _savedGrowth = TextRuntime.UseAutomaticFontGrowth;
         _errors = new List<string>();
-        LoaderManager.Self.DisposeAndClear();
         CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
         TextRuntime.UseAutomaticFontGrowth = true;
         KernSmithRaylibFontCreator.RegisterFont(Fallback, Liberation);
