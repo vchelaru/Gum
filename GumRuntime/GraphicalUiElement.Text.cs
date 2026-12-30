@@ -220,8 +220,20 @@ public partial class GraphicalUiElement
     // deferred-font flush inside UpdateLayout, which already sizes this element.
     void LoadFontFromProperties(IText text)
     {
-        RenderableMeasurement before = MeasureRenderable();
-        UpdateFontFromProperties?.Invoke(text, this);
+        bool wasLoadingFont = IsLoadingFont;
+        IsLoadingFont = true;
+        RenderableMeasurement before;
+        try
+        {
+            before = MeasureRenderable();
+            UpdateFontFromProperties?.Invoke(text, this);
+        }
+        finally
+        {
+            IsLoadingFont = wasLoadingFont;
+        }
+        // Reading the size runs the character check that wraps during the load postponed. Layout may not read it.
+        _ = text.WrappedTextWidth;
         if (!SuppressLayoutFromFontChange)
         {
             UpdateLayoutIfRenderableMeasurementChanged(before);

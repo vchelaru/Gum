@@ -26,6 +26,19 @@ On MonoGame, KNI, and FNA, the KernSmith package turns the flag on by itself sta
 
 After that it runs on its own. Assigning `Text` (or `TextNoTranslate`) checks the new string against the font's known characters; anything missing is added to the live texture before the text wraps and measures, so there is no stale frame where the character is still missing.
 
+Assigning `Font` checks the current text the same way. To change both without checking the old text against the new font, suspend the text's layout while you set them, in either order:
+
+```csharp
+text.SuspendLayout();
+text.Font = "Arial";
+text.Text = "Hello";
+text.ResumeLayout();
+```
+
+{% hint style="info" %}
+Before January 2027, a character missing from the old font can still be reported while layout is suspended. The fix is available now if building Gum from source.
+{% endhint %}
+
 ## What Happens When a Character Can't Be Added
 
 Two failure cases are both surfaced through the same `CustomSetPropertyOnRenderable.PropertyAssignmentError` event other font failures use — never a silent fallback to the space glyph:

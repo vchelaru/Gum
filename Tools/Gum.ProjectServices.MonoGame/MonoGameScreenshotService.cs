@@ -117,7 +117,7 @@ public class MonoGameScreenshotService : IScreenshotService
                 // gumcli references Gum.Shapes by project, so no module initializer sets it up.
                 if (!ShapeRenderer.Self.IsInitialized)
                 {
-                    InitializeShapes(ShapeRenderer.Self, ShapeRenderer.Self.Initialize);
+                    InitializeShapes(ShapeRenderer.Self, () => ShapeRenderer.Self.Initialize(GraphicsDevice, Content));
                 }
 
                 (gumService.SystemManagers.Renderer.Camera.Zoom, gumService.CanvasWidth, gumService.CanvasHeight) = _request.ResolveView(project);

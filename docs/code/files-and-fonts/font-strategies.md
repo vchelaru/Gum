@@ -145,6 +145,15 @@ A region atlas can't grow. When the rectangle is full, adding a character throws
 
 By default, KernSmith resolves the `Font` property by looking up fonts installed on the operating system. Setting `Font = "Times New Roman"` works because that font is typically installed on Windows.
 
+`Font` must be the family name stored in the font file (name ID 1), which can differ from the name the system shows. On macOS, Font Book lists "Hiragino Sans", but each weight is its own family, such as `"Hiragino Sans W6"`. This prints the names you can use:
+
+```csharp
+foreach (var font in new KernSmith.Font.DefaultSystemFontProvider().GetInstalledFonts())
+{
+    Console.WriteLine($"{font.FamilyName} | {font.StyleName}");
+}
+```
+
 System fonts are convenient for quick prototyping, but they have drawbacks for shipping a game:
 
 * **Platform differences** — a font installed on your development machine may not exist on a player's machine or on other platforms (Linux, macOS, mobile).

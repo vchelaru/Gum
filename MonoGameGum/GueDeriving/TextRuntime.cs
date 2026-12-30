@@ -60,6 +60,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #if XNALIKE || RAYLIB
                 _containedText.OnPreRender = UpdateAutomaticFontOversampling;
                 _containedText.OnGlyphGrowthCheck = CheckAndGrowFont;
+                _containedText.OnEllipsisAdded = CheckAndGrowEllipsis;
 #endif
             }
             return _containedText;
@@ -1725,6 +1726,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // property change that forces a re-wrap.
     readonly HashSet<int> _failedGrowthCharacters = new();
 
+    // The font _failedGrowthCharacters is about. Another font can have them.
+    (string? Font, bool IsCustomFont, bool IsBold, bool IsItalic) _failedGrowthFont;
+
     /// <summary>
     /// Issue #4542 (#4546 for Raylib): when <see cref="UseAutomaticFontGrowth"/> is on, checks this
     /// Text's current <see cref="Text.RawText"/> against its live font(s) for characters they don't
@@ -1735,20 +1739,90 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// this can't be deferred to the next frame's PreRender: a property setter like <see cref="Text"/>
     /// wraps before it returns (e.g. a TextBox keystroke).
     /// </summary>
-    void CheckAndGrowFont()
+    void CheckAndGrowFont() => CheckAndGrowFont(ContainedText.RawText);
+
+    // Wired to Text.OnEllipsisAdded. Checked only once a wrap has cut the text, so a text that fits neither grows
+    // nor reports a period it does not draw. Returns whether the lines have to be wrapped again, because the period
+    // now measures differently.
+    bool CheckAndGrowEllipsis()
     {
-        string? text = ContainedText.RawText;
+        const string ellipsisCharacter = ".";
+        bool wasMissing = GetMissingCharacters(ellipsisCharacter).Length > 0;
+        CheckAndGrowFont(ellipsisCharacter);
+        return wasMissing && GetMissingCharacters(ellipsisCharacter).Length == 0;
+    }
+
+#if XNALIKE
+    // The font this Text measures with. A Text with no font of its own draws with the default font.
+    BitmapFont? CheckedFont => ContainedText.MeasurementFont ?? ContainedText.BitmapFont ?? global::RenderingLibrary.Graphics.Text.DefaultBitmapFont;
+
+    // A font with no characters at all failed to load, which is reported where it loads.
+    bool HasLoadedFont => CheckedFont?.GetCharacterInfo(' ') != null;
+
+    string GetMissingCharacters(string text) => CheckedFont?.GetMissingCharacters(text) ?? string.Empty;
+#else
+    // The font this Text measures with.
+    Font CheckedFont => ContainedText.MeasurementFont ?? ContainedText.Font;
+
+    // A font with no characters at all failed to load, which is reported where it loads.
+    bool HasLoadedFont => CheckedFont.GlyphCount != 0;
+
+    string GetMissingCharacters(string text) => CheckedFont.GetMissingCharacters(text);
+#endif
+
+    void CheckAndGrowFont(string? text)
+    {
         if (string.IsNullOrEmpty(text))
         {
             return;
         }
 
+        // Until the font the properties name is loaded, the Text is on its previous or the default font.
+        bool isFontPending = IsFontDirty || IsLoadingFont;
+        if (!isFontPending)
+        {
+            (string?, bool, bool, bool) font = (UseCustomFont ? CustomFontFile : Font, UseCustomFont, IsBold, IsItalic);
+            if (_failedGrowthFont != font)
+            {
+                _failedGrowthFont = font;
+                _failedGrowthCharacters.Clear();
+            }
+        }
+
+        bool isCheckNeeded = UseAutomaticFontGrowth || MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently;
 #if XNALIKE
-        GrowOnDemandFonts(text);
+        if (!isFontPending)
+        {
+            GrowOnDemandFonts(text);
+        }
+        else
+        {
+            // Growing the previous font now would add glyphs of the new one to it.
+            isCheckNeeded |= BakesNativeFontOnDemand;
+        }
 #endif
 
-        if (!UseAutomaticFontGrowth && MissingCharacterBehavior == MissingCharacterBehavior.ConsumeSilently)
+        if (!isCheckNeeded)
         {
+            return;
+        }
+
+        // #7293, #10039: while layout is suspended the Font and the Text can both still change, and a pending font is
+        // not this one. So a character this font lacks says nothing about what will draw, and the check is postponed.
+        bool isSuspended = IsLayoutSuspended || IsAllLayoutSuspended;
+        if (isFontPending || isSuspended)
+        {
+            if (HasPrintableCharacter(GetMissingCharacters(text)))
+            {
+                ContainedText.PostponeGlyphCheck();
+                if (isSuspended)
+                {
+                    // Only recorded now. The layout on resume measures the text, which runs the check, and the text's
+                    // measured size may not have asked for one.
+                    UpdateLayout(ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentStacks,
+                        int.MaxValue / 2);
+                }
+            }
             return;
         }
 
@@ -1757,34 +1831,23 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             GrowFontIfNeeded(text);
         }
 
-        if (MissingCharacterBehavior == MissingCharacterBehavior.ConsumeSilently)
+        if (MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently && HasLoadedFont)
         {
-            return;
+            HandleMissingCharacters(GetMissingCharacters(text));
         }
+    }
 
-        // #7293: while the font load is deferred (layout suspended, as during a project load) the Text is
-        // still on its previous or the default font, so a character it lacks says nothing about the font
-        // that will draw. A new font wraps the text again, which checks again against the real font.
-        if (IsFontDirty)
+    // Line breaks and tabs are layout, not glyphs.
+    static bool HasPrintableCharacter(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
         {
-#if XNALIKE
-            // The load may keep the font in use, which wraps nothing, so the next width change has to check.
-            ContainedText.PostponeGlyphCheck();
-#endif
+            if (!char.IsControl(text[i]))
+            {
+                return true;
+            }
         }
-        else
-        {
-#if XNALIKE
-            // A Text with no font of its own draws with the default font.
-            BitmapFont? font = ContainedText.MeasurementFont ?? ContainedText.BitmapFont ?? global::RenderingLibrary.Graphics.Text.DefaultBitmapFont;
-            // A font with no characters at all failed to load, which is reported where it loads.
-            string missing = font?.GetCharacterInfo(' ') == null ? string.Empty : font.GetMissingCharacters(text);
-#else
-            Font font = ContainedText.MeasurementFont ?? ContainedText.Font;
-            string missing = font.GlyphCount == 0 ? string.Empty : font.GetMissingCharacters(text);
-#endif
-            HandleMissingCharacters(missing);
-        }
+        return false;
     }
 
     // Font identity (as the report names it) mapped to the characters already reported for it, shared
@@ -2489,6 +2552,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             clonedText.OnPreRender = toReturn.UpdateAutomaticFontOversampling;
             clonedText.OnGlyphGrowthCheck = toReturn.CheckAndGrowFont;
+            clonedText.OnEllipsisAdded = toReturn.CheckAndGrowEllipsis;
             if (_oversampledFontHold != null)
             {
                 // The fonts are the source's to release; the clone gets its own hold on them when it draws.
@@ -2666,6 +2730,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             // normally-constructed TextRuntime, since ContainedText's lazy-init getter never runs
             // again once _containedText is assigned directly below.
             textRenderable.OnGlyphGrowthCheck = CheckAndGrowFont;
+            textRenderable.OnEllipsisAdded = CheckAndGrowEllipsis;
 #endif
             _containedText = textRenderable;
 

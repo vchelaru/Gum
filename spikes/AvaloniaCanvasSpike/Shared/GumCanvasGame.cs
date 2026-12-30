@@ -163,7 +163,7 @@ public sealed class GumCanvasGame : Game, ICanvasRenderer
         // Circle and rounded-rectangle rendering is Apos.Shapes-backed (#4403).
         if (!ShapeRenderer.Self.IsInitialized)
         {
-            ShapeRenderer.Self.Initialize();
+            ShapeRenderer.Self.Initialize(GraphicsDevice, Content);
         }
 
         ElementSave? elementSave = _elementName != null

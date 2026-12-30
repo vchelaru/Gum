@@ -1296,7 +1296,8 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         if(sb == null)
         {
             throw new InvalidOperationException(
-                "ShapeRenderer is null - did you remember to call ShapeRenderer.Self.Initialize()? " +
+                "Shapes are not set up. The Gum.Shapes package sets them up in GumService.Initialize. A game without GumService, " +
+                "or one that references Gum's source, calls ShapeRenderer.Self.Initialize(graphicsDevice, contentManager). " +
                 "For more information see documentation: https://docs.flatredball.com/gum/code/standard-visuals/shapes-apos.shapes#monogame");
         }
 

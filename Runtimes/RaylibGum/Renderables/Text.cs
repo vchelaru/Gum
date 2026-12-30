@@ -163,6 +163,7 @@ public class Text : IVisible, IRenderableIpso,
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
         newInstance.OnGlyphGrowthCheck = null;
+        newInstance.OnEllipsisAdded = null;
         return newInstance;
     }
 
@@ -504,6 +505,39 @@ public class Text : IVisible, IRenderableIpso,
     /// it returns (e.g. a TextBox keystroke), so wrap measurement must already see the grown glyph.
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
+
+    /// <summary>
+    /// Runs when a wrap cut the text and ended it with "...", which <see cref="RawText"/> does not hold, so
+    /// <c>TextRuntime</c> can grow or report the period. Returns whether to wrap again, because the "..." now measures
+    /// differently.
+    /// </summary>
+    internal Func<bool>? OnEllipsisAdded;
+
+    // Set by PostponeGlyphCheck: setting the width or reading the measured size runs OnGlyphGrowthCheck again.
+    bool _isGlyphCheckPending;
+
+    /// <summary>
+    /// Called by <see cref="OnGlyphGrowthCheck"/> when it cannot tell yet which characters are missing, because the
+    /// font or the text can still change. The check runs again the next time <see cref="Width"/> is set, also to
+    /// the same value, or the measured size is read.
+    /// </summary>
+    internal void PostponeGlyphCheck() => _isGlyphCheckPending = true;
+
+    // Every read of the measured size calls this first, so layout never sizes to the '?' of a character that the
+    // postponed check then grows. A check that is postponed again changed no glyph, so it does not wrap.
+    private void RunPendingGlyphCheck()
+    {
+        if (!_isGlyphCheckPending)
+        {
+            return;
+        }
+        _isGlyphCheckPending = false;
+        OnGlyphGrowthCheck?.Invoke();
+        if (!_isGlyphCheckPending)
+        {
+            WrapAndMeasure();
+        }
+    }
 
     /// <summary>
     /// The scale applied when drawing plain (non-BBCode) text: composes the public <see cref="FontScale"/>
@@ -939,6 +973,7 @@ public class Text : IVisible, IRenderableIpso,
     {
         get
         {
+            RunPendingGlyphCheck();
             if (mPreRenderWidth != null)
             {
                 return mPreRenderWidth.Value * MeasurementFontScale;
@@ -958,6 +993,7 @@ public class Text : IVisible, IRenderableIpso,
     {
         get
         {
+            RunPendingGlyphCheck();
             if (mPreRenderHeight != null)
             {
                 return mPreRenderHeight.Value * MeasurementFontScale;
@@ -1066,8 +1102,14 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Width");
-            TextWrapInput.Set(this, ref mWidth, value);
-
+            if (_isGlyphCheckPending && mWidth == value)
+            {
+                WrapAndMeasure();
+            }
+            else
+            {
+                TextWrapInput.Set(this, ref mWidth, value);
+            }
         }
     }
 
@@ -1110,11 +1152,12 @@ public class Text : IVisible, IRenderableIpso,
             {
                 return Width.Value;
             }
+            RunPendingGlyphCheck();
             // If there is a prerendered width/height, then that means that
             // the width/height has updated but it hasn't yet made its way to the
             // texture. This could happen when the text already has a texture, so give
             // priority to the prerendered values as they may be more up-to-date.
-            else if (mPreRenderWidth.HasValue)
+            if (mPreRenderWidth.HasValue)
             {
                 return mPreRenderWidth.Value * MeasurementFontScale;
             }
@@ -1148,8 +1191,9 @@ public class Text : IVisible, IRenderableIpso,
             {
                 return Height;
             }
+            RunPendingGlyphCheck();
             // See EffectiveWidth for an explanation of why the prerendered values need to come first
-            else if (mPreRenderHeight.HasValue)
+            if (mPreRenderHeight.HasValue)
             {
                 return mPreRenderHeight.Value * MeasurementFontScale;
             }
@@ -1290,10 +1334,15 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     public void UpdateWrappedText()
     {
+        _isGlyphCheckPending = false;
         OnGlyphGrowthCheck?.Invoke();
 
         UpdateWrappedTextCount++;
         this.RebuildLines(mWrappedText, mPreviousWrappedText);
+        if (LastLineEllipsisStart != null && OnEllipsisAdded?.Invoke() == true)
+        {
+            this.RebuildLines(mWrappedText, mPreviousWrappedText);
+        }
     }
 
     private void WrapAndMeasure()

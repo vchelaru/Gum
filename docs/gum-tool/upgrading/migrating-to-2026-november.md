@@ -74,6 +74,8 @@ MonoGameAndGum.Renderables.ShapeRenderer.Self.Initialize();
 Gum.Renderables.ShapeRenderer.Self.Initialize();
 ```
 
+Starting in January 2027, [delete this call](migrating-to-2027-january.md#useshapes-usekernsmith-and-useexpressions-are-obsolete) instead. The package sets shapes up itself.
+
 ### RenderableCreator Moved to Gum.Renderables
 
 `RenderableCreator` moved from `MonoGameGum.Renderables` to `Gum.Renderables` in MonoGame, KNI and FNA, where raylib already had it. Replace `using MonoGameGum.Renderables;` with `using Gum.Renderables;`. A file importing both reports `CS0104`.
