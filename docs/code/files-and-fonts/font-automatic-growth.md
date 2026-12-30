@@ -53,6 +53,34 @@ CustomSetPropertyOnRenderable.PropertyAssignmentError += message =>
     System.Diagnostics.Debug.WriteLine(message);
 ```
 
+## Fallback Fonts
+
+A Latin font has no Japanese letters, so a Japanese name in it draws as `?`. `UseFallbackFonts` names the fonts to take such letters from:
+
+```csharp
+// Initialize
+KernSmithFontCreator.RegisterFont("Noto Sans JP", "Fonts/NotoSansJP-Regular.ttf");
+GumUI.UseFallbackFonts("Noto Sans JP");
+
+var text = new TextRuntime();
+text.Font = "Arial";
+text.FontSize = 24;
+text.Text = "The sesame ones are 最高.";
+text.AddToRoot();
+```
+
+Call it after `Initialize`. The list applies to every text. Pass several fonts to try them in order. The letters sit on the main font's baseline, and the line height stays the main font's. Texts already showing a `?` for a letter the list has are updated.
+
+A second call replaces the list, but letters already added to a font stay as they are. A family that is neither registered nor installed throws an exception.
+
+A text at Arial 18, the font used when you set none, uses a font built into Gum that cannot grow. Set another `Font` or `FontSize` on texts that need a fallback.
+
+A fallback font is loaded once for each size and style that uses it. For a 7.8 MB Japanese font registered with `RegisterFont`, that is about 9 MB each time. Passing the font's path to `UseFallbackFonts` instead takes about twice that. A font takes the letters of its [character ranges](font-strategies.md#character-ranges) that it lacks from the fallbacks as soon as it is created. Other letters are added when a text needs them.
+
+{% hint style="info" %}
+`UseFallbackFonts` works on MonoGame, KNI, and FNA. Raylib does not have it yet. It is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Font Oversampling Interaction
 
 If [`UseFontOversampling`](font-oversampling.md) is also on, a grown character is added to both the pinned measurement font and the current oversampled display font, so wrapping and drawing never disagree about whether it exists. A zoom change that rebuilds the oversampled font at a new raster size replays every character grown so far into the fresh font — nothing is lost when you zoom.

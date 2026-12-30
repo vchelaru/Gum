@@ -147,10 +147,12 @@ public class UseFallbackFontsTests : BaseTestClass
 
         Service.UseFallbackFonts("Test Only A", "Test Only Zhe", Fallback);
 
-        // WithCharacters gives Ж the shape of another letter, so its width tells the two fonts apart.
-        int fromZhe = Width(Create("Test Only Zhe", 24, "1046"), 'Ж');
-        fromZhe.ShouldNotBe(Width(Create(Fallback, 24, "1046"), 'Ж'));
-        Width(FontOf(CreateText("AЖ")), 'Ж').ShouldBe(fromZhe);
+        // WithCharacters gives Ж the shape of another letter, so its pixels tell the two fonts apart.
+        XnaColor[] fromZhe = GlyphPixels(Create("Test Only Zhe", 24, "1046"), 'Ж');
+        fromZhe.ShouldNotBe(GlyphPixels(Create(Fallback, 24, "1046"), 'Ж'));
+        BitmapFont font = FontOf(CreateText("AЖД"));
+        GlyphPixels(font, 'Ж').ShouldBe(fromZhe);
+        font.HasCharacter('Д').ShouldBeTrue("because the last font has it");
     }
 
     [Fact]
@@ -213,6 +215,7 @@ public class UseFallbackFontsTests : BaseTestClass
         XnaColor[] drawnAfter = Draw(CreateText("AЖ"));
 
         drawnBefore.ShouldBe(drawnAfter);
+        FontOf(before).HasCharacter('Ж').ShouldBeTrue();
     }
 
     // ---- Every way a letter is added ----
@@ -378,7 +381,8 @@ public class UseFallbackFontsTests : BaseTestClass
         XnaColor[] expected = Draw(plain);
         XnaColor[] actual = Draw(outlined);
 
-        expected.Max(pixel => pixel.R).ShouldBe((byte)255);
+        FontOf(plain).HasCharacter('Ж').ShouldBeTrue();
+        FontOf(outlined).HasCharacter('Ж').ShouldBeTrue();
         double sum = actual.Sum(pixel => (double)pixel.R) / expected.Sum(pixel => (double)pixel.R);
         sum.ShouldBe(1, 0.01);
     }
@@ -391,7 +395,10 @@ public class UseFallbackFontsTests : BaseTestClass
         // Fonts already made keep the alpha they were made with.
         RenderingLibrary.Content.LoaderManager.Self.DisposeAndClear();
         Renderer.UsePremultipliedAlpha = true;
-        XnaColor[] premultiplied = Draw(CreateText("AЖ"));
+        TextRuntime text = CreateText("AЖ");
+        XnaColor[] premultiplied = Draw(text);
+
+        FontOf(text).HasCharacter('Ж').ShouldBeTrue();
 
         straight.Zip(premultiplied, (a, b) => Math.Abs(a.R - b.R)).Max().ShouldBeLessThanOrEqualTo(3);
     }
@@ -426,6 +433,7 @@ public class UseFallbackFontsTests : BaseTestClass
         TextRuntime latin = CreateText("AAAA");
         float latinWidth = latin.GetAbsoluteWidth();
 
+        FontOf(text).HasCharacter('Ж').ShouldBeTrue();
         text.LetterSpacing = 5;
         latin.LetterSpacing = 5;
 
@@ -495,8 +503,10 @@ public class UseFallbackFontsTests : BaseTestClass
         Draw(CreateText("AAA"));
         int latinCalls = SystemManagers.Default.Renderer.RenderStateChangeStatistics.DrawCallCount;
 
-        Draw(CreateText("AЖA"));
+        TextRuntime text = CreateText("AЖA");
+        Draw(text);
 
+        FontOf(text).HasCharacter('Ж').ShouldBeTrue();
         SystemManagers.Default.Renderer.RenderStateChangeStatistics.DrawCallCount.ShouldBe(latinCalls);
     }
 
