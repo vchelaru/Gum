@@ -221,10 +221,7 @@ technique SpriteDrawing
 
             container.SourceShaderFile = shaderPath;
             Color before = RenderAndSample(host.GraphicsDevice, service);
-            object? standIn = container.RenderTargetEffect;
             compiler.FinishInitialization();
-            // Off a thread-pool thread (the DirectX projects) the continuation is queued rather than run inline.
-            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(10));
             Color after = RenderAndSample(host.GraphicsDevice, service);
 
             before.R.ShouldBeGreaterThan((byte)200);
@@ -261,10 +258,8 @@ technique SpriteDrawing
             service.Initialize(host.GraphicsDevice);
             ContainerRuntime container = CreateRedContainer();
             container.SourceShaderFile = shaderPath;
-            object? standIn = container.RenderTargetEffect;
 
             compiler.FinishInitialization();
-            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(5));
             container.AddToManagers(service.SystemManagers, null);
             container.UpdateLayout();
             Color after = RenderAndSample(host.GraphicsDevice, service);
@@ -298,10 +293,8 @@ technique SpriteDrawing
             container.AddToManagers(other, null);
             container.UpdateLayout();
             container.SourceShaderFile = shaderPath;
-            object? standIn = container.RenderTargetEffect;
 
             compiler.FinishInitialization();
-            SpinWait.SpinUntil(() => !ReferenceEquals(container.RenderTargetEffect, standIn), TimeSpan.FromSeconds(5));
             Color after = RenderAndSample(host.GraphicsDevice, other);
 
             ShouldBeGray(after);
@@ -378,7 +371,21 @@ technique SpriteDrawing
         private readonly ShadowDusk.Compiler.EffectCompiler _inner = new ShadowDusk.Compiler.EffectCompiler();
         private readonly TaskCompletionSource<bool> _initialized = new TaskCompletionSource<bool>();
 
-        public void FinishInitialization() => _initialized.SetResult(true);
+        // The browser has one thread, so what awaits the compiler goes on right here. A synchronization context (the
+        // main-thread test host, WinForms) would send it to a pool thread, which has no graphics device.
+        public void FinishInitialization()
+        {
+            SynchronizationContext? context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
+            {
+                _initialized.SetResult(true);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+            }
+        }
 
         public Task InitializeAsync(CancellationToken cancellationToken = default) => _initialized.Task;
 
