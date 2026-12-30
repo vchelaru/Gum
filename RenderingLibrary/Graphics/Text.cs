@@ -1074,6 +1074,36 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
 
     public new BlendState? BlendState { get; set; }
 
+    // AlphaBlend draws both the outlines and the letters, so a row of outlined texts stays in one batch (#10040).
+    BlendState? IRenderable.BlendState =>
+        DrawsOutlinesBehindLetters && !Renderer.IsPremultipliedPipeline ? BlendState.AlphaBlend : BlendState;
+
+    /// <summary>
+    /// Whether all outlines of this text are drawn before its letters (#10040). A custom effect multiplies by the
+    /// vertex alpha, which is 0 for those letters, so it draws each glyph whole.
+    /// </summary>
+    private bool DrawsOutlinesBehindLetters =>
+        HasOutlineMaskFont()
+        && TextRenderingMode == TextRenderingMode.CharacterByCharacter
+        && !Renderer.UseCustomEffectRendering
+        && (BlendState == null || Gum.RenderingLibrary.BlendExtensions.IsSameBlend(BlendState, Renderer.NormalBlendState));
+
+    private bool HasOutlineMaskFont()
+    {
+        if (DrawnFont?.IsOutlineMask == true)
+        {
+            return true;
+        }
+        for (int i = 0; i < InlineVariables.Count; i++)
+        {
+            if (InlineVariables[i].VariableName == nameof(BitmapFont) && InlineVariables[i].Value is BitmapFont { IsOutlineMask: true })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     Renderer Renderer
     {
         get
@@ -1469,6 +1499,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
     {
         OnPreRender?.Invoke(managers);
         TryUpdateTextureToRender();
+        // Reads the font's texture the first time, which is only safe while no batch or render target is active.
+        HasOutlineMaskFont();
     }
 
     public void UpdateTextureToRender()
@@ -1724,8 +1756,68 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
     /// </summary>
     internal static int DrawLineMeasureCount;
 
+    // Shared by every text, since texts draw one at a time.
+    private static readonly OutlinedLetterQueue _outlinedLetterQueue = new OutlinedLetterQueue();
+
     // visibleSpan is the world rows the active clip can show, or null to draw every line (#8503).
     private void RenderCharacterByCharacter(SpriteRenderer spriteRenderer, (float Top, float Bottom)? visibleSpan)
+    {
+        if (!DrawsOutlinesBehindLetters)
+        {
+            DrawGlyphs(spriteRenderer, visibleSpan, letterQueue: null);
+            return;
+        }
+
+        _outlinedLetterQueue.Clear();
+        DrawGlyphs(spriteRenderer, visibleSpan, _outlinedLetterQueue);
+        _outlinedLetterQueue.DrawOutlinedLetters(spriteRenderer, this);
+        if (_outlinedLetterQueue.HasPlainLetters)
+        {
+            BeginNormalBlend(spriteRenderer);
+            _outlinedLetterQueue.DrawPlainLetters(spriteRenderer, this);
+            EndNormalBlend(spriteRenderer);
+        }
+    }
+
+    // Glyphs without a black outline (a tinted shadow, an inline run in a plain font) hold straight alpha, so they
+    // need the text's own blend. A premultiplied pipeline draws everything in one blend.
+    private void BeginNormalBlend(SpriteRenderer spriteRenderer)
+    {
+        if (!Renderer.IsPremultipliedPipeline)
+        {
+            spriteRenderer.ReplaceBlend(Renderer.AdjustBlendStateForRenderTargetBake(
+                BlendState ?? Renderer.NormalBlendState, Renderer.UsesRenderTargetBakeBlendStates));
+        }
+    }
+
+    private static void EndNormalBlend(SpriteRenderer spriteRenderer)
+    {
+        if (!Renderer.IsPremultipliedPipeline)
+        {
+            spriteRenderer.ReplaceBlend(BlendState.AlphaBlend);
+        }
+    }
+
+    // Draws a shadow at once, behind the outlines and letters drawn after it. A black one looks the same in either blend.
+    private void BeginShadow(SpriteRenderer spriteRenderer, OutlinedLetterQueue? letterQueue)
+    {
+        if (letterQueue != null && !IsShadowBlack)
+        {
+            BeginNormalBlend(spriteRenderer);
+        }
+    }
+
+    private void EndShadow(SpriteRenderer spriteRenderer, OutlinedLetterQueue? letterQueue)
+    {
+        if (letterQueue != null && !IsShadowBlack)
+        {
+            EndNormalBlend(spriteRenderer);
+        }
+    }
+
+    private bool IsShadowBlack => DropshadowColor.R == 0 && DropshadowColor.G == 0 && DropshadowColor.B == 0;
+
+    private void DrawGlyphs(SpriteRenderer spriteRenderer, (float Top, float Bottom)? visibleSpan, OutlinedLetterQueue? letterQueue)
     {
         BitmapFont? fontToUse = DrawnFont;
 
@@ -1753,7 +1845,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
 
             if (InlineVariables.Count > 0)
             {
-                DrawWithInlineVariables(fontToUse, requiredWidth, spriteRenderer, visibleSpan, absoluteRotation);
+                DrawWithInlineVariables(fontToUse, requiredWidth, spriteRenderer, visibleSpan, absoluteRotation, letterQueue);
             }
             else
             {
@@ -1793,6 +1885,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                         Vector2 shadowOffset = GetDropshadowOffset(absoluteRotation, PixelScale);
                         float shadowTop = absoluteTop + shadowOffset.Y;
                         GetVisibleLineRange(fontToUse.ShadowFont, shadowTop, visibleSpan, out int firstShadowLine, out int endShadowLine);
+                        BeginShadow(spriteRenderer, letterQueue);
                         fontToUse.ShadowFont.DrawTextLineRange(firstShadowLine, endShadowLine, WrappedText,
                             HorizontalAlignment,
                             this,
@@ -1803,6 +1896,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                             EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                             OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
                             shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline);
+                        EndShadow(spriteRenderer, letterQueue);
                     }
 
                     GetVisibleLineRange(fontToUse, absoluteTop, visibleSpan, out int firstLine, out int endLine);
@@ -1815,7 +1909,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                         absoluteRotation,
                         EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                         OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
-                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline);
+                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline, letterQueue);
                 }
             }
 
@@ -1913,7 +2007,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
     // When drawing line-by-line, we only pass a single 
     List<int> individualLineWidth = new List<int>() { 0 };
     private void DrawWithInlineVariables(BitmapFont fontToUse, int requiredWidth, SpriteRenderer spriteRenderer,
-        (float Top, float Bottom)? visibleSpan, float rotation)
+        (float Top, float Bottom)? visibleSpan, float rotation, OutlinedLetterQueue? letterQueue)
     {
         // The caller runs UpdateIpsoForRendering first.
         var tempForRendering = mTempForRendering!;
@@ -1952,6 +2046,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                     if (HasDropshadow && fontToUse.ShadowFont != null)
                     {
                         Vector2 shadowPosition = linePosition + GetDropshadowOffset(rotation, baseRun.PixelScale);
+                        BeginShadow(spriteRenderer, letterQueue);
                         fontToUse.ShadowFont.DrawTextLineRange(0, 1, lineByLineList, HorizontalAlignment,
                             this,
                             requiredWidth, widths, spriteRenderer, DropshadowColor,
@@ -1960,6 +2055,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                             rotation, EffectiveFontScale,
                             EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
                             shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline);
+                        EndShadow(spriteRenderer, letterQueue);
                     }
 
                     fontToUse.DrawTextLineRange(0, 1, lineByLineList, HorizontalAlignment,
@@ -1969,7 +2065,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                         linePosition.Y,
                         rotation, EffectiveFontScale,
                         EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
-                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline);
+                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing, snapsBaseline, letterQueue);
                 }
 
                 startOfLine += GetPlainDrawnLineHeight(fontToUse) * yAxis;
@@ -2179,6 +2275,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                     if (effectiveFont.ShadowFont != null)
                     {
                         Vector2 shadowPosition = runPosition + GetDropshadowOffset(rotation, run.PixelScale);
+                        BeginShadow(spriteRenderer, letterQueue);
                         effectiveFont.ShadowFont.DrawTextLineRange(0, 1, lineByLineList, runAlignment,
                             this,
                             requiredWidth,
@@ -2197,6 +2294,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                             overlapDirection: OverlapDirection,
                             letterSpacing: letterSpacing,
                             snapsBaseline);
+                        EndShadow(spriteRenderer, letterQueue);
                     }
 
                     var rect = effectiveFont.DrawTextLineRange(0, 1, lineByLineList, runAlignment,
@@ -2216,7 +2314,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
                         shiftForOutline:substringIndex == 0,
                         overlapDirection: OverlapDirection,
                         letterSpacing: letterSpacing,
-                        snapsBaseline);
+                        snapsBaseline, letterQueue);
 
                     if (lettersLeft != null)
                     {

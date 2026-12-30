@@ -33,6 +33,87 @@ internal struct LetterRenderInfo
 }
 
 /// <summary>
+/// The letters of an outlined text, held back until all of its outlines are drawn (#10040).
+/// </summary>
+internal sealed class OutlinedLetterQueue
+{
+    private struct Letter
+    {
+        public Texture2D Texture;
+        public Vector2 Position;
+        public Rectangle SourceRectangle;
+        public Color Color;
+        public float Rotation;
+        public Vector2 Scale;
+    }
+
+    // Letters of outlined fonts, and letters of the other fonts a text's inline tags use.
+    private readonly List<Letter> _outlinedLetters = new List<Letter>();
+    private readonly List<Letter> _plainLetters = new List<Letter>();
+
+    public bool HasPlainLetters => _plainLetters.Count > 0;
+
+    public void Clear()
+    {
+        _outlinedLetters.Clear();
+        _plainLetters.Clear();
+    }
+
+    /// <summary>
+    /// Draws the letter's outline now and holds the letter back when <paramref name="isOutlineMask"/>, and holds the
+    /// whole glyph back otherwise. The outline is the glyph in black. The letter is the glyph again with a vertex alpha
+    /// of 0, which <c>AlphaBlend</c> adds without covering anything.
+    /// </summary>
+    public void Add(SpriteRenderer spriteRenderer, object objectRequestingChange, Texture2D texture, Vector2 position,
+        Rectangle sourceRectangle, Color color, float rotation, Vector2 scale, bool isOutlineMask, bool isColorPremultiplied)
+    {
+        Letter letter = new Letter
+        {
+            Texture = texture,
+            Position = position,
+            SourceRectangle = sourceRectangle,
+            Color = color,
+            Rotation = rotation,
+            Scale = scale,
+        };
+        if (!isOutlineMask)
+        {
+            _plainLetters.Add(letter);
+            return;
+        }
+
+        letter.Color = Color.FromArgb(color.A, 0, 0, 0);
+        Draw(spriteRenderer, objectRequestingChange, letter);
+        int multiplier = isColorPremultiplied ? 255 : color.A;
+        letter.Color = Color.FromArgb(0,
+            (color.R * multiplier + 127) / 255,
+            (color.G * multiplier + 127) / 255,
+            (color.B * multiplier + 127) / 255);
+        _outlinedLetters.Add(letter);
+    }
+
+    public void DrawOutlinedLetters(SpriteRenderer spriteRenderer, object objectRequestingChange) =>
+        DrawAll(_outlinedLetters, spriteRenderer, objectRequestingChange);
+
+    public void DrawPlainLetters(SpriteRenderer spriteRenderer, object objectRequestingChange) =>
+        DrawAll(_plainLetters, spriteRenderer, objectRequestingChange);
+
+    private static void DrawAll(List<Letter> letters, SpriteRenderer spriteRenderer, object objectRequestingChange)
+    {
+        for (int i = 0; i < letters.Count; i++)
+        {
+            Draw(spriteRenderer, objectRequestingChange, letters[i]);
+        }
+        letters.Clear();
+    }
+
+    private static void Draw(SpriteRenderer spriteRenderer, object objectRequestingChange, in Letter letter) =>
+        spriteRenderer.Draw(letter.Texture, letter.Position, letter.SourceRectangle, letter.Color, letter.Rotation,
+            Vector2.Zero, letter.Scale, SpriteEffects.None, 0, objectRequestingChange,
+            dimensionSnapping: DimensionSnapping.DimensionSnapping);
+}
+
+/// <summary>
 /// Represents a bitmap font loaded from a BMFont-format .fnt file. Handles character layout,
 /// measurement, and rendering of text using one or more texture pages containing the glyph atlas.
 /// </summary>
@@ -150,6 +231,60 @@ public class BitmapFont : IDisposable
     /// and shares this font's atlas page(s), so no extra texture is loaded.
     /// </summary>
     public BitmapFont? ShadowFont { get; set; }
+
+    private bool? _isOutlineMask;
+
+    /// <summary>
+    /// Whether every glyph is a white letter over a black outline: color only where the texture is opaque. Only such
+    /// glyphs can be split into an outline and a letter (#10040). An atlas recolored by hand is not one. Read from the
+    /// texture on first use, unless the creator of the font already set it.
+    /// </summary>
+    internal bool IsOutlineMask
+    {
+        get => _isOutlineMask ??= mOutlineThickness > 0 && ReadIsOutlineMask();
+        set => _isOutlineMask = value;
+    }
+
+    private bool ReadIsOutlineMask()
+    {
+        Microsoft.Xna.Framework.Color[]?[] pages = new Microsoft.Xna.Framework.Color[]?[mTextures.Length];
+        for (int i = 0; i < mTextures.Length; i++)
+        {
+            Texture2D? texture = mTextures[i];
+            if (texture == null || texture.IsDisposed || texture.Format != SurfaceFormat.Color)
+            {
+                return false;
+            }
+            Microsoft.Xna.Framework.Color[] pixels = new Microsoft.Xna.Framework.Color[texture.Width * texture.Height];
+            texture.GetData(pixels);
+            pages[i] = pixels;
+        }
+
+        // Only the font's own glyphs count: its page can hold a shadow's or another font's.
+        foreach (FontFileCharLine glyph in _ParsedFontFile.Chars)
+        {
+            Microsoft.Xna.Framework.Color[] pixels = pages[glyph.Page]!;
+            int pageWidth = mTextures[glyph.Page]!.Width;
+            if (glyph.X + glyph.Width > pageWidth || glyph.Y + glyph.Height > mTextures[glyph.Page]!.Height)
+            {
+                // The placeholder of a page that could not be loaded.
+                return false;
+            }
+            for (int y = glyph.Y; y < glyph.Y + glyph.Height; y++)
+            {
+                for (int x = glyph.X; x < glyph.X + glyph.Width; x++)
+                {
+                    Microsoft.Xna.Framework.Color pixel = pixels[y * pageWidth + x];
+                    bool isGray = pixel.R == pixel.G && pixel.G == pixel.B;
+                    if (pixel.A != 0 && (!isGray || (pixel.A != 255 && pixel.R != 0)))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
 
     #endregion
 
@@ -290,6 +425,7 @@ public class BitmapFont : IDisposable
             // Only a font loaded from a .fnt file is reloaded, and those always have page names.
             mTextures[i] = LoadPageTextureOrPlaceholder(mTextureNames[i]!);
         }
+        _isOutlineMask = null;
     }
 
     // #4798: page paths already reported through PropertyAssignmentError. The same font is
@@ -1072,6 +1208,7 @@ public class BitmapFont : IDisposable
     /// and the lines before <paramref name="firstLine"/> still count against
     /// <paramref name="numberOfLettersToRender"/>. With <paramref name="snapsBaseline"/>, letters drawn at one
     /// screen pixel per font pixel put each line's baseline on the row <see cref="GetBaselineRow"/> gives.
+    /// With a <paramref name="letterQueue"/>, only the outlines are drawn and the letters go into the queue.
     /// </summary>
     internal FloatRectangle DrawTextLineRange(int firstLine, int endLineExclusive, List<string> lines, HorizontalAlignment horizontalAlignment,
         object objectRequestingChange, int requiredWidth, List<int> widths,
@@ -1085,7 +1222,8 @@ public class BitmapFont : IDisposable
         bool shiftForOutline,
         OverlapDirection overlapDirection,
         float letterSpacing = 0,
-        bool snapsBaseline = false)
+        bool snapsBaseline = false,
+        OutlinedLetterQueue? letterQueue = null)
     {
         ///////////Early Out////////////////
         if (numberOfLettersToRender == 0)
@@ -1130,7 +1268,8 @@ public class BitmapFont : IDisposable
         color = ContainerAlpha.ApplyTo(color);
 
         // Custom effect already does premultiply alpha on the shader so we skip that in this case
-        if (Renderer.ShouldPremultiplyColor(objectRequestingChange))
+        bool isColorPremultiplied = Renderer.ShouldPremultiplyColor(objectRequestingChange);
+        if (isColorPremultiplied)
         {
             // this is premultiplied, so premulitply the color value
             float multiple = color.A / 255.0f;
@@ -1376,9 +1515,20 @@ public class BitmapFont : IDisposable
                         continue;
                     }
 
+                    // Only a font with loaded pages can draw.
+                    Texture2D texture = (letterRenderInfo.IsFromTextFont ? mTextures : glyphTextures)[letterRenderInfo.PageIndex]!;
+
+                    if (letterQueue != null)
+                    {
+                        BitmapFont letterFont = letterRenderInfo.IsFromTextFont || glyphFont == null ? this : glyphFont;
+                        letterQueue.Add(spriteRenderer, this, texture, letterRenderInfo.FinalPosition, letterRenderInfo.SourceRectangle,
+                            color, finalRotation, letterRenderInfo.IsFromTextFont ? scale : glyphScale,
+                            letterFont.IsOutlineMask, isColorPremultiplied);
+                        continue;
+                    }
+
                     spriteRenderer.Draw(
-                        // Only a font with loaded pages can draw.
-                        (letterRenderInfo.IsFromTextFont ? mTextures : glyphTextures)[letterRenderInfo.PageIndex]!,
+                        texture,
                         letterRenderInfo.FinalPosition,
                         letterRenderInfo.SourceRectangle,
                         color,

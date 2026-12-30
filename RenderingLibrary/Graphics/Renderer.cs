@@ -2566,7 +2566,7 @@ public partial class Renderer : IRenderer
         Gum.RenderingLibrary.BlendExtensions.IsSameBlend(blendState, preset);
 
     // A premultiplied pipeline (FRB, UsePremultipliedAlpha) is one whose Normal blend is AlphaBlend.
-    private static bool IsPremultipliedPipeline => IsFieldEquivalent(NormalBlendState, BlendState.AlphaBlend);
+    internal static bool IsPremultipliedPipeline => IsFieldEquivalent(NormalBlendState, BlendState.AlphaBlend);
 
     /// <summary>
     /// True for ReplaceAlpha and MinAlpha, on either pipeline: the blends that rewrite the destination's
