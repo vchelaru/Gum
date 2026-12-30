@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Gum.DataTypes;
+using Gum.GueDeriving;
+using Gum.Managers;
+using Gum.Renderables;
+using Gum.Wireframe;
+using KernSmith.Gum;
+using RaylibGum.Helpers;
+using RaylibGum.Renderables;
+using Shouldly;
+using Xunit;
+
+namespace RaylibGum.Tests.Runtimes;
+
+// Raylib side of MonoGameGum.Tests' TextRuntimeCharacterCheckTests (#10029, #10039), with real font files.
+// Reports are deduplicated per font and size, so each test uses its own font size.
+public class TextRuntimeCharacterCheckTests : BaseTestClass
+{
+    private readonly bool _savedGrowth = TextRuntime.UseAutomaticFontGrowth;
+    private readonly bool _savedOversampling = TextRuntime.UseFontOversampling;
+    private readonly IRaylibFontCreator? _savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+    private readonly List<string> _messages = new();
+
+    public TextRuntimeCharacterCheckTests()
+    {
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += _messages.Add;
+    }
+
+    public override void Dispose()
+    {
+        CustomSetPropertyOnRenderable.PropertyAssignmentError -= _messages.Add;
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = _savedCreator;
+        TextRuntime.UseAutomaticFontGrowth = _savedGrowth;
+        TextRuntime.UseFontOversampling = _savedOversampling;
+        base.Dispose();
+    }
+
+    private static string GetFontPath(string fileName) =>
+        Path.Combine(AppContext.BaseDirectory, "Content", "Fonts", fileName);
+
+    [Fact]
+    public void Ellipsis_WhenTheFontLacksThePeriod_IsGrownIntoTheMeasurementAndTheDisplayFont()
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = "32,63,65-90" };
+        TextRuntime.UseAutomaticFontGrowth = true;
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime textRuntime = NewOneLineText(fontSize: 41);
+        Text text = (Text)textRuntime.RenderableComponent;
+        textRuntime.Text = "AB";
+        text.Font.HasCharacter('.').ShouldBeFalse("because an uncut text has no use for the period");
+
+        textRuntime.Text = "AB AB AB AB AB AB AB AB";
+
+        text.WrappedText.ShouldHaveSingleItem().ShouldEndWith("...");
+        text.Font.HasCharacter('.').ShouldBeTrue();
+        textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
+        text.MeasurementFont!.Value.HasCharacter('.').ShouldBeTrue();
+        text.Font.HasCharacter('.').ShouldBeTrue();
+        _messages.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Ellipsis_WhenTheFontLacksThePeriodAndGrowthIsOff_ReportsItOnceTheTextIsCut()
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = "32,63,65-90" };
+        TextRuntime.UseAutomaticFontGrowth = false;
+        TextRuntime textRuntime = NewOneLineText(fontSize: 42);
+        textRuntime.Text = "AB";
+        _messages.ShouldBeEmpty();
+
+        textRuntime.Text = "AB AB AB AB AB AB AB AB";
+
+        _messages.ShouldHaveSingleItem().ShouldContain("'.' (U+002E)");
+    }
+
+    // U+0416 is in OpenSans-Regular.ttf and not in Orbitron-Black.ttf.
+    [Theory]
+    [InlineData(true, true, 43)]
+    [InlineData(true, false, 44)]
+    [InlineData(false, true, 45)]
+    [InlineData(false, false, 46)]
+    public void FontAndText_ChangedWhileLayoutIsSuspended_AreCheckedOnlyTogether(bool isFontFirst, bool growth, int fontSize)
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = growth ? "32-126" : "32-126,1046" };
+        TextRuntime.UseAutomaticFontGrowth = growth;
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = fontSize;
+        textRuntime.Font = GetFontPath("Orbitron-Black.ttf");
+        textRuntime.Text = "A";
+        _messages.Clear();
+
+        textRuntime.SuspendLayout();
+        if (isFontFirst)
+        {
+            textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+            textRuntime.Text = "\u0416";
+        }
+        else
+        {
+            textRuntime.Text = "\u0416";
+            textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+        }
+        textRuntime.ResumeLayout();
+
+        _messages.ShouldBeEmpty();
+        ((Text)textRuntime.RenderableComponent).Font.HasCharacter('\u0416').ShouldBeTrue();
+    }
+
+    // The two missing characters measure the same, so nothing but the skipped check asks for a layout.
+    [Theory]
+    [InlineData(true, 47)]
+    [InlineData(false, 48)]
+    public void Text_ChangedAloneWhileLayoutIsSuspended_IsCheckedOnResume(bool growth, int fontSize)
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = "32-126" };
+        TextRuntime.UseAutomaticFontGrowth = false;
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = fontSize;
+        textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+        textRuntime.Text = "\u0417";
+        TextRuntime.UseAutomaticFontGrowth = growth;
+        _messages.Clear();
+
+        textRuntime.SuspendLayout();
+        textRuntime.Text = "\u0416";
+        _messages.ShouldBeEmpty("because the font can still change before the resume");
+        textRuntime.ResumeLayout();
+
+        ((Text)textRuntime.RenderableComponent).Font.HasCharacter('\u0416').ShouldBe(growth);
+        if (growth)
+        {
+            _messages.ShouldBeEmpty();
+        }
+        else
+        {
+            _messages.ShouldHaveSingleItem().ShouldContain("U+0416");
+        }
+    }
+
+    private static TextRuntime NewOneLineText(int fontSize)
+    {
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = fontSize;
+        textRuntime.Font = GetFontPath("Orbitron-Black.ttf");
+        textRuntime.WidthUnits = DimensionUnitType.Absolute;
+        textRuntime.Width = 300;
+        textRuntime.MaxNumberOfLines = 1;
+        textRuntime.IsTruncatingWithEllipsisOnLastLine = true;
+        return textRuntime;
+    }
+}
