@@ -202,6 +202,33 @@ public class UseFallbackFontsTests : BaseTestClass
         FontOf(text).HasCharacter('Ж').ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("AЖ")]
+    [InlineData("A[Font=Test Run]BЖ[/Font]C")]
+    public void TextMadeWithGrowthOffAndNoReport_ShowsTheLetter_AfterTheCall(string content)
+    {
+        KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+        TextRuntime.UseAutomaticFontGrowth = false;
+        MissingCharacterBehavior saved = TextRuntime.MissingCharacterBehavior;
+        TextRuntime.MissingCharacterBehavior = MissingCharacterBehavior.ConsumeSilently;
+        try
+        {
+            TextRuntime text = CreateText(content);
+            BitmapFont font = content.Contains('[') ? (BitmapFont)RunOf(text).Value! : FontOf(text);
+            font.HasCharacter('Ж').ShouldBeFalse();
+            float width = text.GetAbsoluteWidth();
+
+            Service.UseFallbackFonts(Fallback);
+
+            font.HasCharacter('Ж').ShouldBeTrue();
+            text.GetAbsoluteWidth().ShouldNotBe(width);
+        }
+        finally
+        {
+            TextRuntime.MissingCharacterBehavior = saved;
+        }
+    }
+
     [Fact]
     public void FontCreatedBeforeTheCall_DrawsLikeOneCreatedAfter()
     {
@@ -330,6 +357,46 @@ public class UseFallbackFontsTests : BaseTestClass
 
         int runReports = _errors.Count(error => error.Contains("run font is full"));
         runReports.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BbCodeFontRun_SetWhileSuspended_GetsItsLetterOnResume(bool afterTheCall)
+    {
+        KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+        if (afterTheCall)
+        {
+            Service.UseFallbackFonts(Fallback);
+        }
+        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, Width = 300, Text = "A" };
+
+        text.SuspendLayout();
+        text.Text = "A[Font=Test Run]BЖ[/Font]Ж";
+        text.ResumeLayout();
+        if (!afterTheCall)
+        {
+            Service.UseFallbackFonts(Fallback);
+        }
+
+        ((BitmapFont)RunOf(text).Value!).HasCharacter('Ж').ShouldBeTrue();
+    }
+
+    [Fact]
+    public void BbCodeFontRun_LetterNoFontHas_IsTriedAndReportedOnce()
+    {
+        KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+        ThrowingCreator creator = new ThrowingCreator(Creator);
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, Text = "A[Font=Test Run]BЖ[/Font]Ж" };
+
+        int calls = creator.AddCalls;
+        text.Width = 200;
+        text.Width = 100;
+
+        creator.AddCalls.ShouldBe(calls);
+        _errors.ShouldHaveSingleItem().ShouldContain("Font 'Test Run' cannot render character(s) \"Ж\"");
+        FontOf(text).HasCharacter('Ж').ShouldBeTrue();
     }
 
     [Fact]
@@ -806,10 +873,15 @@ public class UseFallbackFontsTests : BaseTestClass
 
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave) => _inner.TryCreateFont(bmfcSave);
 
-        public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters) =>
-            IsThrowing && bmfcSave.FontName == "Test Run"
+        public int AddCalls { get; private set; }
+
+        public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+        {
+            AddCalls++;
+            return IsThrowing && bmfcSave.FontName == "Test Run"
                 ? throw new InvalidOperationException("run font is full")
                 : ((IGrowableFontCreator)_inner).TryAddGlyphs(font, bmfcSave, characters);
+        }
     }
 
     private sealed class MinimalGame : SharedGameLease

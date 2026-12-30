@@ -1729,8 +1729,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // The font _failedGrowthCharacters is about. Another font can have them.
     (string? Font, bool IsCustomFont, bool IsBold, bool IsItalic) _failedGrowthFont;
 
-    // Every live text whose last check left a character it cannot draw, for RetryMissingCharacters.
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextRuntime, object?> _textsMissingCharacters = new();
+    // Every live text that has shown something, for RetryMissingCharacters. Which characters a text lacks is only looked
+    // up there, so a game that never calls it does not pay for that.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextRuntime, object?> _shownTexts = new();
+    bool _isInShownTexts;
 
     /// <summary>
     /// Makes every text that shows '?' for a character its font lacks look for it again and lay out. For a font creator
@@ -1738,14 +1740,14 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// </summary>
     internal static void RetryMissingCharacters()
     {
-        List<TextRuntime> texts = _textsMissingCharacters.Select(pair => pair.Key).ToList();
-        // A text that still lacks a character is added again by its check.
-        _textsMissingCharacters.Clear();
+        // The period is for an ellipsis, which is not part of the text.
+        List<TextRuntime> texts = _shownTexts.Select(pair => pair.Key)
+            .Where(text => text.LacksPrintableCharacter(text.ContainedText.RawText + ".")).ToList();
         foreach (TextRuntime text in texts)
         {
             text._failedGrowthCharacters.Clear();
 #if XNALIKE
-            text._runFontsFailedToGrow.Clear();
+            text._failedRunCharacters.Clear();
 #endif
             text.ContainedText.PostponeGlyphCheck();
             text.UpdateLayout(ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentStacks,
@@ -1801,6 +1803,12 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
+        if (!_isInShownTexts)
+        {
+            _isInShownTexts = true;
+            _shownTexts.Add(this, null);
+        }
+
         // Until the font the properties name is loaded, the Text is on its previous or the default font.
         bool isFontPending = IsFontDirty || IsLoadingFont;
         if (!isFontPending)
@@ -1836,7 +1844,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         bool isSuspended = IsLayoutSuspended || IsAllLayoutSuspended;
         if (isFontPending || isSuspended)
         {
-            if (HasPrintableCharacter(GetMissingCharacters(text)))
+            if (LacksPrintableCharacter(text))
             {
                 ContainedText.PostponeGlyphCheck();
                 if (isSuspended)
@@ -1855,16 +1863,25 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             GrowFontIfNeeded(text);
         }
 
-        string stillMissing = GetMissingCharacters(text);
-        if (_failedGrowthCharacters.Count > 0 || HasPrintableCharacter(stillMissing))
-        {
-            _textsMissingCharacters.AddOrUpdate(this, null);
-        }
-
         if (MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently && HasLoadedFont)
         {
-            HandleMissingCharacters(stillMissing);
+            HandleMissingCharacters(GetMissingCharacters(text));
         }
+    }
+
+    // Whether this Text's font lacks one of text's characters, or the font of a BBCode run one of that run's.
+    bool LacksPrintableCharacter(string text)
+    {
+#if XNALIKE
+        foreach ((InlineVariable run, BitmapFont font) in FontRuns)
+        {
+            if (HasPrintableCharacter(font.GetMissingCharacters(GetRunText(run))))
+            {
+                return true;
+            }
+        }
+#endif
+        return HasPrintableCharacter(GetMissingCharacters(text));
     }
 
     // Line breaks and tabs are layout, not glyphs.
@@ -1966,24 +1983,44 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         GrowRunFonts(growCreator);
     }
 
-    // Run fonts whose growth threw, such as on a full atlas, so every wrap does not try and report it again.
-    readonly HashSet<BitmapFont> _runFontsFailedToGrow = new();
+    // The characters growth failed on for each font of a run, at any size, as _failedGrowthCharacters is for the text's
+    // own font.
+    readonly Dictionary<(string Font, bool IsBold, bool IsItalic), HashSet<int>> _failedRunCharacters = new();
 
-    // Grows the font of each BBCode run ([Font], [FontSize], [IsBold]...) with the characters of that run.
+    // The BBCode runs with a font of their own ([Font], [FontSize], [IsBold]...).
+    IEnumerable<(InlineVariable Run, BitmapFont Font)> FontRuns
+    {
+        get
+        {
+            foreach (InlineVariable run in ContainedText.InlineVariables)
+            {
+                if (run.VariableName == nameof(ContainedText.BitmapFont) && run.Value is BitmapFont font)
+                {
+                    yield return (run, font);
+                }
+            }
+        }
+    }
+
+    string GetRunText(InlineVariable run)
+    {
+        // The runs of the previous text are still here when RawText has just changed.
+        string text = ContainedText.RawText ?? string.Empty;
+        int start = Math.Min(run.StartIndex, text.Length);
+        return text.Substring(start, Math.Min(run.CharacterCount, text.Length - start));
+    }
+
+    // Grows the font of each BBCode run with the characters of that run.
     void GrowRunFonts(IGrowableFontCreator growCreator)
     {
-        string text = ContainedText.RawText ?? string.Empty;
-        foreach (InlineVariable run in ContainedText.InlineVariables)
+        foreach ((InlineVariable run, BitmapFont font) in FontRuns)
         {
-            if (run.VariableName != nameof(ContainedText.BitmapFont) || run.Value is not BitmapFont font
-                || CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(font, out BmfcSave? source) != true)
+            if (CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(font, out BmfcSave? source) != true)
             {
                 continue;
             }
 
-            // The runs of the previous text are still here when RawText has just changed.
-            int start = Math.Min(run.StartIndex, text.Length);
-            string runText = text.Substring(start, Math.Min(run.CharacterCount, text.Length - start));
+            string runText = GetRunText(run);
             GrowRunFont(growCreator, font, source!, runText);
             if (run.OversampledFont is BitmapFont largerFont && largerFont != ContainedText.BitmapFont)
             {
@@ -1995,23 +2032,32 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     void GrowRunFont(IGrowableFontCreator growCreator, BitmapFont font, BmfcSave bmfcSave, string text)
     {
         string missing = font.GetMissingCharacters(text);
-        if (missing.Length == 0 || _runFontsFailedToGrow.Contains(font))
+        if (missing.Length == 0)
+        {
+            return;
+        }
+
+        string fontIdentity = bmfcSave.FontFile ?? bmfcSave.FontName;
+        (string, bool, bool) key = (fontIdentity, bmfcSave.IsBold, bmfcSave.IsItalic);
+        if (!_failedRunCharacters.TryGetValue(key, out HashSet<int>? alreadyFailed))
+        {
+            alreadyFailed = new HashSet<int>();
+            _failedRunCharacters.Add(key, alreadyFailed);
+        }
+        missing = WithoutCharacters(missing, alreadyFailed);
+        if (missing.Length == 0)
         {
             return;
         }
 
         try
         {
-            growCreator.TryAddGlyphs(font, bmfcSave, missing);
+            IReadOnlyList<int> failed = growCreator.TryAddGlyphs(font, bmfcSave, missing) ?? Array.Empty<int>();
+            RecordFailedCharacters(failed, alreadyFailed, fontIdentity);
         }
         catch (Exception ex)
         {
-            _runFontsFailedToGrow.Add(font);
-            RecordGrowthException(missing, growCreator, ex);
-        }
-        if (HasPrintableCharacter(font.GetMissingCharacters(text)))
-        {
-            _textsMissingCharacters.AddOrUpdate(this, null);
+            RecordGrowthException(missing, alreadyFailed, growCreator, ex);
         }
     }
 
@@ -2157,7 +2203,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         catch (Exception ex)
         {
-            RecordGrowthException(missing, growCreator, ex);
+            RecordGrowthException(missing, _failedGrowthCharacters, growCreator, ex);
         }
     }
 #else
@@ -2203,34 +2249,20 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #endif
 
     // Drops the characters an earlier growth attempt already failed on, so they are not retried and re-warned.
-    string WithoutFailedGrowthCharacters(string missing) =>
-        _failedGrowthCharacters.Count == 0
+    static string WithoutCharacters(string missing, HashSet<int> alreadyFailed) =>
+        alreadyFailed.Count == 0
             ? missing
-            : TextCodepoints.ToText(TextCodepoints.Enumerate(missing).Where(codepoint => !_failedGrowthCharacters.Contains(codepoint)));
+            : TextCodepoints.ToText(TextCodepoints.Enumerate(missing).Where(codepoint => !alreadyFailed.Contains(codepoint)));
 
     // Records the outcome of growing missing (UTF-16 text) into the font; failed holds the code points
     // the font file has no glyph for.
     void RecordGrowthResult(string missing, IReadOnlyList<int> failed)
     {
-        if (failed.Count > 0)
-        {
-            // Design decision #4: a glyph the font genuinely cannot render (no glyph in the source
-            // font file) surfaces as a warning, matching PropertyAssignmentError's existing
-            // pattern -- never a silent fallback to the space glyph. Remembered so it isn't
-            // re-attempted (and re-warned) on every subsequent wrap.
-            foreach (int codepoint in failed)
-            {
-                _failedGrowthCharacters.Add(codepoint);
-            }
-            // fontFilePath is null for a family-name-resolved system font (UseCustomFont false);
-            // Font is the only identity that applies there. When UseCustomFont is true, Font
-            // still holds whatever unrelated default/last value it was constructed or last set
-            // to (e.g. "Arial") -- CustomFontFile/fontFilePath is the actual font in that case.
-            string? fontIdentity = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font) ?? Font;
-            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                $"Font '{fontIdentity}' cannot render character(s) \"{TextCodepoints.ToText(failed)}\" -- " +
-                "no glyph for them exists in the font file.");
-        }
+        // fontFilePath is null for a family-name-resolved system font (UseCustomFont false);
+        // Font is the only identity that applies there. When UseCustomFont is true, Font
+        // still holds whatever unrelated default/last value it was constructed or last set
+        // to (e.g. "Arial") -- CustomFontFile/fontFilePath is the actual font in that case.
+        RecordFailedCharacters(failed, _failedGrowthCharacters, BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font) ?? Font);
 
         foreach (int codepoint in TextCodepoints.Enumerate(missing))
         {
@@ -2241,17 +2273,29 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
     }
 
+    // Design decision #4: a glyph the font genuinely cannot render (no glyph in the source
+    // font file) surfaces as a warning, matching PropertyAssignmentError's existing
+    // pattern -- never a silent fallback to the space glyph. Remembered in alreadyFailed so it isn't
+    // re-attempted (and re-warned) on every subsequent wrap.
+    static void RecordFailedCharacters(IReadOnlyList<int> failed, HashSet<int> alreadyFailed, string? fontIdentity)
+    {
+        if (failed.Count > 0)
+        {
+            alreadyFailed.UnionWith(failed);
+            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
+                $"Font '{fontIdentity}' cannot render character(s) \"{TextCodepoints.ToText(failed)}\" -- " +
+                "no glyph for them exists in the font file.");
+        }
+    }
+
     // Mirrors the try/catch around InMemoryFontCreator.TryCreateFont elsewhere in this file -- growth
     // can run synchronously from inside a property setter (Text=), so an uncaught exception would
     // escape into arbitrary game code instead of a render-time hook. The whole batch is remembered as
     // failed too (can't tell which characters caused it, e.g. the atlas hit its max size), so it isn't
     // retried (and re-warned) on every subsequent wrap.
-    void RecordGrowthException(string missing, object growCreator, Exception ex)
+    static void RecordGrowthException(string missing, HashSet<int> alreadyFailed, object growCreator, Exception ex)
     {
-        foreach (int codepoint in TextCodepoints.Enumerate(missing))
-        {
-            _failedGrowthCharacters.Add(codepoint);
-        }
+        alreadyFailed.UnionWith(TextCodepoints.Enumerate(missing));
         CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
             $"Error growing font via {growCreator.GetType().Name}:\n{ex}");
     }
@@ -2265,7 +2309,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        missing = WithoutFailedGrowthCharacters(missing);
+        missing = WithoutCharacters(missing, _failedGrowthCharacters);
         if (missing.Length == 0)
         {
             return;
@@ -2280,7 +2324,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         catch (Exception ex)
         {
-            RecordGrowthException(missing, growCreator, ex);
+            RecordGrowthException(missing, _failedGrowthCharacters, growCreator, ex);
         }
     }
 #else
@@ -2298,7 +2342,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        missing = WithoutFailedGrowthCharacters(missing);
+        missing = WithoutCharacters(missing, _failedGrowthCharacters);
         if (missing.Length == 0)
         {
             return false;
@@ -2321,7 +2365,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
         {
-            RecordGrowthException(missing, growCreator, ex);
+            RecordGrowthException(missing, _failedGrowthCharacters, growCreator, ex);
             return false;
         }
     }
