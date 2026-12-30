@@ -1729,6 +1729,27 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // The font _failedGrowthCharacters is about. Another font can have them.
     (string? Font, bool IsCustomFont, bool IsBold, bool IsItalic) _failedGrowthFont;
 
+    // Every live text whose last check left a character it cannot draw, for RetryMissingCharacters.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextRuntime, object?> _textsMissingCharacters = new();
+
+    /// <summary>
+    /// Makes every text that shows '?' for a character its font lacks look for it again and lay out. For a font creator
+    /// that can now draw more characters, such as one given fallback fonts.
+    /// </summary>
+    internal static void RetryMissingCharacters()
+    {
+        List<TextRuntime> texts = _textsMissingCharacters.Select(pair => pair.Key).ToList();
+        // A text that still lacks a character is added again by its check.
+        _textsMissingCharacters.Clear();
+        foreach (TextRuntime text in texts)
+        {
+            text._failedGrowthCharacters.Clear();
+            text.ContainedText.PostponeGlyphCheck();
+            text.UpdateLayout(ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentStacks,
+                int.MaxValue / 2);
+        }
+    }
+
     /// <summary>
     /// Issue #4542 (#4546 for Raylib): when <see cref="UseAutomaticFontGrowth"/> is on, checks this
     /// Text's current <see cref="Text.RawText"/> against its live font(s) for characters they don't
@@ -1831,9 +1852,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             GrowFontIfNeeded(text);
         }
 
+        string stillMissing = GetMissingCharacters(text);
+        if (_failedGrowthCharacters.Count > 0 || HasPrintableCharacter(stillMissing))
+        {
+            _textsMissingCharacters.AddOrUpdate(this, null);
+        }
+
         if (MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently && HasLoadedFont)
         {
-            HandleMissingCharacters(GetMissingCharacters(text));
+            HandleMissingCharacters(stillMissing);
         }
     }
 
@@ -1931,6 +1958,54 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (measurementFont != null && displayFont != null && displayFont != measurementFont)
         {
             GrowIfNeeded(growCreator, displayFont, _oversampledRasterFontSize ?? LayoutFontSize, text);
+        }
+
+        GrowRunFonts(growCreator);
+    }
+
+    // Grows the font of each BBCode run ([Font], [FontSize], [IsBold]...) with the characters of that run. What it
+    // cannot draw is reported by the text's own check, which covers the runs' characters too.
+    void GrowRunFonts(IGrowableFontCreator growCreator)
+    {
+        string text = ContainedText.RawText ?? string.Empty;
+        foreach (InlineVariable run in ContainedText.InlineVariables)
+        {
+            if (run.VariableName != nameof(ContainedText.BitmapFont) || run.Value is not BitmapFont font
+                || CustomSetPropertyOnRenderableType.ResolvedFontSources?.TryGetValue(font, out BmfcSave? source) != true)
+            {
+                continue;
+            }
+
+            // The runs of the previous text are still here when RawText has just changed.
+            int start = Math.Min(run.StartIndex, text.Length);
+            string runText = text.Substring(start, Math.Min(run.CharacterCount, text.Length - start));
+            GrowRunFont(growCreator, font, source!, runText);
+            if (run.OversampledFont is BitmapFont largerFont && largerFont != ContainedText.BitmapFont)
+            {
+                GrowRunFont(growCreator, largerFont, ToInMemorySize(source!, source!.FontSize / run.OversampledFontScale), runText);
+            }
+        }
+    }
+
+    void GrowRunFont(IGrowableFontCreator growCreator, BitmapFont font, BmfcSave bmfcSave, string text)
+    {
+        string missing = font.GetMissingCharacters(text);
+        if (missing.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            growCreator.TryAddGlyphs(font, bmfcSave, missing);
+        }
+        catch (Exception ex)
+        {
+            RecordGrowthException(missing, growCreator, ex);
+        }
+        if (HasPrintableCharacter(font.GetMissingCharacters(text)))
+        {
+            _textsMissingCharacters.AddOrUpdate(this, null);
         }
     }
 
