@@ -1777,7 +1777,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        if (!IsFontDirty)
+        // Until the font the properties name is loaded, the Text is on its previous or the default font.
+        bool isFontPending = IsFontDirty || IsLoadingFont;
+        if (!isFontPending)
         {
             (string?, bool, bool, bool) font = (UseCustomFont ? CustomFontFile : Font, UseCustomFont, IsBold, IsItalic);
             if (_failedGrowthFont != font)
@@ -1787,21 +1789,28 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             }
         }
 
+        bool isCheckNeeded = UseAutomaticFontGrowth || MissingCharacterBehavior != MissingCharacterBehavior.ConsumeSilently;
 #if XNALIKE
-        GrowOnDemandFonts(text);
+        if (!isFontPending)
+        {
+            GrowOnDemandFonts(text);
+        }
+        else
+        {
+            // Growing the previous font now would add glyphs of the new one to it.
+            isCheckNeeded |= BakesNativeFontOnDemand;
+        }
 #endif
 
-        if (!UseAutomaticFontGrowth && MissingCharacterBehavior == MissingCharacterBehavior.ConsumeSilently)
+        if (!isCheckNeeded)
         {
             return;
         }
 
-        // #7293, #10039: while layout is suspended the Font and the Text can both still change, and until a deferred
-        // font load runs the Text is on its previous or the default font. So a character this font lacks says nothing
-        // about what will draw. A new font wraps the text again, which checks again; the postponed check covers a
-        // font that stays.
+        // #7293, #10039: while layout is suspended the Font and the Text can both still change, and a pending font is
+        // not this one. So a character this font lacks says nothing about what will draw, and the check is postponed.
         bool isSuspended = IsLayoutSuspended || IsAllLayoutSuspended;
-        if (IsFontDirty || isSuspended)
+        if (isFontPending || isSuspended)
         {
             if (HasPrintableCharacter(GetMissingCharacters(text)))
             {

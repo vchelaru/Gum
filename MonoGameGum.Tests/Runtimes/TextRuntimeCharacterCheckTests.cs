@@ -255,6 +255,104 @@ public class TextRuntimeCharacterCheckTests : BaseTestClass
         textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
     }
 
+    // Loading the new font first puts the text back on its old normal font, which must not be checked either.
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    public void FontAndText_ChangedWhileLayoutIsSuspendedAndOversampled_AreCheckedOnlyTogether(bool isFontFirst, bool growth, bool isGlobal)
+    {
+        TextRuntime.UseAutomaticFontGrowth = growth;
+        TextRuntime.UseFontOversampling = true;
+        string oldFont = $"OversampledOld{isFontFirst}{growth}{isGlobal}";
+        string newFont = $"OversampledNew{isFontFirst}{growth}{isGlobal}";
+        _creator.FontFiles[oldFont] = "C";
+        _creator.FontFiles[newFont] = "\u0416";
+        _creator.BakesWholeFile = !growth;
+        TextRuntime textRuntime = NewText(oldFont);
+        textRuntime.Text = "C";
+        textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
+        _messages.ShouldBeEmpty();
+        _creator.GrowRequests.Clear();
+
+        ChangeSuspended(textRuntime, isGlobal, () =>
+        {
+            if (isFontFirst)
+            {
+                textRuntime.Font = newFont;
+                textRuntime.Text = "\u0416";
+            }
+            else
+            {
+                textRuntime.Text = "\u0416";
+                textRuntime.Font = newFont;
+            }
+        });
+
+        _messages.ShouldBeEmpty();
+        _creator.GrowRequests.ShouldNotContain(oldFont + ":\u0416");
+        Text text = (Text)textRuntime.RenderableComponent;
+        text.BitmapFont.HasCharacter('\u0416').ShouldBeTrue();
+        textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
+    }
+
+    // 'D' is in FontRanges, so a font baked on demand grows it whatever UseAutomaticFontGrowth is. A growth request
+    // names the font in the properties, so the old font would get the new font's glyph.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FontThenText_ChangedWhileLayoutIsSuspended_DoesNotGrowTheOldOnDemandFont(bool isOversampled)
+    {
+        TextRuntime.UseAutomaticFontGrowth = false;
+        TextRuntime.UseFontOversampling = true;
+        string oldFont = $"OnDemandOld{isOversampled}";
+        TextRuntime textRuntime = NewText(oldFont);
+        textRuntime.Text = "A";
+        if (isOversampled)
+        {
+            textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
+        }
+        _creator.GrowRequests.Clear();
+
+        ChangeSuspended(textRuntime, isGlobal: false, () =>
+        {
+            textRuntime.Font = $"OnDemandNew{isOversampled}";
+            textRuntime.Text = "D";
+        });
+
+        _creator.GrowRequests.ShouldNotContain(oldFont + ":D");
+        ((Text)textRuntime.RenderableComponent).BitmapFont.HasCharacter('D').ShouldBeTrue();
+        _messages.ShouldBeEmpty();
+    }
+
+    // With an absolute width, nothing but the load itself asks for the check.
+    [Theory]
+    [InlineData(DimensionUnitType.RelativeToChildren)]
+    [InlineData(DimensionUnitType.Absolute)]
+    public void Font_ChangedAfterTheOldOversampledFontCouldNotGrowACharacter_GrowsItInTheNewFont(DimensionUnitType widthUnits)
+    {
+        TextRuntime.UseAutomaticFontGrowth = true;
+        TextRuntime.UseFontOversampling = true;
+        string oldFont = $"OversampledCannotGrow{widthUnits}";
+        _creator.FontFiles[oldFont] = "AB";
+        TextRuntime textRuntime = NewText(oldFont);
+        textRuntime.WidthUnits = widthUnits;
+        textRuntime.Width = widthUnits == DimensionUnitType.Absolute ? 100 : 0;
+        textRuntime.Text = "A\u0416";
+        textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
+        _messages.Clear();
+
+        textRuntime.Font = $"OversampledCanGrow{widthUnits}";
+
+        ((Text)textRuntime.RenderableComponent).BitmapFont.HasCharacter('\u0416').ShouldBeTrue();
+        _messages.ShouldBeEmpty();
+    }
+
     private static StateSave NewState(params (string Name, string Value)[] variables)
     {
         StateSave state = new() { Name = "Changed" };

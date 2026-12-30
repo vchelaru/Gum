@@ -199,6 +199,66 @@ public class TextRuntimeCharacterCheckTests : BaseTestClass
         textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
     }
 
+    // Loading the new font first puts the text back on its old normal font, which must not be checked either.
+    [Theory]
+    [InlineData(true, true, 54)]
+    [InlineData(true, false, 55)]
+    [InlineData(false, true, 56)]
+    [InlineData(false, false, 57)]
+    public void FontAndText_ChangedWhileLayoutIsSuspendedAndOversampled_AreCheckedOnlyTogether(bool isFontFirst, bool growth, int fontSize)
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = growth ? "32-126" : "32-126,1046" };
+        TextRuntime.UseAutomaticFontGrowth = growth;
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = fontSize;
+        textRuntime.Font = GetFontPath("Orbitron-Black.ttf");
+        textRuntime.Text = "A";
+        textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
+        _messages.Clear();
+
+        textRuntime.SuspendLayout();
+        if (isFontFirst)
+        {
+            textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+            textRuntime.Text = "\u0416";
+        }
+        else
+        {
+            textRuntime.Text = "\u0416";
+            textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+        }
+        textRuntime.ResumeLayout();
+
+        _messages.ShouldBeEmpty();
+        Text text = (Text)textRuntime.RenderableComponent;
+        text.Font.HasCharacter('\u0416').ShouldBeTrue();
+        textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
+    }
+
+    [Theory]
+    [InlineData(DimensionUnitType.RelativeToChildren, 58)]
+    [InlineData(DimensionUnitType.Absolute, 59)]
+    public void Font_ChangedAfterTheOldOversampledFontCouldNotGrowACharacter_GrowsItInTheNewFont(DimensionUnitType widthUnits, int fontSize)
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = "32-126" };
+        TextRuntime.UseAutomaticFontGrowth = true;
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = fontSize;
+        textRuntime.Font = GetFontPath("Orbitron-Black.ttf");
+        textRuntime.WidthUnits = widthUnits;
+        textRuntime.Width = widthUnits == DimensionUnitType.Absolute ? 300 : 0;
+        textRuntime.Text = "A\u0416";
+        textRuntime.RegenerateOversampledFont(2).ShouldBeTrue();
+        _messages.Clear();
+
+        textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+
+        ((Text)textRuntime.RenderableComponent).Font.HasCharacter('\u0416').ShouldBeTrue();
+        _messages.ShouldBeEmpty();
+    }
+
     private TextRuntime NewOneLineText(int fontSize)
     {
         TextRuntime textRuntime = new() { Text = "" };
