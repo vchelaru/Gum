@@ -6,7 +6,7 @@ The Slider control provides a way for the user to change a value by dragging the
 
 ## Code Example: Creating a Slider
 
-The following code creates a Slider which allows the user to select a value between 0 and 30, inclusive. The `IsSnapToTickEnabled` property results in the value being snapped to the `TickFrequency` value. In this case, the value is used to force whole numbers.
+The following code creates a Slider which allows the user to select a value between 0 and 30, inclusive. The `IsSnapToTickEnabled` property results in the value being snapped to the `TicksFrequency` value. In this case, the value is used to force whole numbers.
 
 ```csharp
 // Initialize
