@@ -18,13 +18,14 @@ button.X = 50;
 button.Y = 50;
 button.Width = 150;
 button.Height = 50;
+button.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
 button.Text = "Hover me";
 button.ToolTip = "Click me";
 ```
 
 When the cursor hovers over the button and remains there for the `InitialShowDelay`, the tooltip appears near the cursor. When the cursor leaves, the tooltip is hidden.
 
-[Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAAA13KwQqCQBCA4VdZ5lQgYkIXo0N1yK4hWGQHy0mHdDfWWYuid88ScvH4f_wv2NRrU0HA2qADpiaZ1xAcoEU3Jo0XnVYIRwdIElNa0hMhgCbV4mSYlRRzIfEulr8YjWeJ7NxdZFmktkqxjbt2n3p97wcdU8ZFaxMbQ6S84MEZ4eNLifE83w9Vg1pU2JU1KVVGdPt_q5LO1_6D9weUDqjH_wAAAA)
+[Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAAE12OwWrCQBBAf2WYUwUJUfASycFWUK8SUak9rM2og9kd2Z1VW-m_lzTQBI_vzZthHrgIs2gxUx-pjzGwOwbM3nEWbbJmTwdvLOFHH9mxsqn4mzDDq_Gwj6riIAdHN3j9g5feeOcan0zKspCliHblBnIYpS1vn3jNpZ4gh0FXzomPJ30qG7lyrAFyqL-dGjXF14VCMmVLLrC4elyrZLIPUkWldr-ge31yF9N0OJzLlTxYaqgTiVQFX_67t4o_z22HP7-hExeGPwEAAA)
 
 ## String-Only Content (v1)
 

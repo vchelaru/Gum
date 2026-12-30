@@ -709,6 +709,15 @@ public class SpriteRenderer
         StencilMask = 3,
     };
 
+    /// <summary>Changes only the blend of the open batch. Does nothing when no batch parameters are active.</summary>
+    internal void ReplaceBlend(Gum.BlendState blendState)
+    {
+        if (mSpriteBatch.CurrentParameters is { } current)
+        {
+            mSpriteBatch.ReplaceBlendAndDepthStencilState(blendState, current.DepthStencilState);
+        }
+    }
+
     private static readonly Gum.BlendState _maskNoColorWriteBlendState = new Gum.BlendState
     {
         ColorWriteChannels = Gum.ColorWriteChannels.None,

@@ -17,12 +17,33 @@ internal static class RaylibFontOutlineRegistry
 {
     private static readonly Dictionary<uint, int> _thicknessByTextureId = new();
 
+    private static readonly HashSet<uint> _outlineMaskTextureIds = new();
+
+    /// <summary>
+    /// Records whether the atlas has a black outline baked in that <c>Text</c> can draw apart from the letters (#10040);
+    /// see <see cref="Graphics.ParsedFontFile.IsOutlineMask"/>.
+    /// </summary>
+    public static void SetIsOutlineMask(uint textureId, bool isOutlineMask)
+    {
+        if (isOutlineMask)
+        {
+            _outlineMaskTextureIds.Add(textureId);
+        }
+        else
+        {
+            _outlineMaskTextureIds.Remove(textureId);
+        }
+    }
+
+    public static bool IsOutlineMask(uint textureId) => _outlineMaskTextureIds.Contains(textureId);
+
     /// <summary>
     /// Records the thickness for the font with the given atlas texture id; a thickness of 0 clears the entry, so a
     /// reused texture id never keeps the outline of the font that had it before.
     /// </summary>
     public static void Register(uint textureId, int thickness)
     {
+        _outlineMaskTextureIds.Remove(textureId);
         if (thickness > 0)
         {
             _thicknessByTextureId[textureId] = thickness;
@@ -63,6 +84,7 @@ internal static class RaylibFontOutlineRegistry
 
     public static void Remove(uint textureId)
     {
+        _outlineMaskTextureIds.Remove(textureId);
         _thicknessByTextureId.Remove(textureId);
     }
 

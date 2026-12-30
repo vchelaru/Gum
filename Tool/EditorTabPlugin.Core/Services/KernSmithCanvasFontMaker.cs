@@ -85,10 +85,10 @@ internal sealed class KernSmithCanvasFontMaker : ICanvasFontMaker
         public BitmapFont Finish()
         {
             Texture2D[] pages = _textures.ToArray();
-            BitmapFont bitmapFont = new BitmapFont(pages, _font.Fnt);
+            BitmapFont bitmapFont = new BitmapFont(pages, _font.Fnt, ownsTextures: true, isOutlineBlack: true);
             if (_font.ShadowFnt != null)
             {
-                bitmapFont.ShadowFont = new BitmapFont(pages, _font.ShadowFnt, ownsTextures: false);
+                bitmapFont.ShadowFont = new BitmapFont(pages, _font.ShadowFnt, ownsTextures: false, isOutlineBlack: false);
             }
             _isFinished = true;
             return bitmapFont;

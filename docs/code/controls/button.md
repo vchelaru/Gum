@@ -62,7 +62,7 @@ button.Click += (_, _) =>
 {% endtab %}
 {% endtabs %}
 
-
+By default, a button adds its `Height` to the height of its text, so this button is taller than 50. See [Button Height](#button-height) to set an exact height.
 
 <figure><img src="../../.gitbook/assets/13_08 53 05.gif" alt=""><figcaption><p>Button responding to clicks by incrementing clickCount</p></figcaption></figure>
 

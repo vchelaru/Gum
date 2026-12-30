@@ -276,10 +276,10 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         AddFallbackGlyphs(entry, bmfcSave, result.FailedCodepoints);
 
         Texture2D[] pages = fontPages.Textures.ToArray();
-        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false);
+        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false, isOutlineBlack: true);
         if (entry.HasShadow)
         {
-            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false);
+            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false, isOutlineBlack: false);
         }
         foreach (IGrouping<FontEntry, int> borrowed in entry.Borrowed.GroupBy(pair => pair.Value, pair => pair.Key))
         {

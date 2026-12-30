@@ -22,7 +22,7 @@ Fonts with a non-0 Outline Thickness create a font file with a black outline. Th
 
 To create outline colors other than black, the outline color must be added to the font's PNG file.
 
-One option is to create the desired font by adjusting a Text's properties, then the .fnt and .png files can be copied out of the FontCache folder and modified in an image editing program such as Photoshop or Paint.NET.
+One option is to create the desired font by adjusting a Text's properties, then the .fnt and .png files can be copied out of the FontCache folder and modified in an image editing program such as Photoshop or Paint.NET. A colored outline can cover part of the letter next to it, which a black outline does not.
 
 Alternatively, fonts with custom outline colors can be created with Hiero.
 
