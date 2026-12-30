@@ -237,13 +237,14 @@ public class BitmapFont : IDisposable
     /// <summary>
     /// Whether every glyph is a white letter over a black outline: color only where the texture is opaque. Only such
     /// glyphs can be split into an outline and a letter (#10040). An atlas recolored by hand is not one. Read from the
-    /// texture on first use, unless the creator of the font already set it.
+    /// texture on first use, unless <see cref="SetOutlineIsBlack"/> was called.
     /// </summary>
-    internal bool IsOutlineMask
-    {
-        get => _isOutlineMask ??= mOutlineThickness > 0 && ReadIsOutlineMask();
-        set => _isOutlineMask = value;
-    }
+    internal bool IsOutlineMask => _isOutlineMask ??= mOutlineThickness > 0 && ReadIsOutlineMask();
+
+    /// <summary>
+    /// For a font creator whose outlines are always black, so a shared atlas is not read back for every font.
+    /// </summary>
+    internal void SetOutlineIsBlack() => _isOutlineMask = mOutlineThickness > 0;
 
     private bool ReadIsOutlineMask()
     {

@@ -260,8 +260,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
 
         Texture2D[] pages = fontPages.Textures.ToArray();
         BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false);
-        // The outline is always black here, so the shared pages need not be read back to find out (#10040).
-        font.IsOutlineMask = bmfcSave.OutlineThickness > 0;
+        font.SetOutlineIsBlack();
         if (entry.HasShadow)
         {
             font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false);
