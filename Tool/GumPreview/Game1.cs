@@ -125,7 +125,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
         // after WarmupFeatures.
         if (!ShapeRenderer.Self.IsInitialized)
         {
-            ShapeRenderer.Self.Initialize();
+            ShapeRenderer.Self.Initialize(GraphicsDevice, Content);
         }
     }
     void IPreviewDefaultsTarget.UseKeyboardDefaults() => GumService.Default.UseKeyboardDefaults();
@@ -207,7 +207,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
         }
 
         // Shapes, tab/keyboard/gamepad navigation: everything in PreviewDefaults. Must come after
-        // GumService.Default.Initialize - ShapeRenderer.Initialize reads the initialized GumService/GraphicsDevice.
+        // GumService.Default.Initialize.
         PreviewDefaults.Apply(this, PreviewDefaultPhase.AfterGumInitialize);
 
         // Registered before the project's elements are built so a container's SourceShaderFile

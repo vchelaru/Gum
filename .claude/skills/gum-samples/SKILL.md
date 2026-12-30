@@ -39,7 +39,7 @@ Shapes (Circle, Rectangle, RoundedRectangle, Arc, Polygon, Line — the shape ru
 
 raylib and Skia render shapes natively. MonoGame's shape rendering comes from the separate **Gum.Shapes** package (`MonoGameGumShapes`), which `MonoGameGumInCode` references via `ProjectReference` so its shape screens light up. There is **no KNI feature sample** — KNI shares the XNALIKE render path the MonoGame screens exercise, so it needs no separate shape demo.
 
-**MonoGame/KNI host init (landmine).** Referencing the package is not enough — the game host must call `ShapeRenderer.Self.Initialize()` (namespace `Gum.Renderables`; the old `MonoGameAndGum.Renderables` is an obsolete shim) **after** `GumService.Default.Initialize(...)`, **and** set `GraphicsProfile.HiDef` (Apos.Shapes uses an SM4 effect that Reach can't load). Miss either and shape fills/effects silently do not draw — no error. See `docs/code/standard-visuals/shapes-apos.shapes.md`.
+**MonoGame/KNI host init (landmine).** The Gum.Shapes package sets itself up in `GumService.Initialize`, with no call in the game. A sample references the project instead, so its exe csproj must also `<Import>` `Runtimes/GumShapes/build/GumShapes.AutoRegister.targets`; without it shape fills and effects do not draw. The host also sets `GraphicsProfile.HiDef`, which Apos.Shapes needs. See `docs/code/standard-visuals/shapes-apos.shapes.md`.
 
 ## Custom-renderer sample (Sdl3Gum)
 
