@@ -199,6 +199,8 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
             font = ContentLoader.BuildFontFromFntText(result.FntText, primaryTexture, pageYOffsets);
         }
 
+        RaylibFontOutlineRegistry.SetIsOutlineMask(font.Texture.Id, bmfcSave.OutlineThickness > 0);
+
         // Issue #4061: attach the shadow AtlasVariant (if requested) as a companion Font, registered
         // against the primary's atlas texture id (RaylibFontShadowRegistry — the Raylib counterpart of
         // MonoGame's BitmapFont.ShadowFont). The shadow gets its OWN texture upload (from the same
@@ -303,6 +305,8 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
             texture = UploadTexture(buffer, result.PageWidth, result.PageHeight);
             ContentLoader.TextureFilterApplier(texture, ContentLoader.DefaultTextureFilter);
             RaylibFontMetricsRegistry.Register(texture, state.CanonicalFont.BaseSize, state.LineHeight, state.BaselineY);
+            RaylibFontOutlineRegistry.SetIsOutlineMask(texture.Id,
+                RaylibFontOutlineRegistry.IsOutlineMask(state.CanonicalFont.Texture.Id));
         }
         else
         {

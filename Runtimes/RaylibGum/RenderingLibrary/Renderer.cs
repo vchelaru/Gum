@@ -512,6 +512,16 @@ public class Renderer : IRenderer
         {
             DrawCommand command = commands[i];
 
+            // Outlined texts leave their blend open, so a row of them stays in one draw call (#10040).
+            Text? text = command.Kind == DrawCommandKind.DrawRenderable
+                ? ((command.Target as GraphicalUiElement)?.RenderableComponent ?? command.Target) as Text
+                : null;
+            bool keepsPremultipliedBlend = text?.DrawsWithPremultipliedBlend == true;
+            if (command.Kind == DrawCommandKind.DrawRenderable && !keepsPremultipliedBlend)
+            {
+                BatchDrawCallCounter.EndPremultipliedBlend();
+            }
+
             // A render-target container always renders as a single composited unit (its subtree
             // was already baked into an offscreen texture during the pre-pass) and never
             // participates in the scissor stack, even if it also has ClipsChildren set.
@@ -539,7 +549,9 @@ public class Renderer : IRenderer
                     break;
                 case DrawCommandKind.DrawRenderable:
                     ContainerAlpha.Current = command.InheritedAlpha;
+                    KeepsPremultipliedBlend = keepsPremultipliedBlend;
                     command.Target.Render(managers);
+                    KeepsPremultipliedBlend = false;
                     ContainerAlpha.Current = 1;
                     break;
                 case DrawCommandKind.EndClip:
@@ -547,7 +559,14 @@ public class Renderer : IRenderer
                     break;
             }
         }
+        BatchDrawCallCounter.EndPremultipliedBlend();
     }
+
+    /// <summary>
+    /// Whether an outlined text leaves the premultiplied blend open for the next one. False for a text drawn outside
+    /// this renderer's walk, which has to restore the blend itself.
+    /// </summary>
+    internal bool KeepsPremultipliedBlend { get; private set; }
 
     // #4155: pushed before the element's own Render() -- BeginClip precedes DrawRenderable in the
     // orderer's command list, so a clipping element's own draw is bounded by its own clip.

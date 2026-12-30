@@ -235,9 +235,8 @@ public class BitmapFont : IDisposable
     private bool? _isOutlineMask;
 
     /// <summary>
-    /// Whether every glyph is a white letter over a black outline: color only where the texture is opaque. Only such
-    /// glyphs can be split into an outline and a letter (#10040). An atlas recolored by hand is not one. Read from the
-    /// texture on first use, unless <see cref="SetOutlineIsBlack"/> was called.
+    /// Whether the font's glyphs can be split into an outline and a letter; see <see cref="ParsedFontFile.IsOutlineMask"/>.
+    /// Read from the texture on first use, unless <see cref="SetOutlineIsBlack"/> was called.
     /// </summary>
     internal bool IsOutlineMask => _isOutlineMask ??= mOutlineThickness > 0 && ReadIsOutlineMask();
 
@@ -248,7 +247,6 @@ public class BitmapFont : IDisposable
 
     private bool ReadIsOutlineMask()
     {
-        Microsoft.Xna.Framework.Color[]?[] pages = new Microsoft.Xna.Framework.Color[]?[mTextures.Length];
         for (int i = 0; i < mTextures.Length; i++)
         {
             Texture2D? texture = mTextures[i];
@@ -256,32 +254,11 @@ public class BitmapFont : IDisposable
             {
                 return false;
             }
-            Microsoft.Xna.Framework.Color[] pixels = new Microsoft.Xna.Framework.Color[texture.Width * texture.Height];
+            byte[] pixels = new byte[texture.Width * texture.Height * 4];
             texture.GetData(pixels);
-            pages[i] = pixels;
-        }
-
-        // Only the font's own glyphs count: its page can hold a shadow's or another font's.
-        foreach (FontFileCharLine glyph in _ParsedFontFile.Chars)
-        {
-            Microsoft.Xna.Framework.Color[] pixels = pages[glyph.Page]!;
-            int pageWidth = mTextures[glyph.Page]!.Width;
-            if (glyph.X + glyph.Width > pageWidth || glyph.Y + glyph.Height > mTextures[glyph.Page]!.Height)
+            if (!_ParsedFontFile.IsOutlineMask(i, pixels, texture.Width, texture.Height))
             {
-                // The placeholder of a page that could not be loaded.
                 return false;
-            }
-            for (int y = glyph.Y; y < glyph.Y + glyph.Height; y++)
-            {
-                for (int x = glyph.X; x < glyph.X + glyph.Width; x++)
-                {
-                    Microsoft.Xna.Framework.Color pixel = pixels[y * pageWidth + x];
-                    bool isGray = pixel.R == pixel.G && pixel.G == pixel.B;
-                    if (pixel.A != 0 && (!isGray || (pixel.A != 255 && pixel.R != 0)))
-                    {
-                        return false;
-                    }
-                }
             }
         }
         return true;

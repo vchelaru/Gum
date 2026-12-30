@@ -118,6 +118,7 @@ public sealed unsafe class BatchDrawCallCounter
         // left behind, so the per-item Normal blends below can skip their native calls.
         _renderTargetBlendActive = false;
         _straightAlphaBlendActive = true;
+        _premultipliedBlendActive = false;
         // Switching to our batch flushes whatever was queued in the previous (default) batch, so
         // any draws issued before the Gum pass are accounted to the default batch, not ours.
         Rlgl.SetRenderBatchActive(_batch);
@@ -209,6 +210,31 @@ public sealed unsafe class BatchDrawCallCounter
         Rlgl.SetBlendFactorsSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha, eqRgb, eqAlpha);
         NativeBeginBlendMode(BlendMode.CustomSeparate);
         _straightAlphaBlendActive = false;
+    }
+
+    private bool _premultipliedBlendActive;
+
+    /// <summary>
+    /// Enters the blend outlined text draws with (#10040): premultiplied over. Does nothing while it is already active,
+    /// so outlined texts in a row share a draw call. Pair with <see cref="EndPremultipliedBlend"/>.
+    /// </summary>
+    public void BeginPremultipliedBlend()
+    {
+        if (!_premultipliedBlendActive)
+        {
+            BeginBlendMode(BlendMode.AlphaPremultiply);
+            _premultipliedBlendActive = true;
+        }
+    }
+
+    /// <summary>Restores the ambient blend after <see cref="BeginPremultipliedBlend"/>. Does nothing when it is not active.</summary>
+    public void EndPremultipliedBlend()
+    {
+        if (_premultipliedBlendActive)
+        {
+            _premultipliedBlendActive = false;
+            EndBlendMode();
+        }
     }
 
     /// <summary>

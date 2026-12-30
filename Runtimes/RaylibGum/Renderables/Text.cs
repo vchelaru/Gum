@@ -1520,7 +1520,19 @@ public class Text : IVisible, IRenderableIpso,
 
         // Honor an explicit Blend by wrapping every glyph draw in a begin/end pair, mirroring the
         // raylib Sprite and NineSlice renderables. Null Blend leaves the renderer's ambient mode.
-        global::RenderingLibrary.Graphics.Renderer.Self.BatchDrawCallCounter.BeginBlendMode(Blend ?? global::Gum.RenderingLibrary.Blend.Normal);
+        global::RenderingLibrary.Graphics.Renderer renderer = global::RenderingLibrary.Graphics.Renderer.Self;
+        global::RenderingLibrary.Graphics.BatchDrawCallCounter counter = renderer.BatchDrawCallCounter;
+        bool isPremultiplied = DrawsWithPremultipliedBlend;
+        if (isPremultiplied)
+        {
+            counter.BeginPremultipliedBlend();
+        }
+        else
+        {
+            counter.BeginBlendMode(Blend ?? global::Gum.RenderingLibrary.Blend.Normal);
+        }
+        _heldLetters.Clear();
+        _holdsLetters = IsNormalBlend && AnyFont(HasOutline);
 
         // Per-line vertical offsets. Plain text (no inline runs) advances every line by the same height;
         // when inline [FontSize]/[FontScale] runs can enlarge a line, each line advances by its own height
@@ -1576,12 +1588,178 @@ public class Text : IVisible, IRenderableIpso,
             startOfLineIndex += WrappedText[i].Length;
         }
 
+        DrawHeldLetters(counter, isPremultiplied);
+
         if (isRotated)
         {
             Raylib_cs.Rlgl.PopMatrix();
         }
 
-        global::RenderingLibrary.Graphics.Renderer.Self.BatchDrawCallCounter.EndBlendMode();
+        if (!isPremultiplied)
+        {
+            counter.EndBlendMode();
+        }
+        else if (!renderer.KeepsPremultipliedBlend)
+        {
+            counter.EndPremultipliedBlend();
+        }
+    }
+
+    // One DrawTextPro call: a line or a run, turned and scaled when it is a [Custom] letter.
+    private struct GlyphDraw
+    {
+        public Font Font;
+        public string Text;
+        public Vector2 Position;
+        public Vector2 Origin;
+        public float DrawSize;
+        public float Spacing;
+        public Color Color;
+        public bool IsTransformed;
+        public float Rotation;
+        public float ScaleX;
+        public float ScaleY;
+        public float DrawnTop;
+    }
+
+    // The letters of the text being drawn, held back until all of its outlines are drawn (#10040). Shared by every
+    // text, since texts draw one at a time.
+    private static readonly List<GlyphDraw> _heldLetters = new();
+    private static bool _holdsLetters;
+
+    private bool IsNormalBlend => Blend is null or global::Gum.RenderingLibrary.Blend.Normal;
+
+    /// <summary>
+    /// Whether this text draws a font with a black outline in its atlas. One premultiplied blend then draws both the
+    /// outlines and, with a vertex alpha of 0, the letters added over them (#10040).
+    /// </summary>
+    internal bool DrawsWithPremultipliedBlend => IsNormalBlend && AnyFont(IsOutlineMask);
+
+    private static readonly Func<Font, bool> IsOutlineMask = font => RaylibFontOutlineRegistry.IsOutlineMask(font.Texture.Id);
+
+    private static readonly Func<Font, bool> HasOutline = font =>
+        IsOutlineMask(font) || RaylibFontOutlineRegistry.TryGet(font.Texture.Id, out _);
+
+    // Whether the text's own font or one its inline tags name passes the test.
+    private bool AnyFont(Func<Font, bool> test)
+    {
+        if (test(Font))
+        {
+            return true;
+        }
+        for (int i = 0; i < InlineVariables.Count; i++)
+        {
+            if (InlineVariables[i].VariableName == "BitmapFont" && InlineVariables[i].Value is Font font && test(font))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Draws the outline, then the letters, or holds the letters back for <see cref="DrawHeldLetters"/>. A font loaded
+    /// without a font creator has no outline in its atlas (#6639): its glyphs are drawn in black at the offsets of a round
+    /// outline of the font's OutlineThickness stretched by <paramref name="outlineScale"/>, the factor the glyphs are
+    /// stretched by (#6669).
+    /// </summary>
+    private static void DrawOutlineAndLetters(in GlyphDraw letters, float outlineScale)
+    {
+        GlyphDraw outline = letters;
+        outline.Color = new Color((byte)0, (byte)0, (byte)0, letters.Color.A);
+        if (RaylibFontOutlineRegistry.TryGetOffsets(letters.Font.Texture.Id, outlineScale, out Vector2[] offsets))
+        {
+            foreach (Vector2 offset in offsets)
+            {
+                outline.Position = letters.Position + offset;
+                Draw(outline);
+            }
+        }
+        else if (_holdsLetters && IsOutlineMask(letters.Font))
+        {
+            Draw(outline);
+        }
+
+        if (_holdsLetters)
+        {
+            _heldLetters.Add(letters);
+        }
+        else
+        {
+            Draw(letters);
+        }
+    }
+
+    private static void DrawHeldLetters(global::RenderingLibrary.Graphics.BatchDrawCallCounter counter, bool isPremultiplied)
+    {
+        bool hasPlainLetters = false;
+        for (int i = 0; i < _heldLetters.Count; i++)
+        {
+            GlyphDraw letters = _heldLetters[i];
+            if (!IsOutlineMask(letters.Font))
+            {
+                hasPlainLetters = true;
+                continue;
+            }
+            // Color times alpha with a vertex alpha of 0 adds the letter without covering anything.
+            Color color = letters.Color.WithContainerAlpha();
+            letters.Color = new Color(MultiplyByAlpha(color.R, color.A), MultiplyByAlpha(color.G, color.A), MultiplyByAlpha(color.B, color.A), (byte)0);
+            Draw(letters);
+        }
+
+        if (hasPlainLetters)
+        {
+            // Their atlas holds straight alpha.
+            if (isPremultiplied)
+            {
+                counter.EndPremultipliedBlend();
+            }
+            for (int i = 0; i < _heldLetters.Count; i++)
+            {
+                if (!IsOutlineMask(_heldLetters[i].Font))
+                {
+                    Draw(_heldLetters[i]);
+                }
+            }
+        }
+        _heldLetters.Clear();
+    }
+
+    private static byte MultiplyByAlpha(byte channel, byte alpha) => (byte)((channel * alpha + 127) / 255);
+
+    // A shadow is drawn at once, behind the outlines and letters drawn after it. Its atlas holds straight alpha.
+    private void DrawShadow(in GlyphDraw shadow)
+    {
+        bool isPremultiplied = DrawsWithPremultipliedBlend;
+        global::RenderingLibrary.Graphics.BatchDrawCallCounter counter = global::RenderingLibrary.Graphics.Renderer.Self.BatchDrawCallCounter;
+        // Black looks the same in either blend.
+        bool changesBlend = isPremultiplied && (shadow.Color.R != 0 || shadow.Color.G != 0 || shadow.Color.B != 0);
+        if (changesBlend)
+        {
+            counter.EndPremultipliedBlend();
+        }
+        Draw(shadow);
+        if (changesBlend)
+        {
+            counter.BeginPremultipliedBlend();
+        }
+    }
+
+    private static void Draw(in GlyphDraw draw)
+    {
+        if (!draw.IsTransformed)
+        {
+            DrawBlankedText(draw.Font, draw.Text, draw.Position, draw.Origin, 0, draw.DrawSize, draw.Spacing, draw.Color);
+            return;
+        }
+
+        Raylib_cs.Rlgl.PushMatrix();
+        Raylib_cs.Rlgl.Translatef(draw.Position.X, draw.Position.Y, 0);
+        // Gum rotation is counterclockwise; rlgl's is clockwise on a y-down screen.
+        Raylib_cs.Rlgl.Rotatef(-draw.Rotation, 0, 0, 1);
+        Raylib_cs.Rlgl.Scalef(draw.ScaleX, draw.ScaleY, 1);
+        DrawBlankedText(draw.Font, draw.Text, new Vector2(0, draw.DrawnTop), Vector2.Zero, 0, draw.DrawSize, draw.Spacing, draw.Color);
+        Raylib_cs.Rlgl.PopMatrix();
     }
 
     /// <summary>
@@ -1784,25 +1962,36 @@ public class Text : IVisible, IRenderableIpso,
         line = GetFirstLetters(line, lettersToDraw);
 
         linePosition = SnapToPixelIfNeeded(linePosition);
-        origin = SnapOriginIfNeeded(origin);
+        GlyphDraw letters = new GlyphDraw
+        {
+            Font = fontValue,
+            Text = line,
+            Origin = SnapOriginIfNeeded(origin),
+            DrawSize = fontValue.BaseSize * EffectiveFontScale,
+            Spacing = DrawnLetterSpacing,
+            Color = Color,
+        };
         float baselineFromTop = PlacedBaseline * MeasurementFontScale;
         float drawnTop = GetDrawnTop(MeasurementFontScale) + (SnapBaselineIfNeeded(baselineFromTop) - baselineFromTop);
 
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(fontValue.Texture.Id, out Font shadowFont))
         {
-            var shadowPosition = SnapToPixelIfNeeded(
+            GlyphDraw shadow = letters;
+            shadow.Font = shadowFont;
+            shadow.Color = DropshadowColor;
+            shadow.Position = SnapToPixelIfNeeded(
                 linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * PixelScale);
-            shadowPosition.Y += drawnTop;
-            DrawBlankedText(shadowFont, line, shadowPosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, DropshadowColor);
+            shadow.Position.Y += drawnTop;
+            DrawShadow(shadow);
         }
 
         linePosition.Y += drawnTop;
-        DrawOutline(fontValue, line, linePosition, origin, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, EffectiveFontScale, Color);
+        letters.Position = linePosition;
 
         // Texture filtering is applied once when the font's atlas texture is loaded/built (see
         // ContentLoader.DefaultTextureFilter, #3496), not per-draw — a per-line GPU state reset here
         // was both redundant and ignored the project's texture filter setting.
-        DrawBlankedText(fontValue, line, linePosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, Color);
+        DrawOutlineAndLetters(letters, EffectiveFontScale);
     }
 
     /// <summary>
@@ -2169,7 +2358,15 @@ public class Text : IVisible, IRenderableIpso,
             }
 
             runPosition = SnapToPixelIfNeeded(runPosition);
-            runOrigin = SnapOriginIfNeeded(runOrigin);
+            GlyphDraw letters = new GlyphDraw
+            {
+                Font = drawRun.Font,
+                Text = drawRun.Text,
+                Origin = SnapOriginIfNeeded(runOrigin),
+                DrawSize = drawRun.DrawSize,
+                Spacing = drawRun.Spacing,
+                Color = drawRun.Color,
+            };
             float drawnTop = drawRun.DrawnTop;
 
             // Issue #4057: each run looks up its OWN font's shadow companion (a run may draw with a
@@ -2177,15 +2374,18 @@ public class Text : IVisible, IRenderableIpso,
             // simply draws no shadow - the same graceful degradation as the base-font path.
             if (HasDropshadow && RaylibFontShadowRegistry.TryGet(drawRun.Font.Texture.Id, out Font runShadowFont))
             {
-                var shadowRunPosition = SnapToPixelIfNeeded(
+                GlyphDraw shadow = letters;
+                shadow.Font = runShadowFont;
+                shadow.Color = DropshadowColor;
+                shadow.Position = SnapToPixelIfNeeded(
                     runPosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * (drawRun.Scale * GlobalFontScaleInFont));
-                shadowRunPosition.Y += drawnTop;
-                DrawBlankedText(runShadowFont, drawRun.Text, shadowRunPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, DropshadowColor);
+                shadow.Position.Y += drawnTop;
+                DrawShadow(shadow);
             }
 
             runPosition.Y += drawnTop;
-            DrawOutline(drawRun.Font, drawRun.Text, runPosition, runOrigin, drawRun.DrawSize, drawRun.Spacing, drawRun.OutlineScale, drawRun.Color);
-            DrawBlankedText(drawRun.Font, drawRun.Text, runPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, drawRun.Color);
+            letters.Position = runPosition;
+            DrawOutlineAndLetters(letters, drawRun.OutlineScale);
 
             advance += drawRun.Width;
         }
@@ -2229,52 +2429,30 @@ public class Text : IVisible, IRenderableIpso,
         float totalRotation = _renderRotation + drawRun.Rotation;
         scaledTopLeft = SnapToPixelIfNeeded(scaledTopLeft, totalRotation);
 
+        GlyphDraw letters = new GlyphDraw
+        {
+            Font = drawRun.Font,
+            Text = drawRun.Text,
+            Position = scaledTopLeft,
+            DrawSize = drawRun.DrawSize,
+            Spacing = drawRun.Spacing,
+            Color = drawRun.Color,
+            IsTransformed = true,
+            Rotation = drawRun.Rotation,
+            ScaleX = drawRun.ScaleX,
+            ScaleY = drawRun.ScaleY,
+            DrawnTop = drawRun.DrawnTop,
+        };
         if (HasDropshadow && RaylibFontShadowRegistry.TryGet(drawRun.Font.Texture.Id, out Font runShadowFont))
         {
-            DrawTransformed(runShadowFont, ref drawRun, SnapToPixelIfNeeded(
-                scaledTopLeft + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * (drawRun.Scale * GlobalFontScaleInFont), totalRotation), DropshadowColor);
+            GlyphDraw shadow = letters;
+            shadow.Font = runShadowFont;
+            shadow.Color = DropshadowColor;
+            shadow.Position = SnapToPixelIfNeeded(
+                scaledTopLeft + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * (drawRun.Scale * GlobalFontScaleInFont), totalRotation);
+            DrawShadow(shadow);
         }
-        // An upright ring as thick as DrawOutline's, around the transformed letter.
-        if (RaylibFontOutlineRegistry.TryGetOffsets(drawRun.Font.Texture.Id, drawRun.OutlineScale, out Vector2[] outlineOffsets))
-        {
-            Color outlineColor = new Color((byte)0, (byte)0, (byte)0, drawRun.Color.A);
-            foreach (Vector2 offset in outlineOffsets)
-            {
-                DrawTransformed(drawRun.Font, ref drawRun, scaledTopLeft + offset, outlineColor);
-            }
-        }
-        DrawTransformed(drawRun.Font, ref drawRun, scaledTopLeft, drawRun.Color);
-    }
-
-    /// <summary>
-    /// Draws the outline of a font loaded without a font creator (#6639): the glyphs in black, at the offsets of a
-    /// round outline of the font's OutlineThickness stretched by <paramref name="outlineScale"/>, the factor the glyphs are
-    /// stretched by (#6669), so the fill
-    /// drawn after it sits on top. A font with an outline baked into its atlas (from a creator) has none registered.
-    /// </summary>
-    private static void DrawOutline(Font font, string text, Vector2 position, Vector2 origin, float drawSize, float spacing, float outlineScale, Color color)
-    {
-        if (!RaylibFontOutlineRegistry.TryGetOffsets(font.Texture.Id, outlineScale, out Vector2[] offsets))
-        {
-            return;
-        }
-
-        Color outlineColor = new Color((byte)0, (byte)0, (byte)0, color.A);
-        foreach (Vector2 offset in offsets)
-        {
-            DrawBlankedText(font, text, position + offset, origin, 0, drawSize, spacing, outlineColor);
-        }
-    }
-
-    private static void DrawTransformed(Font font, ref StyledRunDraw drawRun, Vector2 scaledTopLeft, Color color)
-    {
-        Raylib_cs.Rlgl.PushMatrix();
-        Raylib_cs.Rlgl.Translatef(scaledTopLeft.X, scaledTopLeft.Y, 0);
-        // Gum rotation is counterclockwise; rlgl's is clockwise on a y-down screen.
-        Raylib_cs.Rlgl.Rotatef(-drawRun.Rotation, 0, 0, 1);
-        Raylib_cs.Rlgl.Scalef(drawRun.ScaleX, drawRun.ScaleY, 1);
-        DrawBlankedText(font, drawRun.Text, new Vector2(0, drawRun.DrawnTop), Vector2.Zero, 0, drawRun.DrawSize, drawRun.Spacing, color);
-        Raylib_cs.Rlgl.PopMatrix();
+        DrawOutlineAndLetters(letters, drawRun.OutlineScale);
     }
 
     public void SetNeedsRefreshToTrue()
