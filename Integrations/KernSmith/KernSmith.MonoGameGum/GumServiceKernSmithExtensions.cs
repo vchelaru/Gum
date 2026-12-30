@@ -55,9 +55,14 @@ public static class GumServiceKernSmithExtensions
         }
     }
 
-    // A creator the game installed itself (UseKernSmith with options) stays, as it did before the package set itself up.
+    // A creator the game installed itself (UseKernSmith with options) stays, as it did before the package set itself up,
+    // but its fallback fonts are for this run only.
     private static void OnUninitializing(IGumService service, bool isLastService)
     {
+        if (isLastService && CustomSetPropertyOnRenderable.InMemoryFontCreator is KernSmithFontCreator creator)
+        {
+            creator.SetFallbackFonts(Array.Empty<string>());
+        }
         if (isLastService && _automaticCreator != null)
         {
             if (CustomSetPropertyOnRenderable.InMemoryFontCreator == _automaticCreator)
@@ -124,13 +129,52 @@ public static class GumServiceKernSmithExtensions
         return gumService;
     }
 
+    /// <summary>
+    /// Sets the fonts that draw the letters a text's own <c>Font</c> does not have, such as Japanese names in a Latin
+    /// font. The list is for all texts, and each letter comes from the first font in it that has the letter. Call after
+    /// <c>Initialize</c>, and after assigning a font creator of your own; a later <c>UseKernSmith</c> keeps the list.
+    /// The last <c>Uninitialize</c> clears it.
+    /// Texts that already show '?' for a letter the list has are updated. <c>TextRuntime.UseAutomaticFontGrowth</c> is
+    /// turned on.
+    /// </summary>
+    /// <param name="gumService">The initialized service.</param>
+    /// <param name="fonts">Family names or font files, as <c>TextRuntime.Font</c> takes, in the order to try them. They
+    /// replace the fonts of an earlier call, and none clears the list. Letters already added to a font stay as they are.</param>
+    /// <returns><paramref name="gumService"/>, so calls chain.</returns>
+    /// <exception cref="InvalidOperationException">The service has not been initialized, or the font creator the game
+    /// assigned is not a <see cref="KernSmithFontCreator"/>.</exception>
+    /// <exception cref="FontParsingException">A family is neither registered nor installed.</exception>
+    public static T UseFallbackFonts<T>(this T gumService, params string[] fonts) where T : GumService
+    {
+        GetGraphicsDevice(gumService);
+        if (CustomSetPropertyOnRenderable.InMemoryFontCreator == null)
+        {
+            gumService.UseKernSmith(backend: null);
+        }
+        if (CustomSetPropertyOnRenderable.InMemoryFontCreator is not KernSmithFontCreator creator)
+        {
+            throw new InvalidOperationException(
+                $"UseFallbackFonts needs a KernSmithFontCreator, but the font creator is a {CustomSetPropertyOnRenderable.InMemoryFontCreator!.GetType().Name}.");
+        }
+
+        creator.SetFallbackFonts(fonts);
+        global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
+        global::Gum.GueDeriving.TextRuntime.RetryMissingCharacters();
+        return gumService;
+    }
+
     private static void Install(KernSmithFontCreator creator)
     {
+        if (CustomSetPropertyOnRenderable.InMemoryFontCreator is KernSmithFontCreator previous)
+        {
+            creator.SetFallbackFonts(previous.FallbackFonts);
+        }
         global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = true;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
     }
 
-    private static Microsoft.Xna.Framework.Graphics.GraphicsDevice GetGraphicsDevice(GumService gumService)
+    private static Microsoft.Xna.Framework.Graphics.GraphicsDevice GetGraphicsDevice(GumService gumService,
+        [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
     {
         if (gumService == null)
         {
@@ -139,6 +183,6 @@ public static class GumServiceKernSmithExtensions
 
         return (gumService.IsInitialized ? gumService.Renderer.GraphicsDevice : null)
             ?? throw new InvalidOperationException(
-                "UseKernSmith was called before the GumService was initialized, so it has no graphics device. Call Initialize first.");
+                $"{caller} was called before the GumService was initialized, so it has no graphics device. Call Initialize first.");
     }
 }

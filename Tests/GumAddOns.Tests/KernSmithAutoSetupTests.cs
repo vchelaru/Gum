@@ -93,6 +93,35 @@ public class KernSmithAutoSetupTests
     }
 
     [Fact]
+    public void LastUninitialize_EndsTheFallbackFonts_OfACreatorTheGameInstalled()
+    {
+        using AddOnDeviceHost host = new AddOnDeviceHost();
+        GumService service = new GumService();
+        Reset(growth: false);
+        try
+        {
+            KernSmithFontCreator.RegisterFont("Ended Fallback", File.ReadAllBytes(Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "Integrations", "KernSmith", "KernSmith.GumCommon", "Fonts", "LiberationSans-Regular.ttf"))));
+            service.Initialize(host.GraphicsDevice);
+            service.UseKernSmith(new KernSmith.IncrementalAtlas(512, 512));
+            service.UseFallbackFonts("Ended Fallback");
+
+            service.Uninitialize();
+            KernSmithFontCreator.ClearRegisteredFonts();
+            service.Initialize(host.GraphicsDevice);
+            service.UseKernSmith(new KernSmith.IncrementalAtlas(512, 512));
+
+            CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithFontCreator>().FallbackFonts.ShouldBeEmpty();
+        }
+        finally
+        {
+            KernSmithFontCreator.ClearRegisteredFonts();
+            Cleanup(service);
+        }
+    }
+
+    [Fact]
     public void UseKernSmith_WithAnAtlas_AfterTheAutomaticSetup_ReplacesIt_AndFontsPackIntoThatAtlas()
     {
         using AddOnDeviceHost host = new AddOnDeviceHost();

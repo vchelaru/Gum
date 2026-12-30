@@ -36,6 +36,12 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     private readonly Dictionary<float, FontPages> _pagesByZoom;
     private readonly ConditionalWeakTable<BitmapFont, FontEntry> _entriesByFont;
 
+    // Family names or font files, in the order they are tried.
+    private string[] _fallbackFonts;
+
+    // The code points each fallback has, by name and style, so asking whether one has a letter reads its file once.
+    private readonly Dictionary<(string Font, bool IsBold, bool IsItalic), FontCodepoints> _fallbackCodepoints;
+
     // An atlas with its textures and the fonts packed into it: the one for fonts the game keeps, or one zoom level's.
     private sealed class FontPages
     {
@@ -44,6 +50,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
             Atlas = atlas;
             Textures = new List<Texture2D>();
             Entries = new Dictionary<string, FontEntry>();
+            EmbeddedEntries = new List<FontEntry>();
         }
 
         public IncrementalAtlas Atlas { get; }
@@ -53,32 +60,48 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         // By GetFontKey. An entry outlives its fonts, so making a font again reuses the glyphs already packed.
         public Dictionary<string, FontEntry> Entries { get; }
 
+        // One per embedded font that was asked for a letter it lacks.
+        public List<FontEntry> EmbeddedEntries { get; }
+
         // Fonts not disposed yet. Only counted for a zoom level.
         public int FontCount { get; set; }
     }
 
     // One KernSmith session per distinct font. Every BitmapFont built for that font is a view over the
-    // session's glyphs; all of them draw from the same pages.
+    // session's glyphs; all of them draw from the same pages. An entry for a font embedded in Gum has no session: the
+    // font keeps its own glyphs and page, and borrows every other letter.
     private sealed class FontEntry
     {
-        public FontEntry(FontPages pages, BmFontIncrementalSession session, bool hasShadow, FontCodepoints codepoints)
+        private readonly BmFontIncrementalSession? _session;
+
+        public FontEntry(FontPages pages, BmFontIncrementalSession? session, BmfcSave bmfcSave)
         {
             Pages = pages;
-            Session = session;
-            HasShadow = hasShadow;
-            Codepoints = codepoints;
+            _session = session;
+            Description = CopyWithFont(bmfcSave, bmfcSave.FontName, bmfcSave.FontFile);
+            Codepoints = new FontCodepoints(bmfcSave);
             Fonts = new List<WeakReference<BitmapFont>>();
+            Borrowed = new Dictionary<int, FontEntry>();
         }
 
         public FontPages Pages { get; }
 
-        public BmFontIncrementalSession Session { get; }
+        public bool IsEmbedded => _session == null;
+
+        public BmFontIncrementalSession Session => _session ?? throw new InvalidOperationException("An embedded font has no session.");
+
+        // How many pages the font had before the atlas's, which are its own.
+        public int OwnPageCount { get; init; }
 
         public FontCodepoints Codepoints { get; }
 
-        public bool HasShadow { get; }
+        // What the font was created from, without the ranges.
+        public BmfcSave Description { get; }
 
         public List<WeakReference<BitmapFont>> Fonts { get; }
+
+        // The code points this font lacks, each with the entry of the font that draws it.
+        public Dictionary<int, FontEntry> Borrowed { get; }
     }
 
     /// <summary>
@@ -125,6 +148,8 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         _sharedPages = new FontPages(atlas);
         _pagesByZoom = new Dictionary<float, FontPages>();
         _entriesByFont = new ConditionalWeakTable<BitmapFont, FontEntry>();
+        _fallbackFonts = Array.Empty<string>();
+        _fallbackCodepoints = new Dictionary<(string Font, bool IsBold, bool IsItalic), FontCodepoints>();
     }
 
     /// <summary>The atlas the fonts this creator builds pack into, except those made for a zoom level.</summary>
@@ -143,6 +168,32 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     /// Defaults to false (straight alpha). Fonts already created keep the mode they were created with.
     /// </summary>
     public bool PremultiplyAlpha { get; set; }
+
+    /// <summary>
+    /// The fonts that draw the letters a font of this creator does not have. For
+    /// <c>GumServiceKernSmithExtensions.UseFallbackFonts</c>, which games call.
+    /// </summary>
+    internal IReadOnlyList<string> FallbackFonts => _fallbackFonts;
+
+    /// <summary>Replaces <see cref="FallbackFonts"/>. When a font cannot be found this throws and the old list stays.</summary>
+    internal void SetFallbackFonts(IEnumerable<string> fonts)
+    {
+        string[] newFonts = fonts.ToArray();
+        Dictionary<string, FontCodepoints> regularFaces = new Dictionary<string, FontCodepoints>();
+        foreach (string font in newFonts)
+        {
+            FontCodepoints codepoints = new FontCodepoints(CreateFallbackSave(font, new BmfcSave()));
+            codepoints.Contains(' '); // Reads the font, which throws when there is none.
+            regularFaces[font] = codepoints;
+        }
+
+        _fallbackFonts = newFonts;
+        _fallbackCodepoints.Clear();
+        foreach (KeyValuePair<string, FontCodepoints> face in regularFaces)
+        {
+            _fallbackCodepoints.Add((face.Key, IsBold: false, IsItalic: false), face.Value);
+        }
+    }
 
     /// <summary>
     /// Registers raw font data (TTF/OTF/WOFF) under a family name so that
@@ -248,21 +299,21 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
     {
         FontPages fontPages = GetPages(bmfcSave.OversampleZoom);
-        string key = GetFontKey(bmfcSave);
-        if (!fontPages.Entries.TryGetValue(key, out FontEntry? entry))
-        {
-            entry = new FontEntry(fontPages, GumFontGenerator.BeginIncremental(bmfcSave, fontPages.Atlas, _backend),
-                bmfcSave.HasDropshadow, new FontCodepoints(bmfcSave));
-            fontPages.Entries.Add(key, entry);
-        }
+        FontEntry entry = GetOrCreateEntry(fontPages, bmfcSave);
 
-        Apply(entry, entry.Session.AddGlyphs(BmfcSave.ParseCharRanges(bmfcSave.Ranges)));
+        GlyphAdditionResult result = entry.Session.AddGlyphs(BmfcSave.ParseCharRanges(bmfcSave.Ranges));
+        Apply(entry, result);
+        AddFallbackGlyphs(entry, result.FailedCodepoints);
 
         Texture2D[] pages = fontPages.Textures.ToArray();
         BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false, isOutlineBlack: true);
-        if (entry.HasShadow)
+        if (entry.Description.HasDropshadow)
         {
             font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false, isOutlineBlack: false);
+        }
+        foreach (IGrouping<FontEntry, int> borrowed in entry.Borrowed.GroupBy(pair => pair.Value, pair => pair.Key))
+        {
+            CopyGlyphs(borrowed.Key, entry, font, borrowed.ToHashSet());
         }
         entry.Fonts.Add(new WeakReference<BitmapFont>(font));
         _entriesByFont.Add(font, entry);
@@ -274,6 +325,124 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
             font.Disposed = () => ReleaseZoomFont(zoom, fontPages);
         }
         return font;
+    }
+
+    private FontEntry GetOrCreateEntry(FontPages fontPages, BmfcSave bmfcSave)
+    {
+        string key = GetFontKey(bmfcSave);
+        if (!fontPages.Entries.TryGetValue(key, out FontEntry? entry))
+        {
+            entry = new FontEntry(fontPages, GumFontGenerator.BeginIncremental(bmfcSave, fontPages.Atlas, _backend), bmfcSave);
+            fontPages.Entries.Add(key, entry);
+        }
+        return entry;
+    }
+
+    /// <summary>
+    /// Draws <paramref name="codepoints"/>, which <paramref name="entry"/>'s font does not have, from the first
+    /// fallback that has each one, at the same size and with the same effects. An embedded font asks the full font it
+    /// was made from first.
+    /// </summary>
+    /// <returns>The code points no fallback has either.</returns>
+    private IReadOnlyList<int> AddFallbackGlyphs(FontEntry entry, IReadOnlyList<int> codepoints)
+    {
+        if (codepoints.Count == 0 || (_fallbackFonts.Length == 0 && !entry.IsEmbedded))
+        {
+            return codepoints;
+        }
+
+        List<int> missing = codepoints.Where(codepoint => !entry.Borrowed.ContainsKey(codepoint)).ToList();
+        IEnumerable<(BmfcSave Save, FontCodepoints Codepoints)> lenders = _fallbackFonts.Select(fallback =>
+            (CreateFallbackSave(fallback, entry.Description), GetFallbackCodepoints(fallback, entry)));
+        if (entry.IsEmbedded)
+        {
+            lenders = lenders.Prepend((entry.Description, entry.Codepoints));
+        }
+        foreach ((BmfcSave save, FontCodepoints lenderCodepoints) in lenders)
+        {
+            HashSet<int> found = missing.Where(lenderCodepoints.Contains).ToHashSet();
+            if (found.Count == 0)
+            {
+                continue;
+            }
+
+            EnsureLineMetrics(entry);
+            FontEntry source = GetOrCreateEntry(entry.Pages, save);
+            GlyphAdditionResult result = source.Session.AddGlyphs(found);
+            Apply(source, result);
+            found.ExceptWith(result.FailedCodepoints);
+            foreach (int codepoint in found)
+            {
+                entry.Borrowed[codepoint] = source;
+            }
+            foreach (BitmapFont font in LiveFonts(entry))
+            {
+                CopyGlyphs(source, entry, font, found);
+            }
+            missing.RemoveAll(found.Contains);
+        }
+        return missing;
+    }
+
+    // KernSmith takes the line height and baseline from the first glyph added, so a font with none of its own yet
+    // gets its space, or its first character when it has no space.
+    private void EnsureLineMetrics(FontEntry entry)
+    {
+        if (!entry.IsEmbedded && entry.Session.CurrentModel.Common.LineHeight == 0)
+        {
+            int codepoint = Enumerable.Range(' ', 0x10FFFF - ' ').FirstOrDefault(entry.Codepoints.Contains);
+            Apply(entry, entry.Session.AddGlyphs(new[] { codepoint }));
+        }
+    }
+
+    // The glyphs are already on the pages both fonts draw from. Each font measures its glyphs from its own line top,
+    // so they move by the difference between the two baselines.
+    private static void CopyGlyphs(FontEntry source, FontEntry target, BitmapFont font, HashSet<int> codepoints)
+    {
+        BmFontModel model = source.Session.CurrentModel;
+        int yOffset = (target.IsEmbedded ? font.BaselineY : target.Session.CurrentModel.Common.Base) - model.Common.Base;
+        List<KerningEntry> kerning = model.KerningPairs.Where(pair =>
+            (codepoints.Contains(pair.First) || codepoints.Contains(pair.Second))
+            && IsBorrowed(pair.First) && IsBorrowed(pair.Second)).ToList();
+
+        AddCharacters(source.Pages.Textures, font, model.Characters.Where(c => codepoints.Contains(c.Id)), kerning, yOffset, target.OwnPageCount);
+        if (font.ShadowFont != null)
+        {
+            AddCharacters(source.Pages.Textures, font.ShadowFont,
+                source.Session.CurrentVariantModels[ShadowVariantName].Characters.Where(c => codepoints.Contains(c.Id)), kerning, yOffset);
+        }
+
+        bool IsBorrowed(int codepoint) => target.Borrowed.TryGetValue(codepoint, out FontEntry? lender) && lender == source;
+    }
+
+    private static BmfcSave CreateFallbackSave(string fallback, BmfcSave bmfcSave) =>
+        CopyWithFont(bmfcSave, fallback, BmfcSave.ResolveTtfSourcePath(false, null, fallback));
+
+    // Everything in GetFontKey, for another font.
+    private static BmfcSave CopyWithFont(BmfcSave bmfcSave, string fontName, string? fontFile) => new BmfcSave
+    {
+        FontName = fontName,
+        FontFile = fontFile,
+        FontSize = bmfcSave.FontSize,
+        IsBold = bmfcSave.IsBold,
+        IsItalic = bmfcSave.IsItalic,
+        UseSmoothing = bmfcSave.UseSmoothing,
+        OutlineThickness = bmfcSave.OutlineThickness,
+        SpacingHorizontal = bmfcSave.SpacingHorizontal,
+        SpacingVertical = bmfcSave.SpacingVertical,
+        HasDropshadow = bmfcSave.HasDropshadow,
+        DropshadowBlur = bmfcSave.DropshadowBlur,
+    };
+
+    private FontCodepoints GetFallbackCodepoints(string fallback, FontEntry entry)
+    {
+        (string, bool, bool) key = (fallback, entry.Description.IsBold, entry.Description.IsItalic);
+        if (!_fallbackCodepoints.TryGetValue(key, out FontCodepoints? codepoints))
+        {
+            codepoints = new FontCodepoints(CreateFallbackSave(fallback, entry.Description));
+            _fallbackCodepoints.Add(key, codepoints);
+        }
+        return codepoints;
     }
 
     private FontPages GetPages(float? zoom)
@@ -314,50 +483,78 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         bmfcSave.HasDropshadow, bmfcSave.HasDropshadow ? bmfcSave.DropshadowBlur.ToString(CultureInfo.InvariantCulture) : "",
         PremultiplyAlpha);
 
+    // The entry of a font this creator built or of one embedded in Gum, else null.
+    private FontEntry? GetEntry(BitmapFont font)
+    {
+        if (_entriesByFont.TryGetValue(font, out FontEntry? entry) || font.EmbeddedSource == null)
+        {
+            return entry;
+        }
+
+        entry = new FontEntry(_sharedPages, session: null, font.EmbeddedSource) { OwnPageCount = font.Textures.Length };
+        entry.Fonts.Add(new WeakReference<BitmapFont>(font));
+        _entriesByFont.Add(font, entry);
+        _sharedPages.EmbeddedEntries.RemoveAll(other => !LiveFonts(other).Any());
+        _sharedPages.EmbeddedEntries.Add(entry);
+        RepointFont(entry, font, _sharedPages.Textures, resized: false);
+        return entry;
+    }
+
     /// <summary>
     /// Adds <paramref name="characters"/> to <paramref name="font"/>, a font this creator built with
-    /// <see cref="TryCreateFont"/>, writing the new glyphs into the font's atlas. When that grows the
-    /// atlas or adds a page, every font packed into it is moved to the new pages.
+    /// <see cref="TryCreateFont"/> or one embedded in Gum (the default font at size 18), writing the new glyphs into the font's atlas. When that grows the
+    /// atlas or adds a page, every font packed into it is moved to the new pages. A character the font file lacks
+    /// is added from the first fallback font that has it (<c>GumUI.UseFallbackFonts</c>).
     /// </summary>
     /// <param name="font">The font to grow, as returned by an earlier <see cref="TryCreateFont"/> call.</param>
     /// <param name="bmfcSave">The descriptor <paramref name="font"/> was created from.</param>
     /// <param name="characters">The characters to add. Already-present characters are a no-op; codepoints the font cannot render are reported in the result, not thrown.</param>
-    /// <returns>The addition result, or null when <paramref name="font"/> was not created by this creator.</returns>
-    public GlyphAdditionResult? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+    /// <returns>
+    /// The addition result, or null when <paramref name="font"/> was not created by this creator, embedded fonts
+    /// included. It is about the font's own file, so a character added from a fallback font is still in its FailedCodepoints;
+    /// <see cref="BitmapFont.HasCharacter"/> tells whether <paramref name="font"/> can draw it.
+    /// </returns>
+    public GlyphAdditionResult? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters) =>
+        GetEntry(font) is FontEntry entry ? AddGlyphs(entry, characters, out _) : null;
+
+    /// <summary>
+    /// <see cref="IGrowableFontCreator"/> adapter over <see cref="TryAddGlyphs(BitmapFont, BmfcSave, string)"/>
+    /// (issue #4542): returns the code points neither the font nor a fallback can render, so TextRuntime's
+    /// automatic growth can call it without depending on KernSmith's types.
+    /// </summary>
+    IReadOnlyList<int>? IGrowableFontCreator.TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
     {
-        if (!_entriesByFont.TryGetValue(font, out FontEntry? entry))
+        if (GetEntry(font) is not FontEntry entry)
         {
             return null;
         }
+        AddGlyphs(entry, characters, out IReadOnlyList<int> failed);
+        return failed;
+    }
 
+    private GlyphAdditionResult? AddGlyphs(FontEntry entry, string characters, out IReadOnlyList<int> failed)
+    {
+        if (entry.IsEmbedded)
+        {
+            failed = AddFallbackGlyphs(entry, TextCodepoints.Enumerate(characters).Distinct().ToList());
+            return null;
+        }
         GlyphAdditionResult result = entry.Session.AddGlyphs(characters);
         Apply(entry, result);
+        failed = AddFallbackGlyphs(entry, result.FailedCodepoints);
         return result;
     }
 
     /// <summary>
-    /// <see cref="IGrowableFontCreator"/> adapter over <see cref="TryAddGlyphs(BitmapFont, BmfcSave, string)"/>
-    /// (issue #4542): returns the code points the font cannot render, so TextRuntime's automatic growth
-    /// can call it without depending on KernSmith's types.
+    /// Whether the font file behind <paramref name="font"/>, or a fallback font (<c>GumUI.UseFallbackFonts</c>), has a
+    /// glyph for <paramref name="codepoint"/>, whether or not it is in the atlas yet. Reads each file's character map
+    /// once per font.
     /// </summary>
-    IReadOnlyList<int>? IGrowableFontCreator.TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
-    {
-        GlyphAdditionResult? result = TryAddGlyphs(font, bmfcSave, characters);
-        if (result == null)
-        {
-            return null;
-        }
-
-        return result.FailedCodepoints.ToArray();
-    }
-
-    /// <summary>
-    /// Whether the font file behind <paramref name="font"/> has a glyph for <paramref name="codepoint"/>,
-    /// whether or not it is in the atlas yet. Reads the font file's character map once per font.
-    /// </summary>
-    /// <returns>Null when <paramref name="font"/> was not created by this creator.</returns>
+    /// <returns>Null when <paramref name="font"/> was not created by this creator and is not embedded in Gum.</returns>
     public bool? ContainsGlyph(BitmapFont font, int codepoint) =>
-        _entriesByFont.TryGetValue(font, out FontEntry? entry) ? entry.Codepoints.Contains(codepoint) : null;
+        GetEntry(font) is FontEntry entry
+            ? entry.Codepoints.Contains(codepoint) || _fallbackFonts.Any(fallback => GetFallbackCodepoints(fallback, entry).Contains(codepoint))
+            : null;
 
     private void Apply(FontEntry entry, GlyphAdditionResult result)
     {
@@ -381,20 +578,21 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
 
         foreach (BitmapFont font in LiveFonts(entry))
         {
-            AddCharacters(pages, font, result.Added, result.NewKerning);
+            AddCharacters(pages, font, result.Added.Select(glyph => glyph.Char), result.NewKerning);
             if (font.ShadowFont != null && shadowGlyphs != null)
             {
-                AddCharacters(pages, font.ShadowFont, shadowGlyphs, result.NewKerning);
+                AddCharacters(pages, font.ShadowFont, shadowGlyphs.Select(glyph => glyph.Char), result.NewKerning);
             }
         }
     }
 
-    private static void AddCharacters(List<Texture2D> pages, BitmapFont font, IReadOnlyList<AddedGlyph> glyphs, IReadOnlyList<KerningEntry> kerning)
+    private static void AddCharacters(List<Texture2D> pages, BitmapFont font, IEnumerable<CharEntry> characters,
+        IReadOnlyList<KerningEntry> kerning, int yOffset = 0, int firstPage = 0)
     {
-        foreach (AddedGlyph glyph in glyphs)
+        foreach (CharEntry character in characters)
         {
-            Texture2D page = pages[glyph.PageIndex];
-            font.AddOrUpdateCharacter(ToFontFileCharLine(glyph.Char), page.Width, page.Height);
+            Texture2D page = pages[character.Page];
+            font.AddOrUpdateCharacter(ToFontFileCharLine(character, yOffset, firstPage), page.Width, page.Height);
         }
         foreach (KerningEntry pair in kerning)
         {
@@ -450,27 +648,26 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
                 ? _callerTexture : CreatePage(textures.Count, width, height));
         }
 
-        Texture2D[] pages = textures.ToArray();
-        foreach (FontEntry entry in fontPages.Entries.Values)
+        foreach (FontEntry entry in fontPages.Entries.Values.Concat(fontPages.EmbeddedEntries))
         {
             foreach (BitmapFont font in LiveFonts(entry))
             {
-                RepointFont(font, pages, resized);
+                RepointFont(entry, font, textures, resized);
                 if (font.ShadowFont != null)
                 {
-                    RepointFont(font.ShadowFont, pages, resized);
+                    RepointFont(entry, font.ShadowFont, textures, resized);
                 }
             }
         }
     }
 
-    private static void RepointFont(BitmapFont font, Texture2D[] pages, bool resized)
+    private static void RepointFont(FontEntry entry, BitmapFont font, List<Texture2D> pages, bool resized)
     {
         if (resized)
         {
-            font.RescaleTextureCoordinates(pages[0].Width, pages[0].Height);
+            font.RescaleTextureCoordinates(pages[0].Width, pages[0].Height, entry.OwnPageCount);
         }
-        font.ReplaceTexturePages(pages);
+        font.ReplaceTexturePages(font.Textures.Take(entry.OwnPageCount).Concat(pages).ToArray());
     }
 
     // Every texel is written, because a new GPU texture's contents are undefined and the atlas leaves
@@ -505,7 +702,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         }
     }
 
-    private static FontFileCharLine ToFontFileCharLine(CharEntry charEntry) => new FontFileCharLine
+    private static FontFileCharLine ToFontFileCharLine(CharEntry charEntry, int yOffset, int firstPage) => new FontFileCharLine
     {
         Id = charEntry.Id,
         X = charEntry.X,
@@ -513,8 +710,8 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         Width = charEntry.Width,
         Height = charEntry.Height,
         XOffset = charEntry.XOffset,
-        YOffset = charEntry.YOffset,
+        YOffset = charEntry.YOffset + yOffset,
         XAdvance = charEntry.XAdvance,
-        Page = charEntry.Page,
+        Page = charEntry.Page + firstPage,
     };
 }

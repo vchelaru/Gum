@@ -184,6 +184,7 @@ public static class GumFontGenerator
     {
         _registeredFonts.Clear();
         BmFont.ClearRegisteredFonts();
+        BundledArialFont.Reset(); // So the bundled font can be registered again.
     }
 
     private static string RegistryKey(string familyName, string? style) =>

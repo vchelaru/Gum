@@ -165,6 +165,12 @@ public class BitmapFont : IDisposable
     /// </summary>
     public bool IsDisposed { get; private set; }
 
+    /// <summary>
+    /// The font a font embedded in Gum was made from, so a font creator can add the letters it lacks. Null for any
+    /// other font.
+    /// </summary>
+    internal BmfcSave? EmbeddedSource { get; set; }
+
     /// <summary>Called once by <see cref="Dispose"/>, for a creator that frees textures several fonts share.</summary>
     internal Action? Disposed { get; set; }
     #endregion
@@ -938,11 +944,15 @@ public class BitmapFont : IDisposable
     /// their UVs were computed against the old, smaller denominator and are wrong until rescaled here.
     /// Pair with <see cref="ReplaceTexturePages"/> using the same new dimensions.
     /// </summary>
-    public void RescaleTextureCoordinates(int newTextureWidth, int newTextureHeight)
+    public void RescaleTextureCoordinates(int newTextureWidth, int newTextureHeight) =>
+        RescaleTextureCoordinates(newTextureWidth, newTextureHeight, firstPage: 0);
+
+    /// <summary>Leaves out characters on the pages before <paramref name="firstPage"/>, whose size did not change.</summary>
+    internal void RescaleTextureCoordinates(int newTextureWidth, int newTextureHeight, int firstPage)
     {
         foreach (BitmapCharacterInfo info in mCharacterInfo)
         {
-            if (info == null)
+            if (info == null || info.PageNumber < firstPage)
             {
                 continue;
             }
