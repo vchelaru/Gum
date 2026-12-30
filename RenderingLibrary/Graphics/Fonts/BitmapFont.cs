@@ -250,7 +250,8 @@ public class BitmapFont : IDisposable
         for (int i = 0; i < mTextures.Length; i++)
         {
             Texture2D? texture = mTextures[i];
-            if (texture == null || texture.IsDisposed || texture.Format != SurfaceFormat.Color)
+            // A texture without a device, as headless tests make, has no pixels to read.
+            if (texture == null || texture.GraphicsDevice == null || texture.IsDisposed || texture.Format != SurfaceFormat.Color)
             {
                 return false;
             }

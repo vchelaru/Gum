@@ -41,6 +41,12 @@ Landmine: on MonoGame `IText.FontScale` includes the oversampling shrink. Layout
 
 Everything else about oversampled text is the normal font's: line tops, baseline, shadow offset, outline and run sizes. `Text.ResolveRunFont` maps a normal font to the one drawn, and `BmfcSave.AtSize` scales what is baked into it (the canvas uses it too). Go through those two instead of applying `OversampleCompensationScale` to an effect. This holds at every `FontScale`; a condition on it makes text jump while `FontScale` animates.
 
+## Outlines lie behind all letters
+
+A font with a black outline draws each text twice in one premultiplied blend: every outline in black, then every letter with a vertex alpha of 0, which adds it. Start at `OutlinedLetterQueue` in `BitmapFont.cs` (MonoGame) and `DrawOutlineAndLetters` in raylib's `Text.cs`. `ParsedFontFile.IsOutlineMask` decides which atlases can be split this way; one recolored by hand cannot, and draws each glyph once.
+
+Landmine: a new font creator that bakes an outline has to call `BitmapFont.SetOutlineIsBlack` or `RaylibFontOutlineRegistry.SetIsOutlineMask`. MonoGame otherwise reads the texture back once, and raylib draws outlines over the neighboring letters.
+
 ## `.fnt` encodings
 
 BMFont defines three encodings for the same data, and `ParsedFontFile` picks a branch off the first character. Gum's tool and KernSmith both emit **text**, so that is the only branch normal users reach. XML requires hand-authoring a file from BMFont's XML export and is read with `System.Xml.Linq`, which works under Native AOT; binary throws outright. Treat gaps confined to the XML or binary branch as near-zero user impact.
