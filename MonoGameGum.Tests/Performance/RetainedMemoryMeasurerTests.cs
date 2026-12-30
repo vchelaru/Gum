@@ -55,4 +55,55 @@ public class RetainedMemoryMeasurerTests
             sample.BytesPerInstance.ShouldBeInRange(expectedBytes - 2, expectedBytes + 2, result.ToString());
         }
     }
+
+    [Fact]
+    public void Measure_ShouldReadTheInstancesOnly_WhenOtherMemoryIsFreedDuringEveryBatch()
+    {
+        const int count = 2000;
+        const int blocksHeldElsewhere = 100;
+        List<byte[]> heldElsewhere = new();
+        int calls = 0;
+
+        RetainedMemoryResult result = RetainedMemoryMeasurer.Measure(() =>
+        {
+            calls++;
+            // Allocated inside the factory for the same reason as above. Every block has its own size, so no two
+            // batches see the same amount freed.
+            if (calls == 1)
+            {
+                for (int i = 0; i < blocksHeldElsewhere; i++)
+                {
+                    heldElsewhere.Add(new byte[20_000 + i * 600]);
+                }
+            }
+            else if (calls % count == count / 2)
+            {
+                heldElsewhere.RemoveAt(0);
+            }
+            return new byte[1000];
+        }, count);
+
+        result.BytesPerInstance.ShouldBeInRange(1022, 1026, result.ToString());
+    }
+
+    [Fact]
+    public void Measure_ShouldReadTheInstancesOnly_WhenOtherMemoryIsAllocatedDuringSomeBatches()
+    {
+        const int count = 2000;
+        List<byte[]> heldElsewhere = new();
+        int calls = 0;
+
+        RetainedMemoryResult result = RetainedMemoryMeasurer.Measure(() =>
+        {
+            calls++;
+            // Lands in the first three batches, a different amount in each.
+            if (calls == count / 2 || calls == count + count / 2 || calls == 2 * count + count / 2)
+            {
+                heldElsewhere.Add(new byte[20_000 + calls * 5]);
+            }
+            return new byte[1000];
+        }, count);
+
+        result.BytesPerInstance.ShouldBeInRange(1022, 1026, result.ToString());
+    }
 }
