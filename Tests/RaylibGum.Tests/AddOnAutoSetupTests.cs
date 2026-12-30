@@ -37,6 +37,41 @@ public class AddOnAutoSetupTests
     }
 
     [Fact]
+    public void LastUninitialize_ClearsTheFallbackFonts_AndLeavesGrowthAlone()
+    {
+        Run(() =>
+        {
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            KernSmithRaylibFontCreator own = new KernSmithRaylibFontCreator();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = own;
+            Gum.GumService.Default.UseFallbackFonts("Liberation Sans").UseFallbackFonts("Liberation Sans");
+            own.FallbackFonts.ShouldNotBeEmpty();
+
+            Gum.GumService.Default.Uninitialize();
+
+            own.FallbackFonts.ShouldBeEmpty();
+            Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth.ShouldBeTrue();
+        });
+    }
+
+    [Fact]
+    public void LastUninitialize_StopsRetryingTheTextsOfThatRun()
+    {
+        Run(() =>
+        {
+            Gum.GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
+            Gum.GumService.Default.UseFallbackFonts("Liberation Sans");
+            Gum.GueDeriving.TextRuntime text = new() { Font = "Liberation Sans", FontSize = 24, Text = "A\U00012000" };
+            Gum.GueDeriving.TextRuntime.IsWaitingForRetry(text).ShouldBeTrue();
+
+            Gum.GumService.Default.Uninitialize();
+
+            Gum.GueDeriving.TextRuntime.IsWaitingForRetry(text).ShouldBeFalse();
+        });
+    }
+
+    [Fact]
     public void UseKernSmith_NullableBackendHoldingNull_KeepsTheAutomaticCreator()
     {
         Run(() =>
@@ -87,6 +122,8 @@ public class AddOnAutoSetupTests
 
     private static void Run(Action test)
     {
+        bool savedGrowth = Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth;
+        Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = false;
         Gum.GumService.Default.Uninitialize();
         CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
         ElementSaveExtensions.CustomEvaluateExpression = null;
@@ -103,6 +140,7 @@ public class AddOnAutoSetupTests
             GumServiceExpressionsExtensions.UnregisterForTests();
             CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
             ElementSaveExtensions.CustomEvaluateExpression = null;
+            Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = savedGrowth;
             TestAssemblyInitialize.ApplyDefaultTestState();
         }
     }

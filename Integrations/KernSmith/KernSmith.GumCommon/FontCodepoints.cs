@@ -6,7 +6,7 @@ namespace KernSmith.Gum;
 /// <summary>
 /// The code points the font file behind a <see cref="BmfcSave"/> has glyphs for, read from the file
 /// on the first <see cref="Contains"/> call without rasterizing anything. The font creators keep one
-/// per font to answer <see cref="IGlyphQueryFontCreator{TFont}.ContainsGlyph"/>.
+/// per font to answer <c>ContainsGlyph</c>.
 /// </summary>
 public sealed class FontCodepoints
 {

@@ -104,6 +104,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\BackgroundTestProcess.cs" Link="Shared\BackgroundTestProcess.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
+    <Compile Include="..\Shared\TestFontFile.cs" Link="Shared\TestFontFile.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
     <Compile Include="..\Shared\ObjectFinderState.cs" Link="Shared\ObjectFinderState.cs" />
     <Compile Include="..\Shared\ObjectFinderStateAssert.cs" Link="Shared\ObjectFinderStateAssert.cs" />

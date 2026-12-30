@@ -996,6 +996,10 @@ public partial class GumService : IGumService
 
         if (isLastService)
         {
+            // Here and not in KernSmith's teardown, because it is needed with any font creator, and after the roots are
+            // cleared, because a layout can add a text again.
+            TextRuntime.ForgetTextsMissingCharacters();
+
             GraphicalUiElement.SetPropertyOnRenderable = null!;
             GraphicalUiElement.UpdateFontFromProperties = null;
             GraphicalUiElement.SaveFormsRuntimePropertiesAction = null;

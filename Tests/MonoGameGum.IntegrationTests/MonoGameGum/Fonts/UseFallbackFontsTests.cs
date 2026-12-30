@@ -1,5 +1,6 @@
 using Gum;
 using Gum.GueDeriving;
+using Gum.Tests.Shared;
 using Gum.Wireframe;
 using KernSmith;
 using KernSmith.Gum;
@@ -9,7 +10,6 @@ using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -142,8 +142,8 @@ public class UseFallbackFontsTests : BaseTestClass
     [Fact]
     public void Letter_ComesFromTheFirstFontThatHasIt()
     {
-        KernSmithFontCreator.RegisterFont("Test Only A", WithCharacters(Liberation, "A"));
-        KernSmithFontCreator.RegisterFont("Test Only Zhe", WithCharacters(Liberation, "Ж"));
+        KernSmithFontCreator.RegisterFont("Test Only A", TestFontFile.WithCharacters(Liberation, "A"));
+        KernSmithFontCreator.RegisterFont("Test Only Zhe", TestFontFile.WithCharacters(Liberation, "Ж"));
 
         Service.UseFallbackFonts("Test Only A", "Test Only Zhe", Fallback);
 
@@ -329,7 +329,7 @@ public class UseFallbackFontsTests : BaseTestClass
     [Fact]
     public void Ellipsis_WithAPeriodOnlyAFallbackHas_DrawsIt()
     {
-        KernSmithFontCreator.RegisterFont("Test No Period", WithCharacters(Liberation, " ?ABCDEFGH"));
+        KernSmithFontCreator.RegisterFont("Test No Period", TestFontFile.WithCharacters(Liberation, " ?ABCDEFGH"));
         TextRuntime text = new TextRuntime { Font = "Test No Period", FontSize = 24 };
         text.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
         text.Width = 90;
@@ -499,7 +499,7 @@ public class UseFallbackFontsTests : BaseTestClass
     [Fact]
     public void DefaultText_LetterOfAFontWithAnotherBaseline_SitsOnItsBaseline()
     {
-        KernSmithFontCreator.RegisterFont("Test Japanese", WithCharacters(File.ReadAllBytes(Orbitron), "最"));
+        KernSmithFontCreator.RegisterFont("Test Japanese", TestFontFile.WithCharacters(File.ReadAllBytes(Orbitron), "最"));
         Service.UseFallbackFonts("Test Japanese");
         BitmapFont own = Create("Test Japanese", 18, "26368");
 
@@ -630,6 +630,32 @@ public class UseFallbackFontsTests : BaseTestClass
         _ = new TextRuntime { Text = "最" };
         GlyphPixels(font, '最').ShouldBe(GlyphPixels(old, '最'));
         font.Textures.ShouldAllBe(texture => !texture!.IsDisposed);
+    }
+
+    [Fact]
+    public void TextOfAnEarlierRun_IsNotRetriedInTheNext()
+    {
+        TextRuntime old = CreateText("A" + InNeitherFont);
+        Service.Uninitialize();
+        Service.Initialize(_game.Game, Gum.Forms.DefaultVisualsVersion.V3);
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(_game.GraphicsDevice);
+        _errors.Clear();
+
+        Service.UseFallbackFonts(Fallback);
+
+        _errors.ShouldBeEmpty();
+        TextRuntime.IsWaitingForRetry(old).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TextOfAnEarlierTest_IsNotRetriedInTheNext()
+    {
+        TextRuntime old = CreateText("A" + InNeitherFont);
+        TextRuntime.IsWaitingForRetry(old).ShouldBeTrue();
+
+        _ = new BaseTestClass();
+
+        TextRuntime.IsWaitingForRetry(old).ShouldBeFalse();
     }
 
     // ---- How the letter is drawn ----
@@ -809,7 +835,7 @@ public class UseFallbackFontsTests : BaseTestClass
 
     private void UseJapaneseFallback()
     {
-        KernSmithFontCreator.RegisterFont("Test Japanese", WithCharacters(Liberation, "最"));
+        KernSmithFontCreator.RegisterFont("Test Japanese", TestFontFile.WithCharacters(Liberation, "最"));
         Service.UseFallbackFonts("Test Japanese");
     }
 
@@ -901,47 +927,6 @@ public class UseFallbackFontsTests : BaseTestClass
         XnaColor[] pixels = new XnaColor[width * height];
         target.GetData(pixels);
         return pixels;
-    }
-
-    /// <summary>
-    /// A copy of <paramref name="font"/> that has only <paramref name="characters"/>, each with the shape of some other
-    /// letter: its cmap table is replaced by a format 12 one that maps them to glyphs 36 and up.
-    /// </summary>
-    private static byte[] WithCharacters(byte[] font, string characters)
-    {
-        char[] sorted = characters.Order().ToArray();
-        byte[] cmap = new byte[12 + 16 + sorted.Length * 12];
-        Write16(cmap, 2, 1); // One subtable: platform 3, encoding 10, at offset 12.
-        Write16(cmap, 4, 3);
-        Write16(cmap, 6, 10);
-        Write32(cmap, 8, 12);
-        Write16(cmap, 12, 12);
-        Write32(cmap, 16, (uint)(16 + sorted.Length * 12));
-        Write32(cmap, 24, (uint)sorted.Length);
-        for (int i = 0; i < sorted.Length; i++)
-        {
-            Write32(cmap, 28 + i * 12, sorted[i]);
-            Write32(cmap, 32 + i * 12, sorted[i]);
-            Write32(cmap, 36 + i * 12, (uint)(36 + i));
-        }
-
-        int start = (font.Length + 3) / 4 * 4;
-        byte[] result = new byte[start + cmap.Length];
-        font.CopyTo(result, 0);
-        cmap.CopyTo(result, start);
-        int tableCount = BinaryPrimitives.ReadUInt16BigEndian(result.AsSpan(4));
-        for (int entry = 12; entry < 12 + tableCount * 16; entry += 16)
-        {
-            if (result.AsSpan(entry, 4).SequenceEqual("cmap"u8))
-            {
-                Write32(result, entry + 8, (uint)start);
-                Write32(result, entry + 12, (uint)cmap.Length);
-            }
-        }
-        return result;
-
-        static void Write16(byte[] data, int offset, ushort value) => BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
-        static void Write32(byte[] data, int offset, uint value) => BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
     }
 
     private sealed class OtherCreator : IInMemoryFontCreator

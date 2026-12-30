@@ -606,7 +606,7 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     internal void RestoreNormalFont(Font oversampledFont)
     {
-        if (_measurementFont is not Font normalFont || _font.Texture.Id != oversampledFont.Texture.Id)
+        if (_measurementFont is not Font normalFont || !RaylibFontOwnerRegistry.AreSameFont(_font, oversampledFont))
         {
             return;
         }

@@ -1,5 +1,6 @@
 ﻿using Gum.Forms;
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Renderables;
 using Gum.Wireframe;
 using Raylib_cs;
@@ -55,6 +56,9 @@ public class BaseTestClass : IDisposable
         ResetCanvasAndRoots();
 
         GumService.Default.InitializeForTesting();
+
+        // UseFallbackFonts would check and report the texts of earlier tests that are not collected yet.
+        TextRuntime.ForgetTextsMissingCharacters();
     }
 
     /// <summary>

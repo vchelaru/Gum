@@ -40,8 +40,7 @@ public interface IGrowableRaylibFontCreator
     /// Plane is its whole surrogate pair. Already-present characters are a silent no-op.</param>
     /// <returns>
     /// <c>null</c> when <paramref name="font"/> was not created by this creator, or growth is not
-    /// supported for it (e.g. it was generated from a system font with no backing file). Otherwise, a
-    /// possibly-empty list of the code points of the requested characters this font cannot render at
+    /// supported for it. Otherwise, a possibly-empty list of the code points of the requested characters this font cannot render at
     /// all -- e.g. no glyph for them exists in the source font file.
     /// </returns>
     IReadOnlyList<int>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters);

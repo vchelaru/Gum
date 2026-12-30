@@ -16,6 +16,16 @@ internal sealed class MissingGraphicsContextException : InvalidOperationExceptio
 }
 
 /// <summary>
+/// Thrown when a font needs a larger texture than the GPU allows. The same font at a smaller size can still be made.
+/// </summary>
+internal sealed class FontTooLargeException : InvalidOperationException
+{
+    public FontTooLargeException(string message, Exception? innerException) : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>
 /// Stops a texture or font from being created on a thread without a current OpenGL context, where raylib only
 /// logs a warning and returns an empty texture. raylib cannot report the current context, so the operating
 /// system is asked. Called where a texture or font is created, never while drawing an existing one.
@@ -88,6 +98,32 @@ internal static unsafe class GraphicsContextGuard
 
         return (_getCurrentContext != null && _getCurrentContext() != IntPtr.Zero)
             || (_getCurrentEglContext != null && _getCurrentEglContext() != IntPtr.Zero);
+    }
+
+    private static int? _maxTextureSize;
+
+    /// <summary>
+    /// The largest texture side the GPU allows (GL_MAX_TEXTURE_SIZE), or null when there is no context to ask or raylib
+    /// cannot look up the OpenGL function.
+    /// </summary>
+    internal static int? GetMaxTextureSize()
+    {
+        if (_maxTextureSize == null && Raylib.IsWindowReady() && HasCurrentContext() != false)
+        {
+            delegate* unmanaged<int, int*, void> getInteger;
+            fixed (byte* name = "glGetIntegerv\0"u8)
+            {
+                getInteger = (delegate* unmanaged<int, int*, void>)Rlgl.GetProcAddress((sbyte*)name);
+            }
+            int size = 0;
+            if (getInteger != null)
+            {
+                const int maxTextureSizeName = 0x0D33;
+                getInteger(maxTextureSizeName, &size);
+            }
+            _maxTextureSize = size > 0 ? size : null;
+        }
+        return _maxTextureSize;
     }
 
     private static delegate* unmanaged<IntPtr> Find(string export, params string[] libraries)
