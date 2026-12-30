@@ -1745,6 +1745,12 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     internal static bool IsWaitingForRetry(TextRuntime text) => _textsMissingCharacters.TryGetValue(text, out _);
 
     /// <summary>
+    /// Leaves the texts so far out of <see cref="RetryMissingCharacters"/>. For the last Uninitialize, which frees their
+    /// fonts.
+    /// </summary>
+    internal static void ForgetTextsMissingCharacters() => _textsMissingCharacters.Clear();
+
+    /// <summary>
     /// Makes every text that shows '?' for a character its font lacks look for it again and lay out. For a font creator
     /// that can now draw more characters, such as one given fallback fonts.
     /// </summary>

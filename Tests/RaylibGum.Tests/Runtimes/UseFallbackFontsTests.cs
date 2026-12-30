@@ -370,6 +370,21 @@ public class UseFallbackFontsTests : BaseTestClass
         _errors.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void TextOfAnEarlierTest_IsNotReportedInTheNext()
+    {
+        UseFallbackFontsTests earlier = new UseFallbackFontsTests();
+        // Kept alive here, as one the garbage collector has not collected yet is. No other test uses this size, because
+        // a missing letter is reported once per font and size.
+        TextRuntime old = new TextRuntime { Font = Fallback, FontSize = 37, Text = "A" + InNeitherFont };
+        earlier.Dispose();
+
+        using UseFallbackFontsTests next = new UseFallbackFontsTests();
+        next.DefaultControl_DrawsLettersItsFontLacks_AndKeepsTheOthers("Label");
+
+        GC.KeepAlive(old);
+    }
+
     // ---- How the letter is drawn ----
 
     [Theory]

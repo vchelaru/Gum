@@ -632,6 +632,32 @@ public class UseFallbackFontsTests : BaseTestClass
         font.Textures.ShouldAllBe(texture => !texture!.IsDisposed);
     }
 
+    [Fact]
+    public void TextOfAnEarlierRun_IsNotRetriedInTheNext()
+    {
+        TextRuntime old = CreateText("A" + InNeitherFont);
+        Service.Uninitialize();
+        Service.Initialize(_game.Game, Gum.Forms.DefaultVisualsVersion.V3);
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(_game.GraphicsDevice);
+        _errors.Clear();
+
+        Service.UseFallbackFonts(Fallback);
+
+        _errors.ShouldBeEmpty();
+        TextRuntime.IsWaitingForRetry(old).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TextOfAnEarlierTest_IsNotRetriedInTheNext()
+    {
+        TextRuntime old = CreateText("A" + InNeitherFont);
+        TextRuntime.IsWaitingForRetry(old).ShouldBeTrue();
+
+        _ = new BaseTestClass();
+
+        TextRuntime.IsWaitingForRetry(old).ShouldBeFalse();
+    }
+
     // ---- How the letter is drawn ----
 
     [Theory]

@@ -16,6 +16,12 @@ public class BaseTestClass : IDisposable
     private readonly FileManagerState _fileManagerState = FileManagerState.Capture();
     private readonly GraphicalUiElementState _graphicalUiElementState = GraphicalUiElementState.Capture();
 
+    public BaseTestClass()
+    {
+        // UseFallbackFonts would check and report the texts of earlier tests that are not collected yet.
+        TextRuntime.ForgetTextsMissingCharacters();
+    }
+
     public virtual void Dispose()
     {
         // GumService.Default follows IGumService.Default, the current service. A test that initialized a service
