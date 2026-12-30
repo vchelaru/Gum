@@ -450,9 +450,9 @@ public class UseFallbackFontsTests : BaseTestClass
     [Fact]
     public void FontThatNeedsNoFallback_IsTheSameAsWithoutAList()
     {
-        Font without = Create(Orbitron, 24, "65-122");
+        Font without = Create(Orbitron, 24, "65-90,97-122");
         Service.UseFallbackFonts(Fallback);
-        Font with = Create(Orbitron, 24, "65-122");
+        Font with = Create(Orbitron, 24, "65-90,97-122");
 
         (with.Texture.Width, with.Texture.Height, with.GlyphCount).ShouldBe((without.Texture.Width, without.Texture.Height, without.GlyphCount));
         foreach (char letter in "AZag")
