@@ -27,6 +27,7 @@
   <ItemGroup>
     <Compile Include="..\KernSmith.MonoGameGum\KernSmithFontCreator.cs" Link="KernSmithFontCreator.cs" />
     <Compile Include="..\KernSmith.MonoGameGum\GumServiceKernSmithExtensions.cs" Link="GumServiceKernSmithExtensions.cs" />
+    <Compile Include="..\KernSmith.MonoGameGum\GumServiceKernSmithExtensions.Shared.cs" Link="GumServiceKernSmithExtensions.Shared.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -7,6 +7,7 @@
     <!-- Uploading KernSmith's raw RGBA atlas pages to a raylib Texture2D pins the managed
          byte[] and writes a Raylib_cs.Image's Data pointer (see KernSmithRaylibFontCreator). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);RAYLIB</DefineConstants>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
@@ -30,6 +31,10 @@
   <ItemGroup>
     <ProjectReference Include="..\KernSmith.GumCommon\KernSmith.GumCommon.csproj" />
     <ProjectReference Include="..\..\..\Runtimes\RaylibGum\RaylibGum.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\KernSmith.MonoGameGum\GumServiceKernSmithExtensions.Shared.cs" Link="GumServiceKernSmithExtensions.Shared.cs" />
   </ItemGroup>
 
   <ItemGroup>

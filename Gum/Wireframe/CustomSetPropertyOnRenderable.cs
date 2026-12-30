@@ -2210,6 +2210,10 @@ public partial class CustomSetPropertyOnRenderable
         BbCodeFontStacks.FillInTextOrder(results, allTags);
 
         InlineVariable? lastFontInlineVariable = null;
+#if RAYLIB
+        // What GetOrCreateRunFont made its font from.
+        BmfcSave? runFontSource = null;
+#endif
         // Every BBCode push (open tag) and pop (close tag) below calls
         // GetAndCreateFontIfNecessary. The pop case re-asks for a font that was
         // already resolved on the matching push — caching is intentionally NOT
@@ -2223,6 +2227,9 @@ public partial class CustomSetPropertyOnRenderable
             // creator wired - the raw pixel size as a float (ResolveRunFont then scales the base atlas).
             object? castedValue = null;
             float globalFontScaleInFont = 1;
+#if RAYLIB
+            runFontSource = null;
+#endif
             string convertedName = "BitmapFont"; // shared historical run-marker name (see ResolvedFont note).
             if (fontStacks.Apply(tag.Name, tag.Argument, isOpening, out bool pushed))
             {
@@ -2255,7 +2262,10 @@ public partial class CustomSetPropertyOnRenderable
                     StartIndex = tag.StartStrippedIndex,
                     VariableName = convertedName,
                     Value = castedValue,
-                    GlobalFontScaleInFont = globalFontScaleInFont
+                    GlobalFontScaleInFont = globalFontScaleInFont,
+#if RAYLIB
+                    FontSource = castedValue is ResolvedFont ? runFontSource : null,
+#endif
                 };
 
                 asText.InlineVariables.Add(inlineVariable);
@@ -2456,8 +2466,10 @@ public partial class CustomSetPropertyOnRenderable
 
             try
             {
+                BmfcSave source = BuildCurrentRunBmfcSave(fontName);
                 BmfcSave? scaledFont = globalFontScale == 1 ? null
-                    : BuildCurrentRunBmfcSave(fontName).AtSize(fontStacks.FontSize.Peek() * globalFontScale);
+                    : source.AtSize(fontStacks.FontSize.Peek() * globalFontScale);
+                runFontSource = scaledFont ?? source;
                 string fontCacheName = scaledFont?.FontCacheFileName ?? GetCurrentRunFontCacheFileName(fontName);
                 string fullFileName = ToolsUtilities.FileManager.Standardize(fontCacheName, preserveCase: true, makeAbsolute: true);
 
@@ -2469,7 +2481,7 @@ public partial class CustomSetPropertyOnRenderable
                     return cachedManagedFont.Font;
                 }
 
-                Raylib_cs.Font? createdFont = InMemoryFontCreator!.TryCreateFont(scaledFont ?? BuildCurrentRunBmfcSave(fontName));
+                Raylib_cs.Font? createdFont = InMemoryFontCreator!.TryCreateFont(runFontSource);
                 if (createdFont.HasValue && createdFont.Value.BaseSize != 0)
                 {
                     // Dispose first so a poisoned empty slot (see the base path) can't make AddDisposable

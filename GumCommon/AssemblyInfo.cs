@@ -76,3 +76,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("KernSmith.MonoGameGum")]
 [assembly: InternalsVisibleTo("KernSmith.KniGum")]
 [assembly: InternalsVisibleTo("KernSmith.FnaGum")]
+// KernSmithRaylibFontCreator reads text through TextCodepoints.
+[assembly: InternalsVisibleTo("KernSmith.RaylibGum")]

@@ -44,6 +44,12 @@ public class InlineVariable
     /// </summary>
     internal float GlobalFontScaleInFont = 1;
 
+    /// <summary>
+    /// For a font run on raylib, what <see cref="Value"/> was made from, so the font can grow. Null when it came from
+    /// no font creator.
+    /// </summary>
+    internal Fonts.BmfcSave? FontSource;
+
     internal InlineVariable Clone() => (InlineVariable)MemberwiseClone();
 
     public override string ToString()

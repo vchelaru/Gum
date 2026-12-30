@@ -7,6 +7,7 @@ using RaylibGum.Helpers;
 using RaylibGum.Renderables;
 using RenderingLibrary;
 using RenderingLibrary.Content;
+using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,54 +27,205 @@ namespace KernSmith.Gum;
 public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFontCreator, IGlyphQueryFontCreator<Raylib_cs.Font>
 {
     /// <summary>
-    /// Tracks a font identity this creator has grown at least once (issue #4546). <see cref="Raylib_cs.Font"/>
-    /// is a value type -- unlike KernSmith.MonoGameGum's <c>BitmapFont</c>, which every <c>Text</c>
-    /// sharing it sees mutate through a shared reference -- so growth here never frees or replaces
-    /// resources a font it has already handed out still points at; the alternative would be a real
-    /// use-after-free/stale-GPU-texture-id risk, since nothing else in the game can safely be told "the
-    /// old struct copy you're holding is no longer valid."
+    /// A font this creator made, with what it needs to add glyphs. <see cref="Raylib_cs.Font"/> is a value type, so
+    /// growth never frees or replaces what a font already handed out points at (issue #4546): nothing can tell its
+    /// other copies that they are no longer valid.
     /// </summary>
-    /// <remarks>
-    /// <see cref="GlyphCapacity"/> reserves headroom in <see cref="CanonicalFont"/>'s Recs/Glyphs
-    /// arrays, doubled whenever it's exceeded, so most growth calls write new entries into
-    /// already-allocated space instead of allocating (and orphaning the previous) array every time --
-    /// bounding the number of orphaned generations to O(log(final glyph count)) rather than one per
-    /// growth call. The GPU texture gets the same treatment for free: <see cref="ApplyGrowth"/> only
-    /// replaces it when KernSmith's own atlas actually had to resize
-    /// (<see cref="GlyphAdditionResult.PageGrown"/>); otherwise it patches the new glyph pixels
-    /// directly into the still-live texture via <c>UpdateTextureRec</c>, which is safe for the SAME
-    /// reason writing into reserved array headroom is -- the identity (Texture.Id) never changes, so
-    /// no struct copy anywhere is left pointing at something that got freed or replaced.
-    /// </remarks>
-    private sealed class GrowableFontState
+    private sealed class FontEntry
     {
-        public Raylib_cs.Font CanonicalFont;
-        public int GlyphCapacity;
-        public readonly int LineHeight;
-        public readonly int BaselineY;
-
-        public GrowableFontState(Raylib_cs.Font font, int lineHeight, int baselineY, BmFontModel model)
+        public FontEntry(BmfcSave bmfcSave)
         {
-            CanonicalFont = font;
-            GlyphCapacity = font.GlyphCount;
-            LineHeight = lineHeight;
-            BaselineY = baselineY;
-            Model = model;
+            Description = FallbackFontList.CopyWithFont(bmfcSave, bmfcSave.FontName, bmfcSave.FontFile);
+            Codepoints = new FontCodepoints(bmfcSave);
+            FallbackSessions = new Dictionary<string, BmFontIncrementalSession>();
         }
 
-        public readonly BmFontModel Model;
+        // What the font was created from, without the ranges.
+        public BmfcSave Description { get; }
 
-        // Created lazily on the first TryAddGlyphs call, so fonts that never grow don't pay for one.
-        public BmFontIncrementalSession? Session;
+        public FontCodepoints Codepoints { get; }
+
+        public GrowableFont Main { get; set; } = null!;
+
+        // The drop shadow's glyphs, with a texture of their own (#4061).
+        public GrowableFont? Shadow { get; set; }
+
+        // What Session can resume from, or null for a font whose session has to start over: a family name, a drop
+        // shadow or several pages.
+        public BmFontModel? ResumableModel { get; set; }
+
+        // Created on the first growth, so fonts that never grow don't pay for one.
+        public BmFontIncrementalSession? Session { get; set; }
+
+        // Shared by Session and FallbackSessions. Null for a resumed session, whose atlas no other font can join.
+        public IncrementalAtlas? Atlas { get; set; }
+
+        // By family name or font file.
+        public Dictionary<string, BmFontIncrementalSession> FallbackSessions { get; }
+
+        // isNew: the caller owns the font's glyph arrays and frees them with it.
+        public void MarkHandedOut(bool isNew)
+        {
+            Main.MarkHandedOut(isNew);
+            Shadow?.MarkHandedOut(isNew);
+        }
     }
+
+    /// <summary>
+    /// A raylib font that takes new glyphs. The glyph arrays keep spare room, doubled when it runs out, and the texture
+    /// is only replaced when the atlas resizes, so few old arrays and textures are left behind for older copies of the
+    /// font. New entries in the spare room and new pixels in the live texture are safe for those copies: each has its
+    /// own smaller glyph count.
+    /// </summary>
+    private sealed unsafe class GrowableFont
+    {
+        private int _glyphCapacity;
+        private bool _isTextureHandedOut;
+        private bool _areGlyphsHandedOut;
+
+        public GrowableFont(Raylib_cs.Font font)
+        {
+            Font = font;
+            _glyphCapacity = font.GlyphCount;
+        }
+
+        public Raylib_cs.Font Font { get; private set; }
+
+        // Until this is called nothing else holds the font, so what growth replaces can be freed.
+        public void MarkHandedOut(bool isNew)
+        {
+            if (isNew)
+            {
+                // The font cache frees these arrays with the font, so a later texture must not share them.
+                _glyphCapacity = Font.GlyphCount;
+            }
+            _isTextureHandedOut = true;
+            _areGlyphsHandedOut = true;
+        }
+
+        public IEnumerable<int> GetCodepoints()
+        {
+            int[] codepoints = new int[Font.GlyphCount];
+            for (int i = 0; i < codepoints.Length; i++)
+            {
+                codepoints[i] = Font.Glyphs[i].Value;
+            }
+            return codepoints;
+        }
+
+        // Adds glyphs, moved down by yOffset, which result placed on the atlas. Returns whether the old texture was freed.
+        public bool Add(GlyphAdditionResult result, IReadOnlyList<AddedGlyph> added, int yOffset)
+        {
+            Texture2D texture = Font.Texture;
+            bool isOldTextureFreed = false;
+            int height = result.PageHeight * result.PageCount;
+            if (texture.Width != result.PageWidth || texture.Height != height)
+            {
+                isOldTextureFreed = !_isTextureHandedOut;
+                texture = Resize(result.PageWidth, height, added, result.PageHeight);
+            }
+            else
+            {
+                foreach (AddedGlyph glyph in added)
+                {
+                    fixed (byte* pixels = glyph.Pixels)
+                    {
+                        Raylib.UpdateTextureRec(texture, GetArea(glyph, result.PageHeight), pixels);
+                    }
+                }
+            }
+
+            int oldCount = Font.GlyphCount;
+            ReserveGlyphs(oldCount + added.Count);
+            Rectangle* recs = Font.Recs;
+            GlyphInfo* glyphs = Font.Glyphs;
+            for (int i = 0; i < added.Count; i++)
+            {
+                AddedGlyph glyph = added[i];
+                recs[oldCount + i] = GetArea(glyph, result.PageHeight);
+                glyphs[oldCount + i] = new GlyphInfo
+                {
+                    Value = glyph.Char.Id,
+                    OffsetX = glyph.Char.XOffset,
+                    OffsetY = glyph.Char.YOffset + yOffset,
+                    AdvanceX = glyph.Char.XAdvance,
+                };
+            }
+            Font = CopyWith(texture, oldCount + added.Count, recs, glyphs);
+            return isOldTextureFreed;
+        }
+
+        // Glyphs never move when the atlas resizes, so the old pixels stay at (0, 0).
+        private Texture2D Resize(int width, int height, IReadOnlyList<AddedGlyph> added, int pageHeight)
+        {
+            Texture2D oldTexture = Font.Texture;
+            byte[] pixels = new byte[width * height * 4];
+            Image oldImage = Raylib.LoadImageFromTexture(oldTexture);
+            CopyImageInto(oldImage, pixels, width);
+            Raylib.UnloadImage(oldImage);
+            foreach (AddedGlyph glyph in added)
+            {
+                WriteGlyphPixels(pixels, width, glyph, pageHeight);
+            }
+
+            Texture2D texture = UploadTexture(pixels, width, height);
+            ContentLoader.TextureFilterApplier(texture, ContentLoader.DefaultTextureFilter);
+            RaylibFontMetricsRegistry.TryGet(Font, out RaylibFontMetricsRegistry.FontLineMetrics metrics);
+            RaylibFontMetricsRegistry.Register(texture, Font.BaseSize, metrics.LineHeight, metrics.BaselineY);
+            RaylibFontOutlineRegistry.SetIsOutlineMask(texture.Id, RaylibFontOutlineRegistry.IsOutlineMask(oldTexture.Id));
+            if (!_isTextureHandedOut)
+            {
+                RaylibFontMetricsRegistry.Remove(oldTexture.Id);
+                RaylibFontOutlineRegistry.Remove(oldTexture.Id);
+                Raylib.UnloadTexture(oldTexture);
+            }
+            _isTextureHandedOut = false;
+            return texture;
+        }
+
+        private void ReserveGlyphs(int count)
+        {
+            if (count <= _glyphCapacity)
+            {
+                return;
+            }
+            Raylib_cs.Font old = Font;
+            _glyphCapacity = System.Math.Max(count, _glyphCapacity * 2);
+            Rectangle* recs = (Rectangle*)Raylib.MemAlloc((uint)(_glyphCapacity * sizeof(Rectangle)));
+            GlyphInfo* glyphs = (GlyphInfo*)Raylib.MemAlloc((uint)(_glyphCapacity * sizeof(GlyphInfo)));
+            Buffer.MemoryCopy(old.Recs, recs, (long)_glyphCapacity * sizeof(Rectangle), (long)old.GlyphCount * sizeof(Rectangle));
+            Buffer.MemoryCopy(old.Glyphs, glyphs, (long)_glyphCapacity * sizeof(GlyphInfo), (long)old.GlyphCount * sizeof(GlyphInfo));
+            Font = CopyWith(old.Texture, old.GlyphCount, recs, glyphs);
+            if (!_areGlyphsHandedOut)
+            {
+                Raylib.MemFree(old.Recs);
+                Raylib.MemFree(old.Glyphs);
+            }
+            _areGlyphsHandedOut = false;
+        }
+
+        private Raylib_cs.Font CopyWith(Texture2D texture, int glyphCount, Rectangle* recs, GlyphInfo* glyphs) => new Raylib_cs.Font
+        {
+            BaseSize = Font.BaseSize,
+            GlyphCount = glyphCount,
+            GlyphPadding = 0,
+            Texture = texture,
+            Recs = recs,
+            Glyphs = glyphs,
+        };
+
+        private static Rectangle GetArea(AddedGlyph glyph, int pageHeight) =>
+            new Rectangle(glyph.X, glyph.PageIndex * pageHeight + glyph.Y, glyph.Width, glyph.Height);
+    }
+
+    private const string ShadowVariantName = "shadow";
 
     // Keyed by the font's texture id, not BmfcSave.FontCacheFileName: a native font and an oversampled
     // font at the same raster size share a cache name but are separate atlases (#6811). Every texture a
     // font has had stays registered, because older struct copies of it still carry the old id.
-    private readonly Dictionary<uint, GrowableFontState> _growableFonts = new();
+    private readonly Dictionary<uint, FontEntry> _entriesByTextureId;
 
-    // The font file's code points for every font this creator made, keyed by texture id like _growableFonts.
-    private readonly Dictionary<uint, FontCodepoints> _codepoints = new();
+    private readonly FallbackFontList _fallbackFonts;
 
     // Atlas ceiling handed to KernSmith. KernSmith sizes each page to the smallest power-of-two
     // that fits, UP TO this max — so a generous ceiling collapses the whole glyph set onto one page
@@ -98,7 +250,18 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
     public KernSmithRaylibFontCreator(RasterizerBackend? backend = null)
     {
         _backend = backend;
+        _entriesByTextureId = new Dictionary<uint, FontEntry>();
+        _fallbackFonts = new FallbackFontList();
     }
+
+    /// <summary>
+    /// The fonts that draw the letters a font of this creator does not have. For
+    /// <c>GumServiceKernSmithExtensions.UseFallbackFonts</c>, which games call.
+    /// </summary>
+    internal IReadOnlyList<string> FallbackFonts => _fallbackFonts.Names;
+
+    /// <summary>Replaces <see cref="FallbackFonts"/>. When a font cannot be found this throws and the old list stays.</summary>
+    internal void SetFallbackFonts(IEnumerable<string> fonts) => _fallbackFonts.Set(fonts);
 
     /// <summary>
     /// Registers raw font data (TTF/OTF/WOFF) under a family name so that font generation can
@@ -110,7 +273,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
     /// <param name="style">Optional style name (e.g., "Bold", "Italic"), or null for the default variant.</param>
     /// <param name="faceIndex">TTC face index (0 for single-face font files).</param>
     public static void RegisterFont(string familyName, byte[] fontData, string? style = null, int faceIndex = 0)
-        => BmFont.RegisterFont(familyName, fontData, style, faceIndex);
+        => GumFontGenerator.RegisterFont(familyName, fontData, style, faceIndex);
 
     /// <summary>
     /// Registers a font file under a family name, reading it through
@@ -127,7 +290,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         ArgumentNullException.ThrowIfNull(familyName);
         ArgumentNullException.ThrowIfNull(filePath);
 
-        BmFont.RegisterFont(familyName, GumFontGenerator.ReadFontFileBytes(filePath), style, faceIndex);
+        GumFontGenerator.RegisterFont(familyName, GumFontGenerator.ReadFontFileBytes(filePath), style, faceIndex);
     }
 
     /// <summary>
@@ -137,253 +300,222 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
     /// <param name="style">Optional style name, or null for the default variant.</param>
     /// <returns>True if a font was removed.</returns>
     public static bool UnregisterFont(string familyName, string? style = null)
-        => BmFont.UnregisterFont(familyName, style);
+        => GumFontGenerator.UnregisterFont(familyName, style);
 
     /// <summary>
     /// Removes all registered fonts.
     /// </summary>
     public static void ClearRegisteredFonts()
-        => BmFont.ClearRegisteredFonts();
+        => GumFontGenerator.ClearRegisteredFonts();
 
     /// <inheritdoc/>
     public Raylib_cs.Font? TryCreateFont(BmfcSave bmfcSave)
     {
         // A generous atlas ceiling keeps the common case on a single page (KernSmith sizes the page
-        // down to fit within it), so most fonts take the fast path below. Larger glyph sets that
-        // still span multiple pages are merged into one texture afterward — raylib's Font is
-        // single-texture, so it can't hold a page array the way the MonoGame BitmapFont does.
+        // down to fit within it). Larger glyph sets that still span multiple pages are merged into one
+        // texture, because raylib's Font is single-texture and can't hold a page array the way the
+        // MonoGame BitmapFont does.
         bmfcSave.OutputWidth = SingleAtlasMaxSize;
         bmfcSave.OutputHeight = SingleAtlasMaxSize;
-        BmFontResult result = GumFontGenerator.Generate(bmfcSave, _backend);
 
+        if (_fallbackFonts.Names.Count > 0 && TryCreateFontWithFallbacks(bmfcSave) is Raylib_cs.Font fontWithFallbacks)
+        {
+            return fontWithFallbacks;
+        }
+
+        BmFontResult result = GumFontGenerator.Generate(bmfcSave, _backend);
         if (result.Pages.Count == 0)
         {
             return null;
         }
         ThrowIfNoContext(bmfcSave);
 
-        Texture2D primaryTexture;
-        Raylib_cs.Font font;
-        int[]? pageYOffsets = null;
-        byte[] pixelData;
+        // KernSmith sizes every page identically (PackResult.PageWidth/Height), so stacking them is a contiguous copy.
         int pageWidth = result.Pages[0].Width;
         int pageHeight = result.Pages[0].Height;
-        int textureHeight;
+        byte[] pixels = result.Pages.Count == 1 ? result.Pages[0].PixelData : result.Pages.SelectMany(page => page.PixelData).ToArray();
+        FontEntry entry = new FontEntry(bmfcSave);
+        SetFonts(entry, result.FntText, result.VariantModels.ContainsKey(ShadowVariantName) ? result.GetVariantFntText(ShadowVariantName) : null,
+            pixels, pageWidth, pageHeight, result.Pages.Count);
 
-        if (result.Pages.Count == 1)
-        {
-            pixelData = result.Pages[0].PixelData;
-            textureHeight = pageHeight;
-            primaryTexture = UploadTexture(pixelData, pageWidth, textureHeight);
-            font = ContentLoader.BuildFontFromFntText(result.FntText, primaryTexture);
-        }
-        else
-        {
-            // Merge KernSmith's pages into a single texture. KernSmith sizes every page identically
-            // (PackResult.PageWidth/Height), so stacking them vertically is a contiguous copy and each
-            // glyph's atlas Y is shifted by its page's offset. Mirrors the MonoGame creator, which hands
-            // BitmapFont a texture array — same behavior (a usable font for any glyph set), no fallback.
-            int pageCount = result.Pages.Count;
-
-            pixelData = new byte[pageWidth * pageHeight * pageCount * 4];
-            pageYOffsets = new int[pageCount];
-            for (int i = 0; i < pageCount; i++)
-            {
-                byte[] pagePixels = result.Pages[i].PixelData;
-                System.Array.Copy(pagePixels, 0, pixelData, i * pagePixels.Length, pagePixels.Length);
-                pageYOffsets[i] = i * pageHeight;
-            }
-
-            textureHeight = pageHeight * pageCount;
-            primaryTexture = UploadTexture(pixelData, pageWidth, textureHeight);
-            font = ContentLoader.BuildFontFromFntText(result.FntText, primaryTexture, pageYOffsets);
-        }
-
-        RaylibFontOutlineRegistry.SetIsOutlineMask(font.Texture.Id, bmfcSave.OutlineThickness > 0);
-
-        // Issue #4061: attach the shadow AtlasVariant (if requested) as a companion Font, registered
-        // against the primary's atlas texture id (RaylibFontShadowRegistry — the Raylib counterpart of
-        // MonoGame's BitmapFont.ShadowFont). The shadow gets its OWN texture upload (from the same
-        // pixel data) rather than reusing primaryTexture: ManagedFont.Dispose calls Raylib.UnloadFont
-        // on both fonts, which unloads each font's Texture — sharing one GPU texture between them
-        // would double-free it.
-        if (result.VariantModels.ContainsKey("shadow"))
-        {
-            string shadowFntText = result.GetVariantFntText("shadow");
-            Texture2D shadowTexture = UploadTexture(pixelData, pageWidth, textureHeight);
-            Raylib_cs.Font shadowFont = ContentLoader.BuildFontFromFntText(shadowFntText, shadowTexture, pageYOffsets);
-            RaylibFontShadowRegistry.Register(font.Texture.Id, shadowFont);
-        }
-
-        // Issue #4546: remember this font's model so a later TryAddGlyphs call can resume an
-        // incremental session against it. Mirrors KernSmith.MonoGameGum's KernSmithFontCreator, with
-        // one extra restriction: only a font that came back as a SINGLE page is tracked as growable.
-        // KernSmith's incremental sessions grow a single atlas (AdditionOverflowPolicy.Grow, never
-        // NewPage -- see TextRuntime.MaxInMemoryFontAtlasSize's own doc comment on why growth
-        // standardized on that policy), so there's no defined way to resume growth against a font that
-        // was already multi-page at creation time -- a large enough initial Ranges character set to
-        // exceed SingleAtlasMaxSize on its own, which is rare in practice. Dropshadow fonts are also
-        // skipped: KernSmith's incremental sessions reject Variants outright.
+        // KernSmith resumes font files only, and one page.
         if (!string.IsNullOrEmpty(bmfcSave.FontFile) && !bmfcSave.HasDropshadow && result.Pages.Count == 1)
         {
-            RaylibFontMetricsRegistry.TryGet(font, out RaylibFontMetricsRegistry.FontLineMetrics metrics);
-            // Overwrites any entry for a texture id raylib has reused after an unload.
-            _growableFonts[font.Texture.Id] = new GrowableFontState(font, metrics.LineHeight, metrics.BaselineY, result.Model);
+            entry.ResumableModel = result.Model;
         }
-        _codepoints[font.Texture.Id] = new FontCodepoints(bmfcSave);
-
-        return font;
+        return HandOut(entry);
     }
 
-    /// <summary>
-    /// Whether the font file behind <paramref name="font"/> has a glyph for <paramref name="codepoint"/>,
-    /// whether or not it is in the atlas yet. Reads the font file's character map once per font.
-    /// </summary>
-    /// <returns>Null when <paramref name="font"/> was not created by this creator.</returns>
-    public bool? ContainsGlyph(Raylib_cs.Font font, int codepoint) =>
-        _codepoints.TryGetValue(font.Texture.Id, out FontCodepoints? codepoints) ? codepoints.Contains(codepoint) : null;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<int>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
+    // Null when no fallback has any of the ranges' letters that the font lacks.
+    private Raylib_cs.Font? TryCreateFontWithFallbacks(BmfcSave bmfcSave)
     {
-        if (!_growableFonts.TryGetValue(font.Texture.Id, out GrowableFontState? state))
+        FontEntry entry = new FontEntry(bmfcSave);
+        ILookup<bool, int> codepoints = BmfcSave.ParseCharRanges(bmfcSave.Ranges).ToLookup(entry.Codepoints.Contains);
+        if (!codepoints[false].Any(codepoint => _fallbackFonts.Contains(entry.Description, codepoint)))
         {
             return null;
         }
 
-        // Checked before the session adds the glyphs, because it would count them as present although the
-        // texture never got them. Characters the font file lacks add nothing to the texture.
-        if (GraphicsContextGuard.HasCurrentContext() == false
-            && state.CanonicalFont.GetMissingCharacters(characters).EnumerateRunes()
-                .Any(rune => _codepoints[state.CanonicalFont.Texture.Id].Contains(rune.Value)))
+        ThrowIfNoContext(bmfcSave);
+        StartAtlas(entry, codepoints[true], bmfcSave);
+        AddFallbackGlyphs(entry, codepoints[false].ToList(), bmfcSave);
+        return HandOut(entry);
+    }
+
+    // Overwrites any entry for a texture id raylib has reused after an unload.
+    private Raylib_cs.Font HandOut(FontEntry entry)
+    {
+        entry.MarkHandedOut(isNew: true);
+        _entriesByTextureId[entry.Main.Font.Texture.Id] = entry;
+        return entry.Main.Font;
+    }
+
+    // Builds the entry's fonts over an atlas of pageCount pages, stacked vertically in pixels.
+    private static void SetFonts(FontEntry entry, string fntText, string? shadowFntText, byte[] pixels, int pageWidth, int pageHeight, int pageCount)
+    {
+        int[] pageYOffsets = Enumerable.Range(0, pageCount).Select(page => page * pageHeight).ToArray();
+        Raylib_cs.Font font = Build(fntText);
+        RaylibFontOutlineRegistry.SetIsOutlineMask(font.Texture.Id, entry.Description.OutlineThickness > 0);
+        entry.Main = new GrowableFont(font);
+        if (shadowFntText != null)
+        {
+            // Registered against the primary's atlas texture id (the Raylib counterpart of MonoGame's
+            // BitmapFont.ShadowFont). It has a texture of its own because ManagedFont.Dispose unloads both
+            // fonts' textures, and sharing one would free it twice.
+            entry.Shadow = new GrowableFont(Build(shadowFntText));
+            RaylibFontShadowRegistry.Register(font.Texture.Id, entry.Shadow.Font);
+        }
+
+        Raylib_cs.Font Build(string text) =>
+            ContentLoader.BuildFontFromFntText(text, UploadTexture(pixels, pageWidth, pageHeight * pageCount), pageYOffsets);
+    }
+
+    /// <summary>
+    /// Whether the font file behind <paramref name="font"/>, or a fallback font (<c>GumUI.UseFallbackFonts</c>), has a
+    /// glyph for <paramref name="codepoint"/>, whether or not it is in the atlas yet. Reads each file's character map
+    /// once per font.
+    /// </summary>
+    /// <returns>Null when <paramref name="font"/> was not created by this creator.</returns>
+    public bool? ContainsGlyph(Raylib_cs.Font font, int codepoint) =>
+        _entriesByTextureId.TryGetValue(font.Texture.Id, out FontEntry? entry) ? ContainsGlyph(entry, codepoint) : null;
+
+    private bool ContainsGlyph(FontEntry entry, int codepoint) =>
+        entry.Codepoints.Contains(codepoint) || _fallbackFonts.Contains(entry.Description, codepoint);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
+    {
+        if (!_entriesByTextureId.TryGetValue(font.Texture.Id, out FontEntry? entry))
+        {
+            return null;
+        }
+
+        List<int> missing = TextCodepoints.Enumerate(entry.Main.Font.GetMissingCharacters(characters)).ToList();
+
+        // Checked before a session adds the glyphs, because it would count them as present although the
+        // texture never got them. Characters no font has add nothing to the texture.
+        if (GraphicsContextGuard.HasCurrentContext() == false && missing.Any(codepoint => ContainsGlyph(entry, codepoint)))
         {
             ThrowIfNoContext(bmfcSave);
         }
 
-        state.Session ??= GumFontGenerator.ResumeIncremental(bmfcSave, state.Model, backend: _backend);
-
-        GlyphAdditionResult result = state.Session.AddGlyphs(characters);
-
-        if (result.Added.Count > 0)
+        ILookup<bool, int> codepoints = missing.ToLookup(entry.Codepoints.Contains);
+        List<int> lacking = codepoints[false].ToList();
+        if (codepoints[true].Any())
         {
-            uint previousTextureId = font.Texture.Id;
-            ApplyGrowth(state, result);
-            _growableFonts[state.CanonicalFont.Texture.Id] = state;
-            _codepoints[state.CanonicalFont.Texture.Id] = _codepoints[previousTextureId];
+            if (entry.Session == null)
+            {
+                StartSession(entry, bmfcSave);
+            }
+            GlyphAdditionResult result = entry.Session!.AddGlyphs(codepoints[true]);
+            Apply(entry, result, yOffset: 0);
+            lacking.AddRange(result.FailedCodepoints);
         }
+        IReadOnlyList<int> failed = AddFallbackGlyphs(entry, lacking, bmfcSave);
 
-        font = state.CanonicalFont;
-        return result.FailedCodepoints.ToArray();
+        entry.MarkHandedOut(isNew: false);
+        font = entry.Main.Font;
+        return failed;
     }
 
-    /// <summary>
-    /// Applies <paramref name="result"/>'s newly-added glyphs onto <paramref name="state"/>'s canonical
-    /// font, amortizing the cost per <see cref="GrowableFontState"/>'s own doc comment: the texture is
-    /// only rebuilt when the atlas itself had to resize (<see cref="GlyphAdditionResult.PageGrown"/>),
-    /// and the Recs/Glyphs arrays are only reallocated (geometrically) when
-    /// <see cref="GrowableFontState.GlyphCapacity"/> is exhausted.
-    /// </summary>
-    private static unsafe void ApplyGrowth(GrowableFontState state, GlyphAdditionResult result)
+    // Resuming draws no glyph again, but a fallback could not join its atlas later.
+    private void StartSession(FontEntry entry, BmfcSave bmfcSave)
     {
-        Texture2D texture = state.CanonicalFont.Texture;
-        if (result.PageGrown)
+        if (entry.ResumableModel != null && _fallbackFonts.Names.Count == 0)
         {
-            // The live atlas no longer fits its own previous size -- rebuild it as a full CPU-side
-            // composite (read back the current atlas, blit the new glyphs into it, reupload) into a
-            // brand-new texture. The superseded Texture is deliberately never unloaded here; see
-            // GrowableFontState's own doc comment.
-            Image oldImage = Raylib.LoadImageFromTexture(texture);
-            byte[] buffer = new byte[result.PageWidth * result.PageHeight * 4];
-            CopyImageInto(oldImage, buffer, result.PageWidth);
-            Raylib.UnloadImage(oldImage);
-
-            foreach (AddedGlyph glyph in result.Added)
-            {
-                WriteGlyphPixels(buffer, result.PageWidth, glyph);
-            }
-
-            texture = UploadTexture(buffer, result.PageWidth, result.PageHeight);
-            ContentLoader.TextureFilterApplier(texture, ContentLoader.DefaultTextureFilter);
-            RaylibFontMetricsRegistry.Register(texture, state.CanonicalFont.BaseSize, state.LineHeight, state.BaselineY);
-            RaylibFontOutlineRegistry.SetIsOutlineMask(texture.Id,
-                RaylibFontOutlineRegistry.IsOutlineMask(state.CanonicalFont.Texture.Id));
+            entry.Session = GumFontGenerator.ResumeIncremental(bmfcSave, entry.ResumableModel, backend: _backend);
         }
         else
         {
-            // The new glyphs fit in the atlas's current size -- patch their pixels directly into the
-            // STILL-LIVE texture instead of rebuilding it. Safe for the same reason writing into
-            // reserved Recs/Glyphs headroom below is: the texture's identity (Texture.Id) never
-            // changes, so every struct copy of this font -- old or new -- keeps sampling the same GPU
-            // resource, just with more of it filled in once its own copy's GlyphCount catches up.
-            foreach (AddedGlyph glyph in result.Added)
-            {
-                UpdateTextureRegion(texture, glyph);
-            }
+            StartAtlas(entry, entry.Main.GetCodepoints(), bmfcSave);
         }
-
-        int oldGlyphCount = state.CanonicalFont.GlyphCount;
-        int newGlyphCount = oldGlyphCount + result.Added.Count;
-
-        Rectangle* recs;
-        GlyphInfo* glyphs;
-        if (newGlyphCount <= state.GlyphCapacity)
-        {
-            // Room already reserved from an earlier growth -- write the new entries into the existing
-            // arrays' unused tail. Older struct copies of this font have their own (smaller) GlyphCount
-            // and never index past it, so they're unaffected by entries appended beyond it.
-            recs = state.CanonicalFont.Recs;
-            glyphs = state.CanonicalFont.Glyphs;
-        }
-        else
-        {
-            int newCapacity = System.Math.Max(newGlyphCount, state.GlyphCapacity * 2);
-            recs = (Rectangle*)Raylib.MemAlloc((uint)(newCapacity * sizeof(Rectangle)));
-            glyphs = (GlyphInfo*)Raylib.MemAlloc((uint)(newCapacity * sizeof(GlyphInfo)));
-
-            Buffer.MemoryCopy(state.CanonicalFont.Recs, recs,
-                (long)newCapacity * sizeof(Rectangle), (long)oldGlyphCount * sizeof(Rectangle));
-            Buffer.MemoryCopy(state.CanonicalFont.Glyphs, glyphs,
-                (long)newCapacity * sizeof(GlyphInfo), (long)oldGlyphCount * sizeof(GlyphInfo));
-
-            state.GlyphCapacity = newCapacity;
-        }
-
-        int index = oldGlyphCount;
-        foreach (AddedGlyph glyph in result.Added)
-        {
-            recs[index] = new Rectangle(glyph.X, glyph.Y, glyph.Width, glyph.Height);
-            glyphs[index] = new GlyphInfo
-            {
-                Value = glyph.Char.Id,
-                OffsetX = glyph.Char.XOffset,
-                OffsetY = glyph.Char.YOffset,
-                AdvanceX = glyph.Char.XAdvance,
-            };
-            index++;
-        }
-
-        state.CanonicalFont = new Raylib_cs.Font
-        {
-            BaseSize = state.CanonicalFont.BaseSize,
-            GlyphCount = newGlyphCount,
-            GlyphPadding = 0,
-            Texture = texture,
-            Recs = recs,
-            Glyphs = glyphs,
-        };
     }
 
-    /// <summary>
-    /// Blits one newly-added glyph's tightly-packed RGBA32 pixels directly into the live GPU texture at
-    /// its placed (X, Y) position, without reallocating or otherwise touching the rest of the texture.
-    /// </summary>
-    private static unsafe void UpdateTextureRegion(Texture2D texture, AddedGlyph glyph)
+    // Draws codepoints again into an atlas that fallback fonts can join, and moves the entry to it.
+    private void StartAtlas(FontEntry entry, IEnumerable<int> codepoints, BmfcSave bmfcSave)
     {
-        fixed (byte* p = glyph.Pixels)
+        IncrementalAtlas atlas = new IncrementalAtlas(bmfcSave.OutputWidth, bmfcSave.OutputHeight, AdditionOverflowPolicy.GrowThenNewPage);
+        BmFontIncrementalSession session = GumFontGenerator.BeginIncremental(entry.Description, atlas, _backend);
+        GlyphAdditionResult result = session.AddGlyphs(codepoints);
+        result = FallbackFontList.EnsureLineMetrics(session, entry.Codepoints) ?? result;
+
+        byte[] pixels = new byte[result.PageWidth * result.PageHeight * result.PageCount * 4];
+        foreach (AddedGlyph glyph in result.Added.Concat(GetShadowGlyphs(result)))
         {
-            Raylib.UpdateTextureRec(texture, new Rectangle(glyph.X, glyph.Y, glyph.Width, glyph.Height), p);
+            WriteGlyphPixels(pixels, result.PageWidth, glyph, result.PageHeight);
+        }
+        SetFonts(entry, GumFontGenerator.FormatFntText(session.CurrentModel),
+            entry.Description.HasDropshadow ? session.GetVariantFntText(ShadowVariantName) : null,
+            pixels, result.PageWidth, result.PageHeight, result.PageCount);
+        entry.Atlas = atlas;
+        entry.Session = session;
+        _entriesByTextureId[entry.Main.Font.Texture.Id] = entry;
+    }
+
+    // Returns the code points no fallback has either. A fallback glyph is measured from its own font's line top, so it
+    // moves by the difference between the two baselines.
+    private IReadOnlyList<int> AddFallbackGlyphs(FontEntry entry, IReadOnlyList<int> codepoints, BmfcSave bmfcSave) =>
+        _fallbackFonts.AddGlyphs(entry.Description, codepoints, (save, found) =>
+        {
+            if (entry.Atlas == null)
+            {
+                StartAtlas(entry, entry.Main.GetCodepoints(), bmfcSave);
+            }
+            if (!entry.FallbackSessions.TryGetValue(save.FontName, out BmFontIncrementalSession? session))
+            {
+                session = GumFontGenerator.BeginIncremental(save, entry.Atlas!, _backend);
+                entry.FallbackSessions.Add(save.FontName, session);
+            }
+            GlyphAdditionResult result = session.AddGlyphs(found);
+            Apply(entry, result, entry.Session!.CurrentModel.Common.Base - session.CurrentModel.Common.Base);
+            return result.FailedCodepoints;
+        });
+
+    private void Apply(FontEntry entry, GlyphAdditionResult result, int yOffset)
+    {
+        if (result.Added.Count == 0)
+        {
+            return;
+        }
+
+        uint oldTextureId = entry.Main.Font.Texture.Id;
+        bool isOldTextureFreed = entry.Main.Add(result, result.Added, yOffset);
+        uint textureId = entry.Main.Font.Texture.Id;
+        if (isOldTextureFreed)
+        {
+            _entriesByTextureId.Remove(oldTextureId);
+            RaylibFontShadowRegistry.Remove(oldTextureId, out _);
+        }
+        _entriesByTextureId[textureId] = entry;
+        if (entry.Shadow != null)
+        {
+            entry.Shadow.Add(result, GetShadowGlyphs(result), yOffset);
+            RaylibFontShadowRegistry.Register(textureId, entry.Shadow.Font);
         }
     }
+
+    private static IReadOnlyList<AddedGlyph> GetShadowGlyphs(GlyphAdditionResult result) =>
+        result.VariantAdded.TryGetValue(ShadowVariantName, out IReadOnlyList<AddedGlyph>? glyphs) ? glyphs : Array.Empty<AddedGlyph>();
 
     /// <summary>
     /// Copies <paramref name="source"/>'s full pixel content into <paramref name="destination"/> at
@@ -403,15 +535,15 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
 
     /// <summary>
     /// Blits one newly-added glyph's tightly-packed RGBA32 pixels into <paramref name="buffer"/> at its
-    /// placed (X, Y) position.
+    /// placed (X, Y) position on its page, with the pages stacked vertically.
     /// </summary>
-    private static void WriteGlyphPixels(byte[] buffer, int bufferWidth, AddedGlyph glyph)
+    private static void WriteGlyphPixels(byte[] buffer, int bufferWidth, AddedGlyph glyph, int pageHeight)
     {
         int rowBytes = glyph.Width * 4;
         for (int row = 0; row < glyph.Height; row++)
         {
             int sourceOffset = row * rowBytes;
-            int destinationOffset = ((glyph.Y + row) * bufferWidth + glyph.X) * 4;
+            int destinationOffset = ((glyph.PageIndex * pageHeight + glyph.Y + row) * bufferWidth + glyph.X) * 4;
             System.Buffer.BlockCopy(glyph.Pixels, sourceOffset, buffer, destinationOffset, rowBytes);
         }
     }
