@@ -529,7 +529,14 @@ public sealed class ContentLoader : IContentLoader
         if (pageFileNames.Length == 1)
         {
             Texture2D pageTexture = LoadTextureFromFile(pageDirectory + pageFileNames[0]);
-            return BuildFont(parsedFontFile, pageTexture);
+            Font font = BuildFont(parsedFontFile, pageTexture);
+            if (parsedFontFile.Info?.Outline > 0)
+            {
+                byte[] pixels = ReadRgba(LoadImageFromTexture(pageTexture));
+                RaylibFontOutlineRegistry.SetIsOutlineMask(pageTexture.Id,
+                    parsedFontFile.IsOutlineMask(0, pixels, pageTexture.Width, pageTexture.Height));
+            }
+            return font;
         }
 
         int[] pageWidths = new int[pageFileNames.Length];
@@ -543,12 +550,19 @@ public sealed class ContentLoader : IContentLoader
         BitmapFontAtlasMerger.Layout layout = BitmapFontAtlasMerger.ComputeLayout(pageWidths, pageHeights);
         byte[] atlasPixels = BitmapFontAtlasMerger.MergeRgba(pagePixels, pageWidths, pageHeights, layout);
         Texture2D atlasTexture = UploadRgbaTexture(atlasPixels, layout.Width, layout.Height);
-        return BuildFont(parsedFontFile, atlasTexture, layout.PageYOffsets);
+        Font mergedFont = BuildFont(parsedFontFile, atlasTexture, layout.PageYOffsets);
+        bool isOutlineMask = parsedFontFile.Info?.Outline > 0;
+        for (int i = 0; i < pagePixels.Length && isOutlineMask; i++)
+        {
+            isOutlineMask = parsedFontFile.IsOutlineMask(i, pagePixels[i], pageWidths[i], pageHeights[i]);
+        }
+        RaylibFontOutlineRegistry.SetIsOutlineMask(atlasTexture.Id, isOutlineMask);
+        return mergedFont;
     }
 
     // Reads an image through the same hook and decoder path as LoadTextureFromFile and returns its
     // pixels as RGBA, whatever the file's own format was.
-    private static unsafe byte[] LoadPageRgba(string pagePath, out int width, out int height)
+    private static byte[] LoadPageRgba(string pagePath, out int width, out int height)
     {
         // A gumcli-packed font page (#6514), converted the same way as LoadTextureFromFile.
         byte[] fileData = ReadFileBytes(pagePath, out byte[]? rawTexture, out width, out height);
@@ -566,12 +580,18 @@ public sealed class ContentLoader : IContentLoader
         }
 
         Image image = DecodeImageOrThrow(pagePath, fileData);
+        width = image.Width;
+        height = image.Height;
+        return ReadRgba(image);
+    }
+
+    // Unloads the image.
+    private static unsafe byte[] ReadRgba(Image image)
+    {
         try
         {
             Raylib.ImageFormat(ref image, Raylib_cs.PixelFormat.UncompressedR8G8B8A8);
-            width = image.Width;
-            height = image.Height;
-            byte[] pixels = new byte[width * height * BitmapFontAtlasMerger.BytesPerPixel];
+            byte[] pixels = new byte[image.Width * image.Height * BitmapFontAtlasMerger.BytesPerPixel];
             System.Runtime.InteropServices.Marshal.Copy((IntPtr)image.Data, pixels, 0, pixels.Length);
             return pixels;
         }
@@ -659,6 +679,8 @@ public sealed class ContentLoader : IContentLoader
         // texture id. The Text renderable uses these for line height and descender so raylib matches
         // the MonoGame BitmapFont; without it, line height collapses to BaseSize (no descender region).
         RaylibFontMetricsRegistry.Register(pageTexture, info.Size, common.LineHeight, common.Base);
+        // raylib reuses the id of an unloaded texture; the callers that know the atlas set it again.
+        RaylibFontOutlineRegistry.SetIsOutlineMask(pageTexture.Id, false);
 
         // Apply the project's texture filter (#3496) once, here, since every bitmap-font
         // construction path (BuildBitmapFont, KernSmith's BuildFontFromFntText)

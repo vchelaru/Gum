@@ -34,6 +34,44 @@ public class ParsedFontFile
         }
     }
 
+    /// <summary>
+    /// Whether every glyph on <paramref name="page"/> is a white letter over a black outline: gray where the page is
+    /// opaque, black where it is not. Only such glyphs can be split into an outline and a letter (#10040); a page
+    /// recolored by hand is not one. False as well when a glyph lies outside the page, as on the placeholder of a page
+    /// that could not be loaded.
+    /// </summary>
+    internal bool IsOutlineMask(int page, ReadOnlySpan<byte> rgba, int pageWidth, int pageHeight)
+    {
+        const int bytesPerPixel = 4;
+        foreach (FontFileCharLine glyph in Chars)
+        {
+            // Only the font's own glyphs count: its page can hold a shadow's or another font's.
+            if (glyph.Page != page)
+            {
+                continue;
+            }
+            if (glyph.X + glyph.Width > pageWidth || glyph.Y + glyph.Height > pageHeight)
+            {
+                return false;
+            }
+            for (int y = glyph.Y; y < glyph.Y + glyph.Height; y++)
+            {
+                ReadOnlySpan<byte> row = rgba.Slice((y * pageWidth + glyph.X) * bytesPerPixel, glyph.Width * bytesPerPixel);
+                for (int i = 0; i < row.Length; i += bytesPerPixel)
+                {
+                    byte red = row[i];
+                    byte alpha = row[i + 3];
+                    bool isGray = red == row[i + 1] && red == row[i + 2];
+                    if (alpha != 0 && (!isGray || (alpha != 255 && red != 0)))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
     public ParsedFontFile(string contents)
     {
         // Determine file type https://www.angelcode.com/products/bmfont/doc/file_format.html

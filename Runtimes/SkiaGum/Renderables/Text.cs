@@ -2646,6 +2646,21 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         /// <summary>Draws the built runs with their origin at (<paramref name="x"/>, <paramref name="y"/>).</summary>
         public void PaintRunsAt(SKCanvas canvas, float x, float y)
         {
+            if (HasOutlineOverOtherRuns())
+            {
+                _drawsFill = false;
+                DrawRunsAt(canvas, x, y);
+                _drawsFill = true;
+                _drawsHalo = false;
+                DrawRunsAt(canvas, x, y);
+                _drawsHalo = true;
+                return;
+            }
+            DrawRunsAt(canvas, x, y);
+        }
+
+        private void DrawRunsAt(SKCanvas canvas, float x, float y)
+        {
             for (int i = 0; i < _runs.Count; i++)
             {
                 DrawRunWithEffect(canvas, _runs[i], null, x, y);
@@ -2665,11 +2680,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             if (_isFirstFrame)
             {
                 // Text that changes every frame is only painted on its first frame, so its blobs are not kept.
-                if (ForceRichTextKitFirstFrame || !TryPaintTransient(canvas, block, options))
+                if (!ForceRichTextKitFirstFrame && TryPaintTransient(canvas, block, options))
+                {
+                    return;
+                }
+                // RichTextKit draws each run's outline over the run before it, so an outlined text is built instead.
+                if (ForceRichTextKitFirstFrame || !HasOutlineOverOtherRuns(block))
                 {
                     PaintTextBlock(canvas, block, options);
+                    return;
                 }
-                return;
             }
 
             TextPaintOptions resolved = options ?? TextPaintOptions.Default;
@@ -2685,6 +2705,38 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             }
 
             Action<SKPaint, IStyle, bool>? configure = resolved.ConfigurePaint;
+            if (HasOutlineOverOtherRuns())
+            {
+                _drawsFill = false;
+                DrawSegments(canvas, configure);
+                _drawsFill = true;
+                _drawsHalo = false;
+                DrawSegments(canvas, configure);
+                _drawsHalo = true;
+                return;
+            }
+            DrawSegments(canvas, configure);
+        }
+
+        // Both are true except while the runs are drawn twice, outlines first (#10040).
+        private bool _drawsHalo = true;
+        private bool _drawsFill = true;
+
+        // One run already draws its outline before its letters.
+        private bool HasOutlineOverOtherRuns()
+        {
+            for (int i = 0; i < _runs.Count && _runs.Count > 1; i++)
+            {
+                if (_runs[i].Style.HaloColor != SKColor.Empty)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void DrawSegments(SKCanvas canvas, Action<SKPaint, IStyle, bool>? configure)
+        {
             for (int s = 0; s < _segments.Count; s++)
             {
                 BlobSegment segment = _segments[s];
@@ -2789,7 +2841,11 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             SKColor textColor, SKColor haloColor)
         {
             IStyle style = run.Style;
-            bool hasHalo = style.HaloColor != SKColor.Empty;
+            bool hasHalo = style.HaloColor != SKColor.Empty && _drawsHalo;
+            if (!hasHalo && !_drawsFill)
+            {
+                return;
+            }
             SKPaint fill = _fill ??= new SKPaint();
             if (configure != null)
             {
@@ -2818,7 +2874,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                     configure(configured, style, true);
                     canvas.DrawText(run.Blob, x, y + run.VerticalOffset, configured);
                 }
-                canvas.DrawText(run.Blob, x, y + run.VerticalOffset, fill);
+                if (_drawsFill)
+                {
+                    canvas.DrawText(run.Blob, x, y + run.VerticalOffset, fill);
+                }
                 fill.Reset();
                 configured.Reset();
                 _fillStrokeWidth = 0;
@@ -2847,6 +2906,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                     }
                 }
                 canvas.DrawText(run.Blob, x, y + run.VerticalOffset, halo);
+            }
+            if (!_drawsFill)
+            {
+                return;
             }
             if (!_isFillKnown || _fillColor != textColor)
             {
@@ -2974,14 +3037,36 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             _transientConfigure = resolved.ConfigurePaint;
             try
             {
+                if (HasOutlineOverOtherRuns(block))
+                {
+                    _drawsFill = false;
+                    AddSegment(block, hasMatrix: false, default, default, resolved);
+                    _drawsFill = true;
+                    _drawsHalo = false;
+                }
                 AddSegment(block, hasMatrix: false, default, default, resolved);
             }
             finally
             {
+                _drawsFill = true;
+                _drawsHalo = true;
                 _transientCanvas = null;
                 _transientConfigure = null;
             }
             return true;
+        }
+
+        private static bool HasOutlineOverOtherRuns(TextBlock block)
+        {
+            IReadOnlyList<FontRun> runs = block.FontRuns;
+            for (int i = 0; i < runs.Count && runs.Count > 1; i++)
+            {
+                if (runs[i].Style.HaloColor != SKColor.Empty)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void AddBlobRun(SKTextBlobBuilder builder, SKFont font, FontRun run, int glyphStart, int glyphCount, IStyle style,
