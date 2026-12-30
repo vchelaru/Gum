@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime;
 using MonoGameGum.TestsCommon;
 using Shouldly;
 using Xunit;
@@ -54,5 +55,86 @@ public class RetainedMemoryMeasurerTests
         {
             sample.BytesPerInstance.ShouldBeInRange(expectedBytes - 2, expectedBytes + 2, result.ToString());
         }
+    }
+
+    [Fact]
+    public void Measure_ShouldReadTheInstancesOnly_WhenOtherMemoryIsFreedDuringEveryBatch()
+    {
+        const int count = 2000;
+        const int blocksHeldElsewhere = 100;
+        List<byte[]> heldElsewhere = new();
+        int calls = 0;
+
+        RetainedMemoryResult result = RetainedMemoryMeasurer.Measure(() =>
+        {
+            calls++;
+            // Allocated inside the factory for the same reason as above. Every block has its own size, so no two
+            // batches see the same amount freed.
+            if (calls == 1)
+            {
+                for (int i = 0; i < blocksHeldElsewhere; i++)
+                {
+                    heldElsewhere.Add(new byte[20_000 + i * 600]);
+                }
+            }
+            else if (calls % count == count / 2)
+            {
+                heldElsewhere.RemoveAt(0);
+            }
+            return new byte[1000];
+        }, count);
+
+        result.BytesPerInstance.ShouldBeInRange(1022, 1026, result.ToString());
+    }
+
+    [Fact]
+    public void Measure_ShouldReadTheInstancesOnly_WhenOtherMemoryIsAllocatedDuringSomeBatches()
+    {
+        const int count = 2000;
+        List<byte[]> heldElsewhere = new();
+        int calls = 0;
+
+        RetainedMemoryResult result = RetainedMemoryMeasurer.Measure(() =>
+        {
+            calls++;
+            // Lands in the first three batches, a different amount in each.
+            if (calls == count / 2 || calls == count + count / 2 || calls == 2 * count + count / 2)
+            {
+                heldElsewhere.Add(new byte[20_000 + calls * 5]);
+            }
+            return new byte[1000];
+        }, count);
+
+        result.BytesPerInstance.ShouldBeInRange(1022, 1026, result.ToString());
+    }
+
+    [Fact]
+    public void Measure_ShouldReadTheWholeBatch_WhenItOutgrowsTheInitialAllocationBudget()
+    {
+        // About 20 MB, more than twice the initial budget.
+        RetainedMemoryResult result = RetainedMemoryMeasurer.Measure(() => new byte[1000], 20_000);
+
+        result.BytesPerInstance.ShouldBeInRange(1022, 1026, result.ToString());
+    }
+
+    [Fact]
+    public void Measure_ShouldLeaveTheNoGCRegion_WhenTheFactoryThrows()
+    {
+        int calls = 0;
+
+        Should.Throw<ApplicationException>(() => RetainedMemoryMeasurer.Measure(() =>
+        {
+            calls++;
+            // The first call is the warm-up outside the batch, so this one is inside it.
+            if (calls == 5)
+            {
+                throw new ApplicationException();
+            }
+            return new byte[1000];
+        }, 2000));
+
+        GCSettings.LatencyMode.ShouldNotBe(GCLatencyMode.NoGCRegion);
+        RetainedMemoryResult next = RetainedMemoryMeasurer.Measure(() => new byte[1000], 2000);
+        next.BytesPerInstance.ShouldBeInRange(1022, 1026, next.ToString());
     }
 }

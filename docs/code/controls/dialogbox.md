@@ -83,7 +83,54 @@ dialogBox.AdvancePageInputPredicate = () =>
     GumUI.Keyboard.KeyPushed(Gum.Forms.Input.Keys.Z);
 ```
 
+To advance from your own code, call `Advance`. It does what a click does. It works
+without focus, and also when `AdvancePageInputPredicate` is set:
+
+```csharp
+// Update
+if (confirmPressed && dialogBox.IsVisible) // confirmPressed comes from your own input code
+{
+    dialogBox.Advance();
+}
+```
+
+{% hint style="info" %}
+`Advance` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 Tab, the arrow keys, and the gamepad d-pad move focus off a focused `DialogBox` like any other control, so a game that keeps it focused for its own d-pad choices should handle those inputs first.
+
+### Blocking Player Input
+
+Set `TakingInput` to `false` to stop the player from advancing or dismissing the
+dialog. The player also can't hurry the text, and the continue indicator stays
+hidden. Text keeps typing, and `Advance`, `ShowNextPage` and `Dismiss` still work.
+
+To let the player hurry the text without dismissing the dialog, call `Advance` only
+until `FinishedTypingPage` is raised:
+
+```csharp
+// Class scope
+bool isTyping;
+
+// Initialize
+dialogBox.TakingInput = false;
+dialogBox.FinishedTypingPage += (_, _) => isTyping = false;
+isTyping = true; // set this before each page you show
+dialogBox.Show("A long line that is still typing.");
+
+// Update
+if (confirmPressed && isTyping) // confirmPressed comes from your own input code
+{
+    dialogBox.Advance();
+}
+```
+
+{% hint style="info" %}
+**As of January 2027:** the continue indicator follows `TakingInput` for text shown at
+once, and when `TakingInput` changes while a finished page is showing. Available in
+January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Async Usage
 
@@ -151,6 +198,14 @@ The custom visual **must** contain children named:
 | --------------------------- | -------- | --------------------------------------------------------------------------------- |
 | `TextInstance`              | Yes      | A `TextRuntime`. For pagination, set `HeightUnits` to a fixed mode (not `RelativeToChildren`) and `TextOverflowVerticalMode = TruncateLine`. |
 | `ContinueIndicatorInstance` | Optional | Any `GraphicalUiElement`. DialogBox toggles its `Visible` between pages.          |
+
+You can add these children before or after you create the `DialogBox`. It looks for them
+each time it shows a page.
+
+{% hint style="info" %}
+Adding them after the `DialogBox` is available in January 2027, or now if building Gum
+from source.
+{% endhint %}
 
 If `TextInstance` uses `TextOverflowVerticalMode = SpillOver` (the default),
 text will not paginate — it will spill past the visible area. Set it to
