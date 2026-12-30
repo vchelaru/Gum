@@ -69,11 +69,9 @@ text.Text = "The sesame ones are 最高.";
 text.AddToRoot();
 ```
 
-Call it after `Initialize`. The list applies to every text. Pass several fonts to try them in order. The letters sit on the main font's baseline, and the line height stays the main font's. Texts already showing a `?` for a letter the list has are updated.
+Call it after `Initialize`. It also turns on `TextRuntime.UseAutomaticFontGrowth`. The list applies to every text, including the text of Forms controls. Pass several fonts to try them in order. The letters sit on the main font's baseline, and the line height stays the main font's. Texts already showing a `?` for a letter the list has are updated.
 
 A second call replaces the list, but letters already added to a font stay as they are. A family that is neither registered nor installed throws an exception.
-
-A text at Arial 18, the font used when you set none, uses a font built into Gum that cannot grow. Set another `Font` or `FontSize` on texts that need a fallback.
 
 A fallback font is loaded once for each size and style that uses it. For a 7.8 MB Japanese font registered with `RegisterFont`, that is about 9 MB each time. Passing the font's path to `UseFallbackFonts` instead takes about twice that. A font takes the letters of its [character ranges](font-strategies.md#character-ranges) that it lacks from the fallbacks as soon as it is created. Other letters are added when a text needs them.
 
