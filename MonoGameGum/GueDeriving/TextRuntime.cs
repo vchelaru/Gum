@@ -1744,6 +1744,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         foreach (TextRuntime text in texts)
         {
             text._failedGrowthCharacters.Clear();
+#if XNALIKE
+            text._runFontsFailedToGrow.Clear();
+#endif
             text.ContainedText.PostponeGlyphCheck();
             text.UpdateLayout(ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentStacks,
                 int.MaxValue / 2);
@@ -1963,8 +1966,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         GrowRunFonts(growCreator);
     }
 
-    // Grows the font of each BBCode run ([Font], [FontSize], [IsBold]...) with the characters of that run. What it
-    // cannot draw is reported by the text's own check, which covers the runs' characters too.
+    // Run fonts whose growth threw, such as on a full atlas, so every wrap does not try and report it again.
+    readonly HashSet<BitmapFont> _runFontsFailedToGrow = new();
+
+    // Grows the font of each BBCode run ([Font], [FontSize], [IsBold]...) with the characters of that run.
     void GrowRunFonts(IGrowableFontCreator growCreator)
     {
         string text = ContainedText.RawText ?? string.Empty;
@@ -1990,7 +1995,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     void GrowRunFont(IGrowableFontCreator growCreator, BitmapFont font, BmfcSave bmfcSave, string text)
     {
         string missing = font.GetMissingCharacters(text);
-        if (missing.Length == 0)
+        if (missing.Length == 0 || _runFontsFailedToGrow.Contains(font))
         {
             return;
         }
@@ -2001,6 +2006,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         catch (Exception ex)
         {
+            _runFontsFailedToGrow.Add(font);
             RecordGrowthException(missing, growCreator, ex);
         }
         if (HasPrintableCharacter(font.GetMissingCharacters(text)))

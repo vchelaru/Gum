@@ -316,6 +316,23 @@ public class UseFallbackFontsTests : BaseTestClass
     }
 
     [Fact]
+    public void BbCodeFontRun_WhoseFontCannotGrow_IsReportedOnce()
+    {
+        KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+        ThrowingCreator creator = new ThrowingCreator(Creator);
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+
+        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, Text = "A" };
+        creator.IsThrowing = true;
+        text.Text = "A[Font=Test Run]BЖ[/Font]C";
+        ((Text)text.RenderableComponent).UpdateWrappedText();
+        ((Text)text.RenderableComponent).UpdateWrappedText();
+
+        int runReports = _errors.Count(error => error.Contains("run font is full"));
+        runReports.ShouldBe(1);
+    }
+
+    [Fact]
     public void BbCodeFontRun_WhileOversampled_HasTheLetterInItsLargerFont()
     {
         KernSmithFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
@@ -617,6 +634,22 @@ public class UseFallbackFontsTests : BaseTestClass
     private sealed class OtherCreator : IInMemoryFontCreator
     {
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave) => null;
+    }
+
+    private sealed class ThrowingCreator : IInMemoryFontCreator, IGrowableFontCreator
+    {
+        private readonly KernSmithFontCreator _inner;
+
+        public ThrowingCreator(KernSmithFontCreator inner) => _inner = inner;
+
+        public bool IsThrowing { get; set; }
+
+        public BitmapFont? TryCreateFont(BmfcSave bmfcSave) => _inner.TryCreateFont(bmfcSave);
+
+        public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters) =>
+            IsThrowing && bmfcSave.FontName == "Test Run"
+                ? throw new InvalidOperationException("run font is full")
+                : ((IGrowableFontCreator)_inner).TryAddGlyphs(font, bmfcSave, characters);
     }
 
     private sealed class MinimalGame : SharedGameLease
