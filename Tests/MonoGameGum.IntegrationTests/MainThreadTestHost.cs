@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using GumTestSupport;
 using Xunit.Runner.InProc.SystemConsole;
 
 namespace MonoGameGum.IntegrationTests;
@@ -20,6 +21,8 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        BackgroundTestProcess.KeepInBackground();
+
         MainThreadSynchronizationContext context = MainThreadSynchronizationContext.Instance;
         using ConsoleRunner runner = new ConsoleRunner(args);
 
