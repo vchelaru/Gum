@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework.Graphics;
@@ -202,6 +203,68 @@ public class TextRuntimeCharacterCheckTests : BaseTestClass
         _messages.ShouldHaveSingleItem();
     }
 
+    // The box has to be sized for the grown glyphs, not for what the text measured as while they were missing.
+    [Theory]
+    [InlineData(30, false)]
+    [InlineData(2, false)]
+    [InlineData(30, true)]
+    [InlineData(2, true)]
+    public void Text_ChangedAloneWhileLayoutIsSuspended_IsSizedWithTheGrownGlyphs(int grownWidth, bool isState)
+    {
+        TextRuntime.UseAutomaticFontGrowth = true;
+        TextRuntime textRuntime = NewText($"SuspendedSize{grownWidth}{isState}");
+        textRuntime.Text = "C";
+        _creator.GrownWidth = grownWidth;
+
+        if (isState)
+        {
+            textRuntime.ApplyState(NewState(("Text", "DDD")));
+        }
+        else
+        {
+            ChangeSuspended(textRuntime, isGlobal: false, () => textRuntime.Text = "DDD");
+        }
+
+        Text text = (Text)textRuntime.RenderableComponent;
+        text.WrappedText.ShouldHaveSingleItem().ShouldBe("DDD");
+        text.WrappedTextWidth.ShouldBe(3 * grownWidth);
+        textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void State_WithFontAndText_ChecksThemOnlyTogether(bool growth)
+    {
+        TextRuntime.UseAutomaticFontGrowth = growth;
+        string oldFont = $"StateOld{growth}";
+        string newFont = $"StateNew{growth}";
+        _creator.FontFiles[oldFont] = "C";
+        _creator.FontFiles[newFont] = "D";
+        _creator.BakesWholeFile = !growth;
+        TextRuntime textRuntime = NewText(oldFont);
+        textRuntime.Text = "C";
+        _creator.GrowRequests.Clear();
+
+        textRuntime.ApplyState(NewState(("Font", newFont), ("Text", "DDD")));
+
+        _messages.ShouldBeEmpty();
+        _creator.GrowRequests.ShouldAllBe(request => request == newFont + ":D");
+        Text text = (Text)textRuntime.RenderableComponent;
+        text.BitmapFont.HasCharacter('D').ShouldBeTrue();
+        textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
+    }
+
+    private static StateSave NewState(params (string Name, string Value)[] variables)
+    {
+        StateSave state = new() { Name = "Changed" };
+        foreach ((string name, string value) in variables)
+        {
+            state.Variables.Add(new VariableSave { Name = name, Type = "string", Value = value, SetsValue = true });
+        }
+        return state;
+    }
+
     private static void ChangeSuspended(TextRuntime textRuntime, bool isGlobal, Action change)
     {
         if (isGlobal)
@@ -257,6 +320,11 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
 
         public bool BakesWholeFile { get; set; }
 
+        public int GrownWidth { get; set; } = 10;
+
+        // "font:characters", without the ones baked with the font.
+        public List<string> GrowRequests { get; } = new();
+
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
         {
             BitmapFont font = new BitmapFont((Texture2D)null!, BaseFontData);
@@ -264,12 +332,18 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
             _fontNames[font] = bmfcSave.FontName;
             if (BakesWholeFile && FontFiles.TryGetValue(bmfcSave.FontName, out string? fontFile))
             {
-                TryAddGlyphs(font, bmfcSave, fontFile);
+                AddGlyphs(font, fontFile);
             }
             return font;
         }
 
         public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+        {
+            GrowRequests.Add(_fontNames[font] + ":" + new string(characters.Distinct().ToArray()));
+            return AddGlyphs(font, characters);
+        }
+
+        private List<int> AddGlyphs(BitmapFont font, string characters)
         {
             List<int> failed = new();
             foreach (char c in characters)
@@ -280,7 +354,7 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
                 }
                 else
                 {
-                    font.AddOrUpdateCharacter(new FontFileCharLine { Id = c, Width = 10, Height = 10, XAdvance = 10 }, 256, 256);
+                    font.AddOrUpdateCharacter(new FontFileCharLine { Id = c, Width = GrownWidth, Height = 10, XAdvance = GrownWidth }, 256, 256);
                 }
             }
             return failed;

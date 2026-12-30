@@ -1808,7 +1808,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 ContainedText.PostponeGlyphCheck();
                 if (isSuspended)
                 {
-                    // Only recorded now. The layout on resume sets the width, which runs the check, and the text's
+                    // Only recorded now. The layout on resume measures the text, which runs the check, and the text's
                     // measured size may not have asked for one.
                     UpdateLayout(ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentStacks,
                         int.MaxValue / 2);

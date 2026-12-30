@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Renderables;
@@ -138,6 +139,64 @@ public class TextRuntimeCharacterCheckTests : BaseTestClass
         {
             _messages.ShouldHaveSingleItem().ShouldContain("U+0416");
         }
+    }
+
+    // U+0429 is wider than the '?' a missing character measures as, and U+0456 is narrower.
+    [Theory]
+    [InlineData("\u0429\u0429\u0429", false, 49)]
+    [InlineData("\u0456\u0456\u0456", false, 50)]
+    [InlineData("\u0429\u0429\u0429", true, 51)]
+    [InlineData("\u0456\u0456\u0456", true, 52)]
+    public void Text_ChangedAloneWhileLayoutIsSuspended_IsSizedWithTheGrownGlyphs(string newText, bool isState, int fontSize)
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = "32-126" };
+        TextRuntime.UseAutomaticFontGrowth = true;
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = fontSize;
+        textRuntime.Font = GetFontPath("OpenSans-Regular.ttf");
+        textRuntime.Text = "C";
+        _messages.Clear();
+
+        if (isState)
+        {
+            StateSave state = new() { Name = "Changed" };
+            state.Variables.Add(new VariableSave { Name = "Text", Type = "string", Value = newText, SetsValue = true });
+            textRuntime.ApplyState(state);
+        }
+        else
+        {
+            textRuntime.SuspendLayout();
+            textRuntime.Text = newText;
+            textRuntime.ResumeLayout();
+        }
+
+        Text text = (Text)textRuntime.RenderableComponent;
+        text.Font.HasCharacter(newText[0]).ShouldBeTrue();
+        text.WrappedText.ShouldHaveSingleItem().ShouldBe(newText);
+        textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
+        _messages.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void State_WithFontAndText_ChecksThemOnlyTogether()
+    {
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave { FontRanges = "32-126" };
+        TextRuntime.UseAutomaticFontGrowth = true;
+        TextRuntime textRuntime = new() { Text = "" };
+        textRuntime.FontSize = 53;
+        textRuntime.Font = GetFontPath("Orbitron-Black.ttf");
+        textRuntime.Text = "A";
+        _messages.Clear();
+
+        StateSave state = new() { Name = "Changed" };
+        state.Variables.Add(new VariableSave { Name = "Font", Type = "string", Value = GetFontPath("OpenSans-Regular.ttf"), SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "Text", Type = "string", Value = "\u0416\u0416", SetsValue = true });
+        textRuntime.ApplyState(state);
+
+        _messages.ShouldBeEmpty("because growing U+0416 in the old font would report that it cannot");
+        Text text = (Text)textRuntime.RenderableComponent;
+        text.Font.HasCharacter('\u0416').ShouldBeTrue();
+        textRuntime.GetAbsoluteWidth().ShouldBe(text.WrappedTextWidth);
     }
 
     private TextRuntime NewOneLineText(int fontSize)
