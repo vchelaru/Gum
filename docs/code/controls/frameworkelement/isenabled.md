@@ -37,18 +37,20 @@ var button1 = new Button();
 button1.Text = "Button 1";
 button1.Width = 180;
 button1.Height = 40;
+button1.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
 panel.AddChild(button1);
 
 var button2 = new Button();
 button2.Text = "Button 2";
 button2.Width = 180;
 button2.Height = 40;
+button2.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
 panel.AddChild(button2);
 
 // Disabling the parent panel disables all child controls
 panel.IsEnabled = false;
 ```
-[Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAACo2QTUsDMRCG7wv7H4acKki7GzyIxYNfaG-iBS97STdjNxgnsplVUfzvJum2DajgMc-bmfdhPssCQCz89fAsToD7AQ8TMWTYKGs-MGDxqnp4UYQWToHwDe5ZtU-3EUwO5g2laHqm9dLdOccZezCauzAkq2rHbtCsOw6wlhE2FLevBmZH9bj_PL3SnjGYLvE9zjRik0HdiCzd9tTHVUZ3TUf79mB50RmrJ-On2JEryL8U5A8FmSnIXxXkfxTkRmE2g0vj1coaWgN3GA7eI_F4d50i9KCshTZOQ-uIe2f9du3CX1H8o0Pbo7Ie56IsvsriG-K32EvjAQAA)
+[Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAAE62RPWvDMBCGd4P_w6EpgeLEokNJ8JA2Jc1W2pQuXmT7GovKJ2Od-0n_e5HjBJOkW0c9r-49Hu47DADE2q3aSsyAmxYvOqJJs1ZGf6GYgXhTDdSK0EAChO_wyCp_vfdgNJ6n1EXRoig29sFaHrBnXXAJCcjp9MDuUG9LhgRi6WFKvj1rmS3Fff919-p6-iDa4IefScUugzgVg3S_J76aDuhh0-UpfSLNDhJYtVW0VKw2nzW6aKkrJKct-dijaJE5a1rGoeZNqU0x6vvGRw7yLwd54iAHDvKsgzzrsKf_5SB3DpMJLLVTmdG0BS4RatUgcX_5oovQgTIGcj8NuSVurHH72rW7Jf-ngARelHE4F2HwEwa_F5Xpl2UCAAA)
 
 ### Visual State Change
 
