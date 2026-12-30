@@ -175,6 +175,11 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         }
     }
 
+    // True while the font properties are loaded into the contained text. The load wraps the text on its previous
+    // font first (undoing oversampling does), so until it ends the text's font may not be the one the properties
+    // name. Separate from isFontDirty, which would make a layout run by the load start the load again.
+    internal bool IsLoadingFont { get; private set; }
+
     // Set true while UpdateLayout realizes a deferred font (see the isFontDirty flush in
     // UpdateLayout). While set, the font assignment in CustomSetPropertyOnRenderable skips the
     // UpdateLayout call it would otherwise make for RelativeToChildren text — the in-progress

@@ -74,10 +74,19 @@ public static class GumFontGenerator
             }
             // KernSmith documents FontParsingException as the family-not-installed failure. Any other
             // failure leaves an installed Arial alone: a registered family beats an installed one.
-            catch (FontParsingException) when (BundledArialFont.TryRegisterFor(bmfcSave.FontName))
+            catch (FontParsingException exception)
             {
-                // #8044: no Arial on this machine; the bundled Liberation Sans is now registered under it.
-                return GenerateFromSystem(bmfcSave.FontName, options);
+                if (BundledArialFont.TryRegisterFor(bmfcSave.FontName))
+                {
+                    // #8044: no Arial on this machine; the bundled Liberation Sans is now registered under it.
+                    return GenerateFromSystem(bmfcSave.FontName, options);
+                }
+                string similarFamilies = DescribeSimilarFamilies(bmfcSave.FontName);
+                if (similarFamilies.Length == 0)
+                {
+                    throw;
+                }
+                throw new FontParsingException($"{exception.Message.TrimEnd('.')}.{similarFamilies}", exception);
             }
         }
 
@@ -221,7 +230,81 @@ public static class GumFontGenerator
         {
             result = Find(FromRegistry);
         }
-        return result ?? throw new FontParsingException($"Font family '{familyName}' is not registered or installed.");
+        return result ?? throw new FontParsingException(
+            $"Font family '{familyName}' is not registered or installed.{DescribeSimilarFamilies(familyName)}");
+    }
+
+    private const int MaxSimilarFamilies = 20;
+
+    private static Func<IEnumerable<string>> _listInstalledFamilies =
+        () => _systemFontProvider.Value.GetInstalledFonts().Select(font => font.FamilyName);
+
+    // Null until a family is not found. Kept for the whole process, because listing reads every installed font file
+    // and each size and style of a missing family fails on its own.
+    private static string[]? _installedFamilies;
+
+    /// <summary>Test seam: lists the installed family names. Assigning it forgets the names already listed.</summary>
+    internal static Func<IEnumerable<string>> ListInstalledFamilies
+    {
+        get => _listInstalledFamilies;
+        set
+        {
+            _listInstalledFamilies = value;
+            _installedFamilies = null;
+        }
+    }
+
+    /// <summary>
+    /// The end of a family-not-found message: the installed families whose name starts with
+    /// <paramref name="familyName"/>, such as "Hiragino Sans W6" for "Hiragino Sans" (#10034). Empty when there are
+    /// none, or when the family itself is installed, so its failure is not about the name.
+    /// </summary>
+    private static string DescribeSimilarFamilies(string familyName)
+    {
+        if (string.IsNullOrEmpty(familyName))
+        {
+            return "";
+        }
+
+        string[] matches = GetInstalledFamilies()
+            .Where(family => family.StartsWith(familyName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length == 0 || matches.Contains(familyName, StringComparer.OrdinalIgnoreCase))
+        {
+            return "";
+        }
+
+        string names = string.Join(", ", matches.Take(MaxSimilarFamilies).Select(family => $"'{family}'"));
+        string more = matches.Length > MaxSimilarFamilies ? $" and {matches.Length - MaxSimilarFamilies} more" : "";
+        return $" Installed families that start with it: {names}{more}.";
+    }
+
+    private static string[] GetInstalledFamilies()
+    {
+        if (IsBrowserPlatform())
+        {
+            return Array.Empty<string>();
+        }
+        if (_installedFamilies is { } known)
+        {
+            return known;
+        }
+
+        string[] families;
+        try
+        {
+            families = ListInstalledFamilies()
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(family => family, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+        catch (Exception)
+        {
+            // The names only help the message, so the caller still reports the missing family without them.
+            families = Array.Empty<string>();
+        }
+        _installedFamilies = families;
+        return families;
     }
 
     /// <summary>
