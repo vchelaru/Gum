@@ -260,12 +260,20 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
 
-    // Set by PostponeGlyphCheck: the next width change has to wrap, which runs OnGlyphGrowthCheck again.
+    /// <summary>
+    /// Runs when a wrap cut the text and ended it with "...", which <see cref="RawText"/> does not hold, so
+    /// <c>TextRuntime</c> can grow or report the period. Returns whether to wrap again, because the "..." now measures
+    /// differently.
+    /// </summary>
+    internal Func<bool>? OnEllipsisAdded;
+
+    // Set by PostponeGlyphCheck: setting the width has to wrap, which runs OnGlyphGrowthCheck again.
     bool _isGlyphCheckPending;
 
     /// <summary>
     /// Called by <see cref="OnGlyphGrowthCheck"/> when it cannot tell yet which characters are missing, because the
-    /// font is still to be loaded. The next change of <see cref="Width"/> then wraps, and checks, in any case.
+    /// font or the text can still change. The next time <see cref="Width"/> is set, also to the same value, then
+    /// wraps and checks.
     /// </summary>
     internal void PostponeGlyphCheck() => _isGlyphCheckPending = true;
 
@@ -712,7 +720,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Width");
             // Layout sets the width on every pass, so a same-width set is where a wrap setting change is picked up.
-            if (mWidth != value || mWrapSettingsVersion != TextWrapSettings.Version)
+            if (mWidth != value || mWrapSettingsVersion != TextWrapSettings.Version || _isGlyphCheckPending)
             {
                 mWidth = value;
                 if (TryKeepOneLine())
@@ -1319,6 +1327,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
 
         UpdateWrappedTextCount++;
         ((IWrappedText)this).RebuildLines(mWrappedText, mPreviousWrappedText);
+        if (LastLineEllipsisStart != null && OnEllipsisAdded?.Invoke() == true)
+        {
+            ((IWrappedText)this).RebuildLines(mWrappedText, mPreviousWrappedText);
+        }
         mNeedsBitmapFontRefresh = true;
     }
 
@@ -2940,6 +2952,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
         newInstance.OnPreRender = null;
         newInstance.ZoomSettlesAt = null;
         newInstance.OnGlyphGrowthCheck = null;
+        newInstance.OnEllipsisAdded = null;
         newInstance._layoutInputChanged = null;
         newInstance.UpdatePreRenderDimensions();
 

@@ -140,9 +140,11 @@ public class TextRuntimeCharacterCheckTests : BaseTestClass
         }
     }
 
-    private static TextRuntime NewOneLineText(int fontSize)
+    private TextRuntime NewOneLineText(int fontSize)
     {
         TextRuntime textRuntime = new() { Text = "" };
+        // What the default text was missing.
+        _messages.Clear();
         textRuntime.FontSize = fontSize;
         textRuntime.Font = GetFontPath("Orbitron-Black.ttf");
         textRuntime.WidthUnits = DimensionUnitType.Absolute;

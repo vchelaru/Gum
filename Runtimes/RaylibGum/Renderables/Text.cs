@@ -163,6 +163,7 @@ public class Text : IVisible, IRenderableIpso,
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
         newInstance.OnGlyphGrowthCheck = null;
+        newInstance.OnEllipsisAdded = null;
         return newInstance;
     }
 
@@ -504,6 +505,23 @@ public class Text : IVisible, IRenderableIpso,
     /// it returns (e.g. a TextBox keystroke), so wrap measurement must already see the grown glyph.
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
+
+    /// <summary>
+    /// Runs when a wrap cut the text and ended it with "...", which <see cref="RawText"/> does not hold, so
+    /// <c>TextRuntime</c> can grow or report the period. Returns whether to wrap again, because the "..." now measures
+    /// differently.
+    /// </summary>
+    internal Func<bool>? OnEllipsisAdded;
+
+    // Set by PostponeGlyphCheck: setting the width has to wrap, which runs OnGlyphGrowthCheck again.
+    bool _isGlyphCheckPending;
+
+    /// <summary>
+    /// Called by <see cref="OnGlyphGrowthCheck"/> when it cannot tell yet which characters are missing, because the
+    /// font or the text can still change. The next time <see cref="Width"/> is set, also to the same value, then
+    /// wraps and checks.
+    /// </summary>
+    internal void PostponeGlyphCheck() => _isGlyphCheckPending = true;
 
     /// <summary>
     /// The scale applied when drawing plain (non-BBCode) text: composes the public <see cref="FontScale"/>
@@ -1066,8 +1084,14 @@ public class Text : IVisible, IRenderableIpso,
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Width");
-            TextWrapInput.Set(this, ref mWidth, value);
-
+            if (_isGlyphCheckPending && mWidth == value)
+            {
+                WrapAndMeasure();
+            }
+            else
+            {
+                TextWrapInput.Set(this, ref mWidth, value);
+            }
         }
     }
 
@@ -1290,10 +1314,15 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     public void UpdateWrappedText()
     {
+        _isGlyphCheckPending = false;
         OnGlyphGrowthCheck?.Invoke();
 
         UpdateWrappedTextCount++;
         this.RebuildLines(mWrappedText, mPreviousWrappedText);
+        if (LastLineEllipsisStart != null && OnEllipsisAdded?.Invoke() == true)
+        {
+            this.RebuildLines(mWrappedText, mPreviousWrappedText);
+        }
     }
 
     private void WrapAndMeasure()
