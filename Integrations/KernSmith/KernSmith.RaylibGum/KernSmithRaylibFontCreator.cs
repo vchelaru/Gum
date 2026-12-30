@@ -411,7 +411,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
             return fontWithFallbacks;
         }
 
-        BmFontResult result = GumFontGenerator.Generate(bmfcSave, _backend);
+        BmFontResult result = GenerateWithinGpuLimit(bmfcSave, maxTextureSize);
         if (result.Pages.Count == 0)
         {
             return null;
@@ -421,12 +421,6 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         // KernSmith sizes every page identically (PackResult.PageWidth/Height), so stacking them is a contiguous copy.
         int pageWidth = result.Pages[0].Width;
         int pageHeight = result.Pages[0].Height;
-        if (pageHeight * result.Pages.Count > maxTextureSize)
-        {
-            throw new InvalidOperationException(
-                $"The characters of the font '{bmfcSave.FontName}' at size {bmfcSave.FontSize} need a {pageWidth}x{pageHeight * result.Pages.Count} " +
-                $"texture, and this GPU allows {maxTextureSize}. Use fewer characters or a smaller size.");
-        }
         byte[] pixels = result.Pages.Count == 1 ? result.Pages[0].PixelData : result.Pages.SelectMany(page => page.PixelData).ToArray();
         FontEntry entry = new FontEntry(bmfcSave, _entriesByTextureId);
         SetFonts(entry, result.FntText, result.VariantModels.ContainsKey(ShadowVariantName) ? result.GetVariantFntText(ShadowVariantName) : null,
@@ -468,6 +462,43 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
             // Not needed by any text yet. A text that needs one asks for it again and reports it.
         }
         return entry.HandOut();
+    }
+
+    // The setting limits growth, so a font whose ranges need more than it still loads. Its pages, stacked, may be too
+    // tall for the GPU, and then it is made again with pages as large as the GPU allows.
+    private BmFontResult GenerateWithinGpuLimit(BmfcSave bmfcSave, int? maxTextureSize)
+    {
+        AtlasPackingException? packingException = null;
+        int requestedSize = bmfcSave.OutputWidth;
+        try
+        {
+            foreach (int pageSize in new[] { requestedSize, maxTextureSize ?? requestedSize }.Distinct())
+            {
+                bmfcSave.OutputWidth = pageSize;
+                bmfcSave.OutputHeight = pageSize;
+                try
+                {
+                    BmFontResult result = GumFontGenerator.Generate(bmfcSave, _backend);
+                    if (result.Pages.Count == 0 || !(result.Pages[0].Height * result.Pages.Count > maxTextureSize))
+                    {
+                        return result;
+                    }
+                }
+                catch (AtlasPackingException exception)
+                {
+                    // One letter is larger than a page.
+                    packingException = exception;
+                }
+            }
+        }
+        finally
+        {
+            bmfcSave.OutputWidth = requestedSize;
+            bmfcSave.OutputHeight = requestedSize;
+        }
+        throw new FontTooLargeException(
+            $"The characters of the font '{bmfcSave.FontName}' at size {bmfcSave.FontSize} need a larger texture than this GPU allows " +
+            $"({maxTextureSize}). Use fewer characters or a smaller size.", packingException);
     }
 
     // Lowers the maximum atlas size to what the GPU allows, which it returns.
@@ -555,6 +586,9 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         }
 
         LimitToGpu(bmfcSave);
+        // A font whose ranges alone needed more than the maximum keeps the size it has.
+        bmfcSave.OutputWidth = System.Math.Max(bmfcSave.OutputWidth, entry.Main.Font.Texture.Width);
+        bmfcSave.OutputHeight = System.Math.Max(bmfcSave.OutputHeight, entry.Main.Font.Texture.Height);
         if (entry.ResumableModel != null && _fallbackFonts.Names.Count == 0)
         {
             entry.Session ??= GumFontGenerator.ResumeIncremental(bmfcSave, entry.ResumableModel, backend: _backend);
@@ -568,10 +602,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
     // Draws codepoints again into an atlas that fallback fonts can join, and moves the entry to it.
     private void StartAtlas(FontEntry entry, IEnumerable<int> codepoints, BmfcSave bmfcSave)
     {
-        // A font whose ranges alone needed more than the maximum keeps the size it has.
-        Texture2D? current = entry.Main?.Font.Texture;
-        IncrementalAtlas atlas = new IncrementalAtlas(System.Math.Max(bmfcSave.OutputWidth, current?.Width ?? 0),
-            System.Math.Max(bmfcSave.OutputHeight, current?.Height ?? 0));
+        IncrementalAtlas atlas = new IncrementalAtlas(bmfcSave.OutputWidth, bmfcSave.OutputHeight);
         BmFontIncrementalSession session = GumFontGenerator.BeginIncremental(entry.Description, atlas, _backend);
         GlyphAdditionResult result;
         try

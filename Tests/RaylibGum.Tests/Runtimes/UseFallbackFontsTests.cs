@@ -8,6 +8,7 @@ using Gum.GueDeriving;
 using Gum.Tests.Shared;
 using KernSmith;
 using KernSmith.Gum;
+using MonoGameGum.TestsCommon;
 using Raylib_cs;
 using RaylibGum.Helpers;
 using RaylibGum.Renderables;
@@ -37,14 +38,18 @@ public class UseFallbackFontsTests : BaseTestClass
     private readonly IRaylibFontCreator? _savedCreator;
     private readonly bool _savedGrowth;
     private readonly bool? _savedOversampling;
+    private readonly Func<DateTime> _savedClock;
     private readonly List<string> _errors;
+    private DateTime _now;
 
     public UseFallbackFontsTests()
     {
         _savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
         _savedGrowth = TextRuntime.UseAutomaticFontGrowth;
         _savedOversampling = TextRuntime.UseFontOversamplingFromCode;
+        _savedClock = TextRuntime.OversamplingClock;
         _errors = new List<string>();
+        _now = DateTime.UtcNow;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();
         TextRuntime.UseAutomaticFontGrowth = true;
         KernSmithRaylibFontCreator.RegisterFont(Fallback, Liberation);
@@ -57,6 +62,8 @@ public class UseFallbackFontsTests : BaseTestClass
         KernSmithRaylibFontCreator.ClearRegisteredFonts();
         KernSmithRaylibFontCreator.GetMaxTextureSize = GraphicsContextGuard.GetMaxTextureSize;
         TextRuntime.MaxInMemoryFontAtlasSize = 4096;
+        Renderer.Self.Camera.Zoom = 1;
+        TextRuntime.OversamplingClock = _savedClock;
         TextRuntime.UseFontOversamplingFromCode = _savedOversampling;
         TextRuntime.UseAutomaticFontGrowth = _savedGrowth;
         CustomSetPropertyOnRenderable.InMemoryFontCreator = _savedCreator;
@@ -282,6 +289,16 @@ public class UseFallbackFontsTests : BaseTestClass
     }
 
     [Fact]
+    public void LetterNoFontHas_OutsideTheRunOfATaggedText_IsReportedOnce()
+    {
+        KernSmithRaylibFontCreator.RegisterFont("Test Run", File.ReadAllBytes(Orbitron));
+
+        _ = new TextRuntime { Font = Fallback, FontSize = 24, Text = $"A[Font=Test Run]B[/Font]€{InNeitherFont}" };
+
+        _errors.ShouldHaveSingleItem().ShouldContain(InNeitherFont);
+    }
+
+    [Fact]
     public void ControlCharacters_AreNeitherGrownNorReported()
     {
         CountingCreator creator = new CountingCreator(Creator);
@@ -310,6 +327,20 @@ public class UseFallbackFontsTests : BaseTestClass
         }
 
         RunFontOf(text).HasCharacter('Ж').ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CheckForLettersARunLacks_AllocatesNothing_WhenNoneIsMissing()
+    {
+        TextRuntime text = CreateText("ab[FontSize=20]cd[/FontSize]ef");
+        RunFontOf(text).BaseSize.ShouldBe(20);
+        Text renderable = (Text)text.RenderableComponent;
+
+        // Runs on every wrap. A whole wrap is not measured, because raylib's own measuring allocates.
+        AllocationResult result = AllocationMeasurer.Measure(
+            renderable.OnGlyphGrowthCheck!, warmupIterations: 50, measuredIterations: 200);
+
+        result.TotalBytes.ShouldBe(0, $"allocated {result.BytesPerIteration} bytes/iteration");
     }
 
     // ---- The default controls ----
@@ -541,7 +572,94 @@ public class UseFallbackFontsTests : BaseTestClass
         RaylibFontShadowRegistry.TryGet(firstGrown, out _).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LetterGrownWhileZoomed_TextIsOnItsNormalFontAfterTheZoom(bool isShared)
+    {
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime text = CreateRootText();
+        TextRuntime other = CreateRootText();
+        other.Visible = isShared;
+        DrawAtZoom(2);
+        FontOf(text).BaseSize.ShouldBe(48);
+        uint zoomedTexture = FontOf(text).Texture.Id;
+
+        text.Text = "AŁ";
+        FontOf(text).Texture.Id.ShouldNotBe(zoomedTexture);
+        FontOf(text).BaseSize.ShouldBe(48);
+        if (isShared)
+        {
+            // Joins the font after it moved, while other still has the copy from before.
+            CreateRootText().Text = "AŁ";
+            DrawAtZoom(2);
+            FontOf(other).Texture.Id.ShouldBe(zoomedTexture);
+        }
+        DrawAtZoom(1);
+
+        foreach (TextRuntime shown in new[] { text, other })
+        {
+            FontOf(shown).BaseSize.ShouldBe(24);
+            IsTexture(FontOf(shown).Texture.Id).ShouldBeTrue();
+        }
+        FontOf(text).HasCharacter('Ł').ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CloneOfATextWithALetterGrownWhileZoomed_OutlivesTheSource()
+    {
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime text = CreateRootText();
+        DrawAtZoom(2);
+        text.Text = "AŁ";
+
+        TextRuntime clone = (TextRuntime)text.Clone();
+        DrawAtZoom(1);
+
+        FontOf(clone).BaseSize.ShouldBe(24);
+        IsTexture(FontOf(clone).Texture.Id).ShouldBeTrue();
+    }
+
     // ---- The largest texture ----
+
+    // At 10 all the letters together are too large, at 60 each of them is.
+    [Theory]
+    [InlineData(10f)]
+    [InlineData(60f)]
+    public void ZoomTooLargeForTheGpu_LeavesSmallerZoomsWorking(float zoom)
+    {
+        KernSmithRaylibFontCreator.GetMaxTextureSize = () => 1024;
+        TextRuntime.UseFontOversampling = true;
+        TextRuntime text = CreateText("AB");
+
+        text.RegenerateOversampledFont(zoom).ShouldBeFalse();
+        text.RegenerateOversampledFont(zoom).ShouldBeFalse();
+
+        _errors.ShouldHaveSingleItem().ShouldContain("than this GPU allows (1024)");
+        text.RegenerateOversampledFont(2).ShouldBeTrue();
+        FontOf(text).BaseSize.ShouldBe(48);
+    }
+
+    // At 128 the pages stack too tall for the GPU, at 32 a letter does not fit a page.
+    [Theory]
+    [InlineData(128)]
+    [InlineData(32)]
+    public void RangesTooLargeForTheSetting_LoadAndGrowWithinTheGpuLimit(int maxAtlasSize)
+    {
+        KernSmithRaylibFontCreator.GetMaxTextureSize = () => 512;
+        TextRuntime.MaxInMemoryFontAtlasSize = maxAtlasSize;
+        BmfcSave save = Save(Orbitron, 48, "32-126");
+
+        Font font = Creator.TryCreateFont(save)!.Value;
+
+        (font.Texture.Width <= 512 && font.Texture.Height <= 512).ShouldBeTrue();
+        GlyphLook letter = Describe(font, 'A');
+        letter.Pixels.ShouldContain(value => value > 0);
+        save.OutputWidth.ShouldBe(maxAtlasSize);
+        Creator.TryAddGlyphs(ref font, save, "€").ShouldBeEmpty();
+        font.HasCharacter('€').ShouldBeTrue();
+        ShouldMatch(Describe(font, 'A'), letter);
+    }
 
     [Theory]
     [InlineData(true)]
@@ -637,6 +755,28 @@ public class UseFallbackFontsTests : BaseTestClass
     private static TextRuntime CreateText(string content, int fontSize = 24) =>
         new TextRuntime { Font = Orbitron, FontSize = fontSize, Text = content };
 
+    // A system font, which moves to a new texture on its first growth.
+    private static TextRuntime CreateRootText()
+    {
+        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, Text = "A" };
+        Service.Root.Children!.Add(text);
+        return text;
+    }
+
+    // Draws again after the delay for which a zoom has to hold still.
+    private void DrawAtZoom(float zoom)
+    {
+        Renderer.Self.Camera.Zoom = zoom;
+        TextRuntime.OversamplingClock = () => _now;
+        for (int i = 0; i < 2; i++)
+        {
+            Raylib.BeginDrawing();
+            Service.Draw();
+            Raylib.EndDrawing();
+            _now += TimeSpan.FromSeconds(0.5);
+        }
+    }
+
     private static (TextRuntime Text, Action<string> SetText) CreateControl(string control)
     {
         switch (control)
@@ -725,17 +865,14 @@ public class UseFallbackFontsTests : BaseTestClass
     }
 
     // How many textures OpenGL has, which raylib does not count.
-    private static unsafe int CountTextures()
+    private static int CountTextures() => Enumerable.Range(1, 2000).Count(id => IsTexture((uint)id));
+
+    private static unsafe bool IsTexture(uint id)
     {
         fixed (byte* name = "glIsTexture\0"u8)
         {
             delegate* unmanaged<uint, byte> isTexture = (delegate* unmanaged<uint, byte>)Rlgl.GetProcAddress((sbyte*)name);
-            int count = 0;
-            for (uint id = 1; id < 2000; id++)
-            {
-                count += isTexture(id) != 0 ? 1 : 0;
-            }
-            return count;
+            return isTexture(id) != 0;
         }
     }
 

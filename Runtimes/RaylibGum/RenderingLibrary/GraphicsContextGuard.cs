@@ -16,6 +16,16 @@ internal sealed class MissingGraphicsContextException : InvalidOperationExceptio
 }
 
 /// <summary>
+/// Thrown when a font needs a larger texture than the GPU allows. The same font at a smaller size can still be made.
+/// </summary>
+internal sealed class FontTooLargeException : InvalidOperationException
+{
+    public FontTooLargeException(string message, Exception? innerException) : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>
 /// Stops a texture or font from being created on a thread without a current OpenGL context, where raylib only
 /// logs a warning and returns an empty texture. raylib cannot report the current context, so the operating
 /// system is asked. Called where a texture or font is created, never while drawing an existing one.

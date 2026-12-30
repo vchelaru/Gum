@@ -815,10 +815,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // Issues #8035 and #9436: what the creator could not supply, for the rest of the run. Automatic
     // oversampling asks every frame for every zoomed text, so without this each would call the creator and
     // report the same error per frame. A creator that throws cannot find the font at all, so the family is
-    // remembered (GetOversampleFamilyKey). A creator that returns null may only lack that size, so the exact
-    // font is remembered (GetOversampleFontKey). A failed family still looks in FontCache once per exact
-    // font. Valued by the creator version it failed under; assigning InMemoryFontCreator bumps the version,
-    // which makes every entry stale. The text keeps the font it has meanwhile.
+    // remembered (GetOversampleFamilyKey). A creator that returns null, or on raylib finds the font too large for
+    // the GPU, may only lack that size, so the exact font is remembered (GetOversampleFontKey). A failed family
+    // still looks in FontCache once per exact font. Valued by the creator version it failed under; assigning
+    // InMemoryFontCreator bumps the version, which makes every entry stale. The text keeps the font it has meanwhile.
     static readonly Dictionary<string, int> _oversampleFailures = new(StringComparer.OrdinalIgnoreCase);
 
     // The raster size this text last failed to get and the creator version it failed under, so holding
@@ -855,7 +855,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 
     // creatorVersion is the version that was asked, since an error handler can assign a new creator.
-    static void HandleOversampleFontNotFound(BmfcSave bmfcSave, int creatorVersion, bool isFamilyFailed)
+    static void HandleOversampleFontNotFound(BmfcSave bmfcSave, int creatorVersion, bool isReported)
     {
         if (CustomSetPropertyOnRenderableType.InMemoryFontCreator == null)
         {
@@ -863,7 +863,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
         RememberOversampleFailure(GetOversampleFontKey(bmfcSave), creatorVersion);
-        if (!isFamilyFailed)
+        if (!isReported)
         {
             CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
                 $"No font could be found for '{bmfcSave.FontName}' at size {bmfcSave.FontSize} - keeping the current font.");
@@ -910,6 +910,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         UseOversampledRunFonts(rasterFontSize / LayoutFontSize, zoom);
 #else
         bool isFamilyFailed = IsOversampleFailureRemembered(GetOversampleFamilyKey(bmfcSave));
+        bool isFailureReported = isFamilyFailed;
         // Raylib parity for #4317 (issue #4330): same shape as the XNALIKE branch above, but against
         // Raylib_cs.Font (a live GPU-resident font, not a BitmapFont) -- see IRaylibFontCreator and
         // Text.SetOversampledDisplayFont/MeasureLinesWidth (Runtimes/RaylibGum/Renderables/Text.cs).
@@ -927,16 +928,21 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 font = CustomSetPropertyOnRenderableType.InMemoryFontCreator!.TryCreateFont(bmfcSave);
             }
         }
+        catch (global::RenderingLibrary.FontTooLargeException ex)
+        {
+            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError($"{ex.Message} Keeping the current font.");
+            isFailureReported = true;
+        }
         catch (Exception ex) when (ex is not global::RenderingLibrary.MissingGraphicsContextException)
         {
             // See the matching try/catch in the XNALIKE branch above -- same render-time reentrancy risk.
             HandleOversampleCreatorException(bmfcSave, creatorVersion, ex);
-            isFamilyFailed = true;
+            isFailureReported = true;
         }
         if (font == null || font.Value.BaseSize == 0)
         {
             _failedOversample = (rasterFontSize, creatorVersion);
-            HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFamilyFailed);
+            HandleOversampleFontNotFound(bmfcSave, creatorVersion, isFailureReported);
             return false;
         }
 
@@ -2004,11 +2010,11 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             BitmapFont runFont = font;
             if (font != CheckedFont)
             {
-                GrowRunFont(growCreator, run, ref runFont, source!);
+                GrowRunFont(growCreator, run, ref runFont, source!, fontSize: null);
             }
             if (run.OversampledFont is BitmapFont largerFont && largerFont != ContainedText.BitmapFont)
             {
-                GrowRunFont(growCreator, run, ref largerFont, ToInMemorySize(source!, source!.FontSize / run.OversampledFontScale));
+                GrowRunFont(growCreator, run, ref largerFont, source!, source!.FontSize / run.OversampledFontScale);
             }
         }
     }
@@ -2172,7 +2178,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         Font? measurementFont = ContainedText.MeasurementFont;
         Font displayFont = ContainedText.Font;
         Font primaryFont = measurementFont ?? displayFont;
-        Font previousFont = primaryFont;
 
         // Font is a value type (see IGrowableRaylibFontCreator's own remarks) -- GrowIfNeeded returns
         // the (possibly replaced) font via ref, so a successful grow must be written back onto
@@ -2199,12 +2204,11 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             }
         }
 
-        GrowRunFonts(growCreator, previousFont);
+        GrowRunFonts(growCreator);
     }
 
     // Grows the font of each BBCode run with the characters of that run.
-    // previousFont is the text's own font before it was grown with the whole text.
-    void GrowRunFonts(IGrowableRaylibFontCreator growCreator, Font previousFont)
+    void GrowRunFonts(IGrowableRaylibFontCreator growCreator)
     {
         foreach (InlineVariable run in ContainedText.InlineVariables)
         {
@@ -2214,13 +2218,14 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             }
 
             Font runFont = font;
-            if (font.Texture.Id == previousFont.Texture.Id)
+            if (RaylibFontOwnerRegistry.AreSameFont(font, CheckedFont))
             {
+                // The text's own font has just been grown with the whole text.
                 runFont = CheckedFont;
             }
             else
             {
-                GrowRunFont(growCreator, run, ref runFont, ToInMemorySize(source, source.FontSize));
+                GrowRunFont(growCreator, run, ref runFont, source, source.FontSize);
             }
             if (runFont.Texture.Id != font.Texture.Id || runFont.GlyphCount != font.GlyphCount)
             {
@@ -2261,14 +2266,16 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         return false;
     }
 
-    // On raylib a font is a value, so font becomes the grown copy.
-    void GrowRunFont(GrowableFontCreator growCreator, InlineVariable run, ref RunFont font, BmfcSave bmfcSave)
+    // On raylib a font is a value, so font becomes the grown copy. fontSize is the in-memory size font was made at from
+    // source, or null when it was made from source as it is.
+    void GrowRunFont(GrowableFontCreator growCreator, InlineVariable run, ref RunFont font, BmfcSave source, float? fontSize)
     {
         if (!LacksPrintableCharacter(run, font))
         {
             return;
         }
 
+        BmfcSave bmfcSave = fontSize == null ? source : ToInMemorySize(source, fontSize.Value);
         (int start, int end) = GetRunRange(run);
         string missing = font.GetMissingCharacters(ContainedText.RawText!.Substring(start, end - start));
         string fontIdentity = bmfcSave.FontFile ?? bmfcSave.FontName;
@@ -2832,7 +2839,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// .fnt/.png cache file; reused as a growth ceiling it fills after only a handful of glyphs at any
     /// reasonable FontSize, throwing <c>KernSmith.AtlasPackingException</c>.
     /// The raylib font creator uses it for every font it makes, or the GPU's own limit when that is
-    /// smaller. Lower this for a tighter VRAM budget. KernSmith's
+    /// smaller. There it limits growth: a font whose ranges alone need more is still made, up to the GPU's limit.
+    /// Lower this for a tighter VRAM budget. KernSmith's
     /// MonoGame/KNI/FNA font creator ignores it: its shared atlas holds the page-size cap.
     /// </summary>
     public static int MaxInMemoryFontAtlasSize = 4096;

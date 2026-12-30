@@ -18,6 +18,11 @@ internal static class RaylibFontOwnerRegistry
 
     public static bool TryGet(Font font, out IDisposable? owner) => _owners.TryGetValue(GetKey(font), out owner);
 
+    /// <summary>Whether both are copies of one font, which growth may have moved to a new texture in between.</summary>
+    public static bool AreSameFont(Font first, Font second) =>
+        first.Texture.Id == second.Texture.Id
+        || (TryGet(first, out IDisposable? owner) && TryGet(second, out IDisposable? otherOwner) && owner == otherOwner);
+
     public static void Remove(Font font) => _owners.Remove(GetKey(font));
 
     private static unsafe (uint, nint) GetKey(Font font) => (font.Texture.Id, (nint)font.Glyphs);
