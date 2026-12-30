@@ -32,6 +32,8 @@ description: Writing unit tests in the Gum repo. Triggers: tests in Gum.ProjectS
 
 **A test that needs a real graphics device (GL context, shader compile, pixel read) runs in CI on Mesa llvmpipe software GL.** Put its project on a `mesa-*` line in `.github/scripts/windows-test-groups.txt`, in the `mesa` path filter in `.github/workflows/build-and-test.yaml`, and in the "Install Mesa llvmpipe" step's `dest-dirs`. A missing GPU on CI is never a reason to drop a render assertion. A child process the test starts (a built consumer game) needs Mesa's `opengl32`/`gallium`/`glapi` DLLs copied beside it (`AddOnPackageConsumerTests.CopyMesaInto`).
 
+**A new test project that opens a window uses `MainThreadTestHost.cs` as its `Main`** (copy the links from `GumAddOns.Tests.csproj`). It runs the tests on the main thread and calls `BackgroundTestProcess.KeepInBackground()`; without that call macOS makes the test process the front app and it takes the keyboard from whoever is typing. An xunit v2 project calls it from a module initializer (`Gum.ProjectServices.MonoGame.Tests`).
+
 ## Key Rules
 
 - Always use **Shouldly** — never xUnit `Assert`.

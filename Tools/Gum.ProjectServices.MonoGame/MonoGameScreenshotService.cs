@@ -5,6 +5,7 @@ using Gum.GueDeriving;
 using Gum.Renderables;
 using Gum.ProjectServices.Screenshot;
 using Gum.Wireframe;
+using GumPreview;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGameGum;
@@ -32,10 +33,7 @@ public class MonoGameScreenshotService : IScreenshotService
     /// <inheritdoc/>
     public ScreenshotResult TakeScreenshot(ScreenshotRequest request)
     {
-        // SDL reads hints from the environment when the window is created: show the off-screen
-        // window without taking the user's focus (#5133).
-        Environment.SetEnvironmentVariable("SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN", "1");
-        using var game = new ScreenshotGame(request);
+        using ScreenshotGame game = CreateInBackground(() => new ScreenshotGame(request));
         game.Run();
         try
         {
@@ -46,6 +44,14 @@ public class MonoGameScreenshotService : IScreenshotService
             // best-effort cleanup
         }
         return game.Result;
+    }
+
+    // SDL reads its hints when the Game is constructed, so they are set first: the window must not take the
+    // user's focus (#5133).
+    internal static T CreateInBackground<T>(Func<T> createGame)
+    {
+        UnattendedWindow.KeepInBackground();
+        return createGame();
     }
 
     // A game compiles every shape feature up front so no shape compiles a shader mid-game. A screenshot has no

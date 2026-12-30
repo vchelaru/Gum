@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using Avalonia.Headless;
 using MonoGameGum.IntegrationTests;
 
@@ -24,10 +23,6 @@ public sealed class MainThreadHeadlessSession : IDisposable
         {
             return;
         }
-
-        // Without this SDL makes the test host a Dock app and takes the focus from whoever is typing.
-        // SDL reads the native environment, which Environment.SetEnvironmentVariable does not change.
-        SetNativeVariable("SDL_MAC_BACKGROUND_APP", "1", overwrite: 1);
 
         HeadlessUnitTestSession session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MainThreadHeadlessSession).Assembly);
         FieldInfo queueField = typeof(HeadlessUnitTestSession).GetField("_queue", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -69,7 +64,4 @@ public sealed class MainThreadHeadlessSession : IDisposable
         {
         }
     }
-
-    [DllImport("libc", EntryPoint = "setenv")]
-    private static extern int SetNativeVariable(string name, string value, int overwrite);
 }

@@ -8,6 +8,7 @@ using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using GumPreview;
 using GumRuntime;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -32,6 +33,7 @@ using RenderingLibrary;
 
 try
 {
+    UnattendedWindow.KeepInBackground();
     bool isGumxRun = args.Contains("gumx");
     using SmokeGame game = new SmokeGame(isGumxRun ? "XmlProject/XmlProject.gumx" : "GumProject/GumProject.gumj");
     game.RunOneFrame();
