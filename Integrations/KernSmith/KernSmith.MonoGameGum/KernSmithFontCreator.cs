@@ -259,11 +259,10 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         Apply(entry, entry.Session.AddGlyphs(BmfcSave.ParseCharRanges(bmfcSave.Ranges)));
 
         Texture2D[] pages = fontPages.Textures.ToArray();
-        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false);
-        font.SetOutlineIsBlack();
+        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false, isOutlineBlack: true);
         if (entry.HasShadow)
         {
-            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false);
+            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false, isOutlineBlack: false);
         }
         entry.Fonts.Add(new WeakReference<BitmapFont>(font));
         _entriesByFont.Add(font, entry);

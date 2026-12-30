@@ -45,7 +45,7 @@ Everything else about oversampled text is the normal font's: line tops, baseline
 
 A font with a black outline draws each text twice in one premultiplied blend: every outline in black, then every letter with a vertex alpha of 0, which adds it. Start at `OutlinedLetterQueue` in `BitmapFont.cs` (MonoGame) and `DrawOutlineAndLetters` in raylib's `Text.cs`. `ParsedFontFile.IsOutlineMask` decides which atlases can be split this way; one recolored by hand cannot, and draws each glyph once.
 
-Landmine: a new font creator that bakes an outline has to call `BitmapFont.SetOutlineIsBlack` or `RaylibFontOutlineRegistry.SetIsOutlineMask`. MonoGame otherwise reads the texture back once, and raylib draws outlines over the neighboring letters.
+Landmine: a new font creator that bakes an outline has to use the `BitmapFont` constructor with `isOutlineBlack` or call `RaylibFontOutlineRegistry.SetIsOutlineMask`. MonoGame otherwise reads the pages back for every font, and raylib draws outlines over the neighboring letters. Pages are read when they are assigned, never while drawing: on OpenGL ES, `GetData` unbinds the active render target.
 
 ## `.fnt` encodings
 

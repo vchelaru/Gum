@@ -205,24 +205,63 @@ public class TextOutlineBehindLettersTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(255, 255, 255, true)]
-    [InlineData(255, 0, 0, false)]
-    public void IsOutlineMask_IsFalse_WhenTheAtlasWasRecolored(int red, int green, int blue, bool expected)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AssigningATexture_DecidesAgainHowOutlinesDraw(bool isFromFontCreator)
     {
-        using Texture2D texture = new(_game.GraphicsDevice, 2, 2);
-        texture.SetData(new[]
-        {
-            new XnaColor(red, green, blue), new XnaColor((byte)0, (byte)0, (byte)0, (byte)255),
-            new XnaColor((byte)0, (byte)0, (byte)0, (byte)128), XnaColor.Transparent,
-        });
-        BitmapFont font = new(texture,
-            "info face=\"Test\" size=16 outline=1\n" +
-            "common lineHeight=16 base=12 scaleW=2 scaleH=2 pages=1\n" +
-            "page id=0 file=\"test.png\"\n" +
-            "chars count=1\n" +
-            "char id=65 x=0 y=0 width=2 height=2 xoffset=0 yoffset=0 xadvance=2 page=0 chnl=15\n");
+        using Texture2D black = CreateOverlapAtlas(XnaColor.Black);
+        using Texture2D red = CreateOverlapAtlas(XnaColor.Red);
+        BitmapFont font = isFromFontCreator
+            ? new BitmapFont(new[] { black }, OverlapFnt, ownsTextures: false, isOutlineBlack: true)
+            : new BitmapFont(black, OverlapFnt);
 
-        font.IsOutlineMask.ShouldBe(expected);
+        CountWhite(font).ShouldBe(4, "both letters whole");
+        font.Texture = red;
+        CountWhite(font).ShouldBe(3, "a recolored outline still covers the letter before it");
+        font.Texture = null;
+        font.IsOutlineMask.ShouldBeFalse();
+        font.Texture = black;
+        CountWhite(font).ShouldBe(4, "both letters whole again");
+    }
+
+    [Fact]
+    public void ReplaceTexturePages_KeepsTheFontCreatorsAnswer()
+    {
+        using Texture2D black = CreateOverlapAtlas(XnaColor.Black);
+        BitmapFont font = new(new[] { black }, OverlapFnt, ownsTextures: false, isOutlineBlack: true);
+
+        font.ReplaceTexturePages(new Texture2D?[] { null });
+
+        font.IsOutlineMask.ShouldBeTrue();
+    }
+
+    // Two letters of two white pixels each, one outline pixel on both sides. The second starts two pixels after the
+    // first, so its outline lies on the first one's last white pixel.
+    private const string OverlapFnt =
+        "info face=\"Test\" size=16 outline=1\n" +
+        "common lineHeight=16 base=12 scaleW=4 scaleH=1 pages=1\n" +
+        "page id=0 file=\"test.png\"\n" +
+        "chars count=2\n" +
+        "char id=65 x=0 y=0 width=4 height=1 xoffset=0 yoffset=0 xadvance=2 page=0 chnl=15\n" +
+        "char id=66 x=0 y=0 width=4 height=1 xoffset=0 yoffset=0 xadvance=2 page=0 chnl=15\n";
+
+    private Texture2D CreateOverlapAtlas(XnaColor outline)
+    {
+        Texture2D texture = new(_game.GraphicsDevice, 4, 1);
+        texture.SetData(new[] { outline, XnaColor.White, XnaColor.White, outline });
+        return texture;
+    }
+
+    private int CountWhite(BitmapFont font)
+    {
+        TextRuntime text = CreateText("AB", 0);
+        text.BitmapFont = font;
+        int count = 0;
+        foreach (XnaColor pixel in Render(XnaColor.Black, text))
+        {
+            count += pixel.R == 255 && pixel.G == 255 && pixel.B == 255 ? 1 : 0;
+        }
+        return count;
     }
 
     private static TextRuntime CreateText(string content, int thickness)

@@ -183,6 +183,7 @@ public class BitmapFont : IDisposable
             mTextures[0] = value;
 
             mTextureNames[0] = value?.Name;
+            ReadIsOutlineMask();
         }
     }
 
@@ -232,20 +233,15 @@ public class BitmapFont : IDisposable
     /// </summary>
     public BitmapFont? ShadowFont { get; set; }
 
-    private bool? _isOutlineMask;
-
     /// <summary>
     /// Whether the font's glyphs can be split into an outline and a letter; see <see cref="ParsedFontFile.IsOutlineMask"/>.
-    /// Read from the texture on first use, unless <see cref="SetOutlineIsBlack"/> was called.
     /// </summary>
-    internal bool IsOutlineMask => _isOutlineMask ??= mOutlineThickness > 0 && ReadIsOutlineMask();
+    internal bool IsOutlineMask { get; private set; }
 
-    /// <summary>
-    /// For a font creator whose outlines are always black, so a shared atlas is not read back for every font.
-    /// </summary>
-    internal void SetOutlineIsBlack() => _isOutlineMask = mOutlineThickness > 0;
+    // Called when a texture is assigned, never while drawing: on OpenGL ES, GetData unbinds the active render target.
+    private void ReadIsOutlineMask() => IsOutlineMask = mOutlineThickness > 0 && HasOnlyOutlineMaskPages();
 
-    private bool ReadIsOutlineMask()
+    private bool HasOnlyOutlineMaskPages()
     {
         for (int i = 0; i < mTextures.Length; i++)
         {
@@ -309,6 +305,7 @@ public class BitmapFont : IDisposable
         ReloadTextures(fontFile, fontContents);
 
         SetFontPattern();
+        ReadIsOutlineMask();
 
         if (checkForShadowSibling)
         {
@@ -404,7 +401,7 @@ public class BitmapFont : IDisposable
             // Only a font loaded from a .fnt file is reloaded, and those always have page names.
             mTextures[i] = LoadPageTextureOrPlaceholder(mTextureNames[i]!);
         }
-        _isOutlineMask = null;
+        ReadIsOutlineMask();
     }
 
     // #4798: page paths already reported through PropertyAssignmentError. The same font is
@@ -503,6 +500,7 @@ public class BitmapFont : IDisposable
         _ParsedFontFile = new ParsedFontFile(fontPattern);
 
         SetFontPattern();
+        ReadIsOutlineMask();
     }
 
     /// <summary>
@@ -524,6 +522,15 @@ public class BitmapFont : IDisposable
     /// Pass false for pages several fonts share, such as a shared glyph atlas.
     /// </param>
     public BitmapFont(Texture2D?[] textures, string fntContent, bool ownsTextures)
+        : this(textures, fntContent, ownsTextures, isOutlineBlack: false)
+    {
+        ReadIsOutlineMask();
+    }
+
+    /// <summary>
+    /// For a font creator that knows whether its outlines are black, so a shared atlas is not read back for every font.
+    /// </summary>
+    internal BitmapFont(Texture2D?[] textures, string fntContent, bool ownsTextures, bool isOutlineBlack)
     {
         mTextures = textures;
 
@@ -538,6 +545,7 @@ public class BitmapFont : IDisposable
         SetFontPattern();
 
         _ownsTextures = ownsTextures;
+        IsOutlineMask = isOutlineBlack && mOutlineThickness > 0;
     }
 
     /// <summary>
@@ -980,6 +988,7 @@ public class BitmapFont : IDisposable
         _ParsedFontFile = new ParsedFontFile(fontPattern);
 
         SetFontPattern();
+        ReadIsOutlineMask();
     }
 
 

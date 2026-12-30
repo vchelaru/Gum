@@ -1532,8 +1532,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IRewra
     {
         OnPreRender?.Invoke(managers);
         TryUpdateTextureToRender();
-        // Reads the font's texture the first time, which is only safe while no batch or render target is active.
-        HasOutlineMaskFont();
     }
 
     public void UpdateTextureToRender()

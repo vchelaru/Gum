@@ -168,6 +168,91 @@ public class TextOutlineBehindLettersTests : BaseTestClass
         ((int)pixels[170, 20].R).ShouldBeInRange(127, 129);
     }
 
+    [Theory]
+    [InlineData(255)]
+    [InlineData(0)]
+    public void TranslucentSiblingAfterOutlinedText_KeepsItsAlphaInARenderTarget(int backdropAlpha)
+    {
+        // The bake blend adds alpha as coverage; plain straight alpha would leave 64 over a transparent backdrop.
+        Color backdrop = new((byte)0, (byte)0, (byte)0, (byte)backdropAlpha);
+        PixelGrid pixels = RaylibPixelHarness.Render(CaptureWidth, CaptureHeight, backdrop, container =>
+        {
+            container.Children.Add(CreateText("Restart", 2));
+            ColoredRectangleRuntime rectangle = new();
+            rectangle.X = 150;
+            rectangle.Width = 40;
+            rectangle.Height = 40;
+            rectangle.Color = new Color((byte)255, (byte)255, (byte)255, (byte)128);
+            container.Children.Add(rectangle);
+        });
+
+        ((int)pixels[170, 20].R).ShouldBeInRange(127, 129);
+        ((int)pixels[170, 20].A).ShouldBe(backdropAlpha == 255 ? 255 : 128);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void FntFromDisk_LettersAreTheSame_WithAndWithoutOutline(int pageCount)
+    {
+        PixelGrid plain = RenderOverlapFnt(pageCount, Color.Blank, outline: 0);
+        PixelGrid outlined = RenderOverlapFnt(pageCount, Color.Black, outline: 1);
+
+        CountWhite(plain).ShouldBe(4);
+        plain.CountDifferences(outlined).ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void FntFromDisk_WithARecoloredOutline_StillCoversTheLetterBefore(int pageCount)
+    {
+        CountWhite(RenderOverlapFnt(pageCount, Color.Red, outline: 1)).ShouldBe(3);
+    }
+
+    // Two letters of two white pixels each, one outline pixel on both sides. The second starts two pixels after the
+    // first, so its outline lies on the first one's last white pixel. With two pages each letter has its own, and only
+    // the last page has the given outline color.
+    private static PixelGrid RenderOverlapFnt(int pageCount, Color outlineColor, int outline)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string pages = string.Empty;
+            for (int i = 0; i < pageCount; i++)
+            {
+                pages += $"page id={i} file=\"Page{i}.png\"\n";
+                Color edge = i == pageCount - 1 || outline == 0 ? outlineColor : Color.Black;
+                Image image = GenImageColor(4, 1, Color.White);
+                ImageDrawPixel(ref image, 0, 0, edge);
+                ImageDrawPixel(ref image, 3, 0, edge);
+                ExportImage(image, Path.Combine(directory, $"Page{i}.png"));
+                UnloadImage(image);
+            }
+            string fntPath = Path.Combine(directory, "Overlap.fnt");
+            File.WriteAllText(fntPath,
+                $"info face=\"Test\" size=16 outline={outline}\n" +
+                $"common lineHeight=16 base=12 scaleW=4 scaleH=1 pages={pageCount}\n" +
+                pages +
+                "chars count=2\n" +
+                "char id=65 x=0 y=0 width=4 height=1 xoffset=0 yoffset=0 xadvance=2 page=0 chnl=15\n" +
+                $"char id=66 x=0 y=0 width=4 height=1 xoffset=0 yoffset=0 xadvance=2 page={pageCount - 1} chnl=15\n");
+
+            TextRuntime text = CreateText("AB", 0);
+            text.UseCustomFont = true;
+            text.CustomFontFile = fntPath;
+            return Render(Color.Black, text);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static int CountWhite(PixelGrid pixels) =>
+        pixels.Pixels.Count(pixel => pixel.R == 255 && pixel.G == 255 && pixel.B == 255);
+
     private static int DrawAndCountDrawCalls()
     {
         BeginDrawing();
