@@ -1708,5 +1708,512 @@ public class DialogBoxTests : BaseTestClass
     }
 
     #endregion
-}
 
+    #region Advancing, the continue indicator and late children (#10030, #10031, #10033, #10036)
+
+    // Runs the async loop's continuations on the test's thread, one at a time.
+    private sealed class QueuedSynchronizationContext : System.Threading.SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<System.Action> _queue = new();
+
+        public override void Post(System.Threading.SendOrPostCallback d, object? state) => _queue.Add(() => d(state));
+
+        public void RunNext()
+        {
+            _queue.TryTake(out System.Action? next, System.TimeSpan.FromSeconds(30)).ShouldBeTrue("the async loop did not continue");
+            next!();
+        }
+    }
+
+    private static void WithQueuedContext(System.Action<QueuedSynchronizationContext> test)
+    {
+        System.Threading.SynchronizationContext? previous = System.Threading.SynchronizationContext.Current;
+        QueuedSynchronizationContext context = new();
+        System.Threading.SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            test(context);
+        }
+        finally
+        {
+            System.Threading.SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    private static void PushGamepadButton(DialogBox dialogBox, Gum.Input.GamepadButton button)
+    {
+        Gum.Input.GamePad gamepad = new();
+        gamepad.SetButtonState(button, true);
+        gamepad.Activity(1);
+        Gum.Forms.Controls.FrameworkElement.GamePadsForUiControl.Add(gamepad);
+        try
+        {
+            ((IInputReceiver)dialogBox).OnFocusUpdate();
+        }
+        finally
+        {
+            Gum.Forms.Controls.FrameworkElement.GamePadsForUiControl.Remove(gamepad);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Show_TypedPage_ShowsTheIndicatorAtTheEndOnlyWhenTakingInput(bool takingInput)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.TakingInput = takingInput;
+        visual.ContinueIndicatorInstance.Visible = true;
+
+        dialogBox.Show("hello");
+        visual.ContinueIndicatorInstance.Visible.ShouldBeFalse("the page is typing");
+        Tick(dialogBox, 1000);
+
+        visual.ContinueIndicatorInstance.Visible.ShouldBe(takingInput);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Show_PageShownAtOnce_ShowsTheIndicatorOnlyWhenTakingInput(bool takingInput)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 0;
+        dialogBox.TakingInput = takingInput;
+        // Left by an earlier page, or missing from it.
+        visual.ContinueIndicatorInstance.Visible = !takingInput;
+
+        dialogBox.Show("hello");
+
+        visual.ContinueIndicatorInstance.Visible.ShouldBe(takingInput);
+    }
+
+    [Fact]
+    public void TakingInput_ChangedWhileAFinishedPageShows_MovesTheIndicator()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.Show("hello");
+        Tick(dialogBox, 1000);
+
+        dialogBox.TakingInput = false;
+        visual.ContinueIndicatorInstance.Visible.ShouldBeFalse();
+        dialogBox.TakingInput = true;
+        visual.ContinueIndicatorInstance.Visible.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(10, false)]
+    [InlineData(10, true)]
+    public void TakingInput_SetToFalseInFinishedTypingPage_HidesTheIndicator(int lettersPerSecond, bool isSkipped)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = lettersPerSecond;
+        dialogBox.FinishedTypingPage += (_, _) => dialogBox.TakingInput = false;
+
+        dialogBox.Show("hello");
+        if (isSkipped)
+        {
+            visual.CallClick();
+        }
+        Tick(dialogBox, 1000);
+
+        dialogBox.TakingInput.ShouldBeFalse();
+        visual.ContinueIndicatorInstance.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TakingInput_SetToTrueInFinishedTypingPage_ShowsTheIndicator()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.TakingInput = false;
+        dialogBox.FinishedTypingPage += (_, _) => dialogBox.TakingInput = true;
+        dialogBox.Show("hello");
+
+        Tick(dialogBox, 1000);
+
+        visual.ContinueIndicatorInstance.Visible.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("before any page")]
+    [InlineData("typing")]
+    [InlineData("typing the second page")]
+    [InlineData("dismissed")]
+    [InlineData("closed")]
+    [InlineData("new visual")]
+    public void TakingInput_ChangedWhileNoFinishedPageShows_LeavesTheIndicator(string moment)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        ContainerRuntime indicator = visual.ContinueIndicatorInstance;
+        dialogBox.LettersPerSecond = 10;
+        if (moment != "before any page")
+        {
+            dialogBox.Show(new[] { "first", "second" });
+        }
+        if (moment == "typing the second page")
+        {
+            Tick(dialogBox, 1000);
+            dialogBox.ShowNextPage();
+        }
+        else if (moment == "dismissed" || moment == "closed" || moment == "new visual")
+        {
+            Tick(dialogBox, 1000);
+            if (moment == "dismissed")
+            {
+                dialogBox.Dismiss();
+            }
+            else if (moment == "closed")
+            {
+                dialogBox.Close();
+            }
+            else
+            {
+                InteractiveGue newVisual = new(new InvisibleRenderable());
+                newVisual.AddChild(new TextRuntime { Name = "TextInstance" });
+                indicator = new ContainerRuntime { Name = "ContinueIndicatorInstance" };
+                newVisual.AddChild(indicator);
+                dialogBox.Visual = newVisual;
+            }
+            indicator.Visible = false;
+        }
+
+        dialogBox.TakingInput = false;
+        dialogBox.TakingInput = true;
+        indicator.Visible.ShouldBeFalse();
+
+        indicator.Visible = true;
+        dialogBox.TakingInput = false;
+        indicator.Visible.ShouldBeTrue();
+    }
+
+    // Everything a press can change, after each of five presses on two pages.
+    private static List<string> RecordPresses(System.Action<DialogBox, TestDialogBoxVisual> press)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        List<string> log = new();
+        dialogBox.FinishedTypingPage += (_, _) => log.Add("FinishedTypingPage");
+        dialogBox.PageAdvanced += (_, _) => log.Add("PageAdvanced");
+        dialogBox.FinishedShowing += (_, _) => log.Add("FinishedShowing");
+        dialogBox.Show(new[] { "first", "second" });
+        for (int i = 0; i < 4; i++)
+        {
+            press(dialogBox, visual);
+            log.Add($"{visual.TextInstance.Text} {visual.TextInstance.MaxLettersToShow} visible={dialogBox.IsVisible} " +
+                $"indicator={visual.ContinueIndicatorInstance.Visible} remaining={dialogBox.PagesRemaining}");
+        }
+        return log;
+    }
+
+    private static readonly string[] TwoPagesPressed = new[]
+    {
+        "FinishedTypingPage",
+        "first 5 visible=True indicator=True remaining=1",
+        "PageAdvanced",
+        "second 0 visible=True indicator=False remaining=0",
+        "FinishedTypingPage",
+        "second 6 visible=True indicator=True remaining=0",
+        "PageAdvanced",
+        "FinishedShowing",
+        "second 6 visible=False indicator=True remaining=0",
+    };
+
+    [Fact]
+    public void Click_OnTwoPages_FinishesShowsNextAndDismisses()
+    {
+        RecordPresses((_, visual) => visual.CallClick()).ShouldBe(TwoPagesPressed);
+    }
+
+    [Fact]
+    public void Advance_OnTwoPages_DoesWhatAClickDoes()
+    {
+        RecordPresses((dialogBox, _) => dialogBox.Advance()).ShouldBe(TwoPagesPressed);
+    }
+
+    [Fact]
+    public void Advance_WithAdvancePageInputPredicate_AdvancesWithoutAskingIt()
+    {
+        RecordPresses((dialogBox, visual) =>
+        {
+            dialogBox.AdvancePageInputPredicate = () => throw new System.InvalidOperationException("not asked");
+            visual.CallClick();
+            dialogBox.Advance();
+        }).ShouldBe(TwoPagesPressed);
+    }
+
+    [Fact]
+    public void Advance_WhenNotTakingInput_FinishesShowsNextAndDismisses()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.TakingInput = false;
+        dialogBox.Show(new[] { "first", "second" });
+
+        dialogBox.Advance();
+        visual.TextInstance.MaxLettersToShow.ShouldBe(5);
+        visual.ContinueIndicatorInstance.Visible.ShouldBeFalse();
+        dialogBox.Advance();
+        visual.TextInstance.Text.ShouldBe("second");
+        dialogBox.Advance();
+        dialogBox.IsVisible.ShouldBeTrue();
+        dialogBox.Advance();
+        dialogBox.IsVisible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PlayerInput_WhenNotTakingInput_DoesNothing()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.TakingInput = false;
+        dialogBox.Show(new[] { "first", "second" });
+
+        visual.CallClick();
+        PushGamepadButton(dialogBox, Gum.Input.GamepadButton.A);
+        PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+        dialogBox.AdvancePageInputPredicate = () => true;
+        ((IInputReceiver)dialogBox).OnFocusUpdate();
+
+        visual.TextInstance.MaxLettersToShow.ShouldBe(0);
+        dialogBox.PagesRemaining.ShouldBe(1);
+    }
+
+    // The recipe of the "Advancing Pages" docs: only the first press reaches a page that is typing.
+    [Fact]
+    public void Advance_OnlyUntilFinishedTypingPage_HurriesTheTextWithoutDismissing()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.TakingInput = false;
+        bool isTyping = false;
+        dialogBox.FinishedTypingPage += (_, _) => isTyping = false;
+        isTyping = true;
+        dialogBox.Show("hello");
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (isTyping)
+            {
+                dialogBox.Advance();
+            }
+        }
+
+        visual.TextInstance.MaxLettersToShow.ShouldBe(5);
+        dialogBox.IsVisible.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Advance_InShowAsync_ShowsEveryPageAndCompletesTheTask()
+    {
+        WithQueuedContext(context =>
+        {
+            (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+            dialogBox.LettersPerSecond = 0;
+            int finishedShowing = 0;
+            dialogBox.FinishedShowing += (_, _) => finishedShowing++;
+            System.Threading.Tasks.Task task = dialogBox.ShowAsync(new[] { "first", "second" });
+
+            dialogBox.Advance();
+            context.RunNext();
+            visual.TextInstance.Text.ShouldBe("second");
+            task.IsCompleted.ShouldBeFalse();
+
+            dialogBox.Advance();
+            while (!task.IsCompleted)
+            {
+                context.RunNext();
+            }
+            finishedShowing.ShouldBe(1);
+            dialogBox.IsVisible.ShouldBeFalse();
+        });
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void Advance_InFinishedTypingPageOfPagesShownAtOnce_ShowsEachPageOnceAndDismissesOnce(int pageCount, bool isAsync)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 0;
+        string[] pages = pageCount == 1 ? new[] { "first" } : new[] { "first", "second" };
+        List<string?> shown = new();
+        int finishedShowing = 0;
+        dialogBox.FinishedShowing += (_, _) => finishedShowing++;
+        dialogBox.FinishedTypingPage += (_, _) =>
+        {
+            shown.Add(visual.TextInstance.Text);
+            // Ends endless recursion before it overflows the stack, which would end the test process.
+            shown.Count.ShouldBeLessThan(10, "the same page is shown again and again");
+            dialogBox.Advance();
+        };
+
+        if (isAsync)
+        {
+            System.Threading.Tasks.Task task = dialogBox.ShowAsync(pages);
+            task.Exception.ShouldBeNull();
+            task.IsCompleted.ShouldBeTrue();
+        }
+        else
+        {
+            dialogBox.Show(pages);
+        }
+
+        shown.ShouldBe(pages);
+        finishedShowing.ShouldBe(1);
+        dialogBox.IsVisible.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dismiss_InFinishedTypingPageOfAPageShownAtOnce_DismissesOnce(bool isAsync)
+    {
+        (DialogBox dialogBox, _) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 0;
+        int finishedShowing = 0;
+        dialogBox.FinishedShowing += (_, _) => finishedShowing++;
+        dialogBox.FinishedTypingPage += (_, _) => dialogBox.Dismiss();
+
+        if (isAsync)
+        {
+            System.Threading.Tasks.Task task = dialogBox.ShowAsync(new[] { "first", "second" });
+            task.Exception.ShouldBeNull();
+            task.IsCompleted.ShouldBeTrue();
+        }
+        else
+        {
+            dialogBox.Show(new[] { "first", "second" });
+        }
+
+        finishedShowing.ShouldBe(1);
+        dialogBox.PagesRemaining.ShouldBe(0);
+        dialogBox.IsVisible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Cancel_OnAFinishedPage_ShowsTheNextPageAtOnce()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.Show(new[] { "first", "second" });
+
+        PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+        PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+
+        visual.TextInstance.Text.ShouldBe("second");
+        visual.TextInstance.MaxLettersToShow.ShouldBe(6);
+    }
+
+    [Theory]
+    [InlineData(true, 6)]
+    [InlineData(false, 0)]
+    public void Cancel_InShowAsync_ShowsTheNextPageAtOnceWhenAskedTo(bool typeImmediately, int expectedLetters)
+    {
+        WithQueuedContext(context =>
+        {
+            (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+            dialogBox.LettersPerSecond = 10;
+            dialogBox.TypeNextPageImmediatelyOnCancelPush = typeImmediately;
+            _ = dialogBox.ShowAsync(new[] { "first", "second" });
+
+            PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+            PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+            context.RunNext();
+
+            visual.TextInstance.Text.ShouldBe("second");
+            visual.TextInstance.MaxLettersToShow.ShouldBe(expectedLetters);
+        });
+    }
+
+    [Fact]
+    public void Cancel_InShow_WithTypeNextPageImmediatelyOff_TypesTheNextPage()
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 10;
+        dialogBox.TypeNextPageImmediatelyOnCancelPush = false;
+        dialogBox.Show(new[] { "first", "second" });
+
+        PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+        PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+
+        visual.TextInstance.Text.ShouldBe("second");
+        visual.TextInstance.MaxLettersToShow.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Advance_InShowAsyncAfterACancel_TypesTheNextPageAsInShow(bool isClick)
+    {
+        WithQueuedContext(context =>
+        {
+            (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+            dialogBox.LettersPerSecond = 10;
+            _ = dialogBox.ShowAsync(new[] { "first", "second" });
+            PushGamepadButton(dialogBox, Gum.Input.GamepadButton.B);
+
+            if (isClick)
+            {
+                visual.CallClick();
+            }
+            else
+            {
+                dialogBox.Advance();
+            }
+            context.RunNext();
+
+            visual.TextInstance.Text.ShouldBe("second");
+            visual.TextInstance.MaxLettersToShow.ShouldBe(0);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Show_WithChildrenAddedAfterTheConstructor_UsesThem(bool isAsync)
+    {
+        InteractiveGue visual = new(new InvisibleRenderable()) { Width = 300, Height = 100 };
+        DialogBox dialogBox = new(visual) { LettersPerSecond = 10 };
+        TextRuntime text = new() { Name = "TextInstance" };
+        ContainerRuntime indicator = new() { Name = "ContinueIndicatorInstance" };
+        visual.AddChild(text);
+        visual.AddChild(indicator);
+
+        if (isAsync)
+        {
+            _ = dialogBox.ShowAsync("hello");
+        }
+        else
+        {
+            dialogBox.Show("hello");
+        }
+
+        text.Text.ShouldBe("hello");
+        indicator.Visible.ShouldBeFalse("the page is typing");
+        Tick(dialogBox, 1000);
+        indicator.Visible.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ShowNextPage_WithIndicatorAddedDuringThePageBefore_UsesIt()
+    {
+        InteractiveGue visual = new(new InvisibleRenderable()) { Width = 300, Height = 100 };
+        visual.AddChild(new TextRuntime { Name = "TextInstance" });
+        DialogBox dialogBox = new(visual) { LettersPerSecond = 10 };
+        dialogBox.Show(new[] { "first", "second" });
+        ContainerRuntime indicator = new() { Name = "ContinueIndicatorInstance" };
+        visual.AddChild(indicator);
+
+        dialogBox.ShowNextPage();
+
+        indicator.Visible.ShouldBeFalse();
+    }
+
+    #endregion
+}
