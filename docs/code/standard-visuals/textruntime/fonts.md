@@ -25,6 +25,10 @@ By default all `TextRuntime` instances use an Arial 18-point font embedded in th
 | `CustomFontFile` | `string` | Path to a specific `.fnt` or `.ttf` file (only used when `UseCustomFont` is `true`). See [Font file paths](#font-file-paths). |
 | `BitmapFont` | `BitmapFont` | A directly-assigned font instance — bypasses the property-driven font system entirely. |
 
+### Installed font names
+
+The family name of an installed font can differ from the one the system shows. See [System Fonts vs Registered Fonts](../../files-and-fonts/font-strategies.md#system-fonts-vs-registered-fonts) for which name to use and how to list them.
+
 ### Bold and italic
 
 On MonoGame, KNI, FNA, and raylib, you do not need a bold or italic font file to use these properties. KernSmith takes a real bold or italic face when one is available, and otherwise builds the style out of the regular letters, so `IsBold` always produces bold text. SkiaGum and Silk.NET instead pick the closest typeface they have and never build one. For the full rules on both, see [Bold and Italic With One Registered Face](../../files-and-fonts/font-strategies.md#bold-and-italic-with-one-registered-face) on the Font Strategies page.
