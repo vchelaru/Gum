@@ -102,6 +102,7 @@
 		<Using Include="MonoGameGum.IntegrationTests.BaseTestClass" Alias="CrossRuntimeTestBase" />
 	</ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\BackgroundTestProcess.cs" Link="Shared\BackgroundTestProcess.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
     <Compile Include="..\Shared\ObjectFinderState.cs" Link="Shared\ObjectFinderState.cs" />
