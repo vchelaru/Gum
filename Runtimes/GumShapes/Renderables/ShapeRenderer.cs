@@ -351,13 +351,13 @@ public class ShapeRenderer
     public ShapeFeatures WarmupFeatures { get; set; } = DefaultWarmupFeatures;
 
     /// <summary>
-    /// Sets shapes up on the initialized GumService's graphics device. Does nothing when they already are, which
-    /// is always the case in a game that references the Gum.Shapes package.
+    /// Sets shapes up on the graphics device of the current SystemManagers. Does nothing when they already are, as
+    /// after <c>GumService.Initialize</c> in a game that references the Gum.Shapes package.
     /// </summary>
     // Obsoleted 2026-12-30. Keep until at least 2027-06-30.
     [Obsolete("The Gum.Shapes package sets shapes up in GumService.Initialize, so delete this call. " +
         "If you set WarmupFeatures, set it before GumService.Initialize. " +
-        "A project that references Gum's source instead of the package calls Initialize(GraphicsDevice, ContentManager). " +
+        "A game without GumService, or one that references Gum's source, calls Initialize(GraphicsDevice, ContentManager). " +
         "Obsoleted December 2026, removed no earlier than June 2027.")]
     public void Initialize()
     {
