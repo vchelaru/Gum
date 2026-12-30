@@ -369,10 +369,11 @@ public class UseFallbackFontsTests : BaseTestClass
         {
             Service.UseFallbackFonts(Fallback);
         }
-        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, Width = 300, Text = "A" };
+        TextRuntime text = new TextRuntime { Font = Fallback, FontSize = 24, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, Width = 300, Text = "AЖ" };
+        FontOf(text).HasCharacter('Ж').ShouldBeTrue("because then only the run's font lacks it");
 
         text.SuspendLayout();
-        text.Text = "A[Font=Test Run]BЖ[/Font]Ж";
+        text.Text = "A[Font=Test Run]BЖ[/Font]C";
         text.ResumeLayout();
         if (!afterTheCall)
         {
@@ -458,6 +459,19 @@ public class UseFallbackFontsTests : BaseTestClass
     }
 
     [Fact]
+    public void DefaultText_LetterOfAFontWithAnotherBaseline_SitsOnItsBaseline()
+    {
+        KernSmithFontCreator.RegisterFont("Test Japanese", WithCharacters(File.ReadAllBytes(Orbitron), "最"));
+        Service.UseFallbackFonts("Test Japanese");
+        BitmapFont own = Create("Test Japanese", 18, "26368");
+
+        BitmapFont font = FontOf(new TextRuntime { Text = "A最" });
+
+        font.BaselineY.ShouldNotBe(own.BaselineY);
+        (Top(font, '最') - font.BaselineY).ShouldBe(Top(own, '最') - own.BaselineY);
+    }
+
+    [Fact]
     public void DefaultText_WithALetterOnTheAtlas_DrawsBothTextures()
     {
         UseJapaneseFallback();
@@ -498,7 +512,8 @@ public class UseFallbackFontsTests : BaseTestClass
         BitmapFont font = FontOf(new TextRuntime { Text = "A最" });
         XnaColor[] expected = GlyphPixels(font, '最');
         XnaColor[] latin = GlyphPixels(font, 'A');
-        float latinLeft = font.GetCharacterInfo('A').TULeft;
+        BitmapCharacterInfo latinInfo = font.GetCharacterInfo('A');
+        (float, float, float, float) latinCoordinates = (latinInfo.TULeft, latinInfo.TVTop, latinInfo.TURight, latinInfo.TVBottom);
         int width = Creator.AtlasPages[0].Width;
 
         Create(Fallback, 120, "32-126");
@@ -509,7 +524,8 @@ public class UseFallbackFontsTests : BaseTestClass
         BitmapCharacterInfo info = font.GetCharacterInfo('最');
         info.TULeft.ShouldBe(info.PixelLeft / (float)Creator.AtlasPages[0].Width);
         GlyphPixels(font, 'A').ShouldBe(latin);
-        font.GetCharacterInfo('A').TULeft.ShouldBe(latinLeft);
+        (font.Textures[0]!.Width, font.Textures[0]!.Height).ShouldNotBe((Creator.AtlasPages[0].Width, Creator.AtlasPages[0].Height));
+        (latinInfo.TULeft, latinInfo.TVTop, latinInfo.TURight, latinInfo.TVBottom).ShouldBe(latinCoordinates);
     }
 
     [Fact]
