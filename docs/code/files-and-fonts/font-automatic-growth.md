@@ -87,7 +87,7 @@ If [`UseFontOversampling`](font-oversampling.md) is also on, a grown character i
 
 ## Growth Ceiling
 
-On MonoGame, KNI, and FNA, the [shared glyph atlas](font-strategies.md#the-shared-glyph-atlas) sets the ceiling and adds pages when full. On Raylib, `TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the max page width/height, in pixels, for a font grown or oversampled in memory. Lower it for a tighter VRAM budget.
+On MonoGame, KNI, and FNA, the [shared glyph atlas](font-strategies.md#the-shared-glyph-atlas) sets the ceiling and adds pages when full. On Raylib, `TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the largest width and height, in pixels, a font's texture grows to, or the GPU's own limit when that is smaller. Lower it for a tighter VRAM budget. A font whose [character ranges](font-strategies.md#character-ranges) alone need more gets a taller texture, which then does not grow.
 
 {% hint style="info" %}
 The MonoGame, KNI, and FNA behavior is available in January 2027, or now if building Gum from source.

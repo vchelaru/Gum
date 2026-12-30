@@ -2812,9 +2812,9 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// in-memory-only KernSmith fonts, never disk-persisted. <see cref="BmfcSave.OutputWidth"/>/
     /// <see cref="BmfcSave.OutputHeight"/>'s own default (512x256) is sized for a small persisted
     /// .fnt/.png cache file; reused as a growth ceiling it fills after only a handful of glyphs at any
-    /// reasonable FontSize, throwing <c>KernSmith.AtlasPackingException</c>. 4096 matches
-    /// KernSmithRaylibFontCreator's own merged-atlas cap, kept in sync so raylib's growth parity
-    /// (issue #4546) can share the same ceiling. Lower this for a tighter VRAM budget. KernSmith's
+    /// reasonable FontSize, throwing <c>KernSmith.AtlasPackingException</c>.
+    /// The raylib font creator uses it for every font it makes, or the GPU's own limit when that is
+    /// smaller. Lower this for a tighter VRAM budget. KernSmith's
     /// MonoGame/KNI/FNA font creator ignores it: its shared atlas holds the page-size cap.
     /// </summary>
     public static int MaxInMemoryFontAtlasSize = 4096;
