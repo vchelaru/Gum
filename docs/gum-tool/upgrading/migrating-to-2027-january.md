@@ -92,9 +92,9 @@ Referencing the package is enough, so there is no setup call to forget.
 
 ### UseShapes, UseKernSmith and UseExpressions Are Obsolete
 
-The Shapes, KernSmith and `Gum.Expressions` packages now set themselves up when `GumUI.Initialize` runs, so `UseShapes()`, `UseKernSmith()` and `UseExpressions()` do nothing and give an obsolete warning.
+The Shapes, KernSmith and `Gum.Expressions` packages now set themselves up when `GumUI.Initialize` runs, so `UseShapes()`, `UseKernSmith()` and `UseExpressions()` do nothing and give an obsolete warning. So does `ShapeRenderer.Self.Initialize()` after `GumUI.Initialize`.
 
-Delete the calls. `UseKernSmith` with a backend or an atlas still works, for a game that chooses its own, and a null backend keeps the automatic setup. A game that references these projects from source instead of the packages also imports their targets files, as the [MonoGame/KNI/FNA setup page](../../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) shows.
+Delete the calls. A game that sets `ShapeRenderer.Self.WarmupFeatures` now sets it before `GumUI.Initialize`. `UseKernSmith` with a backend or an atlas still works, for a game that chooses its own, and a null backend keeps the automatic setup. A game that references these projects from source instead of the packages also imports their targets files, as the [MonoGame/KNI/FNA setup page](../../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) shows.
 
 ❌ Old:
 
@@ -103,6 +103,7 @@ Delete the calls. `UseKernSmith` with a backend or an atlas still works, for a g
 GumUI.UseShapes();
 GumUI.UseKernSmith();
 GumUI.UseExpressions();
+ShapeRenderer.Self.Initialize();
 ```
 
 ✅ New:

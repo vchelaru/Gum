@@ -334,7 +334,7 @@ public class ShapeRenderer
     }
 
     /// <summary>
-    /// The shader version<see cref="Initialize()"/> compiles: every <see cref="ShapeFeatures"/> Gum's
+    /// The shader version compiled at startup: every <see cref="ShapeFeatures"/> Gum's
     /// shapes draw with apart from dashes and SVG text. One version holding all of them covers any draw
     /// or batch that needs fewer, so no shape compiles a shader mid-game.
     /// </summary>
@@ -342,12 +342,23 @@ public class ShapeRenderer
         | ShapeFeatures.EllipsesAndPaths | ShapeFeatures.Clips | ShapeFeatures.Ramps;
 
     /// <summary>
-    /// The features of the shader version compiled at startup; set before Initialize. None compiles
+    /// The features of the shader version compiled at startup; set before <c>GumService.Initialize</c>, or before
+    /// <see cref="Initialize(GraphicsDevice, ContentManager)"/> in a game without GumService. Setting it later has no
+    /// effect until <see cref="Uninitialize"/> and another initialization. None compiles
     /// only the default version, which starts fastest but makes the first draw that needs more
     /// compile mid-game. Defaults to <see cref="DefaultWarmupFeatures"/>.
     /// </summary>
     public ShapeFeatures WarmupFeatures { get; set; } = DefaultWarmupFeatures;
 
+    /// <summary>
+    /// Sets shapes up on the initialized GumService's graphics device. Does nothing when they already are, which
+    /// is always the case in a game that references the Gum.Shapes package.
+    /// </summary>
+    // Obsoleted 2026-12-30. Keep until at least 2027-06-30.
+    [Obsolete("The Gum.Shapes package sets shapes up in GumService.Initialize, so delete this call. " +
+        "If you set WarmupFeatures, set it before GumService.Initialize. " +
+        "A project that references Gum's source instead of the package calls Initialize(GraphicsDevice, ContentManager). " +
+        "Obsoleted December 2026, removed no earlier than June 2027.")]
     public void Initialize()
     {
         // Resolve the device from the active SystemManagers rather than GumService.Default, so this
@@ -357,13 +368,20 @@ public class ShapeRenderer
         {
             throw new InvalidOperationException(
                 "ShapeRenderer cannot be initialized through the parameterless overload because GumService is not initialized. " +
-                "Either initialize GumService first, or call ShapeRenderer.Self.Initialize(graphicsDevice, contentManager) directly " +
-                "(useful when rendering through GumBatch without GumService).");
+                "GumService.Initialize sets shapes up when the game references the Gum.Shapes package, so delete this call. " +
+                "To render through GumBatch without GumService, call ShapeRenderer.Self.Initialize(graphicsDevice, contentManager).");
         }
 
         InitializeInternal(graphicsDevice);
     }
 
+    /// <summary>
+    /// Sets shapes up on <paramref name="graphicsDevice"/>, for a game that draws with GumBatch and no GumService.
+    /// Does nothing when they are already set up on that device.
+    /// </summary>
+    /// <param name="graphicsDevice">The device shapes draw on.</param>
+    /// <param name="contentManager">Unused.</param>
+    /// <exception cref="InvalidOperationException">Shapes are set up on another device; call <see cref="Uninitialize"/> first.</exception>
     // contentManager is unused as of Apos.Shapes 0.7.2+ — the shader is embedded in the
     // assembly, so ShapeBatch no longer loads it via the content pipeline. Kept as a parameter
     // for source/binary compatibility with existing callers.
@@ -387,7 +405,13 @@ public class ShapeRenderer
     {
         if(IsInitialized)
         {
-            throw new InvalidOperationException("ShapeRenderer is already initialized");
+            if (_sb.GraphicsDevice == graphicsDevice)
+            {
+                return;
+            }
+            throw new InvalidOperationException(
+                "ShapeRenderer is already initialized on another GraphicsDevice. " +
+                "Call ShapeRenderer.Self.Uninitialize() before initializing it on this one.");
         }
         // Eager on purpose, so the shader compile happens at startup and not mid-game.
         // From Apos.Shapes 0.10.0 (MonoGame and KNI) the constructor's warmup compiles only the default
