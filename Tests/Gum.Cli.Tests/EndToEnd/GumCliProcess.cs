@@ -46,8 +46,6 @@ internal sealed class GumCliProcess
             startInfo.ArgumentList.Add(arg);
         }
         startInfo.WorkingDirectory = workingDirectory;
-        // The monogame backend creates a window; without this SDL gives it the focus on macOS.
-        startInfo.Environment["SDL_MAC_BACKGROUND_APP"] = "1";
         return Run(startInfo, $"gumcli {string.Join(" ", args)}", Timeout);
     }
 

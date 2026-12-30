@@ -40,6 +40,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Tool\GumPreview\UnattendedWindow.cs" Link="UnattendedWindow.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="Content\**\*.*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
