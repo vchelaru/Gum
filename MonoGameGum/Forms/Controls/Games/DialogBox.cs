@@ -106,7 +106,27 @@ public class DialogBox : FrameworkElement, IInputReceiver
     public List<Keys> IgnoredKeys => _ignoredKeys ??= new List<Keys>();
     List<Keys>? _ignoredKeys;
 
-    public bool TakingInput { get; set; } = true;
+    /// <summary>
+    /// Whether the player's input advances the dialog box. If false, input does nothing: it does not finish a page that
+    /// is typing, show the next page or dismiss, and the continue indicator stays hidden. Typing goes on, and methods
+    /// called from code, such as <see cref="Advance"/>, still work.
+    /// </summary>
+    public bool TakingInput
+    {
+        get => _takingInput;
+        set
+        {
+            _takingInput = value;
+            if (_isPageFullyShown)
+            {
+                UpdateContinueIndicator();
+            }
+        }
+    }
+    bool _takingInput = true;
+
+    // Whether the page that is showing has all of its letters out. False before the first page and after the last.
+    bool _isPageFullyShown;
 
     public IInputReceiver? NextInTabSequence { get; set; }
 
@@ -192,7 +212,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
         GraphicalUiElement? previousIndicator = continueIndicatorInstance;
         // it's okay if this is null
-        continueIndicatorInstance = base.Visual.GetGraphicalUiElementByName("ContinueIndicatorInstance");
+        continueIndicatorInstance = FindInVisual("ContinueIndicatorInstance");
 
         if (!IsRefreshingAfterReload)
         {
@@ -217,10 +237,24 @@ public class DialogBox : FrameworkElement, IInputReceiver
 #endif
     }
 
+    // A Visual made from a file lists its instances apart from Children, so a child added to it in code is only in Children.
+    private GraphicalUiElement? FindInVisual(string name) =>
+        Visual.GetGraphicalUiElementByName(name) ?? Visual.Children.FirstOrDefault(child => child.Name == name);
+
+    // Finds children added after the Visual was assigned. One that is not there keeps the current child, since a hot
+    // reload can have removed TextInstance until the next one.
+    private void FindChildrenAddedLater()
+    {
+        textComponent = FindInVisual("TextInstance") ?? textComponent;
+        coreTextObject = textComponent?.RenderableComponent as IFormsText;
+        continueIndicatorInstance = FindInVisual("ContinueIndicatorInstance") ?? continueIndicatorInstance;
+    }
+
     /// <inheritdoc/>
     protected override void ReactToVisualRemoved()
     {
         base.ReactToVisualRemoved();
+        _isPageFullyShown = false;
 
         // FRB1 only: these lambdas cannot be unsubscribed when the Visual is replaced, so the old
         // Visual keeps driving this control after a swap (see #6208). Not fixed until a FRB1 project needs it.
@@ -282,6 +316,8 @@ public class DialogBox : FrameworkElement, IInputReceiver
 #pragma warning disable CS0618 // DialogBox's layer overloads are built on the obsolete Show(Layer)
         base.Show(frbLayer);
 #pragma warning restore CS0618
+        // Before the pages are split, which measures TextInstance.
+        FindChildrenAddedLater();
     }
 
     private void EnsureVisualInRoot()
@@ -438,11 +474,12 @@ public class DialogBox : FrameworkElement, IInputReceiver
         }
     }
 
-    // Stops the typewriter so a later Activity tick cannot finish a page that is no longer showing.
-    // Under FRB this does nothing: FRB types with a tweener, and FRB projects use their own DialogBox.cs,
+    // Ends the page that is showing, so a later Activity tick or TakingInput change cannot act on it.
+    // Under FRB this does not stop typing: FRB types with a tweener, and FRB projects use their own DialogBox.cs,
     // so Dismiss and Close do not stop that tweener here.
-    private void StopTyping()
+    private void EndPage()
     {
+        _isPageFullyShown = false;
 #if !FRB
         isTyping = false;
 #endif
@@ -548,8 +585,26 @@ public class DialogBox : FrameworkElement, IInputReceiver
         }
     }
 
+    // The only place that decides whether the continue indicator shows.
+    private void UpdateContinueIndicator()
+    {
+        if (continueIndicatorInstance != null)
+        {
+            continueIndicatorInstance.Visible = _isPageFullyShown && TakingInput;
+        }
+    }
+
+    private void HandlePageFullyShown()
+    {
+        _isPageFullyShown = true;
+        UpdateContinueIndicator();
+        FinishedTypingPage?.Invoke(this, EventArgs.Empty);
+    }
+
     private void ShowInternal(string text, bool forceImmediatePrint, bool isTranslated)
     {
+        FindChildrenAddedLater();
+
         // Every show path ends here, so Glyph tags become their character before letters are counted.
         text = BbCodeParser.ReplaceGlyphTags(text);
 
@@ -557,6 +612,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
         currentPageText = text;
         _isCurrentPageTranslated = isTranslated;
+        _isPageFullyShown = false;
 
 #if FRB
         showLetterTweener?.Stop();
@@ -574,10 +630,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
         {
             CoreTextObject.MaxLettersToShow = 0;
 
-            if (continueIndicatorInstance != null)
-            {
-                continueIndicatorInstance.Visible = false;
-            }
+            UpdateContinueIndicator();
 
 #if FRB
             var allTextShownState = new global::Gum.DataTypes.Variables.StateSave();
@@ -591,14 +644,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
             var duration = strippedLength / (float)LettersPerSecond;
 
             showLetterTweener = this.Visual.InterpolateTo(NoTextShownState, allTextShownState, duration, InterpolationType.Linear, Easing.Out);
-            showLetterTweener.Ended += () =>
-            {
-                if (TakingInput && continueIndicatorInstance != null)
-                {
-                    continueIndicatorInstance.Visible = true;
-                }
-                FinishedTypingPage?.Invoke(this, EventArgs.Empty);
-            };
+            showLetterTweener.Ended += HandlePageFullyShown;
 #else
             typingElapsedSeconds = 0;
             isTyping = true;
@@ -610,17 +656,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
         else
         {
             CoreTextObject.MaxLettersToShow = strippedLength;
-
-            if (TakingInput && continueIndicatorInstance != null)
-            {
-                continueIndicatorInstance.Visible = true;
-            }
-
-            if (continueIndicatorInstance != null)
-            {
-                continueIndicatorInstance.Visible = true;
-            }
-            FinishedTypingPage?.Invoke(this, EventArgs.Empty);
+            HandlePageFullyShown();
         }
     }
 
@@ -642,12 +678,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
             lettersToShow = targetLetterCount;
             isTyping = false;
             CoreTextObject.MaxLettersToShow = lettersToShow;
-
-            if (TakingInput && continueIndicatorInstance != null)
-            {
-                continueIndicatorInstance.Visible = true;
-            }
-            FinishedTypingPage?.Invoke(this, EventArgs.Empty);
+            HandlePageFullyShown();
         }
         else
         {
@@ -868,23 +899,30 @@ public class DialogBox : FrameworkElement, IInputReceiver
     bool showNextPageOnDismissedPage = true;
     private void ReactToConfirmInput()
     {
-        ReactToInputForAdvancing(forceImmediatePrint: false);
+        if (TakingInput)
+        {
+            Advance();
+        }
     }
 
     private void ReactToCancelInput()
     {
-        wasLastAdvancePressPrintImmediate = TypeNextPageImmediatelyOnCancelPush;
-        ReactToInputForAdvancing(forceImmediatePrint: true);
+        if (TakingInput)
+        {
+            Advance(printNextPageImmediately: TypeNextPageImmediatelyOnCancelPush);
+        }
     }
 
-    private void ReactToInputForAdvancing(bool forceImmediatePrint)
+    /// <summary>
+    /// Does what a click on the dialog box does: finishes the page if it is typing, otherwise shows the next page, or
+    /// dismisses after the last one. Works without focus, with <see cref="AdvancePageInputPredicate"/> set and when
+    /// <see cref="TakingInput"/> is false. Call it only while the dialog box is showing.
+    /// </summary>
+    public void Advance() => Advance(printNextPageImmediately: false);
+
+    private void Advance(bool printNextPageImmediately)
     {
-        ////////////////////Early Out/////////////////////
-        if (!TakingInput)
-        {
-            return;
-        }
-        //////////////////End Early Out///////////////////
+        wasLastAdvancePressPrintImmediate = printNextPageImmediately;
         //var hasMoreToType = coreTextObject.MaxLettersToShow < currentPageText?.Length;
 
         // Count displayed letters: tags are not letters
@@ -897,23 +935,17 @@ public class DialogBox : FrameworkElement, IInputReceiver
             isTyping = false;
 #endif
 
-            if (continueIndicatorInstance != null && TakingInput)
-            {
-                continueIndicatorInstance.Visible = true;
-            }
-
             CoreTextObject.MaxLettersToShow = CoreTextObject.DisplayedLetterCount;
-
-            FinishedTypingPage?.Invoke(this, EventArgs.Empty);
+            HandlePageFullyShown();
         }
         else if (Pages.Count > 0)
         {
             // Leaving this page ends its typing. The async loop resumes after this returns, so until it
             // does a tick must not finish a page that was already advanced past.
-            StopTyping();
+            EndPage();
             if (showNextPageOnDismissedPage)
             {
-                ShowNextPage(forceImmediatePrint);
+                ShowNextPage(printNextPageImmediately);
             }
 
             PageAdvanced?.Invoke(this, EventArgs.Empty);
@@ -926,7 +958,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
     public void Dismiss()
     {
-        StopTyping();
+        EndPage();
         SetVisibleFromPages(false);
 #if FRB
         LastTimeDismissed = TimeManager.CurrentTime;
@@ -946,7 +978,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
     protected override void ReactToClosed()
     {
         base.ReactToClosed();
-        StopTyping();
+        EndPage();
     }
 
     public void OnFocusUpdatePreview(RoutedEventArgs args)

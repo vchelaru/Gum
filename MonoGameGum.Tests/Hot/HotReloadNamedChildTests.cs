@@ -271,6 +271,26 @@ public class HotReloadNamedChildTests : BaseTestClass
         ShownText(visual).ShouldBe("Hello");
     }
 
+    /// <summary>
+    /// A visual made from a file lists its instances apart from Children, and a child added in code is only in Children.
+    /// </summary>
+    [Fact]
+    public void DialogBox_IndicatorAddedInCodeToAVisualFromAFile_IsUsedAndSurvivesAReload()
+    {
+        string behavior = StandardFormsBehaviorNames.DialogBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, Gum.Forms.Controls.Games.DialogBox dialogBox) =
+            Show<Gum.Forms.Controls.Games.DialogBox>(behavior, "TextInstance:Text");
+        Gum.GueDeriving.ContainerRuntime indicator = new() { Name = "ContinueIndicatorInstance" };
+        visual.AddChild(indicator);
+
+        dialogBox.Show("Hello");
+        indicator.Visible.ShouldBeFalse("the page is typing");
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "TextInstance:Text", "Added:Container"));
+        dialogBox.Advance();
+
+        indicator.Visible.ShouldBeTrue();
+    }
+
     [Fact]
     public void ListBoxItem_TextInstanceAdded_ShowsItsItem()
     {
