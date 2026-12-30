@@ -292,6 +292,25 @@ public class HotReloadNamedChildTests : BaseTestClass
     }
 
     [Fact]
+    public void DialogBox_TextInstanceAddedInCodeToAVisualFromAFile_IsUsedAndSurvivesAReload()
+    {
+        string behavior = StandardFormsBehaviorNames.DialogBoxBehaviorName;
+        (GraphicalUiElement screen, GraphicalUiElement visual, Gum.Forms.Controls.Games.DialogBox dialogBox) =
+            Show<Gum.Forms.Controls.Games.DialogBox>(behavior, "Other:Container");
+        Gum.GueDeriving.TextRuntime text = new() { Name = "TextInstance" };
+        visual.AddChild(text);
+
+        dialogBox.Show(new[] { "Hello", "Bye" });
+        text.Text.ShouldBe("Hello");
+        HotReloadFormsProjects.Reload(screen, Project(behavior, "Other:Container", "Added:Container"));
+        dialogBox.Advance();
+        text.MaxLettersToShow.ShouldBe(5);
+        dialogBox.Advance();
+
+        text.Text.ShouldBe("Bye");
+    }
+
+    [Fact]
     public void ListBoxItem_TextInstanceAdded_ShowsItsItem()
     {
         string behavior = StandardFormsBehaviorNames.ListBoxItemBehaviorName;

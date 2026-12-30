@@ -2032,6 +2032,70 @@ public class DialogBoxTests : BaseTestClass
         });
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void Advance_InFinishedTypingPageOfPagesShownAtOnce_ShowsEachPageOnceAndDismissesOnce(int pageCount, bool isAsync)
+    {
+        (DialogBox dialogBox, TestDialogBoxVisual visual) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 0;
+        string[] pages = pageCount == 1 ? new[] { "first" } : new[] { "first", "second" };
+        List<string?> shown = new();
+        int finishedShowing = 0;
+        dialogBox.FinishedShowing += (_, _) => finishedShowing++;
+        dialogBox.FinishedTypingPage += (_, _) =>
+        {
+            shown.Add(visual.TextInstance.Text);
+            // Ends endless recursion before it overflows the stack, which would end the test process.
+            shown.Count.ShouldBeLessThan(10, "the same page is shown again and again");
+            dialogBox.Advance();
+        };
+
+        if (isAsync)
+        {
+            System.Threading.Tasks.Task task = dialogBox.ShowAsync(pages);
+            task.Exception.ShouldBeNull();
+            task.IsCompleted.ShouldBeTrue();
+        }
+        else
+        {
+            dialogBox.Show(pages);
+        }
+
+        shown.ShouldBe(pages);
+        finishedShowing.ShouldBe(1);
+        dialogBox.IsVisible.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dismiss_InFinishedTypingPageOfAPageShownAtOnce_DismissesOnce(bool isAsync)
+    {
+        (DialogBox dialogBox, _) = CreateDialogBox();
+        dialogBox.LettersPerSecond = 0;
+        int finishedShowing = 0;
+        dialogBox.FinishedShowing += (_, _) => finishedShowing++;
+        dialogBox.FinishedTypingPage += (_, _) => dialogBox.Dismiss();
+
+        if (isAsync)
+        {
+            System.Threading.Tasks.Task task = dialogBox.ShowAsync(new[] { "first", "second" });
+            task.Exception.ShouldBeNull();
+            task.IsCompleted.ShouldBeTrue();
+        }
+        else
+        {
+            dialogBox.Show(new[] { "first", "second" });
+        }
+
+        finishedShowing.ShouldBe(1);
+        dialogBox.PagesRemaining.ShouldBe(0);
+        dialogBox.IsVisible.ShouldBeFalse();
+    }
+
     [Fact]
     public void Cancel_OnAFinishedPage_ShowsTheNextPageAtOnce()
     {

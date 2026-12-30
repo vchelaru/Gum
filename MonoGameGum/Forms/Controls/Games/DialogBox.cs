@@ -446,8 +446,9 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
         if(page != null)
         {
-            ShowInternal(page.Page ?? string.Empty, forceImmediatePrint, page.IsTranslated);
+            // Removed first: showing it can raise FinishedTypingPage, whose handler can advance or dismiss.
             Pages.RemoveAt(0);
+            ShowInternal(page.Page ?? string.Empty, forceImmediatePrint, page.IsTranslated);
         }
     }
 
