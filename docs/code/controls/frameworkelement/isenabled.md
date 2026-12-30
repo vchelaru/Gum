@@ -15,11 +15,12 @@ button.AddToRoot();
 button.Text = "Purchase";
 button.Width = 150;
 button.Height = 40;
+button.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
 
 // Disable the button so it cannot be clicked
 button.IsEnabled = false;
 ```
-[Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAACk3OMQvCMBAF4L3Q_3BkUhCroIvFQVG0m0jBpUuanPawJtBcVRT_u2lF63jf4z3uGQYAInGb-iJmwFWNg1bIEJMs6YGexVVWkNfM1sAcDN5g2R69fpyZjw8XWqd2by3_Y4p39o1M7OpKFdJhJrrwQJoLn46now63SKei6UwazEwUwYqczEsELvD7hLNADEoaYxlyBFWSOqP-rSRubZqO9kNHWTqMRRi8wuAN8rSfrO4AAAA)
+[Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAAE2XPT0vDQBAF8Hsg3-GxJwVJFfTSsIeWSO1NJOJlL5tkNEOTWcnO-he_u6SiFXqc3-PxmM88A8w2btJoltAp0dleWFjZD_xBZgnz4ic0STUILIResd4fJ6elkx8vVl1Xh7sQ9D_W9KawcOY2TW3vIzlzCB-40x4WF1fnB7whfurnzuUR3gtrhMUmjUXl1dfvzxSLikeSyEHmeKZi1cQwJKXSiZPFAhVH3wwE7en3iRjAitaLBEVDaAdud9T9DW7jtcydDhaPfohUmjz7yrNv1T4srS4BAAA)
 
 ### Cascading to Child Controls
 
