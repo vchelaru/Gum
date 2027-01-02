@@ -38,7 +38,7 @@ The `Color` tag accepts:
 * `0xAARRGGBB`, such as `0x80FF0000`, with alpha first
 * a known `System.Drawing.Color` name, such as `Red` or `CornflowerBlue`
 
-The `0x` prefix must be lowercase. Other values, including `#RRGGBB`, are ignored and the text keeps its base color.
+The `0x` prefix must be lowercase. Apart from [design tokens](#design-tokens), other values, including `#RRGGBB`, are ignored and the text keeps its base color.
 
 BBCode tags can be nested and combined. Tags are written as `[TagName=Value]text[/TagName]`. The supported tags include `Color`, `Red`, `Green`, `Blue`, `Alpha` (see [Alpha](#alpha)), `FontScale`, `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` (see [Font Smoothing](#font-smoothing)), `HasDropshadow`, `Custom`, `Glyph` (see [Inline Glyphs](#inline-glyphs)), `Link` (see [Links](#links)), `State` (see [States](#states)), and `Typography` (see [Design Tokens](#design-tokens)).
 
